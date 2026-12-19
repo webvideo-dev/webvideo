@@ -103,18 +103,18 @@ export default defineConfig({
       {
         text: 'Guide',
         link: '/start',
-        activeMatch: '^/(start|format|layers|audio|navigation|effects|html-views|publishing|embed|player|player-api|cli)(?:\\.html)?$',
+        activeMatch: '^/(start|open|format|layers|audio|navigation|effects|html-views|publishing|embed|player|player-api|cli)(?:\\.html)?$',
       },
       { text: 'Examples', link: '/examples' },
       { text: 'Reference', link: '/spec' },
       { text: 'Changelog', link: '/changelog' },
       { text: 'Contact', link: '/contact' },
-      { text: 'Open a video', link: '/play/', target: '_blank', rel: 'noopener' },
     ],
     sidebar: [
       group('Get started', {
         start: 'Quick start',
         examples: 'Examples',
+        open: 'Open a video',
       }),
       group('Author', {
         format: 'Bundle & webvideo.json',

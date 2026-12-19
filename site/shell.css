@@ -1,18 +1,6 @@
-html, body { overflow: auto }
 body { margin: 0; background: #0b0f19; color: #eef4fa; font: 16px/1.6 system-ui, sans-serif }
-main { width: min(92%, 40rem); margin: 8vh auto; padding-bottom: 4rem }
-h1 { margin: 1rem 0 .5rem; font-size: 1.75rem; line-height: 1.25 }
-h2 { margin: 2rem 0 .5rem; font-size: 1.15rem }
-p { margin: .6rem 0; color: #cbd5e1 }
-code { padding: .15rem .4rem; border-radius: .35rem; background: #162033; color: #e2e8f0; font-size: .9em; word-break: break-all }
-a { color: #60a5fa; text-decoration: none }
-a:hover { text-decoration: underline }
-.error { padding: .9rem 1rem; border: 1px solid #f87171; border-radius: .6rem; background: rgba(248, 113, 113, .12); color: #fecaca }
-.examples { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: .6rem }
-.examples a { display: block; padding: .8rem 1rem; border: 1px solid #24324a; border-radius: .6rem; background: #11192a; color: inherit }
-.examples a:hover { border-color: #60a5fa; text-decoration: none }
-.examples strong { display: block; color: #f8fafc }
-.examples span { display: block; margin-top: .15rem; font-size: .92rem; color: #94a3b8 }
-.steps { margin: .8rem 0 1.2rem; padding-left: 1.25rem; color: #cbd5e1 }
-.steps li { margin: .5rem 0 }
-.links { margin-top: 1.5rem; font-size: .95rem }
+main { width: min(90%, 34rem); margin: 12vh auto }
+main input, main button { display: block; box-sizing: border-box; padding: .8rem 1rem; border: 0; border-radius: .5rem; font: inherit }
+main input { width: 100%; margin: .5rem 0 1rem }
+main button { cursor: pointer; background: #60a5fa; color: #0b0f19; font-weight: 650 }
+main a { color: #60a5fa }

@@ -1137,18 +1137,19 @@ test('same-origin deployment policy blocks cross-origin playback and redirects w
       }
     }
 
-    // 1. /play/ without ?url= shows official examples and no external URL form
+    // 1. /play/ without ?url= shows the Open a WebVideo input form
     const landing = await openAndEval(
       `${officialOrigin}/play/`,
-      `Boolean(document.querySelector('#webvideo-root main h1'))`,
+      `Boolean(document.querySelector('#webvideo-root main form input#url'))`,
       `({
         heading: document.querySelector('#webvideo-root main h1')?.textContent?.trim(),
-        hasForm: Boolean(document.querySelector('form')),
-        exampleLinks: document.querySelectorAll('.examples a').length,
+        hasForm: Boolean(document.querySelector('form[action="/play/"]')),
+        hasUrlInput: Boolean(document.querySelector('input#url[name="url"]')),
       })`,
     );
-    assert.equal(landing.hasForm, false);
-    assert.ok(landing.exampleLinks >= 3);
+    assert.equal(landing.heading, 'Open a WebVideo');
+    assert.equal(landing.hasForm, true);
+    assert.equal(landing.hasUrlInput, true);
 
     // 2. Official example plays normally at /examples/demo/ and via /play/?url=<same-origin>&t=1
     const directPlay = await openAndEval(
@@ -1165,13 +1166,13 @@ test('same-origin deployment policy blocks cross-origin playback and redirects w
     );
     assert.equal(launcherSameOrigin, 'Official Demo Video');
 
-    // 3. /play/?url=<external> is rejected with a clear message and 0 external requests
+    // 3. /play/?url=<external> is rejected by player data-same-origin="true" with 0 external requests
     const launcherExternal = await openAndEval(
       `${officialOrigin}/play/?url=${encodeURIComponent(`${externalOrigin}/webvideo.json`)}`,
-      `Boolean(document.querySelector('#webvideo-root .error'))`,
-      `document.querySelector('#webvideo-root .error')?.textContent?.trim()`,
+      `Boolean(document.querySelector('#wv-error-msg'))`,
+      `document.querySelector('#wv-error-msg')?.textContent?.trim()`,
     );
-    assert.match(launcherExternal, /only loads WebVideos hosted on/i);
+    assert.match(launcherExternal, /restricted to same-origin/i);
 
     // 4. Locked example page rejects ?url=<external> and ?url=<other-same-origin>
     const lockedExternal = await openAndEval(
