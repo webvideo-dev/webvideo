@@ -1,5 +1,13 @@
 # WebVideo changelog
 
+## 1.6.3
+
+- Align built-in stage interactions with Companion design system (#125)
+- Eliminate 4K Canvas2D lag in Molecular Ramen bowl playground (#124)
+- Require complete offline files[] inventories and fix Molecular Ramen (#123)
+- Restore Open a WebVideo form and move link to sidebar (#121)
+- Show live Performance HUD metrics while paused (#120)
+
 ## 1.6.2
 
 - Start playback without waiting for full-timeline audio decode (#119)
