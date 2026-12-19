@@ -5641,8 +5641,8 @@
     },
     {
       "path": "views/playground/index.html",
-      "bytes": 13610,
-      "sha256": "5a38ffa0f590176b2841bf101533729a00096d782d8c30b2dd9631eb9b211088"
+      "bytes": 15347,
+      "sha256": "d7794b730319318b3b9e564d0195e490c7217364f74637c25aa2507122e22caa"
     },
     {
       "path": "views/playground/matter.min.js",

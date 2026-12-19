@@ -115,12 +115,37 @@
         const sp = Vector.magnitude(Vector.sub(pair.bodyA.velocity, pair.bodyB.velocity));
         if (sp > 2.2) {
           const at = pair.collision.supports[0] || pair.bodyA.position;
-          ripples.push({ x: at.x, y: at.y, t: 0, s: Math.min(1, sp / 12) });
+          pushRipple({ x: at.x, y: at.y, t: 0, s: Math.min(1, sp / 12) });
           if (sp > 4) plop(Math.min(1, sp / 14) * 0.6);
         }
       }
     });
+    bgDirty = true;
     [S.table, S.bowl, v.broth, v.noodles, ...v.items, ...(v.overlays || [])].forEach(l => load(l.src));
+  }
+
+  const MAX_BACKING_W = 1920, MAX_BACKING_H = 1080, MAX_RIPPLES = 12;
+  const bgCanvas = document.createElement('canvas');
+  const bgCtx = bgCanvas.getContext('2d');
+  let bgDirty = true;
+  let bgVariant = null;
+
+  const shadowSprite = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const sctx = c.getContext('2d');
+    const g = sctx.createRadialGradient(32, 32, 6, 32, 32, 32);
+    g.addColorStop(0, 'rgba(0,0,0,0.55)');
+    g.addColorStop(0.55, 'rgba(0,0,0,0.28)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    sctx.fillStyle = g;
+    sctx.fillRect(0, 0, 64, 64);
+    return c;
+  })();
+
+  function pushRipple(r) {
+    if (ripples.length >= MAX_RIPPLES) ripples.shift();
+    ripples.push(r);
   }
 
   function resetToBaked() {
@@ -130,24 +155,43 @@
   }
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rawDpr = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth || 1280; H = window.innerHeight || 720;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    dpr = Math.min(rawDpr, MAX_BACKING_W / W, MAX_BACKING_H / H);
+    canvas.width = Math.max(1, Math.round(W * dpr));
+    canvas.height = Math.max(1, Math.round(H * dpr));
+    bgDirty = true;
   }
 
   // resolve image objects synchronously once loaded
   const ready = new Map();
   function img(src) {
     if (ready.has(src)) return ready.get(src);
-    load(src).then(i => ready.set(src, i));
+    load(src).then(i => { ready.set(src, i); bgDirty = true; });
     return null;
   }
 
-  function drawBox(src, box, opacity = 1) {
-    const i = img(src); if (!i) return;
-    ctx.globalAlpha = opacity;
-    ctx.drawImage(i, box.x * W, box.y * H, box.width * W, box.height * H);
-    ctx.globalAlpha = 1;
+  function drawBoxTo(targetCtx, src, box, opacity = 1) {
+    const i = img(src); if (!i) return false;
+    targetCtx.globalAlpha = opacity;
+    targetCtx.drawImage(i, box.x * W, box.y * H, box.width * W, box.height * H);
+    targetCtx.globalAlpha = 1;
+    return true;
+  }
+
+  function ensureBackground(v) {
+    if (!bgDirty && bgVariant === variant && bgCanvas.width === canvas.width && bgCanvas.height === canvas.height) return;
+    bgCanvas.width = canvas.width;
+    bgCanvas.height = canvas.height;
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bgCtx.clearRect(0, 0, W, H);
+    const ok1 = drawBoxTo(bgCtx, S.table.src, S.table.box);
+    const ok2 = drawBoxTo(bgCtx, S.bowl.src, S.bowl.box);
+    const ok3 = drawBoxTo(bgCtx, v.broth.src, v.broth.box);
+    if (ok1 && ok2 && ok3) {
+      bgDirty = false;
+      bgVariant = variant;
+    }
   }
 
   function frame(ts) {
@@ -177,39 +221,41 @@
     ctx.clearRect(0, 0, W, H);
     if (!variant) return;
     const v = S.variants[variant];
-    drawBox(S.table.src, S.table.box);
-    drawBox(S.bowl.src, S.bowl.box);
-    drawBox(v.broth.src, v.broth.box);
+    ensureBackground(v);
+    ctx.drawImage(bgCanvas, 0, 0, W, H);
     // ripples sit on the broth surface, under the toppings
     const sx = W / REF_W, sy = H / REF_H;
     ripples = ripples.filter(r => (r.t += 0.016) < 1);
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(S.wall.cx * W, S.wall.cy * H, S.wall.r * H * 1.04 * (W / REF_W) / (H / REF_H), S.wall.r * H * 1.04, 0, 0, Math.PI * 2);
-    ctx.clip();
-    for (const r of ripples) {
-      // three soft concentric rings that spread and fade like a disturbed liquid surface
-      for (let k = 0; k < 3; k++) {
-        const tk = r.t - k * 0.14;
-        if (tk <= 0) continue;
-        const rad = 6 + tk * 58 * r.s;
-        const a = 0.32 * Math.pow(1 - Math.min(1, tk), 2) * r.s * (1 - k * 0.28);
-        ctx.beginPath();
-        ctx.ellipse(r.x * sx, r.y * sy, rad * sx, rad * sy, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(255, 248, 232, ${a})`;
-        ctx.lineWidth = 3.2 * (1 - tk) + 0.8;
-        ctx.shadowColor = `rgba(255, 248, 232, ${a})`;
-        ctx.shadowBlur = 6;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(r.x * sx + 1.5, r.y * sy + 2, rad * sx, rad * sy, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(0, 0, 0, ${a * 0.6})`;
-        ctx.lineWidth = 1.2;
-        ctx.shadowBlur = 0;
-        ctx.stroke();
+    if (ripples.length > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(S.wall.cx * W, S.wall.cy * H, S.wall.r * H * 1.04 * (W / REF_W) / (H / REF_H), S.wall.r * H * 1.04, 0, 0, Math.PI * 2);
+      ctx.clip();
+      for (const r of ripples) {
+        // three soft concentric rings that spread and fade like a disturbed liquid surface
+        for (let k = 0; k < 3; k++) {
+          const tk = r.t - k * 0.14;
+          if (tk <= 0) continue;
+          const rad = 6 + tk * 58 * r.s;
+          const a = 0.32 * Math.pow(1 - Math.min(1, tk), 2) * r.s * (1 - k * 0.28);
+          const lw = 3.2 * (1 - tk) + 0.8;
+          ctx.beginPath();
+          ctx.ellipse(r.x * sx, r.y * sy, rad * sx, rad * sy, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255, 248, 232, ${a * 0.35})`;
+          ctx.lineWidth = lw * 2.4;
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(255, 248, 232, ${a})`;
+          ctx.lineWidth = lw;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(r.x * sx + 1.5, r.y * sy + 2, rad * sx, rad * sy, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(0, 0, 0, ${a * 0.6})`;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
       }
+      ctx.restore();
     }
-    ctx.restore();
     {
       const n = v.noodles, i = img(n.src);
       if (i) {
@@ -239,16 +285,19 @@
       b.plugin.lift += ((drag && drag.body === b ? 1 : 0) - b.plugin.lift) * 0.2;
       const scale = bob * (1 + 0.1 * b.plugin.lift);
       const w = it.w * W * scale, h = it.h * H * scale;
+      if (b.plugin.lift > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = 0.85 * b.plugin.lift;
+        const sw = w * 1.18, sh = h * 1.18;
+        ctx.translate(b.position.x * sx + 10 * sx * b.plugin.lift, b.position.y * sy + 16 * sy * b.plugin.lift);
+        ctx.rotate(b.angle);
+        ctx.drawImage(shadowSprite, -sw / 2, -sh / 2, sw, sh);
+        ctx.restore();
+      }
       ctx.save();
       if (it.blend === 'multiply' && b.plugin.lift < 0.05) ctx.globalCompositeOperation = 'multiply';
       ctx.translate(b.position.x * sx, b.position.y * sy);
       ctx.rotate(b.angle);
-      if (b.plugin.lift > 0.02) {
-        ctx.shadowColor = `rgba(0,0,0,${0.45 * b.plugin.lift})`;
-        ctx.shadowBlur = 26 * b.plugin.lift;
-        ctx.shadowOffsetX = 10 * b.plugin.lift;
-        ctx.shadowOffsetY = 16 * b.plugin.lift;
-      }
       ctx.drawImage(i, -w / 2, -h / 2, w, h);
       ctx.restore();
     }
@@ -265,7 +314,7 @@
     const p = toPhys(e);
     let best = null, bd = Infinity;
     for (const b of bodies) { const d = Vector.magnitude(Vector.sub(b.position, p)); if (d < b.circleRadius * 1.15 && d < bd) { best = b; bd = d; } }
-    if (!best) { ripples.push({ x: p.x, y: p.y, t: 0, s: 0.8 }); plop(0.25); return; }
+    if (!best) { pushRipple({ x: p.x, y: p.y, t: 0, s: 0.8 }); plop(0.25); return; }
     drag = { body: best, off: Vector.sub(best.position, p), last: p, vel: { x: 0, y: 0 } };
     dirty = true;
     canvas.classList.add('dragging');
@@ -283,7 +332,7 @@
     if (!drag) return;
     Body.setVelocity(drag.body, Vector.mult(drag.vel, 1.15));
     Body.setAngularVelocity(drag.body, (Math.random() - 0.5) * 0.12);
-    ripples.push({ x: drag.body.position.x, y: drag.body.position.y, t: 0, s: 1 });
+    pushRipple({ x: drag.body.position.x, y: drag.body.position.y, t: 0, s: 1 });
     plop(0.7);
     drag = null;
     canvas.classList.remove('dragging');
