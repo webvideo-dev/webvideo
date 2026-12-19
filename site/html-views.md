@@ -27,6 +27,11 @@ window.parent.postMessage({ type: 'webvideo:applied', view: 'intro', step: 0 }, 
 
 When paused and `interactive_on_pause` is not `false`, the player enables pointer events on the iframe so viewers can select text, follow links, or inspect elements directly on the stage.
 
+## Built-in stage interactions vs. custom HTML views
+
+- **Built-in stage interactions** (`interactions[]` in `webvideo.json`: `cta`, `choice`, and `hotspot`) are rendered by the reference player and inherit the WebVideo and Companion theme (`dark`/`light` surface, text, border, typography, and `accent` color) automatically.
+- **Publisher-defined HTML views** (`kind: "html"`) run inside isolated `<iframe>` documents where the author owns all HTML, CSS, and JavaScript. The player never overrides styles inside an HTML view, so custom interactive widgets, diagrams, and application UIs retain full visual freedom.
+
 ## Bridge message reference
 
 | Direction | `data.type` | Payload | Purpose |

@@ -129,9 +129,9 @@ export const companionCss = `
 .wv-scrub:hover .wv-scrub-thumb, .wv-scrub.dragging .wv-scrub-thumb { transform:translate(-50%,-50%) scale(1.12) }
 .wv-reveal-highlight { outline:2px solid var(--wv-accent, #60a5fa); outline-offset:2px; border-radius:10px; box-shadow:0 0 0 4px color-mix(in srgb, var(--wv-accent, #60a5fa) 22%, transparent) }
 .wv-reveal-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:7px 10px; border-top:1px solid #8596ad24; background:color-mix(in srgb, var(--wv-surface, #151d28) 70%, transparent) }
-.wv-reveal-return { appearance:none; border:1px solid var(--wv-accent, #60a5fa); background:color-mix(in srgb, var(--wv-accent, #60a5fa) 18%, transparent); color:var(--wv-fg, #e2e8f0); font:600 11px/1.2 system-ui,-apple-system,sans-serif; padding:4px 9px; border-radius:999px; cursor:pointer }
+.wv-reveal-return { appearance:none; border:1px solid var(--wv-accent, #60a5fa); background:color-mix(in srgb, var(--wv-accent, #60a5fa) 18%, transparent); color:var(--wv-ink, #f1f5f9); font:600 11px/1.2 system-ui,-apple-system,sans-serif; padding:4px 9px; border-radius:999px; cursor:pointer }
 .wv-reveal-return:hover { background:color-mix(in srgb, var(--wv-accent, #60a5fa) 32%, transparent) }
-.wv-scene-chip { appearance:none; border:1px solid #8596ad3d; background:#8596ad16; color:var(--wv-fg, #e2e8f0); font:500 11px/1.2 system-ui,-apple-system,sans-serif; padding:4px 8px; border-radius:999px; cursor:pointer }
+.wv-scene-chip { appearance:none; border:1px solid #8596ad3d; background:#8596ad16; color:var(--wv-ink, #f1f5f9); font:500 11px/1.2 system-ui,-apple-system,sans-serif; padding:4px 8px; border-radius:999px; cursor:pointer }
 .wv-scene-chip:hover { border-color:var(--wv-accent, #60a5fa); color:var(--wv-accent, #60a5fa) }
 .wv-link-item { display:flex; flex-direction:column; gap:5px; border-radius:10px }
 .wv-link-item .wv-reveal-bar { border-top:none; padding:2px 4px 4px; background:transparent }
