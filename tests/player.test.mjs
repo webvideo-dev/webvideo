@@ -1064,4 +1064,195 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.stillPaused, true);
     assert.ok(result.joinedOffset >= 0.19 && result.joinedOffset <= 0.25, `unexpected offset ${result.joinedOffset}`);
   });
+
+  test('built-in stage interactions inherit Companion theme tokens and allow independent overrides', async t => {
+    const run = await openPlayer(t, browser, {
+      query: 't=0.5&panel=1',
+      video: manifest({
+        accent: '#ffc978',
+        duration_ms: 4000,
+        interactions: [
+          {
+            id: 'q1',
+            kind: 'choice',
+            label: 'Choose your broth',
+            start_ms: 0,
+            end_ms: 2000,
+            point: { x: 0.5, y: 0.5 },
+            choices: [
+              { id: 'c1', label: 'Tonkotsu', action: { kind: 'resume' } },
+              { id: 'c2', label: 'Yuzu Shio', action: { kind: 'resume' } },
+            ],
+          },
+          {
+            id: 'cta1',
+            kind: 'cta',
+            label: 'Done playing',
+            start_ms: 0,
+            end_ms: 2000,
+            point: { x: 0.2, y: 0.8 },
+            action: { kind: 'resume' },
+          },
+          {
+            id: 'hs1',
+            kind: 'hotspot',
+            label: 'Inspect garnish',
+            start_ms: 0,
+            end_ms: 2000,
+            point: { x: 0.8, y: 0.3 },
+            action: { kind: 'resume' },
+          },
+        ],
+      }),
+    });
+
+    const result = await run(async ({ get, until }) => {
+      await until(() => !!get('.wv-inter-choice') && !!get('.wv-inter-cta') && !!get('.wv-inter-hotspot span') && !!get('.wv-panel'));
+      const readColors = () => {
+        const cs = el => getComputedStyle(el);
+        return {
+          panelBg: cs(get('.wv-panel')).backgroundColor,
+          panelInk: cs(get('.wv-panel')).color,
+          choiceBg: cs(get('.wv-inter-choice')).backgroundColor,
+          choiceInk: cs(get('.wv-inter-choice')).color,
+          btnBg: cs(get('.wv-inter-choice-btn')).backgroundColor,
+          btnInk: cs(get('.wv-inter-choice-btn')).color,
+          ctaBg: cs(get('.wv-inter-cta')).backgroundColor,
+          ctaInk: cs(get('.wv-inter-cta')).color,
+          hotspotLabelBg: cs(get('.wv-inter-hotspot span')).backgroundColor,
+          hotspotLabelInk: cs(get('.wv-inter-hotspot span')).color,
+        };
+      };
+
+      const dark = readColors();
+
+      // Switch to light theme via the theme selector
+      const themeSelect = get('#wv-theme-select');
+      themeSelect.value = 'light';
+      themeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      await until(() => getComputedStyle(get('.wv-inter-choice-btn')).color === getComputedStyle(get('.wv-panel')).color);
+      const light = readColors();
+
+      // Override --wv-interaction-* tokens independently without altering Companion
+      document.documentElement.style.setProperty('--wv-interaction-surface', 'rgb(18, 52, 86)');
+      document.documentElement.style.setProperty('--wv-interaction-ink', 'rgb(250, 240, 230)');
+      document.documentElement.style.setProperty('--wv-interaction-accent', 'rgb(220, 38, 38)');
+      await until(() => getComputedStyle(get('.wv-inter-choice')).backgroundColor === 'rgb(18, 52, 86)');
+      const overridden = readColors();
+
+      return { dark, light, overridden };
+    });
+
+    // Dark theme: interactions inherit Companion ink and accent
+    assert.equal(result.dark.choiceInk, result.dark.panelInk);
+    assert.equal(result.dark.btnInk, result.dark.panelInk);
+    assert.equal(result.dark.hotspotLabelInk, result.dark.panelInk);
+    assert.equal(result.dark.ctaBg, 'rgb(255, 201, 120)');
+    assert.equal(result.dark.ctaInk, 'rgb(11, 15, 25)');
+
+    // Light theme: surface and ink flip together with Companion (not stuck dark)
+    assert.notEqual(result.light.panelBg, result.dark.panelBg);
+    assert.notEqual(result.light.choiceBg, result.dark.choiceBg);
+    assert.notEqual(result.light.btnBg, result.dark.btnBg);
+    assert.notEqual(result.light.hotspotLabelBg, result.dark.hotspotLabelBg);
+    assert.equal(result.light.choiceInk, result.light.panelInk);
+    assert.equal(result.light.btnInk, result.light.panelInk);
+    assert.equal(result.light.hotspotLabelInk, result.light.panelInk);
+
+    // Independent interaction token overrides affect stage interactions only, not Companion
+    assert.equal(result.overridden.panelBg, result.light.panelBg);
+    assert.equal(result.overridden.panelInk, result.light.panelInk);
+    assert.equal(result.overridden.choiceBg, 'rgb(18, 52, 86)');
+    assert.equal(result.overridden.choiceInk, 'rgb(250, 240, 230)');
+    assert.equal(result.overridden.hotspotLabelBg, 'rgb(18, 52, 86)');
+    assert.equal(result.overridden.ctaBg, 'rgb(220, 38, 38)');
+  });
+
+  test('compact stages keep question titles visible and clamp edge-placed interactions inside stage bounds', async t => {
+    const run = await openPlayer(t, browser, {
+      query: 't=0.5&panel=0',
+      video: manifest({
+        duration_ms: 4000,
+        interactions: [
+          {
+            id: 'edge-choice',
+            kind: 'choice',
+            label: 'Choose your broth',
+            start_ms: 0,
+            end_ms: 2000,
+            point: { x: 0.85, y: 0.5 },
+            choices: [
+              { id: 'c1', label: 'Tonkotsu', action: { kind: 'resume' } },
+              { id: 'c2', label: 'Yuzu Shio', action: { kind: 'resume' } },
+              { id: 'c3', label: 'Spicy Miso', action: { kind: 'resume' } },
+            ],
+          },
+          {
+            id: 'edge-cta',
+            kind: 'cta',
+            label: 'Done playing →',
+            start_ms: 0,
+            end_ms: 2000,
+            point: { x: 0.875, y: 0.9 },
+            action: { kind: 'resume' },
+          },
+          {
+            id: 'edge-hotspot',
+            kind: 'hotspot',
+            label: 'Inspect right-bottom edge',
+            start_ms: 0,
+            end_ms: 2000,
+            point: { x: 0.92, y: 0.92 },
+            action: { kind: 'resume' },
+          },
+        ],
+      }),
+    });
+
+    const result = await run(async ({ get, until, advance }) => {
+      await until(() => !!get('.wv-inter-choice-title') && !!get('.wv-inter-cta') && !!get('.wv-inter-hotspot span'));
+      // Simulate compact mobile stage width (390px wide) and flush ResizeObserver's rAF
+      const root = get('#webvideo-root');
+      root.style.width = '390px';
+      root.style.height = '560px';
+      await until(() => {
+        advance(1);
+        const r = get('#wv-stage').getBoundingClientRect();
+        return Math.round(r.width) <= 390 && Math.round(r.height) <= 230;
+      });
+      advance(1);
+
+      const stage = get('#wv-stage').getBoundingClientRect();
+      const choice = get('.wv-inter-choice').getBoundingClientRect();
+      const titleEl = get('.wv-inter-choice-title');
+      const title = titleEl.getBoundingClientRect();
+      const cta = get('.wv-inter-cta').getBoundingClientRect();
+      const labelEl = get('.wv-inter-hotspot span');
+      const label = labelEl.getBoundingClientRect();
+      const within = r =>
+        r.left >= stage.left - 1 &&
+        r.right <= stage.right + 1 &&
+        r.top >= stage.top - 1 &&
+        r.bottom <= stage.bottom + 1;
+      return {
+        stageW: Math.round(stage.width),
+        stageRect: { l: Math.round(stage.left), r: Math.round(stage.right), t: Math.round(stage.top), b: Math.round(stage.bottom) },
+        choiceRect: { l: Math.round(choice.left), r: Math.round(choice.right), t: Math.round(choice.top), b: Math.round(choice.bottom) },
+        titleDisplay: getComputedStyle(titleEl).display,
+        titleH: Math.round(title.height),
+        choiceWithin: within(choice),
+        ctaWithin: within(cta),
+        labelWithin: within(label),
+        labelPlacement: labelEl.dataset.placement ?? 'bottom',
+      };
+    });
+
+    assert.ok(result.stageW <= 390, `expected compact stage width, got ${result.stageW}`);
+    assert.notEqual(result.titleDisplay, 'none');
+    assert.ok(result.titleH > 0, 'question title must remain visible at compact width');
+    assert.equal(result.choiceWithin, true, `edge choice card must stay inside stage bounds: stage=${JSON.stringify(result.stageRect)} choice=${JSON.stringify(result.choiceRect)}`);
+    assert.equal(result.ctaWithin, true, 'edge CTA button must stay inside stage bounds');
+    assert.equal(result.labelWithin, true, 'edge hotspot label must stay inside stage bounds');
+    assert.equal(result.labelPlacement, 'top', 'bottom-edge hotspot label should flip above marker');
+  });
 });

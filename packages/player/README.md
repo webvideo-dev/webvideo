@@ -54,7 +54,7 @@ For a static page, load `embed.js` directly as an ES module.
 | `rate`, `volume` | Initial playback speed multiplier (`0.25..4`) and master volume (`0..1`). |
 | `captions` | `on` (`1`) or `off` (`0`). Defaults to `off`. |
 | `panel`, `tab`, `transcript` | `open` or `closed`, and initial Companion tab (`all`, `chapters`, `code`, `links`). `transcript="open"` is a shorthand that opens the Companion panel. |
-| `theme`, `accent` | `dark` or `light` theme and hex accent color (updates live via `postMessage` without reloading). |
+| `theme`, `accent` | `dark` or `light` theme and hex accent color (updates live via `postMessage` without reloading). Built-in stage interactions (`cta`, `choice`, `hotspot`) inherit this Companion theme by default while publisher-defined `kind: "html"` views keep their own isolated CSS. |
 | `background`, `controls` | `transparent` frame background, or `controls="hidden"` to hide the transport footer. |
 
 Style `<webvideo-player>`'s corner radius from host CSS with `--wv-radius` (default `12px`).

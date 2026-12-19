@@ -462,7 +462,13 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   const visualsById = timeline.rawVisualsById;
   const visualsWithEffects = timeline.visualsWithEffects;
   const triggeredPauses = new Set<string>();
-  const renderedInteractions = new Map<string, { wrap: HTMLElement; isAttached: boolean; lastStyleKey: string }>();
+  const renderedInteractions = new Map<string, {
+    wrap: HTMLElement;
+    isAttached: boolean;
+    kind: WebVideoInteraction['kind'];
+    labelEl?: HTMLElement;
+    lastStyleKey: string;
+  }>();
   let lastCam = { scale: 1, tx: 0, ty: 0 };
 
   const audioBufferCache = new Map<string, AudioBuffer>();
@@ -1513,7 +1519,13 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   }
 
   function positionInteractionElement(
-    entry: { wrap: HTMLElement; isAttached: boolean; lastStyleKey: string },
+    entry: {
+      wrap: HTMLElement;
+      isAttached: boolean;
+      kind: WebVideoInteraction['kind'];
+      labelEl?: HTMLElement;
+      lastStyleKey: string;
+    },
     geom: { box: NormalizedBox; rotationDeg: number; visible: boolean },
   ): void {
     const { box, rotationDeg, visible } = geom;
@@ -1541,14 +1553,57 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       entry.wrap.style.transformOrigin = transform ? 'center center' : '';
       entry.wrap.style.transform = transform;
     } else {
-      const left = `${(box.x + box.width / 2) * 100}%`;
-      const top = `${(box.y + box.height / 2) * 100}%`;
-      const key = `${left}|${top}`;
+      const rawX = box.x + box.width / 2;
+      const rawY = box.y + box.height / 2;
+      const hostW = interactionsHost.clientWidth || stagePxW;
+      const hostH = interactionsHost.clientHeight || stagePxH;
+      const key = `${rawX.toFixed(5)}|${rawY.toFixed(5)}|${hostW}x${hostH}`;
       if (key === entry.lastStyleKey) return;
-      entry.lastStyleKey = key;
-      entry.wrap.style.left = left;
-      entry.wrap.style.top = top;
       if (entry.wrap.style.transform) entry.wrap.style.transform = '';
+      if ((entry.kind === 'cta' || entry.kind === 'choice') && hostW > 0 && hostH > 0) {
+        const w = entry.wrap.offsetWidth;
+        const h = entry.wrap.offsetHeight;
+        if (w > 0 && h > 0) {
+          const pad = Math.min(8, hostW * 0.02, hostH * 0.02);
+          const minX = Math.min(hostW / 2, w / 2 + pad);
+          const maxX = Math.max(hostW / 2, hostW - w / 2 - pad);
+          const minY = Math.min(hostH / 2, h / 2 + pad);
+          const maxY = Math.max(hostH / 2, hostH - h / 2 - pad);
+          const cx = clamp(rawX * hostW, minX, maxX);
+          const cy = clamp(rawY * hostH, minY, maxY);
+          entry.wrap.style.left = `${(cx / hostW) * 100}%`;
+          entry.wrap.style.top = `${(cy / hostH) * 100}%`;
+          entry.lastStyleKey = key;
+          return;
+        }
+        entry.wrap.style.left = `${rawX * 100}%`;
+        entry.wrap.style.top = `${rawY * 100}%`;
+        return;
+      }
+      entry.wrap.style.left = `${rawX * 100}%`;
+      entry.wrap.style.top = `${rawY * 100}%`;
+      if (entry.labelEl && hostW > 0 && hostH > 0) {
+        const lw = entry.labelEl.offsetWidth;
+        const lh = entry.labelEl.offsetHeight;
+        const bh = entry.wrap.offsetHeight || 38;
+        if (lw > 0 && lh > 0) {
+          const pad = Math.min(8, hostW * 0.02, hostH * 0.02);
+          const cx = rawX * hostW;
+          const cy = rawY * hostH;
+          const minShift = pad + lw / 2 - cx;
+          const maxShift = hostW - pad - lw / 2 - cx;
+          const shiftX = minShift <= maxShift ? clamp(0, minShift, maxShift) : hostW / 2 - cx;
+          entry.labelEl.style.setProperty('--wv-label-shift', `${Math.round(shiftX)}px`);
+          if (cy + bh / 2 + 8 + lh > hostH - pad && cy - bh / 2 - 8 - lh >= pad) {
+            entry.labelEl.dataset.placement = 'top';
+          } else {
+            delete entry.labelEl.dataset.placement;
+          }
+          entry.lastStyleKey = key;
+        }
+        return;
+      }
+      entry.lastStyleKey = key;
     }
   }
 
@@ -1604,6 +1659,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         host.onInteractionAction?.(inter, action, choice);
       };
 
+      let labelEl: HTMLElement | undefined;
       if (inter.kind === 'cta') {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -1620,6 +1676,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           const lbl = document.createElement('span');
           lbl.textContent = inter.label;
           btn.appendChild(lbl);
+          labelEl = lbl;
         }
         btn.addEventListener('click', e => { e.stopPropagation(); runAction(inter.action); });
         wrap.appendChild(btn);
@@ -1646,10 +1703,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         card.appendChild(list);
         wrap.appendChild(card);
       }
-      const entry = { wrap, isAttached, lastStyleKey: '' };
-      positionInteractionElement(entry, geom);
+      const entry = { wrap, isAttached, kind: inter.kind, labelEl, lastStyleKey: '' };
       renderedInteractions.set(inter.id, entry);
       interactionsHost.insertBefore(wrap, interactionsHost.children.item(i));
+      positionInteractionElement(entry, geom);
     }
   }
 

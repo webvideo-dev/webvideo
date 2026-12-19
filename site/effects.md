@@ -85,6 +85,8 @@ For the [two-chapter example](/examples#explore-webvideo), add this property to 
 
 Interactions use half-open `[start_ms, end_ms)` intervals, so adjacent controls can share a boundary (`[3000, 4500)` followed by `[4500, 6000)`) without overlapping. `pause: "end"` pauses at `max(start_ms, end_ms - 1)` so the overlay stays visible and clickable even at elevated playback rates.
 
+Built-in stage interactions (`cta`, `choice`, and `hotspot`) inherit the WebVideo theme and Companion design system by default—sharing `dark`/`light` surface, ink, border, typography, and `accent` colors (with automatic contrasting foreground ink) while staying legible over arbitrary video scenes and clamping inside the stage on compact screens. Use built-in `interactions[]` when you want cohesive player-themed prompts, buttons, and hotspots without writing custom UI; use a [`kind: "html"` view](/html-views) when you want a fully custom publisher-designed interactive experience with your own HTML, CSS, and JavaScript.
+
 ## Companion panel cues (`companion`)
 
 Set initial Companion defaults or open/switch tabs automatically at key moments on the master clock:
