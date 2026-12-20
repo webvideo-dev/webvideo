@@ -209,7 +209,7 @@ interface HtmlPoolEntry {
   lastContext?: WebVideoContextMessage;
   measured: Map<string, WebVideoMeasuredGeometry>;
   frameListeners?: AbortController;
-  suppressBridgeKey?: { key: string; expiresAt: number };
+  suppressedBridgeKeys: Array<{ key: string; expiresAt: number }>;
 }
 
 interface MediaLayerEntry {
@@ -1007,12 +1007,14 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         loaded: false,
         ready: false,
         measured: new Map(),
+        suppressedBridgeKeys: [],
       };
       iframe.addEventListener('load', () => {
         if (destroyed) return;
         const wasLoaded = entry.loaded;
         entry.loaded = true;
         if (wasLoaded) entry.lastContext = undefined;
+        entry.suppressedBridgeKeys.length = 0;
         retirePendingMeasurements(entry);
         entry.measured.clear();
         bindSameOriginHtmlFrame(entry);
@@ -2064,6 +2066,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           entry.lastView = undefined;
           entry.lastStep = undefined;
           entry.lastContext = undefined;
+          entry.suppressedBridgeKeys.length = 0;
         }
         if (entry.dom.display !== 'none') {
           entry.dom.display = 'none';
@@ -3370,23 +3373,30 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
   }
 
+  const SUPPRESS_BRIDGE_KEY_MS = 500;
+
+  function pruneSuppressedFrameKeys(entry: HtmlPoolEntry, now: number): void {
+    const queue = entry.suppressedBridgeKeys;
+    let write = 0;
+    for (let i = 0; i < queue.length; i++) {
+      if (now <= queue[i].expiresAt) queue[write++] = queue[i];
+    }
+    queue.length = write;
+  }
+
   function recordHandledFrameKey(entry: HtmlPoolEntry, key: string): void {
-    entry.suppressBridgeKey = {
-      key,
-      expiresAt: (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 100,
-    };
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    pruneSuppressedFrameKeys(entry, now);
+    if (entry.suppressedBridgeKeys.length >= 16) entry.suppressedBridgeKeys.shift();
+    entry.suppressedBridgeKeys.push({ key, expiresAt: now + SUPPRESS_BRIDGE_KEY_MS });
   }
 
   function consumeSuppressedFrameKey(entry: HtmlPoolEntry, key: string): boolean {
-    const sup = entry.suppressBridgeKey;
-    if (!sup) return false;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (now > sup.expiresAt) {
-      entry.suppressBridgeKey = undefined;
-      return false;
-    }
-    if (sup.key !== key) return false;
-    entry.suppressBridgeKey = undefined;
+    pruneSuppressedFrameKeys(entry, now);
+    const idx = entry.suppressedBridgeKeys.findIndex(item => item.key === key);
+    if (idx < 0) return false;
+    entry.suppressedBridgeKeys.splice(idx, 1);
     return true;
   }
 

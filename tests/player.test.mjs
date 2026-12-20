@@ -1897,6 +1897,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       'HTML scene click light-dismisses open menu without resuming',
     );
     await run.click(stageCorner.x, stageCorner.y);
+    await new Promise(r => setTimeout(r, 60));
     assert.equal(await run(({ playing }) => playing()), true, 'subsequent scene click resumes after menu dismissal');
   });
 
