@@ -1,5 +1,9 @@
 # WebVideo changelog
 
+## 1.9.4
+
+- Avoid buffering stalls during buffered rewinds of muted videos (#154) (#155)
+
 ## 1.9.2
 
 - Polish studio-genie (word-clock, ch5/ch6 thumbs, ch6c audio) and add Companion search highlighting (#153)
