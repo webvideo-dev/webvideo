@@ -2786,4 +2786,136 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.animatedTop, '0px');
     assert.match(result.animatedTransform, /^translate3d\(-?\d+(?:\.\d+)?px, 0px, 0(?:px)?\) scale\(1\.07\)/);
   });
+
+  test('Companion search highlights matches across transcript, titles, snippets, and links with match navigation', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 8000,
+        chapters: [
+          chapter('ch-video', 0, 8000, {
+            title: 'Intro to Video',
+            transcript: [{
+              id: 'tr1',
+              start_ms: 0,
+              end_ms: 6000,
+              text: 'Producing this entire video took one hour.',
+              words: [
+                { text: 'Producing', start_ms: 0, end_ms: 1000 },
+                { text: 'this', start_ms: 1000, end_ms: 1500 },
+                { text: 'entire', start_ms: 1500, end_ms: 2500 },
+                { text: 'video', start_ms: 2500, end_ms: 3500 },
+                { text: 'took', start_ms: 3500, end_ms: 4200 },
+                { text: 'one', start_ms: 4200, end_ms: 4800 },
+                { text: 'hour.', start_ms: 4800, end_ms: 6000 },
+              ],
+            }],
+            snippets: [{
+              id: 'sn1',
+              kind: 'code',
+              label: 'Video helper',
+              code: 'const tag = "<video>";',
+            }],
+            links: [{
+              id: 'ln1',
+              label: 'Video docs',
+              url: 'https://example.com/video-guide',
+            }],
+          }),
+        ],
+      }),
+      embed: 'panel="1"',
+    });
+
+    const result = await run(async ({ host, get, until }) => {
+      const input = get('.wv-search');
+      const nav = get('.wv-search-nav');
+      const count = get('.wv-search-count');
+      const nextBtn = get('.wv-search-step[data-dir="1"]');
+      const prevBtn = get('.wv-search-step[data-dir="-1"]');
+
+      const navHiddenInitially = nav.hidden;
+
+      // 1. Single-word search matching title + transcript word + snippet label + snippet code + link label + link host (6 hits)
+      input.value = 'video';
+      input.dispatchEvent(new Event('input'));
+      const singleMarks = [...get('.wv-body').querySelectorAll('mark.wv-search-hit')].map(m => m.textContent);
+      const countInitial = count.textContent;
+      const navVisibleWithQuery = !nav.hidden;
+      const firstCurrentText = [...get('.wv-body').querySelectorAll('mark.wv-search-hit-current')].map(m => m.textContent);
+
+      // Step forward via button and Enter, then wrap backward via Shift+Enter
+      nextBtn.click();
+      const countAfterNextBtn = count.textContent;
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      const countAfterEnter = count.textContent;
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true }));
+      const countAfterShiftEnter = count.textContent;
+      prevBtn.click();
+      const countBackToFirst = count.textContent;
+
+      // 2. Multi-word phrase search across adjacent word spans counts as 1 hit and preserves click-to-seek
+      input.value = 'entire video';
+      input.dispatchEvent(new Event('input'));
+      const phraseMarks = [...get('.wv-body').querySelectorAll('mark.wv-search-hit')].map(m => m.textContent);
+      const phraseCurrentMarks = [...get('.wv-body').querySelectorAll('mark.wv-search-hit-current')].map(m => m.textContent);
+      const phraseCount = count.textContent;
+      // Clicking the highlighted "video" word seeks to 2500ms
+      const videoWord = get('.wv-word[data-start-ms="2500"]');
+      videoWord.click();
+      await until(() => host.state.elapsedMs === 2500);
+      const soughtMs = host.state.elapsedMs;
+
+      // 3. Literal HTML characters are safely highlighted without injection
+      input.value = '<video>';
+      input.dispatchEvent(new Event('input'));
+      const htmlMarkTexts = [...get('.wv-body').querySelectorAll('mark.wv-search-hit')].map(m => m.textContent);
+      const injectedVideoTags = get('.wv-body').querySelectorAll('video').length;
+
+      // 4. Escape clears query, removes marks, and hides match nav
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      const clearedValue = input.value;
+      const clearedMarkCount = get('.wv-body').querySelectorAll('mark.wv-search-hit').length;
+      const navHiddenAfterClear = nav.hidden;
+
+      return {
+        navHiddenInitially,
+        singleMarks,
+        countInitial,
+        navVisibleWithQuery,
+        firstCurrentText,
+        countAfterNextBtn,
+        countAfterEnter,
+        countAfterShiftEnter,
+        countBackToFirst,
+        phraseMarks,
+        phraseCurrentMarks,
+        phraseCount,
+        soughtMs,
+        htmlMarkTexts,
+        injectedVideoTags,
+        clearedValue,
+        clearedMarkCount,
+        navHiddenAfterClear,
+      };
+    });
+
+    assert.equal(result.navHiddenInitially, true);
+    assert.equal(result.navVisibleWithQuery, true);
+    assert.deepEqual(result.singleMarks, ['Video', 'video', 'Video', 'video', 'Video', 'video']);
+    assert.equal(result.countInitial, '1/6');
+    assert.deepEqual(result.firstCurrentText, ['Video']);
+    assert.equal(result.countAfterNextBtn, '2/6');
+    assert.equal(result.countAfterEnter, '3/6');
+    assert.equal(result.countAfterShiftEnter, '2/6');
+    assert.equal(result.countBackToFirst, '1/6');
+    assert.deepEqual(result.phraseMarks, ['entire', 'video']);
+    assert.deepEqual(result.phraseCurrentMarks, ['entire', 'video']);
+    assert.equal(result.phraseCount, '1/1');
+    assert.equal(result.soughtMs, 2500);
+    assert.deepEqual(result.htmlMarkTexts, ['<video>']);
+    assert.equal(result.injectedVideoTags, 0);
+    assert.equal(result.clearedValue, '');
+    assert.equal(result.clearedMarkCount, 0);
+    assert.equal(result.navHiddenAfterClear, true);
+  });
 });

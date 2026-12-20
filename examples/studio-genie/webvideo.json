@@ -1833,8 +1833,8 @@
       "speaker": "Narrator",
       "src": "assets/audio/ch6c.m4a",
       "start_ms": 298300,
-      "end_ms": 312100,
-      "duration_ms": 13800,
+      "end_ms": 312000,
+      "duration_ms": 13700,
       "volume": 1,
       "text": "From that very first prompt to the finished five-minute bundle, producing this entire video took right around one hour. Now it is your turn: produce your first WebVideo at webvideo.dev."
     },
@@ -5586,159 +5586,159 @@
         {
           "id": "tr-ch6c",
           "start_ms": 298300,
-          "end_ms": 312100,
+          "end_ms": 312000,
           "speaker": "Narrator",
           "text": "From that very first prompt to the finished five-minute bundle, producing this entire video took right around one hour. Now it is your turn: produce your first WebVideo at webvideo.dev.",
           "words": [
             {
               "text": "From",
-              "start_ms": 298330,
-              "end_ms": 298690
+              "start_ms": 298300,
+              "end_ms": 298600
             },
             {
               "text": "that",
-              "start_ms": 298690,
-              "end_ms": 298830
+              "start_ms": 298600,
+              "end_ms": 298880
             },
             {
               "text": "very",
-              "start_ms": 298830,
-              "end_ms": 299230
+              "start_ms": 298880,
+              "end_ms": 299200
             },
             {
               "text": "first",
-              "start_ms": 299230,
-              "end_ms": 299710
+              "start_ms": 299200,
+              "end_ms": 299580
             },
             {
               "text": "prompt",
-              "start_ms": 299710,
-              "end_ms": 300170
+              "start_ms": 299580,
+              "end_ms": 299980
             },
             {
               "text": "to",
-              "start_ms": 300170,
-              "end_ms": 300450
+              "start_ms": 299980,
+              "end_ms": 300460
             },
             {
               "text": "the",
-              "start_ms": 300450,
-              "end_ms": 300490
+              "start_ms": 300460,
+              "end_ms": 300560
             },
             {
               "text": "finished",
-              "start_ms": 300490,
-              "end_ms": 300990
+              "start_ms": 300560,
+              "end_ms": 300900
             },
             {
               "text": "five-minute",
-              "start_ms": 300990,
-              "end_ms": 301550
+              "start_ms": 300900,
+              "end_ms": 301560
             },
             {
               "text": "bundle,",
-              "start_ms": 301550,
-              "end_ms": 301990
+              "start_ms": 301560,
+              "end_ms": 301820
             },
             {
               "text": "producing",
-              "start_ms": 301990,
-              "end_ms": 302770
+              "start_ms": 302400,
+              "end_ms": 302720
             },
             {
               "text": "this",
-              "start_ms": 302770,
-              "end_ms": 303010
+              "start_ms": 302720,
+              "end_ms": 303180
             },
             {
               "text": "entire",
-              "start_ms": 303010,
-              "end_ms": 303530
+              "start_ms": 303180,
+              "end_ms": 303500
             },
             {
               "text": "video",
-              "start_ms": 303530,
-              "end_ms": 304010
+              "start_ms": 303500,
+              "end_ms": 304140
             },
             {
               "text": "took",
-              "start_ms": 304010,
-              "end_ms": 304350
+              "start_ms": 304140,
+              "end_ms": 304540
             },
             {
               "text": "right",
-              "start_ms": 304350,
-              "end_ms": 304690
+              "start_ms": 304540,
+              "end_ms": 304860
             },
             {
               "text": "around",
-              "start_ms": 304690,
-              "end_ms": 305050
+              "start_ms": 304860,
+              "end_ms": 305240
             },
             {
               "text": "one",
-              "start_ms": 305050,
-              "end_ms": 305390
+              "start_ms": 305240,
+              "end_ms": 305700
             },
             {
               "text": "hour.",
-              "start_ms": 305390,
-              "end_ms": 305950
+              "start_ms": 305700,
+              "end_ms": 306140
             },
             {
               "text": "Now",
-              "start_ms": 306570,
-              "end_ms": 306963
+              "start_ms": 306740,
+              "end_ms": 307060
             },
             {
               "text": "it",
-              "start_ms": 306963,
-              "end_ms": 307263
+              "start_ms": 307060,
+              "end_ms": 307240
             },
             {
               "text": "is",
-              "start_ms": 307263,
-              "end_ms": 307303
+              "start_ms": 307240,
+              "end_ms": 307340
             },
             {
               "text": "your",
-              "start_ms": 307303,
-              "end_ms": 307583
+              "start_ms": 307340,
+              "end_ms": 307500
             },
             {
               "text": "turn:",
-              "start_ms": 307583,
-              "end_ms": 307983
+              "start_ms": 307500,
+              "end_ms": 307840
             },
             {
               "text": "produce",
-              "start_ms": 308313,
-              "end_ms": 308533
+              "start_ms": 308320,
+              "end_ms": 308680
             },
             {
               "text": "your",
-              "start_ms": 308533,
-              "end_ms": 308913
+              "start_ms": 308680,
+              "end_ms": 308820
             },
             {
               "text": "first",
-              "start_ms": 308913,
-              "end_ms": 309353
+              "start_ms": 308820,
+              "end_ms": 309160
             },
             {
               "text": "WebVideo",
-              "start_ms": 309353,
-              "end_ms": 309933
+              "start_ms": 309160,
+              "end_ms": 309720
             },
             {
               "text": "at",
-              "start_ms": 309933,
-              "end_ms": 310293
+              "start_ms": 309720,
+              "end_ms": 310160
             },
             {
               "text": "webvideo.dev.",
-              "start_ms": 310293,
-              "end_ms": 311893
+              "start_ms": 310160,
+              "end_ms": 311440
             }
           ]
         }
@@ -6368,29 +6368,29 @@
         },
         {
           "index": 79,
-          "start_ms": 298330,
-          "end_ms": 300990,
+          "start_ms": 298300,
+          "end_ms": 300900,
           "speaker": "Narrator",
           "text": "From that very first prompt to the finished"
         },
         {
           "index": 80,
-          "start_ms": 300990,
-          "end_ms": 306070,
+          "start_ms": 300900,
+          "end_ms": 306140,
           "speaker": "Narrator",
           "text": "five-minute bundle, producing this entire video took right around one hour."
         },
         {
           "index": 81,
-          "start_ms": 306570,
-          "end_ms": 308103,
+          "start_ms": 306740,
+          "end_ms": 307840,
           "speaker": "Narrator",
           "text": "Now it is your turn:"
         },
         {
           "index": 82,
-          "start_ms": 308313,
-          "end_ms": 312013,
+          "start_ms": 308320,
+          "end_ms": 311440,
           "speaker": "Narrator",
           "text": "produce your first WebVideo at webvideo.dev."
         }
@@ -6465,8 +6465,8 @@
     },
     {
       "path": "assets/audio/ch6c.m4a",
-      "bytes": 167131,
-      "sha256": "8d5bd37060936b46200c9b94a3af6c707beb51693e2d26665f0e5c189b21116e"
+      "bytes": 167190,
+      "sha256": "b9bde3da5ed1ae83233cfdbcc09c17e02a116e10af9a8708d7a1ad5a6d148c77"
     },
     {
       "path": "assets/audio/sfx-card-snap.m4a",
@@ -6501,7 +6501,7 @@
     {
       "path": "assets/captions/en.vtt",
       "bytes": 6551,
-      "sha256": "e3c7141ae3949f49a4484c0cdc3f42b4df217f02752fb57f8ac5e93e4720f431"
+      "sha256": "5a39da638e90dca6c1f78d2dfb009e5495f6c0dabe56a22bcd6915e99be822fa"
     },
     {
       "path": "assets/comics/ch1-awaken.webp",
@@ -6561,7 +6561,7 @@
     {
       "path": "assets/data/typography.js",
       "bytes": 14636,
-      "sha256": "96949de7197dc723bdf89024ddb9890fccbb6fe2a326832b7110b208d2b47587"
+      "sha256": "ade8841944e05cc217b7fd5e3da4c7b8372ab6dd58360c0e3ced4131d4550f5d"
     },
     {
       "path": "assets/fonts/instrument-serif-italic.woff2",
@@ -6655,13 +6655,13 @@
     },
     {
       "path": "assets/thumbs/ch5.webp",
-      "bytes": 17016,
-      "sha256": "879563c09c0cdd41a4cc307a5eb8e9df0676d368af26ef7e7f8c49fcb5497d56"
+      "bytes": 17520,
+      "sha256": "c0f9cc1a05cb1cff4c3db34720c426373e0f31d27b7d7409c415e34e0f546827"
     },
     {
       "path": "assets/thumbs/ch6.webp",
-      "bytes": 18932,
-      "sha256": "1b540e7c501911a3f4c30bb7aa47e0a6d1724602ed8e62acd1a433bfb51fecc6"
+      "bytes": 17558,
+      "sha256": "4790fb610bc9b7af599cb815862fce637dbb6c6ad5786073d7acf233dddbcd9e"
     },
     {
       "path": "assets/vectors/ch1-url-card.svg",
@@ -6780,8 +6780,8 @@
     },
     {
       "path": "views/word-clock/clock.js",
-      "bytes": 7953,
-      "sha256": "6de139ba53626d4dc242da2037450e9fd8cfd9604ff97b62e3a8675dda410594"
+      "bytes": 11926,
+      "sha256": "318eaa9075fe9b1d73e5e08be61293e44d7ebc6cbc4f9fe017223c4f7c9ca484"
     },
     {
       "path": "views/word-clock/index.html",

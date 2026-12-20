@@ -568,84 +568,84 @@ window.STUDIO_TYPE = {
     {
       "kicker": "06 · Produced in ~1 Hour",
       "start": 298380,
-      "end": 306300,
+      "end": 306400,
       "words": [
         {
           "text": "Entire",
-          "highlightStart": 300490,
-          "highlightEnd": 300990
+          "highlightStart": 300460,
+          "highlightEnd": 300900
         },
         {
           "text": "five-minute",
-          "highlightStart": 300990,
-          "highlightEnd": 301310
+          "highlightStart": 300900,
+          "highlightEnd": 301560
         },
         {
           "text": "video",
-          "highlightStart": 301550,
-          "highlightEnd": 301990
+          "highlightStart": 301560,
+          "highlightEnd": 302400
         },
         {
           "text": "produced",
-          "highlightStart": 301990,
-          "highlightEnd": 302770
+          "highlightStart": 302400,
+          "highlightEnd": 303500
         },
         {
           "text": "in",
-          "highlightStart": 304010,
-          "highlightEnd": 304350
+          "highlightStart": 304140,
+          "highlightEnd": 304540
         },
         {
           "text": "about",
-          "highlightStart": 304690,
-          "highlightEnd": 305050
+          "highlightStart": 304860,
+          "highlightEnd": 305240
         },
         {
           "text": "one",
-          "highlightStart": 305050,
-          "highlightEnd": 305390
+          "highlightStart": 305240,
+          "highlightEnd": 305700
         },
         {
           "text": "hour.",
-          "highlightStart": 305390,
-          "highlightEnd": 305950
+          "highlightStart": 305700,
+          "highlightEnd": 306140
         }
       ]
     },
     {
       "kicker": "06 · Your Turn",
-      "start": 306500,
-      "end": 312150,
+      "start": 306600,
+      "end": 312050,
       "words": [
         {
           "text": "Produce",
-          "highlightStart": 308313,
-          "highlightEnd": 308533
+          "highlightStart": 308320,
+          "highlightEnd": 308680
         },
         {
           "text": "your",
-          "highlightStart": 308533,
-          "highlightEnd": 308913
+          "highlightStart": 308680,
+          "highlightEnd": 308820
         },
         {
           "text": "first",
-          "highlightStart": 308913,
-          "highlightEnd": 309353
+          "highlightStart": 308820,
+          "highlightEnd": 309160
         },
         {
           "text": "WebVideo",
-          "highlightStart": 309353,
-          "highlightEnd": 309933
+          "highlightStart": 309160,
+          "highlightEnd": 309720
         },
         {
           "text": "at",
-          "highlightStart": 309933,
-          "highlightEnd": 310293
+          "highlightStart": 309720,
+          "highlightEnd": 310160
         },
         {
           "text": "webvideo.dev.",
-          "highlightStart": 310293,
-          "highlightEnd": 311893
+          "highlightStart": 310160,
+          "highlightEnd": 311440
         }
       ]
     }

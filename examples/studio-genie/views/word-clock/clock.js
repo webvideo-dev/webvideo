@@ -76,12 +76,25 @@
     duckBar.style.transform = 'scaleX(' + dGain.toFixed(3) + ')';
     duckPct.textContent = Math.round(dGain * 100) + '%';
 
-    const W = canvas.width;
-    const H = canvas.height;
+    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 4));
+    const cssW = canvas.clientWidth || 780;
+    const cssH = canvas.clientHeight || 108;
+    const targetW = Math.max(1, Math.round(cssW * dpr));
+    const targetH = Math.max(1, Math.round(cssH * dpr));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const W = cssW;
+    const H = cssH;
     ctx.clearRect(0, 0, W, H);
     const winMs = 4400;
     const t0 = ms - winMs * 0.45;
-    ctx.font = '700 12px ui-monospace, monospace';
+    const fontPx = Math.max(10, Math.round(H * 0.125));
+    const padY = Math.max(6, Math.round(H * 0.09));
+    ctx.font = '700 ' + fontPx + 'px ui-monospace, monospace';
 
     for (let i = 0; i < WORDS.length; i++) {
       const w = WORDS[i];
@@ -90,34 +103,104 @@
       const x2 = Math.max(x1 + 3, ((w.e - t0) / winMs) * W);
       const isAct = ms >= w.s && ms < w.e;
       ctx.fillStyle = isAct ? 'rgba(34, 211, 238, 0.34)' : 'rgba(148, 163, 184, 0.14)';
-      ctx.fillRect(x1, 10, x2 - x1 - 1, H - 20);
+      ctx.fillRect(x1, padY, x2 - x1 - 1, H - padY * 2);
       ctx.fillStyle = isAct ? '#22d3ee' : '#94a3b8';
       if (ctx.measureText(w.t).width + 8 <= x2 - x1) {
-        ctx.fillText(w.t, x1 + 4, 24);
+        ctx.fillText(w.t, x1 + 4, padY + fontPx + 2);
       }
     }
 
-    const bars = 96;
-    const barW = W / bars;
-    for (let b = 0; b < bars; b++) {
-      const bt = t0 + ((b + 0.5) / bars) * winMs;
-      let amp = 0.06;
-      if (bt >= SPEECH_START && bt < SPEECH_END) {
-        amp = 0.18 + 0.68 * Math.abs(Math.sin(bt * 0.019) * Math.cos(bt * 0.0073 + 1.1));
-      }
-      const bh = Math.max(4, amp * (H - 34));
-      const bx = b * barW + 1.5;
-      const by = H * 0.56 - bh * 0.5;
-      ctx.fillStyle = bt <= ms ? '#22d3ee' : '#334155';
-      ctx.fillRect(bx, by, Math.max(2, barW - 3), bh);
-    }
+    // Anchor waveform bars to fixed world-time ticks (zero picket-fence Moire) while
+    // driving live reactive bounce, playhead energy surges, and glowing peak caps from ms.
+    const stepMs = 46;
+    const slotW = (stepMs / winMs) * W;
+    const barDrawW = Math.max(2, slotW * 0.62);
+    const barRadius = barDrawW * 0.5;
+    const centerY = H * 0.58;
+    const firstTick = Math.floor(t0 / stepMs) - 1;
+    const lastTick = Math.ceil((t0 + winMs) / stepMs) + 1;
 
     const px = ((ms - t0) / winMs) * W;
+    // Soft playhead energy halo behind the bars
+    const haloW = Math.max(24, W * 0.065);
+    const halo = ctx.createLinearGradient(px - haloW, 0, px + haloW, 0);
+    halo.addColorStop(0, 'rgba(34, 211, 238, 0)');
+    halo.addColorStop(0.5, activeWord ? 'rgba(251, 191, 36, 0.16)' : 'rgba(34, 211, 238, 0.08)');
+    halo.addColorStop(1, 'rgba(34, 211, 238, 0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(px - haloW, padY, haloW * 2, H - padY * 2);
+
+    for (let k = firstTick; k <= lastTick; k++) {
+      const bt = k * stepMs;
+      const cx = ((bt - t0) / winMs) * W;
+      if (cx + barDrawW < 0 || cx - barDrawW > W) continue;
+
+      let inWord = null;
+      if (bt >= SPEECH_START && bt < SPEECH_END) {
+        for (let wi = 0; wi < WORDS.length; wi++) {
+          const w = WORDS[wi];
+          if (bt >= w.s && bt < w.e) {
+            inWord = w;
+            break;
+          }
+        }
+      }
+
+      const distMs = Math.abs(bt - ms);
+      const nearPlayhead = Math.exp(-(distMs * distMs) / (2 * 185 * 185));
+      const isActiveWordBar = Boolean(inWord && activeWord && inWord.i === activeWord.i);
+
+      let amp = 0.06;
+      if (inWord) {
+        const u = (bt - inWord.s) / Math.max(1, inWord.e - inWord.s);
+        const syllableArch = Math.sin(Math.PI * Math.min(1, Math.max(0, u)));
+        const baseShape = 0.42 + 0.58 * Math.abs(Math.sin(k * 1.37 + inWord.i * 1.9) * Math.cos(k * 0.61 + 0.7));
+        // Live multi-harmonic dancer: subtle across the timeline, wild & energetic in the active word + at the playhead
+        const liveWave = 0.5 + 0.5 * Math.sin(ms * 0.014 + k * 0.95);
+        const liveFlutter = 0.5 + 0.5 * Math.cos(ms * 0.023 - k * 1.45 + inWord.i);
+        const energyBoost = (isActiveWordBar ? 0.42 * liveWave + 0.24 * liveFlutter : 0.12 * liveWave)
+          + nearPlayhead * (0.34 + 0.26 * liveFlutter);
+        amp = Math.min(1.0, (0.18 + 0.54 * (0.30 + 0.70 * syllableArch) * baseShape) * (0.78 + energyBoost));
+      } else if (bt >= SPEECH_START && bt < SPEECH_END) {
+        amp = 0.07 + 0.06 * (0.5 + 0.5 * Math.sin(ms * 0.011 + k * 0.8)) * (0.4 + 0.6 * nearPlayhead);
+      } else {
+        amp = 0.04 + 0.03 * (0.5 + 0.5 * Math.sin(ms * 0.008 + k * 0.6));
+      }
+
+      const bh = Math.max(H * 0.045, amp * (H * 0.74));
+      const bx = cx - barDrawW * 0.5;
+      const by = centerY - bh * 0.5;
+
+      if (isActiveWordBar && nearPlayhead > 0.45) {
+        ctx.fillStyle = '#fde68a';
+      } else if (isActiveWordBar) {
+        ctx.fillStyle = bt <= ms ? '#67e8f9' : '#38bdf8';
+      } else if (bt <= ms) {
+        ctx.fillStyle = nearPlayhead > 0.2 ? '#38bdf8' : '#22d3ee';
+      } else {
+        ctx.fillStyle = nearPlayhead > 0.35 ? '#64748b' : '#334155';
+      }
+
+      ctx.beginPath();
+      ctx.roundRect(bx, by, barDrawW, bh, barRadius);
+      ctx.fill();
+
+      // Floating DAW peak-hold sparkle caps above energetic bars near the playhead
+      if (inWord && (isActiveWordBar || nearPlayhead > 0.35) && amp > 0.42) {
+        const capOffset = 2.5 + 3.5 * nearPlayhead;
+        const capH = Math.max(1.5, barDrawW * 0.55);
+        ctx.fillStyle = nearPlayhead > 0.4 ? '#fbbf24' : 'rgba(103, 232, 249, 0.85)';
+        ctx.beginPath();
+        ctx.roundRect(bx, Math.max(padY, by - capOffset - capH), barDrawW, capH, capH * 0.5);
+        ctx.fill();
+      }
+    }
+
     ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = Math.max(2, H * 0.023);
     ctx.beginPath();
-    ctx.moveTo(px, 4);
-    ctx.lineTo(px, H - 4);
+    ctx.moveTo(px, padY * 0.4);
+    ctx.lineTo(px, H - padY * 0.4);
     ctx.stroke();
   }
 
@@ -149,11 +232,14 @@
   }
 
   let applied = false;
-  render(SPEECH_START);
+  let lastMs = SPEECH_START;
+  render(lastMs);
+  window.addEventListener('resize', () => render(lastMs));
   window.addEventListener('message', async ({ source, data }) => {
     if (source !== window.parent || !data) return;
     if (data.type === 'webvideo:step' && Number.isFinite(data.elapsedMs)) {
-      render(data.elapsedMs);
+      lastMs = data.elapsedMs;
+      render(lastMs);
       if (!applied) {
         applied = true;
         await document.fonts.ready;
