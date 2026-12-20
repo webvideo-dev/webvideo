@@ -66,7 +66,7 @@ export function collectSpeechWindows(node: BounceStageNode): SpeechWindow[] {
   return own;
 }
 
-function buildGainCurve(
+export function buildGainCurve(
   evaluate: (sourceMs: number) => number,
   loMs: number,
   hiMs: number,
@@ -75,15 +75,16 @@ function buildGainCurve(
   const spanMs = Math.max(1, hiMs - loMs);
   const steps = Math.max(2, Math.ceil(spanMs / GAIN_SAMPLE_STEP_MS) + 1);
   const curve = new Float32Array(steps);
+  const safeScale = Math.max(0, volumeScale);
   for (let i = 0; i < steps; i++) {
     const t = i / (steps - 1);
     const ms = i === steps - 1 ? Math.max(loMs, hiMs - 0.001) : loMs + t * spanMs;
-    curve[i] = clamp(evaluate(ms) * volumeScale, 0, 2);
+    curve[i] = Math.max(0, evaluate(ms) * safeScale);
   }
   return curve;
 }
 
-function resolveLayerSegments(
+export function resolveLayerSegments(
   layerStartMs: number,
   layerEndMs: number,
   segments: readonly VideoPlaybackSegment[] | undefined,
@@ -106,26 +107,61 @@ function resolveLayerSegments(
     }];
   }
   const sorted = [...segments].sort((a, b) => a.start_ms - b.start_ms);
+  const points = new Set<number>();
+  for (const seg of sorted) {
+    const startMs = Math.max(layerStartMs, seg.start_ms);
+    const endMs = Math.min(layerEndMs, seg.end_ms);
+    if (endMs <= startMs) continue;
+    points.add(startMs);
+    points.add(endMs);
+  }
+  const boundaries = [...points].sort((a, b) => a - b);
   const out: Array<{
     startMs: number;
     endMs: number;
     rate: number;
     muted: boolean;
     volume: number;
+    _segIdx: number;
   }> = [];
-  for (const seg of sorted) {
-    const startMs = Math.max(layerStartMs, seg.start_ms);
-    const endMs = Math.min(layerEndMs, seg.end_ms);
-    if (endMs <= startMs) continue;
-    out.push({
-      startMs,
-      endMs,
-      rate: seg.rate ?? 1,
-      muted: seg.muted ?? defaultMuted,
-      volume: seg.volume ?? defaultVolume,
-    });
+
+  for (let b = 0; b + 1 < boundaries.length; b++) {
+    const t0 = boundaries[b];
+    const t1 = boundaries[b + 1];
+    if (t1 <= t0) continue;
+    // First-match precedence matching evaluateVideoSegmentTimeSorted()
+    let winnerIdx = -1;
+    for (let i = 0; i < sorted.length; i++) {
+      const seg = sorted[i];
+      if (seg.start_ms > t0) break;
+      if (t0 < seg.end_ms) {
+        winnerIdx = i;
+        break;
+      }
+    }
+    if (winnerIdx < 0) continue;
+    const seg = sorted[winnerIdx];
+    const prev = out[out.length - 1];
+    if (prev && prev._segIdx === winnerIdx && prev.endMs === t0) {
+      prev.endMs = t1;
+    } else {
+      out.push({
+        startMs: t0,
+        endMs: t1,
+        rate: seg.rate ?? 1,
+        muted: seg.muted ?? defaultMuted,
+        volume: clamp(seg.volume ?? defaultVolume, 0, 2),
+        _segIdx: winnerIdx,
+      });
+    }
   }
-  return out;
+  return out.map(({ startMs, endMs, rate, muted, volume }) => ({
+    startMs,
+    endMs,
+    rate,
+    muted,
+    volume,
+  }));
 }
 
 export function splitChildIntoContiguousRuns(
@@ -507,7 +543,7 @@ export async function renderOfflineAudioMix(
 
         const srcNode = offlineCtx.createBufferSource();
         const gainNode = offlineCtx.createGain();
-        gainNode.gain.value = clamp(seg.volume * run.volumeScale, 0, 2);
+        gainNode.gain.value = Math.max(0, clamp(seg.volume, 0, 2) * Math.max(0, run.volumeScale));
         srcNode.connect(gainNode);
         gainNode.connect(offlineCtx.destination);
 
@@ -549,6 +585,9 @@ export async function renderOfflineAudioMix(
         const lo = Math.max(child.visual.start_ms, run.sourceStartMs);
         const hi = Math.min(child.visual.end_ms, run.sourceEndMs);
         if (hi <= lo) continue;
+        const combinedParentSpeech = run.extraSpeechWindows && run.extraSpeechWindows.length > 0
+          ? [...speechWindows, ...run.extraSpeechWindows]
+          : speechWindows;
         const subRuns = splitChildIntoContiguousRuns(
           child.visual,
           child.node.manifest.duration_ms,
@@ -558,7 +597,7 @@ export async function renderOfflineAudioMix(
           run.outputStartMs + (lo - run.sourceStartMs) / run.rate,
           run.rate,
           run.volumeScale,
-          speechWindows,
+          combinedParentSpeech,
         );
         for (const r of subRuns) childRuns.push(r);
       }

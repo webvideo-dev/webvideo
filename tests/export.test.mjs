@@ -11,7 +11,9 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 import { parseExportArgs, inferExportFormat } from '../dist/export.js';
 import {
+  buildGainCurve,
   collectSpeechWindows,
+  resolveLayerSegments,
   splitChildIntoContiguousRuns,
   timeStretchChannelsWsola,
 } from '../dist/audio-bounce.js';
@@ -19,6 +21,7 @@ import {
   buildFfmetadataChapters,
   buildFfmpegArgs,
   computeFrameSchedule,
+  createMp4Encoder,
   findFfmpegBinary,
   formatSrt,
   remapCaptionCuesForCut,
@@ -292,6 +295,73 @@ test('nested audio segment overrides and WSOLA pitch preservation at non-unit vi
   assert.equal(slow.length, sampleRate * 2);
   const slowFreq = measureFreqHz(slow);
   assert.ok(Math.abs(slowFreq - freqHz) < 15, `Expected ~440Hz at 0.5x rate, got ${slowFreq.toFixed(1)}Hz`);
+
+  // Overlapping playback segments partition with first-match precedence (no double scheduling)
+  const partitioned = resolveLayerSegments(
+    0,
+    1500,
+    [
+      { start_ms: 0, end_ms: 1000, muted: true, volume: 1 },
+      { start_ms: 400, end_ms: 1500, muted: false, volume: 0.5 },
+    ],
+    false,
+    1,
+  );
+  assert.deepEqual(partitioned, [
+    { startMs: 0, endMs: 1000, rate: 1, muted: true, volume: 1 },
+    { startMs: 1000, endMs: 1500, rate: 1, muted: false, volume: 0.5 },
+  ]);
+
+  // Compounded gain across nested audio buses preserves product > 2 (e.g. 2 * 2 = 4)
+  const compounded = buildGainCurve(() => 2, 0, 100, 2);
+  assert.ok(compounded.length >= 2);
+  assert.equal(compounded[0], 4);
+  assert.equal(compounded[compounded.length - 1], 4);
+
+  // Inherited root speech windows propagate through depth-1 child to depth-2 grandchild
+  const midVisual = { id: 'mid', kind: 'webvideo', src: './m.json', start_ms: 0, end_ms: 2000 };
+  const grandVisual = { id: 'grand', kind: 'webvideo', src: './g.json', start_ms: 200, end_ms: 1800, music: true };
+  const rootSpeech = [{ start_ms: 400, end_ms: 900 }];
+  const midRuns = splitChildIntoContiguousRuns(midVisual, 2000, undefined, 0, 2000, 0, 1, 1, rootSpeech);
+  assert.equal(midRuns.length, 1);
+  assert.deepEqual(midRuns[0].extraSpeechWindows, rootSpeech);
+  const grandRuns = splitChildIntoContiguousRuns(
+    grandVisual,
+    1600,
+    undefined,
+    200,
+    1800,
+    200,
+    1,
+    1,
+    midRuns[0].extraSpeechWindows ?? [],
+  );
+  assert.equal(grandRuns.length, 1);
+  assert.deepEqual(grandRuns[0].extraSpeechWindows, [{ start_ms: 200, end_ms: 700 }]);
+});
+
+test('early MP4 encoder exit does not trigger unhandledRejection and surfaces error on write/finish', async () => {
+  const unhandled = [];
+  const onUnhandled = err => unhandled.push(err);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const failingBin = existsSync('/bin/false') ? '/bin/false' : '/nonexistent-ffmpeg-binary-for-test';
+    const encoder = createMp4Encoder({
+      ffmpegPath: failingBin,
+      outPath: '/tmp/unused.mp4',
+      fps: 30,
+      width: 320,
+      height: 180,
+    });
+    // Wait long enough for the subprocess to exit/error before writeFrame/finish is called
+    await new Promise(r => setTimeout(r, 150));
+    assert.equal(unhandled.length, 0, `Unexpected unhandledRejection: ${unhandled[0]}`);
+    await assert.rejects(() => encoder.writeFrame(Buffer.from([0x89, 0x50, 0x4e, 0x47])), /ffmpeg/i);
+    await assert.rejects(() => encoder.finish(), /ffmpeg/i);
+    encoder.abort();
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
 });
 
 test('end-to-end MP4 export produces accurate frames, audio, soft/burned captions, and remapped chapters', async t => {

@@ -385,13 +385,20 @@ export function createMp4Encoder(options: Mp4EncoderOptions): Mp4Encoder {
     stderr += chunk.toString('utf8');
   });
 
+  let exitError: Error | undefined;
   const exitPromise = new Promise<void>((resolve, reject) => {
-    proc.once('error', err => reject(new Error(`Failed to run ffmpeg: ${err.message}`)));
+    const fail = (err: Error) => {
+      if (!exitError) exitError = err;
+      reject(exitError);
+    };
+    proc.once('error', err => fail(new Error(`Failed to run ffmpeg: ${err.message}`)));
     proc.once('close', (code, signal) => {
       if (code === 0) resolve();
-      else reject(new Error(`ffmpeg exited with ${signal ? `signal ${signal}` : `code ${code}`}${stderr.trim() ? `: ${stderr.trim()}` : ''}`));
+      else fail(new Error(`ffmpeg exited with ${signal ? `signal ${signal}` : `code ${code}`}${stderr.trim() ? `: ${stderr.trim()}` : ''}`));
     });
   });
+  // Prevent unhandledRejection if ffmpeg exits before finish() is awaited
+  exitPromise.catch(() => {});
 
   const stdin = proc.stdin!;
   let stdinError: Error | undefined;
@@ -400,6 +407,7 @@ export function createMp4Encoder(options: Mp4EncoderOptions): Mp4Encoder {
   });
 
   async function writeFrame(png: Buffer): Promise<void> {
+    if (exitError) throw exitError;
     if (stdinError) throw stdinError;
     if (!stdin.write(png)) {
       await new Promise<void>((resolve, reject) => {
@@ -409,15 +417,17 @@ export function createMp4Encoder(options: Mp4EncoderOptions): Mp4Encoder {
         };
         const onErr = (err: Error) => {
           stdin.off('drain', onDrain);
-          reject(err);
+          reject(exitError ?? err);
         };
         stdin.once('drain', onDrain);
         stdin.once('error', onErr);
       });
+      if (exitError) throw exitError;
     }
   }
 
   async function finish(): Promise<void> {
+    if (exitError) throw exitError;
     stdin.end();
     await exitPromise;
   }
