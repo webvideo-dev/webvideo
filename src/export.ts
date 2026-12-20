@@ -10,17 +10,28 @@ import {
   computeFrameSchedule,
   computeStaticFrameKey,
   createMp4Encoder,
+  DEFAULT_EXPORT_CRF,
   DEFAULT_EXPORT_FPS,
+  DEFAULT_EXPORT_PIX_FMT,
+  DEFAULT_EXPORT_PRESET,
+  EXPORT_PIX_FMTS,
+  EXPORT_PRESETS,
   findFfmpegBinary,
   formatSrt,
   isAnimatedVisualAsset,
+  MAX_EXPORT_CRF,
   MAX_EXPORT_FPS,
   MAX_EXPORT_HEIGHT,
   MAX_EXPORT_WIDTH,
+  MIN_EXPORT_CRF,
+  readPngDimensions,
   remapCaptionCuesForCut,
   resolveExportDimensions,
   resolveExportIntervals,
   type ExportCaptionTrack,
+  type ExportPixFmt,
+  type ExportPreset,
+  type Mp4Encoder,
   type Mp4SubtitleInput,
 } from './export-mp4.js';
 import {
@@ -44,6 +55,9 @@ export const EXPORT_CLI_USAGE = [
   '  --fps <number>         Frames per second (default: 30, max: 60)',
   '  --width <pixels>       Output width in pixels (max: 3840; preserves aspect ratio if --height omitted)',
   '  --height <pixels>      Output height in pixels (max: 2160; preserves aspect ratio if --width omitted)',
+  '  --crf <0..51>          H.264 constant rate factor, lower is higher quality (default: 18)',
+  '  --preset <name>        x264 speed/compression preset: ultrafast..veryslow (default: medium)',
+  '  --pix-fmt <fmt>        Pixel format: yuv420p or yuv444p (default: yuv420p)',
   '  --burn-captions        Render active caption cues in-frame',
   '  --software-gpu         Force SwiftShader software WebGL/compositing',
   '  --browser <path>       Path to Chrome, Chromium, or Edge executable',
@@ -63,6 +77,9 @@ export interface ParsedExportArgs {
   fps: number;
   width?: number;
   height?: number;
+  crf: number;
+  preset: ExportPreset;
+  pixFmt: ExportPixFmt;
   burnCaptions: boolean;
   softwareGpu: boolean;
   browser?: string;
@@ -99,6 +116,34 @@ function parsePositiveInt(raw: string | undefined, name: string, max: number): n
   return num;
 }
 
+function parseCrf(raw: string | undefined): number {
+  if (raw === undefined) return DEFAULT_EXPORT_CRF;
+  const trimmed = raw.trim();
+  const num = Number(trimmed);
+  if (!trimmed || !Number.isInteger(num) || num < MIN_EXPORT_CRF || num > MAX_EXPORT_CRF) {
+    throw new Error(`--crf must be an integer between ${MIN_EXPORT_CRF} and ${MAX_EXPORT_CRF}`);
+  }
+  return num;
+}
+
+function parsePreset(raw: string | undefined): ExportPreset {
+  if (raw === undefined) return DEFAULT_EXPORT_PRESET;
+  const normalized = raw.trim().toLowerCase();
+  if ((EXPORT_PRESETS as readonly string[]).includes(normalized)) {
+    return normalized as ExportPreset;
+  }
+  throw new Error(`--preset must be one of: ${EXPORT_PRESETS.join(', ')}`);
+}
+
+function parsePixFmt(raw: string | undefined): ExportPixFmt {
+  if (raw === undefined) return DEFAULT_EXPORT_PIX_FMT;
+  const normalized = raw.trim().toLowerCase();
+  if ((EXPORT_PIX_FMTS as readonly string[]).includes(normalized)) {
+    return normalized as ExportPixFmt;
+  }
+  throw new Error(`--pix-fmt must be one of: ${EXPORT_PIX_FMTS.join(', ')}`);
+}
+
 export function parseExportArgs(argv: string[]): ParsedExportArgs {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -111,6 +156,9 @@ export function parseExportArgs(argv: string[]): ParsedExportArgs {
       fps: { type: 'string' },
       width: { type: 'string' },
       height: { type: 'string' },
+      crf: { type: 'string' },
+      preset: { type: 'string' },
+      'pix-fmt': { type: 'string' },
       'burn-captions': { type: 'boolean', default: false },
       'software-gpu': { type: 'boolean', default: false },
       browser: { type: 'string' },
@@ -128,6 +176,9 @@ export function parseExportArgs(argv: string[]): ParsedExportArgs {
       outPath: '',
       format: 'mp4',
       fps: DEFAULT_EXPORT_FPS,
+      crf: DEFAULT_EXPORT_CRF,
+      preset: DEFAULT_EXPORT_PRESET,
+      pixFmt: DEFAULT_EXPORT_PIX_FMT,
       burnCaptions: false,
       softwareGpu: false,
       quiet: Boolean(values.quiet),
@@ -151,6 +202,9 @@ export function parseExportArgs(argv: string[]): ParsedExportArgs {
   const fps = parseFps(values.fps) ?? DEFAULT_EXPORT_FPS;
   const width = parsePositiveInt(values.width, '--width', MAX_EXPORT_WIDTH);
   const height = parsePositiveInt(values.height, '--height', MAX_EXPORT_HEIGHT);
+  const crf = parseCrf(values.crf);
+  const preset = parsePreset(values.preset);
+  const pixFmt = parsePixFmt(values['pix-fmt']);
   const format = inferExportFormat(outRaw, values.format);
 
   return {
@@ -164,6 +218,9 @@ export function parseExportArgs(argv: string[]): ParsedExportArgs {
     fps,
     width,
     height,
+    crf,
+    preset,
+    pixFmt,
     burnCaptions: Boolean(values['burn-captions']),
     softwareGpu: Boolean(values['software-gpu']),
     browser: values.browser?.trim() || undefined,
@@ -411,16 +468,28 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
 
     // 4. Stream settled frames to ffmpeg with static-frame reuse & write pipelining
     await mkdir(dirname(parsed.outPath), { recursive: true });
-    const encoder = createMp4Encoder({
-      ffmpegPath,
-      outPath: parsed.outPath,
-      fps: parsed.fps,
-      width: dims.outputWidth,
-      height: dims.outputHeight,
-      audioWavPath,
-      metadataPath,
-      subtitles: subtitleInputs,
-    });
+    let encoder: Mp4Encoder | undefined;
+    const ensureEncoder = (firstPng: Buffer): Mp4Encoder => {
+      if (!encoder) {
+        const pngDims = readPngDimensions(firstPng);
+        encoder = createMp4Encoder({
+          ffmpegPath,
+          outPath: parsed.outPath,
+          fps: parsed.fps,
+          width: dims.outputWidth,
+          height: dims.outputHeight,
+          inputWidth: pngDims?.width,
+          inputHeight: pngDims?.height,
+          crf: parsed.crf,
+          preset: parsed.preset,
+          pixFmt: parsed.pixFmt,
+          audioWavPath,
+          metadataPath,
+          subtitles: subtitleInputs,
+        });
+      }
+      return encoder;
+    };
 
     const manifestBaseUrl = await resolveActiveManifestUrl(boundUrl, initialBundle, parsed.lang);
     const timeline = prepareTimeline(manifest, manifestBaseUrl);
@@ -470,8 +539,9 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
     let pendingWrite: Promise<void> = Promise.resolve();
     let writeError: Error | undefined;
     const enqueueWrite = (png: Buffer): Promise<void> => {
+      const enc = ensureEncoder(png);
       const prev = pendingWrite;
-      const next = prev.then(() => encoder.writeFrame(png));
+      const next = prev.then(() => enc.writeFrame(png));
       next.catch(err => {
         if (!writeError) writeError = err instanceof Error ? err : new Error(String(err));
       });
@@ -522,9 +592,9 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
       }
       await pendingWrite;
       if (writeError) throw writeError;
-      await encoder.finish();
+      await encoder?.finish();
     } catch (err) {
-      encoder.abort();
+      encoder?.abort();
       throw err;
     }
 
