@@ -1,5 +1,10 @@
 # WebVideo changelog
 
+## 1.9.2
+
+- Polish studio-genie (word-clock, ch5/ch6 thumbs, ch6c audio) and add Companion search highlighting (#153)
+- Eliminate subpixel pan/zoom staircase jitter by routing animated layer offsets through GPU translate3d (#152)
+
 ## 1.9.1
 
 - Accelerate @webvideo/export with parallel browser workers, hardware H.264 encoding, and Linux ANGLE GPU (#151)
