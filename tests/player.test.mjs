@@ -2458,6 +2458,186 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.statusAfterMute, 'buffering', 'setMuted while buffering must preserve buffering status');
   });
 
+  test('video ending slightly before composition ends cleanly without stalling in buffering when loop is off', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 6150,
+        chapters: [
+          chapter('part-one', 0, 3000),
+          chapter('part-two', 3000, 6150),
+        ],
+        visuals: [
+          { id: 'clip', kind: 'video', src: 'clip.webm', muted: true, start_ms: 0, end_ms: 6150 },
+        ],
+      }),
+      files: { 'clip.webm': makeTestWebm() },
+      embed: 'muted',
+    });
+
+    const result = await run(async ({ host, get, until, play, advance }) => {
+      const vid = get('#wv-stage-group > .wv-layer video');
+      const nowMs = () => Math.round(parseFloat(get('.wv-scrub-thumb').style.left || '0') / 100 * 6150);
+      const seekAndSettle = async targetMs => {
+        host.seek(targetMs);
+        await until(() => Math.abs(host.state.elapsedMs - targetMs) < 50 && !vid.seeking && host.state.status === 'playing');
+      };
+      const stepUntil = (predicate, maxSteps = 20) => {
+        for (let i = 0; i < maxSteps && !predicate(); i++) advance(1);
+      };
+      await until(() => vid && vid.readyState >= 3);
+
+      await play();
+      stepUntil(() => nowMs() >= 200);
+      host.pause();
+      await until(() => host.state.status === 'paused');
+      host.play();
+      await until(() => host.state.status === 'playing');
+
+      // Explicit mid-video seek must settle via seeked (even without waiting) and resume playback
+      await seekAndSettle(3000);
+      const timeAfterMidSeek = vid.currentTime;
+      stepUntil(() => nowMs() >= 3100);
+      const elapsedAfterMidSeek = nowMs();
+
+      // Advance near the end of the 6.0s video and let the media element finish naturally
+      await seekAndSettle(5920);
+      await until(() => vid.ended);
+
+      let rewoundToZeroInTail = false;
+      let playCallsInTail = 0;
+      const origPlay = vid.play.bind(vid);
+      vid.play = (...args) => {
+        playCallsInTail++;
+        return origPlay(...args);
+      };
+      const onSeekingInTail = () => {
+        if (vid.currentTime < 0.5) rewoundToZeroInTail = true;
+      };
+      vid.addEventListener('seeking', onSeekingInTail);
+
+      // Step through the 150 ms tail after the video ended without freezing in buffering
+      stepUntil(() => nowMs() >= 6020);
+      const statusInTail = host.state.status;
+      const elapsedInTail = nowMs();
+      stepUntil(() => window.events.some(ev => ev.name === 'ended'));
+      await until(() => window.events.some(ev => ev.name === 'ended'));
+
+      vid.removeEventListener('seeking', onSeekingInTail);
+      const endedEvent = window.events.find(ev => ev.name === 'ended');
+
+      return {
+        timeAfterMidSeek,
+        elapsedAfterMidSeek,
+        playCallsInTail,
+        rewoundToZeroInTail,
+        statusInTail,
+        elapsedInTail,
+        finalStatus: host.state.status,
+        finalElapsedMs: nowMs(),
+        finalVideoTime: vid.currentTime,
+        endedEventMs: endedEvent?.elapsedMs,
+        bufferingHidden: get('#wv-buffering').hidden,
+      };
+    });
+
+    assert.ok(result.timeAfterMidSeek >= 2.8 && result.timeAfterMidSeek <= 3.5, 'explicit seek must position video');
+    assert.ok(result.elapsedAfterMidSeek >= 3100, 'master clock must advance after explicit seek');
+    assert.equal(result.playCallsInTail, 0, 'ended video must not have play() called during composition tail');
+    assert.equal(result.rewoundToZeroInTail, false, 'ended video must not rewind to 0 during composition tail');
+    assert.equal(result.statusInTail, 'playing');
+    assert.ok(result.elapsedInTail >= 6020 && result.elapsedInTail < 6150);
+    assert.equal(result.finalStatus, 'paused');
+    assert.equal(result.finalElapsedMs, 6150);
+    assert.equal(result.endedEventMs, 6150);
+    assert.ok(result.finalVideoTime >= 5.9, 'video should remain on its final frame instead of resetting to 0');
+    assert.equal(result.bufferingHidden, true);
+  });
+
+  test('video ending slightly before composition loops cleanly across repeated passes and recovers from explicit seeks', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 6150,
+        visuals: [
+          { id: 'clip', kind: 'video', src: 'clip.webm', muted: true, start_ms: 0, end_ms: 6150 },
+        ],
+      }),
+      files: { 'clip.webm': makeTestWebm() },
+      embed: 'loop muted',
+    });
+
+    const result = await run(async ({ host, get, until, play, advance }) => {
+      const vid = get('#wv-stage-group > .wv-layer video');
+      const nowMs = () => Math.round(parseFloat(get('.wv-scrub-thumb').style.left || '0') / 100 * 6150);
+      const seekAndSettle = async targetMs => {
+        host.seek(targetMs);
+        await until(() => Math.abs(host.state.elapsedMs - targetMs) < 50 && !vid.seeking && host.state.status === 'playing');
+      };
+      const stepUntil = (predicate, maxSteps = 20) => {
+        for (let i = 0; i < maxSteps && !predicate(); i++) advance(1);
+      };
+      await until(() => vid && vid.readyState >= 3);
+      await play();
+
+      const passResults = [];
+      for (let pass = 0; pass < 2; pass++) {
+        await seekAndSettle(5920);
+        await until(() => vid.ended);
+
+        // Advance into the tail (6000..6150) and verify playback does not stall
+        stepUntil(() => nowMs() >= 6020);
+        const tailStatus = host.state.status;
+
+        // Advance past 6150 so the loop wraps back to 0 and restarts the video
+        stepUntil(() => nowMs() < 500);
+        await until(() => !vid.seeking && host.state.status === 'playing');
+        const afterWrapElapsed = nowMs();
+        const afterWrapVideoTime = vid.currentTime;
+        stepUntil(() => nowMs() >= 200);
+        const afterWrapAdvanceElapsed = nowMs();
+        passResults.push({
+          tailStatus,
+          afterWrapElapsed,
+          afterWrapVideoTime,
+          afterWrapAdvanceElapsed,
+          statusAfterWrapAdvance: host.state.status,
+          pausedAfterWrap: vid.paused,
+        });
+      }
+
+      // Explicit seek back from an ended tail must also resume cleanly
+      await seekAndSettle(5920);
+      await until(() => vid.ended);
+      stepUntil(() => nowMs() >= 6020);
+      await seekAndSettle(2000);
+      const videoTimeAfterSeekBack = vid.currentTime;
+      stepUntil(() => nowMs() >= 2200);
+      const elapsedAfterSeekBack = nowMs();
+
+      return {
+        passResults,
+        videoTimeAfterSeekBack,
+        elapsedAfterSeekBack,
+        statusAfterSeekBack: host.state.status,
+        endedCount: window.events.filter(ev => ev.name === 'ended').length,
+        bufferingHidden: get('#wv-buffering').hidden,
+      };
+    });
+
+    for (const [i, pass] of result.passResults.entries()) {
+      assert.equal(pass.tailStatus, 'playing', `pass ${i + 1}: must stay playing in tail`);
+      assert.equal(pass.afterWrapElapsed, 0, `pass ${i + 1}: loop must wrap master clock to 0`);
+      assert.ok(pass.afterWrapVideoTime < 1, `pass ${i + 1}: video must seek back to start on loop wrap`);
+      assert.ok(pass.afterWrapAdvanceElapsed >= 200, `pass ${i + 1}: master clock must continue advancing after wrap`);
+      assert.equal(pass.statusAfterWrapAdvance, 'playing', `pass ${i + 1}: status must remain playing after wrap`);
+      assert.equal(pass.pausedAfterWrap, false, `pass ${i + 1}: video element must resume playing after wrap`);
+    }
+    assert.ok(result.videoTimeAfterSeekBack >= 1.8 && result.videoTimeAfterSeekBack <= 2.5);
+    assert.ok(result.elapsedAfterSeekBack >= 2200);
+    assert.equal(result.statusAfterSeekBack, 'playing');
+    assert.equal(result.endedCount, 0);
+    assert.equal(result.bufferingHidden, true);
+  });
+
   test('remote video load errors surface a dismissible notice and emit webvideo:error without stalling playback', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({

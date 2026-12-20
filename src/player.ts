@@ -1924,6 +1924,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       lastTickTs = performance.now();
       renderFrame(elapsedMs, false);
       if (!playing || session !== playSessionId) return;
+      if (rootStage?.isVideoBuffering()) waitingForVideo = true;
       updateBufferingUi();
       if (waitingForVideo) {
         stopAllAudio();
