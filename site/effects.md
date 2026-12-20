@@ -89,16 +89,17 @@ Built-in stage interactions (`cta`, `choice`, and `hotspot`) inherit the WebVide
 
 ## Companion panel cues (`companion`)
 
-Set initial Companion defaults or open/switch tabs automatically at key moments on the master clock:
+Set initial Companion defaults or open/close the drawer, switch tabs, or highlight a specific `snippet` or `link` card automatically at key moments on the master clock:
 
 ```json
 "companion": {
   "open": false,
   "tab": "all",
   "cues": [
+    { "at_ms": 18500, "open": true, "snippet": "snip-setup" },
     { "at_ms": 24550, "open": true, "tab": "links" }
   ]
 }
 ```
 
-A cue can change `open`, `tab` or both. Tabs are `all`, `chapters`, `code` and `links`. Cues fire in timeline order whenever continuous playback crosses `at_ms` (including at high playback speeds), skip excluded cut intervals, ignore seeks, and reset on replay or automatic loops.
+Each cue changes only the fields it supplies (`open`, plus at most one of `tab`, `snippet`, or `link`) without stealing keyboard focus during playback. Tabs are `all`, `chapters`, `code`, and `links`; `snippet` switches to `code` and scrolls/highlights the matching `snippets[].id`, while `link` switches to `links` and scrolls/highlights the matching `links[].id`. Cues fire in timeline order whenever continuous playback crosses `at_ms` (including at high playback speeds), skip excluded cut intervals, ignore seeks, and reset on replay or automatic loops.

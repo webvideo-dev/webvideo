@@ -406,3 +406,96 @@ test('CLI local serving and remote proxying prevent access to unrelated local or
     rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
+
+test('watch validation treats localized self-nesting as a leaf cycle and validates localized cycle targets', async () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'wv-cli-loc-cycle-'));
+  const watchErrors = [];
+  const deps = {
+    platform: 'linux',
+    stdoutIsTTY: false,
+    env: {},
+    log() {},
+    warn: msg => watchErrors.push(String(msg)),
+    loadScripts: () => ({
+      player: readFileSync('packages/play/player.js', 'utf8'),
+      embed: readFileSync('packages/play/embed.js', 'utf8'),
+    }),
+  };
+  const ac = new AbortController();
+  let boundUrl = '';
+  let running;
+  try {
+    writeFileSync(join(tmpDir, 'ok.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>', 'utf8');
+    const baseManifest = {
+      version: 1,
+      title: 'Initial',
+      lang: 'en',
+      viewport: { width: 1280, height: 720 },
+      duration_ms: 2000,
+      visuals: [{ id: 'bg', kind: 'svg', src: 'ok.svg', start_ms: 0, end_ms: 2000 }],
+    };
+    writeFileSync(join(tmpDir, 'webvideo.json'), JSON.stringify(baseManifest), 'utf8');
+
+    running = runPlayCli([tmpDir, '--watch', '--host', '127.0.0.1', '--port', '0', '--no-open'], {
+      ...deps,
+      signal: ac.signal,
+      log: msg => {
+        const m = String(msg).match(/http:\/\/[^\s]+/);
+        if (m) boundUrl = m[0];
+      },
+    });
+    await Promise.race([running, waitFor(() => Boolean(boundUrl))]);
+
+    const getTitle = async () => {
+      const html = await (await fetch(boundUrl)).text();
+      return html.match(/<title>([^<]*)<\/title>/)?.[1];
+    };
+    assert.equal(await getTitle(), 'Initial');
+
+    // 1. Root localized self-cycle (depth 0 -> depth 1 leaf cutoff: A(en) -> A(lang="de")) reloads cleanly
+    const rootEnSelfDe = {
+      ...baseManifest,
+      title: 'Root EN Self DE',
+      locales: [{ lang: 'de', label: 'Deutsch', src: 'webvideo.de.json' }],
+      visuals: [
+        ...baseManifest.visuals,
+        { id: 'self-de', kind: 'webvideo', src: 'webvideo.json', lang: 'de', muted: true, start_ms: 0, end_ms: 2000 },
+      ],
+    };
+    writeFileSync(join(tmpDir, 'webvideo.de.json'), JSON.stringify({ ...rootEnSelfDe, title: 'Root DE', lang: 'de' }), 'utf8');
+    writeFileSync(join(tmpDir, 'webvideo.json'), JSON.stringify(rootEnSelfDe), 'utf8');
+    await waitFor(async () => (await getTitle()) === 'Root EN Self DE');
+    assert.deepEqual(watchErrors, []);
+
+    // 2. Child localized self-cycle (root -> child(en) -> child(lang="de")) must validate child.de.json before leaf cutoff
+    const childEn = {
+      ...baseManifest,
+      title: 'Child EN',
+      locales: [{ lang: 'de', label: 'Deutsch', src: 'child.de.json' }],
+      visuals: [
+        ...baseManifest.visuals,
+        { id: 'child-self-de', kind: 'webvideo', src: 'child.json', lang: 'de', muted: true, start_ms: 0, end_ms: 2000 },
+      ],
+    };
+    writeFileSync(join(tmpDir, 'child.json'), JSON.stringify(childEn), 'utf8');
+    writeFileSync(join(tmpDir, 'child.de.json'), '{ "version": 1, broken', 'utf8');
+    writeFileSync(join(tmpDir, 'webvideo.json'), JSON.stringify({
+      ...baseManifest,
+      title: 'Root To Child',
+      visuals: [
+        ...baseManifest.visuals,
+        { id: 'to-child', kind: 'webvideo', src: 'child.json', muted: true, start_ms: 0, end_ms: 2000 },
+      ],
+    }), 'utf8');
+    await waitFor(() => watchErrors.some(e => e.includes('Invalid JSON in nested manifest child.de.json')));
+    assert.equal(await getTitle(), 'Root EN Self DE');
+
+    // 3. Repairing child.de.json completes the localized leaf-cycle reload cleanly
+    writeFileSync(join(tmpDir, 'child.de.json'), JSON.stringify({ ...childEn, title: 'Child DE', lang: 'de' }), 'utf8');
+    await waitFor(async () => (await getTitle()) === 'Root To Child');
+  } finally {
+    ac.abort();
+    await running;
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

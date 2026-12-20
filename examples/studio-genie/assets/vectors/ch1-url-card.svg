@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 210">
+  <defs>
+    <filter id="sh" x="-8%" y="-8%" width="120%" height="124%">
+      <feDropShadow dx="5" dy="6" stdDeviation="0" flood-color="#1e1b18" flood-opacity="0.92"/>
+    </filter>
+  </defs>
+  <g filter="url(#sh)">
+    <rect x="14" y="14" width="486" height="174" rx="22" fill="#fffbeb" stroke="#1e1b18" stroke-width="4.5"/>
+    <rect x="30" y="30" width="186" height="30" rx="15" fill="#06b6d4" stroke="#1e1b18" stroke-width="2.5"/>
+    <text x="123" y="50" font-family="ui-rounded, 'Trebuchet MS', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800" fill="#ffffff" text-anchor="middle" letter-spacing="0.8">ZERO-INSTALL START</text>
+    <g transform="translate(352, 30)">
+      <rect x="0" y="0" width="128" height="30" rx="15" fill="#fef3c7" stroke="#1e1b18" stroke-width="2.2"/>
+      <text x="64" y="20" font-family="ui-rounded, 'Trebuchet MS', system-ui, -apple-system, sans-serif" font-size="12" font-weight="900" fill="#0f172a" text-anchor="middle" letter-spacing="0.5">DOCS + SCHEMA</text>
+    </g>
+    <text x="34" y="96" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="27" font-weight="900" fill="#0f172a">https://webvideo.dev</text>
+    <rect x="34" y="114" width="446" height="54" rx="12" fill="#f1f5f9" stroke="#1e1b18" stroke-width="2.5"/>
+    <circle cx="58" cy="141" r="8" fill="#10b981" stroke="#1e1b18" stroke-width="2"/>
+    <text x="76" y="137" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="15.5" font-weight="700" fill="#0f172a">/schemas/webvideo.v1.json</text>
+    <text x="76" y="157" font-family="ui-rounded, 'Trebuchet MS', system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#475569">visuals[] · audio[] · camera[] · interactions[]</text>
+  </g>
+</svg>

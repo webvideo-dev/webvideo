@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebVideo Drone Swarm Outro</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #030712;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #f8fafc;
+    user-select: none;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .tagline {
+    position: fixed;
+    left: 50%;
+    top: 62%;
+    transform: translate(-50%, -50%);
+    font-size: min(1.35vw, 2.4vh);
+    font-weight: 700;
+    letter-spacing: 0.34em;
+    text-transform: uppercase;
+    color: #cbd5e1;
+    white-space: nowrap;
+    text-shadow: 0 2px 18px rgba(3, 7, 18, 0.95), 0 0 24px rgba(56, 189, 248, 0.45);
+    opacity: 0;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="tagline" id="tagline">Open Format for Interactive Video</div>
+<script type="module">
+import * as THREE from './three.module.min.js';
+
+const VIEW_START_MS = 312200;
+const LOCK_DUR_MS = 1850;
+const DRONE_COUNT = 2400;
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(20261220);
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const smoothstep = (e0, e1, x) => {
+  const t = clamp01((x - e0) / (e1 - e0));
+  return t * t * (3 - 2 * t);
+};
+
+function sampleGrid(ctx, W, H, targetCount, group, rgb) {
+  const img = ctx.getImageData(0, 0, W, H).data;
+  let solid = 0;
+  for (let y = 0; y < H; y += 2) {
+    for (let x = 0; x < W; x += 2) {
+      if (img[(y * W + x) * 4 + 3] > 140) solid++;
+    }
+  }
+  const areaPerDrone = Math.max(4, (solid * 4) / Math.max(1, targetCount));
+  const step = Math.max(2, Math.sqrt(areaPerDrone));
+  const pts = [];
+  for (let y = step * 0.5; y < H; y += step) {
+    for (let x = step * 0.5; x < W; x += step) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      if (img[(iy * W + ix) * 4 + 3] > 140) {
+        const wx = ((x / W) - 0.5) * 44;
+        const wy = (0.5 - (y / H)) * 24 + 4.3;
+        const wz = group === 1 ? 0.9 : group === 0 ? 0.25 : 0.0;
+        pts.push({ x: wx, y: wy, z: wz, group, r: rgb[0], g: rgb[1], b: rgb[2] });
+      }
+    }
+  }
+  if (pts.length > targetCount) {
+    const out = [];
+    const ratio = pts.length / targetCount;
+    for (let i = 0; i < targetCount; i++) out.push(pts[Math.floor(i * ratio)]);
+    return out;
+  }
+  return pts;
+}
+
+function buildFormationTargets() {
+  const W = 1400;
+  const H = 760;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+
+  // Official WebVideo < > blue chevrons
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W / 2 - 220, 44);
+  ctx.scale(2.75, 2.75);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(2, 50); ctx.lineTo(43, 9); ctx.lineTo(56, 22);
+  ctx.lineTo(28, 50); ctx.lineTo(56, 78); ctx.lineTo(43, 91);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(158, 50); ctx.lineTo(117, 9); ctx.lineTo(104, 22);
+  ctx.lineTo(132, 50); ctx.lineTo(104, 78); ctx.lineTo(117, 91);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  const chevronPts = sampleGrid(ctx, W, H, 460, 0, [0.38, 0.68, 1.0]);
+
+  // Official WebVideo center emerald play triangle
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W / 2 - 220, 44);
+  ctx.scale(2.75, 2.75);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(64, 19); ctx.lineTo(115, 50); ctx.lineTo(64, 81);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  const playPts = sampleGrid(ctx, W, H, 240, 1, [0.06, 0.88, 0.60]);
+
+  // Wide-tracked "webvideo.dev"
+  const fontSpec = '800 150px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.font = fontSpec;
+  ctx.textBaseline = 'middle';
+  const chars = 'webvideo.dev'.split('');
+  const tracking = 13;
+  const widths = chars.map(ch => ctx.measureText(ch).width);
+  const totalW = widths.reduce((a, b) => a + b, 0) + tracking * (chars.length - 1);
+  const textStartX = (W - totalW) / 2;
+  const textY = 495;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = fontSpec;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  let cx = textStartX;
+  for (let i = 0; i < 8; i++) {
+    ctx.fillText(chars[i], cx, textY);
+    cx += widths[i] + tracking;
+  }
+  const webvideoPts = sampleGrid(ctx, W, H, 1180, 2, [0.97, 0.99, 1.0]);
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = fontSpec;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  for (let i = 8; i < chars.length; i++) {
+    ctx.fillText(chars[i], cx, textY);
+    cx += widths[i] + tracking;
+  }
+  const devPts = sampleGrid(ctx, W, H, 520, 2, [0.22, 0.82, 1.0]);
+
+  const all = [...chevronPts, ...playPts, ...webvideoPts, ...devPts];
+  while (all.length < DRONE_COUNT) {
+    const src = all[Math.floor(rand() * all.length)];
+    all.push({ ...src, x: src.x + (rand() - 0.5) * 0.1, y: src.y + (rand() - 0.5) * 0.1 });
+  }
+  return all.slice(0, DRONE_COUNT);
+}
+
+const canvas = document.getElementById('stage');
+const taglineEl = document.getElementById('tagline');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setClearColor(0x030712, 1);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x030712, 0.009);
+const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 300);
+
+// Starfield
+{
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(500 * 3);
+  for (let i = 0; i < 500; i++) {
+    const theta = rand() * Math.PI * 2;
+    const phi = rand() * Math.PI * 0.48;
+    const rad = 110 + rand() * 55;
+    starPos[i * 3] = rad * Math.sin(phi) * Math.cos(theta);
+    starPos[i * 3 + 1] = rad * Math.cos(phi) - 10;
+    starPos[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(theta);
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x94a3b8, size: 0.5, transparent: true, opacity: 0.45 })));
+}
+
+const grid = new THREE.GridHelper(90, 36, 0x1e3a8a, 0x0f172a);
+grid.position.y = -13.5;
+grid.material.transparent = true;
+grid.material.opacity = 0.45;
+scene.add(grid);
+
+const targets = buildFormationTargets();
+const positions = new Float32Array(DRONE_COUNT * 3);
+const colors = new Float32Array(DRONE_COUNT * 3);
+const sizes = new Float32Array(DRONE_COUNT);
+
+const drones = targets.map((t, i) => {
+  const angle = (i / DRONE_COUNT) * Math.PI * 10 + rand() * 0.5;
+  const radius = 14 + rand() * 24;
+  const sx = Math.cos(angle) * radius;
+  const sy = -10 + rand() * 22;
+  const sz = Math.sin(angle) * radius * 0.7 - 8;
+  const stagger = rand() * 0.28;
+  const phase = rand() * Math.PI * 2;
+  sizes[i] = t.group === 1 ? 0.66 : t.group === 0 ? 0.62 : 0.52;
+  return { sx, sy, sz, stagger, phase, tx: t.x, ty: t.y, tz: t.z, r: t.r, g: t.g, b: t.b };
+});
+
+const geometry = new THREE.BufferGeometry();
+geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+
+const material = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: { uPixelRatio: { value: renderer.getPixelRatio() } },
+  vertexShader: `
+    attribute vec3 aColor;
+    attribute float aSize;
+    varying vec3 vColor;
+    uniform float uPixelRatio;
+    void main() {
+      vColor = aColor;
+      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = aSize * uPixelRatio * (260.0 / max(10.0, -mvPosition.z));
+      gl_Position = projectionMatrix * mvPosition;
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vColor;
+    void main() {
+      float d = length(gl_PointCoord - vec2(0.5));
+      if (d > 0.5) discard;
+      float core = exp(-d * d * 56.0);
+      float halo = exp(-d * d * 15.0) * 0.42;
+      float alpha = clamp(core + halo, 0.0, 1.0);
+      vec3 col = vColor * (0.92 + core * 1.3) + vec3(core * 0.38);
+      gl_FragColor = vec4(col, alpha);
+    }
+  `,
+});
+scene.add(new THREE.Points(geometry, material));
+
+let lastMs = VIEW_START_MS;
+
+function resize() {
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  material.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+  renderer.render(scene, camera);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function renderAt(rawMs) {
+  lastMs = rawMs;
+  const localMs = Math.max(0, rawMs >= VIEW_START_MS ? rawMs - VIEW_START_MS : rawMs);
+  const sec = localMs * 0.001;
+  const lockAll = clamp01(localMs / LOCK_DUR_MS);
+
+  for (let i = 0; i < DRONE_COUNT; i++) {
+    const d = drones[i];
+    const p = smoothstep(d.stagger, 1.0, lockAll);
+    const ease = 1 - Math.pow(1 - p, 3);
+    // Swirl spiral converge -> crisp locked logo + webvideo.dev
+    const swirlAngle = (1 - ease) * 2.4;
+    const cs = Math.cos(swirlAngle);
+    const sn = Math.sin(swirlAngle);
+    const rx = d.sx * cs - d.sz * sn;
+    const rz = d.sx * sn + d.sz * cs;
+
+    const breathe = ease * 0.06 * Math.sin(sec * 2.4 + d.phase);
+    positions[i * 3] = rx + (d.tx - rx) * ease;
+    positions[i * 3 + 1] = d.sy + (d.ty - d.sy) * ease + breathe;
+    positions[i * 3 + 2] = rz + (d.tz - rz) * ease;
+
+    const shimmer = 0.92 + 0.14 * Math.sin(sec * 3.8 + d.phase);
+    colors[i * 3] = d.r * shimmer;
+    colors[i * 3 + 1] = d.g * shimmer;
+    colors[i * 3 + 2] = d.b * shimmer;
+  }
+  geometry.attributes.position.needsUpdate = true;
+  geometry.attributes.aColor.needsUpdate = true;
+
+  // Gentle camera settle onto center of formation
+  const camP = smoothstep(0, 2400, localMs);
+  camera.position.set(Math.sin(sec * 0.35) * 1.1 * camP, 2.2 + (1 - camP) * 2.0, 44.5 - camP * 6.0);
+  camera.lookAt(0, 1.5, 0);
+
+  taglineEl.style.opacity = String(smoothstep(1650, 2550, localMs));
+  renderer.render(scene, camera);
+}
+
+let applied = false;
+renderAt(VIEW_START_MS);
+window.addEventListener('message', async ({ source, data }) => {
+  if (source !== window.parent || !data) return;
+  if (data.type === 'webvideo:step' && Number.isFinite(data.elapsedMs)) {
+    renderAt(data.elapsedMs);
+    if (!applied) {
+      applied = true;
+      await document.fonts.ready;
+      parent.postMessage({ type: 'webvideo:applied', view: data.view, step: data.step }, '*');
+    }
+  } else if (data.type === 'webvideo:measure') {
+    await document.fonts.ready;
+    parent.postMessage({ type: 'webvideo:geometry', requestId: data.requestId, geometry: {} }, '*');
+  }
+});
+</script>
+</body>
+</html>

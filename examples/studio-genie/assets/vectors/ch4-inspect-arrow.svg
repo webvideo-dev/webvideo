@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240">
+  <g transform="rotate(-3 150 90)">
+    <!-- Solid espresso ink drop-block shadow -->
+    <polygon points="22,26 274,18 280,118 16,126" fill="#1e1b18"/>
+    <!-- Vibrant comic yellow sticker body -->
+    <polygon points="14,18 266,10 272,110 8,118" fill="#fef08a" stroke="#1e1b18" stroke-width="5"/>
+    <!-- Burnt-orange accent tag inside sticker -->
+    <rect x="24" y="26" width="84" height="26" rx="8" fill="#ea580c" stroke="#1e1b18" stroke-width="2.8"/>
+    <text x="66" y="44" font-family="ui-rounded, 'Trebuchet MS', system-ui, -apple-system, sans-serif" font-size="13" font-weight="900" fill="#fffbeb" text-anchor="middle" letter-spacing="0.6">TRY IT!</text>
+    <text x="26" y="77" font-family="ui-rounded, 'Trebuchet MS', system-ui, -apple-system, sans-serif" font-size="22" font-weight="900" fill="#1e1b18" letter-spacing="0.4">CLICK TO</text>
+    <text x="26" y="102" font-family="ui-rounded, 'Trebuchet MS', system-ui, -apple-system, sans-serif" font-size="24" font-weight="900" fill="#ea580c" letter-spacing="0.5">INSPECT!</text>
+  </g>
+  <!-- Chunky hand-inked comic arrow swooping from sticker bottom-right straight into the CTA button at (346, 212) -->
+  <path d="M 192 126 Q 236 196 304 204 L 298 180 L 352 214 L 294 234 L 302 214 Q 216 208 168 132 Z" fill="#1e1b18" transform="translate(6, 6)"/>
+  <path d="M 192 126 Q 236 196 304 204 L 298 180 L 352 214 L 294 234 L 302 214 Q 216 208 168 132 Z" fill="#fef08a" stroke="#1e1b18" stroke-width="5" stroke-linejoin="round"/>
+  <polygon points="303,189 342,213 301,226 307,209" fill="#ea580c"/>
+</svg>

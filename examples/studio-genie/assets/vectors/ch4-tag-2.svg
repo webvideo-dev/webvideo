@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 88">
+  <rect x="8" y="9" width="346" height="72" rx="14" fill="#1e1b18"/>
+  <rect x="4" y="4" width="346" height="72" rx="14" fill="#fffbeb" stroke="#1e1b18" stroke-width="3.5"/>
+  <rect x="16" y="16" width="12" height="48" rx="6" fill="#06b6d4" stroke="#1e1b18" stroke-width="2"/>
+  <text x="40" y="36" font-family="ui-rounded, 'Trebuchet MS', system-ui, -apple-system, sans-serif" font-size="15" font-weight="900" fill="#06b6d4" letter-spacing="0.6">LAYER 2 · GENIE PLUME</text>
+  <text x="40" y="59" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#0f172a">ch4-layer2-plume.webp (RGBA)</text>
+</svg>

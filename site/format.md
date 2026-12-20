@@ -94,7 +94,7 @@ Only `version`, `viewport`, `duration_ms` and `visuals` are required. This field
 | `chapters[]` | No | [Navigable timeline segments](/navigation) with optional `index`, `thumbnail`, word-timed `transcript[]`, copyable `snippets[]` (with optional `id`), and `links[]` (with optional `id`). |
 | `cuts[]` | No | Named sub-timeline edits (`segments[]` of `{ chapter }` or `{ start_ms, end_ms }`) sharing the same manifest. |
 | `interactions[]` | No | Timed clickable `cta`, `hotspot`, and branching `choice` overlays sharing one `kind`-discriminated `action` model (`resume`, `seek`, `reveal`, `link`) with optional auto-pause. |
-| `companion` | No | Default Companion panel `open`/`tab` state and timed `cues[]` (`{ at_ms, open?, tab? }`). |
+| `companion` | No | Default Companion panel `open`/`tab` state and timed `cues[]` (`{ at_ms, open?, tab?, snippet?, link? }`). |
 | `locales[]` | No | Sibling localized manifests (`webvideo.<lang>.json`) sharing neutral `assets/`. |
 | `generated_at`, `fonts`, `files[]` | No | ISO-8601 build timestamp, relative font manifest path, and `{ path, bytes?, sha256? }` integrity inventory. |
 | `meta` | No | Optional freeform JSON metadata object (also available on `chapters[]`, `visuals[]`, and `interactions[]`). Conforming players ignore `meta`. |

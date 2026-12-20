@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editorial Title and Key-Message Typography</title>
+<style>
+  @font-face { font-family: "Instrument Serif"; src: url("../../assets/fonts/instrument-serif.woff2") format("woff2"); font-style: normal; }
+  @font-face { font-family: "Instrument Serif"; src: url("../../assets/fonts/instrument-serif-italic.woff2") format("woff2"); font-style: italic; }
+  @font-face { font-family: "Inter"; src: url("../../assets/fonts/inter.woff2") format("woff2"); font-weight: 400 800; }
+  :root { --u: min(1vw, 1.7778vh); --accent: #ffd17a; --cyan: #67e8f9; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    color: #fff8ee;
+    pointer-events: none;
+  }
+
+  /* Opening Title Scene backdrop scrim (fades out cleanly after 4.2s) */
+  #title-scrim {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 48%, rgba(10, 15, 28, 0.80) 0%, rgba(10, 15, 28, 0.62) 55%, rgba(10, 15, 28, 0.82) 100%);
+    display: none;
+    will-change: opacity;
+  }
+
+  /* Opening Title Typography */
+  .big {
+    position: absolute;
+    left: 50%;
+    top: 48%;
+    text-align: center;
+    white-space: nowrap;
+    will-change: transform, opacity, filter;
+  }
+  .big .k {
+    display: block;
+    font: 700 calc(var(--u) * 1.05)/1 Inter, system-ui, sans-serif;
+    letter-spacing: 0.38em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: calc(var(--u) * 1.5);
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+  }
+  .big .t {
+    display: block;
+    font: 400 calc(var(--u) * 8.6)/0.94 "Instrument Serif", Georgia, serif;
+    color: #fffaf2;
+    letter-spacing: -0.01em;
+    text-shadow: 0 6px 36px rgba(0, 0, 0, 0.82), 0 2px 8px rgba(0, 0, 0, 0.7);
+  }
+  .big .rule {
+    display: block;
+    height: 2px;
+    margin: calc(var(--u) * 1.7) auto;
+    background: linear-gradient(90deg, transparent, rgba(103, 232, 249, 0.92), rgba(255, 209, 122, 0.92), transparent);
+  }
+  .big .s {
+    display: block;
+    font: 600 calc(var(--u) * 1.22)/1.45 Inter, system-ui, sans-serif;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #fde68a;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
+  }
+
+  /* Subtle bottom-left key-message phrase with spoken-word highlight (Impossible Kitchen style) */
+  .phrase {
+    position: absolute;
+    left: calc(var(--u) * 3.8);
+    bottom: calc(var(--u) * 4.4);
+    max-width: calc(var(--u) * 33);
+    padding: calc(var(--u) * 1.05) calc(var(--u) * 1.45);
+    border-radius: calc(var(--u) * 1.1);
+    background: linear-gradient(135deg, rgba(10, 15, 28, 0.76), rgba(15, 23, 42, 0.58));
+    border-left: calc(var(--u) * 0.26) solid rgba(103, 232, 249, 0.85);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
+    text-wrap: balance;
+    font: 400 calc(var(--u) * 2.35)/1.16 "Instrument Serif", Georgia, serif;
+    letter-spacing: 0.01em;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+    will-change: opacity, transform;
+  }
+  .phrase .kicker {
+    display: block;
+    font: 700 calc(var(--u) * 0.76)/1 Inter, system-ui, sans-serif;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: rgba(103, 232, 249, 0.92);
+    margin-bottom: calc(var(--u) * 0.48);
+  }
+  .w {
+    display: inline-block;
+    color: rgba(248, 250, 252, 0.86);
+    will-change: transform, opacity, color;
+  }
+  .w.spoken {
+    color: #fffaf0;
+  }
+  .w.on {
+    color: var(--accent);
+    text-shadow: 0 0 18px rgba(255, 209, 122, 0.65), 0 2px 10px rgba(0, 0, 0, 0.9);
+  }
+</style>
+</head>
+<body>
+<div id="title-scrim"></div>
+<div id="root"></div>
+<script src="../../assets/data/typography.js"></script>
+<script>
+(() => {
+  const D = window.STUDIO_TYPE || { titles: [], phrases: [] };
+  const root = document.getElementById('root');
+  const scrim = document.getElementById('title-scrim');
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const easeOut = p => 1 - Math.pow(1 - p, 3);
+  const easeInOut = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+
+  const titles = D.titles.map(b => {
+    const el = document.createElement('div');
+    el.className = 'big';
+    el.innerHTML =
+      (b.kicker ? `<span class="k">${b.kicker}</span>` : '') +
+      `<span class="t">${b.text}</span>` +
+      '<span class="rule"></span>' +
+      (b.sub ? `<span class="s">${b.sub}</span>` : '');
+    root.appendChild(el);
+    return { ...b, el, rule: el.querySelector('.rule') };
+  });
+
+  const phrases = D.phrases.map((ph, idx) => {
+    const el = document.createElement('div');
+    el.className = 'phrase';
+    if (ph.kicker) {
+      const k = document.createElement('span');
+      k.className = 'kicker';
+      k.textContent = ph.kicker;
+      el.appendChild(k);
+    }
+    const words = [];
+    ph.words.forEach((w, i) => {
+      const s = document.createElement('span');
+      s.className = 'w';
+      s.textContent = w.text;
+      el.appendChild(s);
+      words.push({ ...w, el: s });
+      if (i < ph.words.length - 1) el.appendChild(document.createTextNode(' '));
+    });
+    root.appendChild(el);
+    const next = D.phrases[idx + 1];
+    const fadeEnd = next ? Math.min(ph.end, next.start - 60) : ph.end;
+    const fadeStart = Math.max(ph.start + 400, fadeEnd - 420);
+    return { ...ph, el, words, fadeStart, fadeEnd };
+  });
+
+  function render(ms) {
+    let anyTitle = false;
+    let scrimAlpha = 0;
+    for (const b of titles) {
+      const visible = ms >= b.start && ms < b.end;
+      b.el.style.display = visible ? '' : 'none';
+      if (!visible) continue;
+      anyTitle = true;
+      // Instant readability at t=0, smooth fade-out at end of title scene
+      const pin = b.start === 0 ? clamp01((ms + 220) / 680) : clamp01((ms - b.start) / 600);
+      const pout = clamp01((ms - (b.end - 650)) / 650);
+      const e = easeOut(pin);
+      const alpha = e * (1 - easeInOut(pout));
+      scrimAlpha = Math.max(scrimAlpha, 1 - easeInOut(pout));
+      const drift = (ms - b.start) / Math.max(1, b.end - b.start);
+      b.el.style.opacity = String(alpha);
+      b.el.style.transform = `translate(-50%, -50%) scale(${0.96 + 0.04 * e + 0.02 * drift})`;
+      if (b.rule) b.rule.style.width = (easeOut(clamp01((ms - b.start + 120) / 850)) * 72) + '%';
+    }
+    scrim.style.display = anyTitle ? 'block' : 'none';
+    if (anyTitle) scrim.style.opacity = String(scrimAlpha);
+
+    for (const ph of phrases) {
+      const visible = ms >= ph.start && ms < ph.fadeEnd;
+      ph.el.style.display = visible ? '' : 'none';
+      if (!visible) continue;
+      const pin = easeOut(clamp01((ms - ph.start) / 340));
+      const pout = clamp01((ms - ph.fadeStart) / Math.max(1, ph.fadeEnd - ph.fadeStart));
+      ph.el.style.opacity = String(pin * (1 - pout));
+      ph.el.style.transform = `translateY(${(1 - pin) * 10}px)`;
+      for (const w of ph.words) {
+        const revealed = easeOut(clamp01((ms - ph.start + 60) / 320));
+        w.el.style.opacity = String(0.55 + 0.45 * revealed);
+        const isActive = ms >= w.highlightStart - 40 && ms < w.highlightEnd + 220;
+        const isSpoken = ms >= w.highlightStart - 40;
+        w.el.classList.toggle('on', isActive);
+        w.el.classList.toggle('spoken', isSpoken && !isActive);
+      }
+    }
+  }
+
+  let applied = false;
+  render(0);
+  window.addEventListener('message', async ({ source, data }) => {
+    if (source !== window.parent || !data) return;
+    if (data.type === 'webvideo:step' && Number.isFinite(data.elapsedMs)) {
+      render(data.elapsedMs);
+      if (!applied) {
+        applied = true;
+        await document.fonts.ready;
+        parent.postMessage({ type: 'webvideo:applied', view: data.view, step: data.step }, '*');
+      }
+    } else if (data.type === 'webvideo:measure') {
+      await document.fonts.ready;
+      parent.postMessage({ type: 'webvideo:geometry', requestId: data.requestId, geometry: {} }, '*');
+    }
+  });
+})();
+</script>
+</body>
+</html>

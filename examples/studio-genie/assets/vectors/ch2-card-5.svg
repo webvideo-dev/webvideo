@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 154">
+  <rect x="11" y="12" width="212" height="136" rx="18" fill="#1e1b18"/>
+  <rect x="5" y="6" width="212" height="136" rx="18" fill="#fffbeb" stroke="#1e1b18" stroke-width="4"/>
+  <rect x="18" y="18" width="54" height="28" rx="14" fill="#10b981" stroke="#1e1b18" stroke-width="2.5"/>
+  <text x="45" y="37" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="15" font-weight="900" fill="#ffffff" text-anchor="middle">05</text>
+  <circle cx="192" cy="32" r="7" fill="#10b981" opacity="0.35"/>
+  <text x="20" y="84" font-family="ui-rounded, 'Trebuchet MS', system-ui, -apple-system, sans-serif" font-size="22" font-weight="900" fill="#0f172a">Review &amp; Seek</text>
+  <text x="20" y="114" font-family="ui-rounded, 'Trebuchet MS', system-ui, -apple-system, sans-serif" font-size="15" font-weight="700" fill="#475569">Search &amp; edit script</text>
+</svg>
