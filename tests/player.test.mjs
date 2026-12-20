@@ -1709,5 +1709,25 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     await run(({ get }) => get('#wv-volume').focus());
     await run.key(' ');
     assert.equal(await run(({ playing }) => playing()), false, 'Space pauses even when range slider has focus');
+
+    // 8. Clicking letterbox/pillarbox borders around #wv-stage (#wv-stage-wrap) also toggles play/pause
+    const borderPt = await run(async ({ get, until, advance }) => {
+      const root = get('#webvideo-root');
+      root.style.width = '520px';
+      root.style.height = '560px';
+      await until(() => {
+        advance(1);
+        const wrap = get('#wv-stage-wrap').getBoundingClientRect();
+        const stage = get('#wv-stage').getBoundingClientRect();
+        return stage.top - wrap.top >= 24;
+      });
+      const wrap = get('#wv-stage-wrap').getBoundingClientRect();
+      const stage = get('#wv-stage').getBoundingClientRect();
+      return { x: wrap.left + wrap.width / 2, y: wrap.top + (stage.top - wrap.top) / 2 };
+    });
+    await run.click(borderPt.x, borderPt.y);
+    assert.equal(await run(({ playing }) => playing()), true, 'clicking letterbox border resumes playback');
+    await run.click(borderPt.x, borderPt.y);
+    assert.equal(await run(({ playing }) => playing()), false, 'clicking letterbox border pauses playback');
   });
 });

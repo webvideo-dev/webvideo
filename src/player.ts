@@ -76,7 +76,7 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 #wv-divider:hover::after, #wv-divider:focus-visible::after, #wv-divider.dragging::after { background:var(--wv-accent); height:56px }
 #wv-divider:focus-visible { outline:none }
 #wv-workspace:not(.panel-open) #wv-divider { display:none }
-#wv-stage-wrap { position:relative; display:flex; align-items:center; justify-content:center; min-width:0; min-height:0; overflow:hidden; background:var(--wv-canvas) }
+#wv-stage-wrap { position:relative; display:flex; align-items:center; justify-content:center; min-width:0; min-height:0; overflow:hidden; background:var(--wv-canvas); user-select:none }
 #wv-stage { position:relative; overflow:hidden; background:#0b0f19; box-shadow:0 8px 32px #0006; user-select:none; outline:none }
 #wv-stage-group, #wv-frame-group, #wv-interactions, .wv-stage-group, .wv-frame-group, .wv-interactions { position:absolute; inset:0; overflow:hidden }
 #wv-stage-group, .wv-stage-group { transform-origin:50% 50%; will-change:transform; isolation:isolate; z-index:1 }
@@ -1795,8 +1795,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     closeMenus();
     play();
   });
-  stageEl.addEventListener('click', () => {
+  stageWrap.addEventListener('click', () => {
     closeMenus();
+    stageEl.focus({ preventScroll: true });
     if (playing) pause();
     else play();
   });
