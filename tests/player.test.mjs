@@ -2638,6 +2638,350 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.bufferingHidden, true);
   });
 
+  test('buffered internal rewind of a muted video keeps clock and audio continuous without buffering flash', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 4000,
+        visuals: [
+          {
+            id: 'bg',
+            kind: 'video',
+            src: 'clip.webm',
+            muted: true,
+            start_ms: 0,
+            end_ms: 4000,
+            segments: [
+              { start_ms: 0, end_ms: 1000, trim_start_ms: 0, rate: 1 },
+              { start_ms: 1000, end_ms: 2200, trim_start_ms: 0, rate: 1 },
+              { start_ms: 2200, end_ms: 4000, trim_start_ms: 0, rate: 1 },
+            ],
+          },
+        ],
+        audio: [music({ duration_ms: 4000 })],
+      }),
+      files: { 'clip.webm': makeTestWebm() },
+      audioSeconds: 4,
+      embed: '',
+    });
+
+    const result = await run(async ({ host, get, until, play, advance, audio }) => {
+      const vid = get('#wv-stage-group > .wv-layer video');
+      const pill = get('#wv-buffering');
+      const rootEl = get('#webvideo-root');
+      const win = vid.ownerDocument.defaultView;
+      const nowMs = () => Math.round(parseFloat(get('.wv-scrub-thumb').style.left || '0') / 100 * 4000);
+      const stepUntil = (predicate, maxSteps = 40) => {
+        for (let i = 0; i < maxSteps && !predicate(); i++) advance(1);
+      };
+      await until(() => vid && vid.readyState >= 3);
+
+      // Track active AudioBufferSourceNode identity
+      const startedNodes = [];
+      const proto = win.AudioBufferSourceNode.prototype;
+      const origStart = proto.start;
+      proto.start = function(...args) {
+        startedNodes.push(this);
+        return origStart.apply(this, args);
+      };
+
+      let pillShownCount = 0;
+      const obs = new MutationObserver(() => {
+        if (!pill.hidden) pillShownCount++;
+      });
+      obs.observe(pill, { attributes: true, attributeFilter: ['hidden'] });
+
+      await play();
+      await until(() => startedNodes.length >= 1 && host.state.status === 'playing');
+      const initialSource = startedNodes[0];
+      // Advance to 900 ms in segment 1 and let any initial drift seek settle before observing segment rewinds
+      stepUntil(() => nowMs() >= 900);
+      await until(() => !vid.seeking && vid.readyState >= 3 && host.state.status === 'playing');
+      await new Promise(resolve => setTimeout(resolve, 20));
+      pillShownCount = 0;
+      const bufferingEventsBefore = window.events.filter(ev => ev.name === 'state' && ev.status === 'buffering').length;
+      const startsBefore = startedNodes.length;
+      const stopsBefore = audio.stops;
+      let simTime = 0.9;
+      let simSeeking = false;
+      const rewindTargets = [];
+      Object.defineProperty(vid, 'currentTime', {
+        configurable: true,
+        get: () => simTime,
+        set: value => {
+          rewindTargets.push(value);
+          simTime = value;
+          simSeeking = true;
+        },
+      });
+      Object.defineProperty(vid, 'seeking', { configurable: true, get: () => simSeeking });
+      Object.defineProperty(vid, 'readyState', { configurable: true, get: () => 4 });
+      Object.defineProperty(vid, 'buffered', {
+        configurable: true,
+        get: () => ({ length: 1, start: () => 0, end: () => 6 }),
+      });
+
+      // Cross segment boundary at 1000 ms: triggers simulated WebKit-style buffered rewind (readyState stays 4)
+      stepUntil(() => nowMs() >= 1000);
+      const elapsedAtRewind = nowMs();
+      const seekingAtRewind = vid.seeking;
+      const bufferingAttrAtRewind = rootEl.dataset.buffering;
+      const pillHiddenDuringSeek = pill.hidden;
+
+      // Keep advancing the master clock while the short buffered seek is still in progress
+      await new Promise(resolve => setTimeout(resolve, 25));
+      const statusDuringSeek = host.state.status;
+      advance(2);
+      const elapsedDuringSeek = nowMs();
+
+      // Complete the short internal seek well inside the grace window
+      simSeeking = false;
+      vid.dispatchEvent(new win.Event('seeked'));
+      advance(2);
+      const elapsedAfterSimSeek = nowMs();
+
+      // Restore native properties and cross the second segment boundary (2200 ms) using Chromium's real seek pipeline
+      delete vid.currentTime;
+      delete vid.seeking;
+      delete vid.readyState;
+      delete vid.buffered;
+      stepUntil(() => nowMs() >= 2300);
+      await until(() => !vid.seeking && vid.readyState >= 3);
+      advance(2);
+      const elapsedAfterRealSeek = nowMs();
+
+      obs.disconnect();
+      proto.start = origStart;
+      const bufferingEvents = window.events.filter(ev => ev.name === 'state' && ev.status === 'buffering').length - bufferingEventsBefore;
+
+      return {
+        rewindTargets,
+        elapsedAtRewind,
+        seekingAtRewind,
+        bufferingAttrAtRewind,
+        statusDuringSeek,
+        pillHiddenDuringSeek,
+        elapsedDuringSeek,
+        elapsedAfterSimSeek,
+        elapsedAfterRealSeek,
+        pillShownCount,
+        bufferingEvents,
+        audioStartsDelta: startedNodes.length - startsBefore,
+        audioStopsDelta: audio.stops - stopsBefore,
+        sameSourceIdentity: startedNodes.length === 1 && startedNodes[0] === initialSource,
+        finalStatus: host.state.status,
+      };
+    });
+
+    assert.ok(result.rewindTargets.length >= 1 && result.rewindTargets[0] < 0.25, 'internal segment rewind must target media time near 0');
+    assert.equal(result.seekingAtRewind, true);
+    assert.equal(result.bufferingAttrAtRewind, undefined);
+    assert.equal(result.statusDuringSeek, 'playing', 'buffered muted rewind must not enter buffering');
+    assert.equal(result.pillHiddenDuringSeek, true);
+    assert.ok(result.elapsedDuringSeek > result.elapsedAtRewind, 'master clock must keep advancing during buffered rewind');
+    assert.ok(result.elapsedAfterSimSeek > result.elapsedDuringSeek);
+    assert.ok(result.elapsedAfterRealSeek > 2300, 'real Chromium segment rewind must also stay continuous');
+    assert.equal(result.pillShownCount, 0, '#wv-buffering must never unhide during buffered rewinds');
+    assert.equal(result.bufferingEvents, 0, 'no buffering state event should fire during buffered rewinds');
+    assert.equal(result.audioStartsDelta, 0, 'continuous audio clip must not restart');
+    assert.equal(result.audioStopsDelta, 0, 'continuous audio clip must not stop');
+    assert.equal(result.sameSourceIdentity, true, 'active AudioBufferSourceNode must keep its identity');
+    assert.equal(result.finalStatus, 'playing');
+  });
+
+  test('unbuffered rewind, real waiting, stuck seek, and explicit seek still synchronize buffering across nested stages', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 6000,
+        visuals: [
+          {
+            id: 'root-bg',
+            kind: 'video',
+            src: 'clip.webm',
+            muted: true,
+            start_ms: 0,
+            end_ms: 6000,
+            z: 1,
+            segments: [
+              { start_ms: 0, end_ms: 1000, trim_start_ms: 0, rate: 1 },
+              { start_ms: 1000, end_ms: 2500, trim_start_ms: 0, rate: 1 },
+              { start_ms: 2500, end_ms: 6000, trim_start_ms: 0, rate: 1 },
+            ],
+          },
+          subvideo({ id: 'nested', src: 'child.json', muted: true, music: false, start_ms: 0, end_ms: 6000, z: 2 }),
+        ],
+        audio: [music({ duration_ms: 6000 })],
+      }),
+      child: manifest({
+        duration_ms: 6000,
+        visuals: [
+          {
+            id: 'child-bg',
+            kind: 'video',
+            src: 'clip.webm',
+            muted: true,
+            start_ms: 0,
+            end_ms: 6000,
+            segments: [
+              { start_ms: 0, end_ms: 3500, trim_start_ms: 0, rate: 1 },
+              { start_ms: 3500, end_ms: 6000, trim_start_ms: 0, rate: 1 },
+            ],
+          },
+        ],
+      }),
+      files: { 'clip.webm': makeTestWebm() },
+      audioSeconds: 6,
+      embed: '',
+    });
+
+    const result = await run(async ({ host, get, until, play, advance, audio }) => {
+      const rootVid = get('#wv-stage-group > .wv-layer video');
+      const childVid = get('.wv-substage video');
+      const pill = get('#wv-buffering');
+      const rootEl = get('#webvideo-root');
+      const win = rootVid.ownerDocument.defaultView;
+      const nowMs = () => Math.round(parseFloat(get('.wv-scrub-thumb').style.left || '0') / 100 * 6000);
+      const stepUntil = (predicate, maxSteps = 50) => {
+        for (let i = 0; i < maxSteps && !predicate(); i++) advance(1);
+      };
+      await until(() => rootVid && childVid && rootVid.readyState >= 3 && childVid.readyState >= 3);
+
+      const mockVideo = (vid, initialTime, initialRanges) => {
+        const state = { time: initialTime, seeking: false, readyState: 4, ranges: initialRanges };
+        Object.defineProperty(vid, 'currentTime', {
+          configurable: true,
+          get: () => state.time,
+          set: value => {
+            state.time = value;
+            state.seeking = true;
+          },
+        });
+        Object.defineProperty(vid, 'seeking', { configurable: true, get: () => state.seeking });
+        Object.defineProperty(vid, 'readyState', { configurable: true, get: () => state.readyState });
+        Object.defineProperty(vid, 'buffered', {
+          configurable: true,
+          get: () => ({
+            length: state.ranges.length,
+            start: i => state.ranges[i][0],
+            end: i => state.ranges[i][1],
+          }),
+        });
+        return state;
+      };
+
+      await play();
+      await until(() => host.state.status === 'playing');
+      stepUntil(() => nowMs() >= 900);
+
+      const rootMock = mockVideo(rootVid, 0.9, [[2, 6]]);
+      const childMock = mockVideo(childVid, 0.9, [[0, 6]]);
+
+      // 1. Unbuffered target at 1000 ms boundary -> must buffer immediately
+      const stopsBeforeUnbuffered = audio.stops;
+      stepUntil(() => nowMs() >= 1000);
+      await until(() => host.state.status === 'buffering');
+      const unbufferedStatus = host.state.status;
+      const unbufferedPillHidden = pill.hidden;
+      const unbufferedAudioStopped = audio.stops > stopsBeforeUnbuffered;
+      const unbufferedChildPaused = childVid.paused;
+      rootMock.ranges = [[0, 6]];
+      rootMock.seeking = false;
+      rootVid.dispatchEvent(new win.Event('seeked'));
+      await until(() => host.state.status === 'playing');
+
+      // 2. Real waiting during a buffered rewind at 2500 ms -> must immediately break out of grace and buffer
+      rootMock.time = 1.4;
+      childMock.time = 2.4;
+      stepUntil(() => nowMs() >= 2400);
+      const stopsBeforeWaiting = audio.stops;
+      stepUntil(() => nowMs() >= 2500); // buffered rewind starts under grace
+      const bufferingAttrBeforeWaiting = rootEl.dataset.buffering;
+      const statusBeforeRealWaiting = host.state.status;
+      rootVid.dispatchEvent(new win.Event('waiting'));
+      await until(() => host.state.status === 'buffering');
+      const waitingStatus = host.state.status;
+      const waitingAudioStopped = audio.stops > stopsBeforeWaiting;
+      rootMock.seeking = false;
+      rootVid.dispatchEvent(new win.Event('seeked'));
+      rootVid.dispatchEvent(new win.Event('canplay'));
+      await until(() => host.state.status === 'playing');
+
+      // 3. Stuck seek on nested stage at 3500 ms -> starts under grace, then buffers when grace expires
+      rootMock.time = 0.9;
+      childMock.time = 3.4;
+      stepUntil(() => nowMs() >= 3400);
+      const stopsBeforeStuck = audio.stops;
+      stepUntil(() => nowMs() >= 3500); // childVid rewinds to ~0 under grace, stays seeking
+      const childBufferingAttrImmediately = rootEl.dataset.buffering;
+      const childStatusImmediately = host.state.status;
+      await until(() => host.state.status === 'buffering');
+      const stuckStatus = host.state.status;
+      const stuckPillHidden = pill.hidden;
+      const stuckAudioStopped = audio.stops > stopsBeforeStuck;
+      const stuckRootPaused = rootVid.paused;
+      childMock.seeking = false;
+      childVid.dispatchEvent(new win.Event('seeked'));
+      await until(() => host.state.status === 'playing');
+
+      // 4. Explicit user seek into a buffered range -> must buffer immediately (never use grace)
+      const stopsBeforeExplicit = audio.stops;
+      host.seek(500);
+      await until(() => host.state.status === 'buffering');
+      const explicitStatus = host.state.status;
+      const explicitPillHidden = pill.hidden;
+      const explicitAudioStopped = audio.stops > stopsBeforeExplicit;
+      rootMock.seeking = false;
+      childMock.seeking = false;
+      rootVid.dispatchEvent(new win.Event('seeked'));
+      childVid.dispatchEvent(new win.Event('seeked'));
+      await until(() => host.state.status === 'playing');
+      advance(2);
+
+      return {
+        unbufferedStatus,
+        unbufferedPillHidden,
+        unbufferedAudioStopped,
+        unbufferedChildPaused,
+        bufferingAttrBeforeWaiting,
+        statusBeforeRealWaiting,
+        waitingStatus,
+        waitingAudioStopped,
+        childBufferingAttrImmediately,
+        childStatusImmediately,
+        stuckStatus,
+        stuckPillHidden,
+        stuckAudioStopped,
+        stuckRootPaused,
+        explicitStatus,
+        explicitPillHidden,
+        explicitAudioStopped,
+        finalStatus: host.state.status,
+        finalElapsedMs: nowMs(),
+        finalPillHidden: pill.hidden,
+      };
+    });
+
+    assert.equal(result.unbufferedStatus, 'buffering');
+    assert.equal(result.unbufferedPillHidden, false);
+    assert.equal(result.unbufferedAudioStopped, true);
+    assert.equal(result.unbufferedChildPaused, true);
+    assert.equal(result.bufferingAttrBeforeWaiting, undefined);
+    assert.equal(result.statusBeforeRealWaiting, 'playing');
+    assert.equal(result.waitingStatus, 'buffering');
+    assert.equal(result.waitingAudioStopped, true);
+    assert.equal(result.childBufferingAttrImmediately, undefined);
+    assert.equal(result.childStatusImmediately, 'playing');
+    assert.equal(result.stuckStatus, 'buffering');
+    assert.equal(result.stuckPillHidden, false);
+    assert.equal(result.stuckAudioStopped, true);
+    assert.equal(result.stuckRootPaused, true);
+    assert.equal(result.explicitStatus, 'buffering');
+    assert.equal(result.explicitPillHidden, false);
+    assert.equal(result.explicitAudioStopped, true);
+    assert.equal(result.finalStatus, 'playing');
+    assert.ok(result.finalElapsedMs >= 600);
+    assert.equal(result.finalPillHidden, true);
+  });
+
   test('remote video load errors surface a dismissible notice and emit webvideo:error without stalling playback', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({

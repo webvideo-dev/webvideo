@@ -217,6 +217,13 @@ interface HtmlPoolEntry {
   suppressedBridgeKeys: Array<{ key: string; expiresAt: number }>;
 }
 
+interface VideoSeekGrace {
+  targetSec: number;
+  untilMs: number;
+  allowDecodeDrop: boolean;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 interface MediaLayerEntry {
   prepared: PreparedVisual;
   visual: SvgVisual | ImageVisual | VideoVisual;
@@ -239,6 +246,7 @@ interface MediaLayerEntry {
   videoTargetSec?: number;
   videoError?: string;
   pendingVideoSeekSec?: number;
+  videoSeekGrace?: VideoSeekGrace;
 }
 
 interface SubVideoEntry {
@@ -399,6 +407,8 @@ export function formatVideoMediaError(
 }
 
 const VIDEO_END_EPSILON_SEC = 0.05;
+const VIDEO_BUFFERED_EPSILON_SEC = 0.05;
+const VIDEO_BUFFERED_SEEK_GRACE_MS = 100;
 
 function isVideoAtEnd(vid: HTMLVideoElement, targetSec?: number): boolean {
   if (Number.isFinite(vid.duration) && vid.duration > 0) {
@@ -407,6 +417,21 @@ function isVideoAtEnd(vid: HTMLVideoElement, targetSec?: number): boolean {
     if (!vid.seeking && vid.currentTime >= endThreshold) return true;
   }
   return !vid.seeking && vid.ended;
+}
+
+function isTimeBuffered(vid: HTMLVideoElement, targetSec: number): boolean {
+  if (!Number.isFinite(targetSec) || targetSec < 0) return false;
+  const ranges = vid.buffered;
+  if (!ranges || ranges.length === 0) return false;
+  for (let i = 0; i < ranges.length; i++) {
+    const start = ranges.start(i);
+    const end = ranges.end(i);
+    if (end <= start) continue;
+    if (targetSec >= start - VIDEO_BUFFERED_EPSILON_SEC && end - targetSec >= VIDEO_BUFFERED_EPSILON_SEC) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export type StagePauseReason = 'user' | 'interaction' | 'ended';
@@ -1231,8 +1256,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         const onVideoReady = (): void => {
           if (destroyed) return;
           if (entry.videoError) entry.videoError = undefined;
-          if ((vid.readyState >= 3 || isVideoAtEnd(vid, entry.videoTargetSec)) && !vid.seeking) {
-            entry.videoWaiting = false;
+          if (!vid.seeking) {
+            clearVideoSeekGrace(entry);
+            if (vid.readyState >= 3 || isVideoAtEnd(vid, entry.videoTargetSec)) {
+              entry.videoWaiting = false;
+            }
           }
           syncVideoBufferingState();
         };
@@ -1251,6 +1279,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             && !vid.ended
             && !entry.videoError
             && !isVideoAtEnd(vid, entry.videoTargetSec)
+            && host.getAudioState().playing
             && !isVideoBuffering()
           ) {
             vid.play().catch(() => {});
@@ -1260,10 +1289,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         vid.addEventListener('waiting', () => {
           if (destroyed) return;
           if (!entry.videoActivePlaying || entry.videoError || isVideoAtEnd(vid, entry.videoTargetSec)) return;
-          if (!entry.videoWaiting) {
-            entry.videoWaiting = true;
-            syncVideoBufferingState();
+          if (!hasActiveBufferedSeekGrace(entry, vid) || !entry.videoSeekGrace?.allowDecodeDrop) {
+            clearVideoSeekGrace(entry);
           }
+          entry.videoWaiting = true;
+          syncVideoBufferingState();
         }, { signal: sig });
         vid.addEventListener('canplay', onVideoReady, { signal: sig });
         vid.addEventListener('canplaythrough', onVideoReady, { signal: sig });
@@ -1271,6 +1301,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         vid.addEventListener('seeked', onVideoReady, { signal: sig });
         vid.addEventListener('ended', () => {
           if (destroyed) return;
+          clearVideoSeekGrace(entry);
           entry.videoWaiting = false;
           syncVideoBufferingState();
         }, { signal: sig });
@@ -1278,6 +1309,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           if (destroyed) return;
           const message = formatVideoMediaError(vid.error, v.id, v.src, manifestUrl);
           entry.videoError = message;
+          clearVideoSeekGrace(entry);
           entry.videoWaiting = false;
           syncVideoBufferingState();
           host.onMediaError?.({
@@ -2301,6 +2333,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         if (v.kind === 'video') {
           const vid = item.el as HTMLVideoElement;
           if (!vid.paused) vid.pause();
+          clearVideoSeekGrace(item);
           item.lastHoldTargetSec = undefined;
           item.videoActivePlaying = false;
           item.videoWaiting = false;
@@ -2356,10 +2389,21 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
               || (wrappedBack && (drift > 0.005 || vid.ended))
               || (!vid.seeking && drift > 0.28);
             if (shouldSeek) {
+              const canGraceSeek = !isSeek
+                && nextMuted
+                && (vid.readyState >= 3 || (vid.ended && vid.readyState >= 2))
+                && isTimeBuffered(vid, clampedTarget);
               item.videoWaiting = false;
+              clearVideoSeekGrace(item);
               try { vid.currentTime = clampedTarget; } catch { /* ignore */ }
+              if (canGraceSeek && vid.seeking) {
+                armVideoSeekGrace(item, clampedTarget, vid.readyState < 3);
+              }
+            } else if (!vid.seeking) {
+              clearVideoSeekGrace(item);
             }
           } else {
+            clearVideoSeekGrace(item);
             const targetChanged = item.lastHoldTargetSec === undefined
               || Math.abs(item.lastHoldTargetSec - clampedTarget) > 0.005;
             if (isSeek || targetChanged) {
@@ -2370,16 +2414,19 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             }
           }
         } else {
+          clearVideoSeekGrace(item);
           item.lastHoldTargetSec = undefined;
           item.pendingVideoSeekSec = segState.timeSec;
         }
         if (segState.playing && !item.videoError) {
           if (isVideoAtEnd(vid, segState.timeSec)) {
+            clearVideoSeekGrace(item);
             item.videoWaiting = false;
           } else if (vid.paused && !vid.ended) {
             vid.play().catch(() => {});
           }
         } else {
+          clearVideoSeekGrace(item);
           item.videoWaiting = false;
           if (!vid.paused) {
             vid.pause();
@@ -2487,10 +2534,51 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     syncVideoBufferingState();
   }
 
+  function clearVideoSeekGrace(item: MediaLayerEntry): void {
+    const grace = item.videoSeekGrace;
+    if (!grace) return;
+    clearTimeout(grace.timer);
+    item.videoSeekGrace = undefined;
+  }
+
+  function armVideoSeekGrace(item: MediaLayerEntry, targetSec: number, allowDecodeDrop: boolean): void {
+    clearVideoSeekGrace(item);
+    const timer = setTimeout(() => {
+      item.videoSeekGrace = undefined;
+      if (!destroyed) syncVideoBufferingState();
+    }, VIDEO_BUFFERED_SEEK_GRACE_MS);
+    item.videoSeekGrace = {
+      targetSec,
+      untilMs: performance.now() + VIDEO_BUFFERED_SEEK_GRACE_MS,
+      allowDecodeDrop,
+      timer,
+    };
+  }
+
+  function hasActiveBufferedSeekGrace(item: MediaLayerEntry, vid: HTMLVideoElement): boolean {
+    const grace = item.videoSeekGrace;
+    if (!grace) return false;
+    const minReadyState = grace.allowDecodeDrop ? 1 : 3;
+    const waitingAllowed = grace.allowDecodeDrop || !item.videoWaiting;
+    if (
+      vid.seeking
+      && vid.muted
+      && vid.readyState >= minReadyState
+      && waitingAllowed
+      && performance.now() < grace.untilMs
+      && isTimeBuffered(vid, grace.targetSec)
+    ) {
+      return true;
+    }
+    clearVideoSeekGrace(item);
+    return false;
+  }
+
   function isLayerVideoBuffering(item: MediaLayerEntry): boolean {
     if (item.visual.kind !== 'video' || !item.videoActivePlaying || item.videoError) return false;
     const vid = item.el as HTMLVideoElement;
     if (isVideoAtEnd(vid, item.videoTargetSec)) return false;
+    if (hasActiveBufferedSeekGrace(item, vid)) return false;
     return Boolean(item.videoWaiting) || vid.readyState < 3 || vid.seeking;
   }
 
@@ -2550,7 +2638,6 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   function syncVideoBufferingState(): void {
     if (destroyed) return;
     const nextBuffering = isVideoBuffering();
-    if (nextBuffering) holdForBuffering();
     if (nextBuffering !== lastReportedVideoBuffering) {
       lastReportedVideoBuffering = nextBuffering;
       host.onVideoBufferingChange?.(nextBuffering);
@@ -2644,6 +2731,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       if (item.visual.kind === 'video') {
         const vid = item.el as HTMLVideoElement;
         if (!vid.paused) vid.pause();
+        clearVideoSeekGrace(item);
         item.videoActivePlaying = false;
         item.videoWaiting = false;
         item.videoTargetSec = undefined;
@@ -3807,6 +3895,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
     htmlPool.length = 0;
     for (const item of mediaLayers.values()) {
+      clearVideoSeekGrace(item);
       item.videoAbort?.abort();
       item.videoAbort = undefined;
       item.videoWaiting = false;

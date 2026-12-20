@@ -1506,10 +1506,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
 
     const mediaPlaying = playing && !waitingForAudio;
     const wasPlaying = mediaPlaying;
+    const wasWaitingForVideo = waitingForVideo;
     rootStage?.renderFrame(visualNowMs, isSeek, mediaPlaying, playbackRate, muted, volume);
     // If an interaction pause rewound and paused playback synchronously, pause() already rendered the updated clock
     if (wasPlaying && !playing) return;
-    if (waitingForVideo) rootStage?.holdForBuffering();
+    if (wasWaitingForVideo && waitingForVideo) rootStage?.holdForBuffering();
     renderCaptions(visualNowMs);
     scrubber.update(nowMs, manifest.duration_ms, manifest.chapters, activeCutIntervals);
     companion.setActiveTime(visualNowMs, mediaPlaying && !waitingForVideo);
@@ -1721,7 +1722,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       lastTickTs = performance.now();
       renderFrame(elapsedMs, false);
       if (!playing || session !== playSessionId) return;
-      if (rootStage?.isVideoBuffering()) waitingForVideo = true;
+      if (!waitingForVideo && rootStage?.isVideoBuffering()) {
+        waitingForVideo = true;
+        rootStage.holdForBuffering();
+      }
       updateBufferingUi();
       if (waitingForVideo) {
         stopAllAudio();
