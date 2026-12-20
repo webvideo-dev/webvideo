@@ -2399,7 +2399,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       vid.dispatchEvent(new Event('waiting'));
       await until(() => host.state.status === 'buffering');
       const bufferingRootAttr = get('#webvideo-root').dataset.buffering;
-      const bufferingHiddenWhileWaiting = get('#wv-buffering').hidden;
+      const bufferingHiddenImmediately = get('#wv-buffering').hidden;
       const stopsDuringWait = audio.stops;
       const childPausedWhileWaiting = childVid.paused;
       await until(() => hudWin().__steps.at(-1)?.playing === false);
@@ -2412,6 +2412,10 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       host.setMuted(true);
       await until(() => host.state.muted === true);
       const statusAfterMute = host.state.status;
+
+      // Once buffering persists past the visual delay, #wv-buffering unhides
+      await until(() => !get('#wv-buffering').hidden);
+      const bufferingHiddenWhileWaiting = get('#wv-buffering').hidden;
 
       advance(4);
       const duringWaitMs = nowMs();
@@ -2430,6 +2434,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         duringWaitMs,
         afterResumeMs,
         bufferingRootAttr,
+        bufferingHiddenImmediately,
         bufferingHiddenWhileWaiting,
         bufferingHiddenAfterResume,
         audioStoppedOnWait: stopsDuringWait > stopsBeforeWait,
@@ -2447,7 +2452,8 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.duringWaitMs, result.beforeWaitMs, 'master clock must not drift while video is buffering');
     assert.ok(result.afterResumeMs > result.duringWaitMs, 'master clock must resume after canplay');
     assert.equal(result.bufferingRootAttr, 'true');
-    assert.equal(result.bufferingHiddenWhileWaiting, false);
+    assert.equal(result.bufferingHiddenImmediately, true, 'buffering pill should stay hidden briefly so short seeks do not flash');
+    assert.equal(result.bufferingHiddenWhileWaiting, false, 'buffering pill must unhide when stall persists past the visual delay');
     assert.equal(result.bufferingHiddenAfterResume, true);
     assert.equal(result.audioStoppedOnWait, true);
     assert.equal(result.childPausedWhileWaiting, true, 'nested child video must pause while parent buffers');
@@ -2880,7 +2886,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       stepUntil(() => nowMs() >= 1000);
       await until(() => host.state.status === 'buffering');
       const unbufferedStatus = host.state.status;
-      const unbufferedPillHidden = pill.hidden;
+      const unbufferedRootAttr = rootEl.dataset.buffering;
       const unbufferedAudioStopped = audio.stops > stopsBeforeUnbuffered;
       const unbufferedChildPaused = childVid.paused;
       rootMock.ranges = [[0, 6]];
@@ -2889,9 +2895,11 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       await until(() => host.state.status === 'playing');
 
       // 2. Real waiting during a buffered rewind at 2500 ms -> must immediately break out of grace and buffer
-      rootMock.time = 1.4;
-      childMock.time = 2.4;
       stepUntil(() => nowMs() >= 2400);
+      rootMock.time = 1.4;
+      rootMock.seeking = false;
+      childMock.time = 2.4;
+      childMock.seeking = false;
       const stopsBeforeWaiting = audio.stops;
       stepUntil(() => nowMs() >= 2500); // buffered rewind starts under grace
       const bufferingAttrBeforeWaiting = rootEl.dataset.buffering;
@@ -2905,29 +2913,33 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       rootVid.dispatchEvent(new win.Event('canplay'));
       await until(() => host.state.status === 'playing');
 
-      // 3. Stuck seek on nested stage at 3500 ms -> starts under grace, then buffers when grace expires
-      rootMock.time = 0.9;
-      childMock.time = 3.4;
+      // 3. Stuck seek on nested stage at 3500 ms -> starts under grace, then buffers when grace expires and shows pill after visual delay
       stepUntil(() => nowMs() >= 3400);
+      rootMock.time = 0.9;
+      rootMock.seeking = false;
+      childMock.time = 3.4;
+      childMock.seeking = false;
       const stopsBeforeStuck = audio.stops;
       stepUntil(() => nowMs() >= 3500); // childVid rewinds to ~0 under grace, stays seeking
       const childBufferingAttrImmediately = rootEl.dataset.buffering;
       const childStatusImmediately = host.state.status;
       await until(() => host.state.status === 'buffering');
       const stuckStatus = host.state.status;
-      const stuckPillHidden = pill.hidden;
       const stuckAudioStopped = audio.stops > stopsBeforeStuck;
       const stuckRootPaused = rootVid.paused;
+      await until(() => !pill.hidden);
+      const stuckPillHiddenAfterDelay = pill.hidden;
       childMock.seeking = false;
       childVid.dispatchEvent(new win.Event('seeked'));
       await until(() => host.state.status === 'playing');
 
-      // 4. Explicit user seek into a buffered range -> must buffer immediately (never use grace)
+      // 4. Explicit user seek into a buffered range -> synchronizes immediately without flashing the pill if it settles quickly
       const stopsBeforeExplicit = audio.stops;
       host.seek(500);
       await until(() => host.state.status === 'buffering');
       const explicitStatus = host.state.status;
-      const explicitPillHidden = pill.hidden;
+      const explicitRootAttr = rootEl.dataset.buffering;
+      const explicitPillHiddenImmediately = pill.hidden;
       const explicitAudioStopped = audio.stops > stopsBeforeExplicit;
       rootMock.seeking = false;
       childMock.seeking = false;
@@ -2938,7 +2950,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
 
       return {
         unbufferedStatus,
-        unbufferedPillHidden,
+        unbufferedRootAttr,
         unbufferedAudioStopped,
         unbufferedChildPaused,
         bufferingAttrBeforeWaiting,
@@ -2948,11 +2960,12 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         childBufferingAttrImmediately,
         childStatusImmediately,
         stuckStatus,
-        stuckPillHidden,
+        stuckPillHiddenAfterDelay,
         stuckAudioStopped,
         stuckRootPaused,
         explicitStatus,
-        explicitPillHidden,
+        explicitRootAttr,
+        explicitPillHiddenImmediately,
         explicitAudioStopped,
         finalStatus: host.state.status,
         finalElapsedMs: nowMs(),
@@ -2961,7 +2974,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     });
 
     assert.equal(result.unbufferedStatus, 'buffering');
-    assert.equal(result.unbufferedPillHidden, false);
+    assert.equal(result.unbufferedRootAttr, 'true');
     assert.equal(result.unbufferedAudioStopped, true);
     assert.equal(result.unbufferedChildPaused, true);
     assert.equal(result.bufferingAttrBeforeWaiting, undefined);
@@ -2971,15 +2984,106 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.childBufferingAttrImmediately, undefined);
     assert.equal(result.childStatusImmediately, 'playing');
     assert.equal(result.stuckStatus, 'buffering');
-    assert.equal(result.stuckPillHidden, false);
+    assert.equal(result.stuckPillHiddenAfterDelay, false);
     assert.equal(result.stuckAudioStopped, true);
     assert.equal(result.stuckRootPaused, true);
     assert.equal(result.explicitStatus, 'buffering');
-    assert.equal(result.explicitPillHidden, false);
+    assert.equal(result.explicitRootAttr, 'true');
+    assert.equal(result.explicitPillHiddenImmediately, true);
     assert.equal(result.explicitAudioStopped, true);
     assert.equal(result.finalStatus, 'playing');
     assert.ok(result.finalElapsedMs >= 600);
     assert.equal(result.finalPillHidden, true);
+  });
+
+  test('dragging the scrubber suspends playback without buffering flashes and resumes cleanly on release', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 6000,
+        visuals: [
+          { id: 'clip', kind: 'video', src: 'clip.webm', muted: true, start_ms: 0, end_ms: 6000 },
+        ],
+        audio: [music({ duration_ms: 6000 })],
+      }),
+      files: { 'clip.webm': makeTestWebm() },
+      audioSeconds: 6,
+      embed: '',
+    });
+
+    const result = await run(async ({ host, get, until, play, advance, audio }) => {
+      const vid = get('#wv-stage-group > .wv-layer video');
+      const scrub = get('.wv-scrub');
+      const pill = get('#wv-buffering');
+      const rootEl = get('#webvideo-root');
+      const playBtn = get('#wv-play-btn');
+      const win = vid.ownerDocument.defaultView;
+      const nowMs = () => Math.round(parseFloat(get('.wv-scrub-thumb').style.left || '0') / 100 * 6000);
+      await until(() => vid && vid.readyState >= 3);
+
+      await play();
+      await until(() => host.state.status === 'playing' && audio.starts.length >= 1);
+      advance(3);
+
+      let pillShownCount = 0;
+      const obs = new MutationObserver(() => {
+        if (!pill.hidden) pillShownCount++;
+      });
+      obs.observe(pill, { attributes: true, attributeFilter: ['hidden'] });
+
+      const rect = scrub.getBoundingClientRect();
+      const y = rect.top + rect.height / 2;
+      const xForMs = ms => rect.left + (ms / 6000) * rect.width;
+
+      const startsBeforeDrag = audio.starts.length;
+      const stopsBeforeDrag = audio.stops;
+      scrub.dispatchEvent(new win.PointerEvent('pointerdown', { clientX: xForMs(1500), clientY: y, bubbles: true, pointerId: 1 }));
+      const pausedOnDragStart = vid.paused;
+      const playLabelDuringDrag = playBtn.getAttribute('aria-label');
+
+      // Drag across multiple points for > 250 ms (longer than the 200 ms buffering pill delay)
+      for (const targetMs of [2200, 3000, 3800, 4200]) {
+        await new Promise(resolve => setTimeout(resolve, 65));
+        scrub.dispatchEvent(new win.PointerEvent('pointermove', { clientX: xForMs(targetMs), clientY: y, bubbles: true, pointerId: 1 }));
+      }
+      const elapsedDuringDrag = nowMs();
+      const startsDuringDrag = audio.starts.length - startsBeforeDrag;
+      const pausedDuringDrag = vid.paused;
+      const bufferingAttrDuringDrag = rootEl.dataset.buffering;
+
+      // Release scrubber: playback and audio should resume cleanly from 4200 ms
+      scrub.dispatchEvent(new win.PointerEvent('pointerup', { clientX: xForMs(4200), clientY: y, bubbles: true, pointerId: 1 }));
+      await until(() => !vid.seeking && host.state.status === 'playing' && audio.starts.length > startsBeforeDrag);
+      advance(3);
+      const elapsedAfterRelease = nowMs();
+
+      obs.disconnect();
+
+      return {
+        pausedOnDragStart,
+        playLabelDuringDrag,
+        stoppedOnDragStart: audio.stops > stopsBeforeDrag,
+        elapsedDuringDrag,
+        startsDuringDrag,
+        pausedDuringDrag,
+        bufferingAttrDuringDrag,
+        pillShownCount,
+        elapsedAfterRelease,
+        pausedAfterRelease: vid.paused,
+        finalStatus: host.state.status,
+      };
+    });
+
+    assert.equal(result.pausedOnDragStart, true, 'video must pause while dragging the scrubber');
+    assert.equal(result.playLabelDuringDrag, 'Pause', 'play button should keep playing appearance during drag');
+    assert.equal(result.stoppedOnDragStart, true, 'audio must stop while dragging the scrubber');
+    assert.ok(result.elapsedDuringDrag >= 4000 && result.elapsedDuringDrag <= 4400, 'scrubber drag must update preview time live');
+    assert.equal(result.startsDuringDrag, 0, 'audio must not restart repeatedly during drag');
+    assert.equal(result.pausedDuringDrag, true);
+    assert.equal(result.bufferingAttrDuringDrag, undefined, 'dragging must not trigger buffering state');
+    assert.equal(result.pillShownCount, 0, 'buffering pill must never appear during scrubber drag or quick release');
+    assert.ok(result.elapsedAfterRelease > result.elapsedDuringDrag, 'master clock must resume advancing on release');
+    assert.equal(result.pausedAfterRelease, false, 'video must resume playing on release');
+    assert.equal(result.finalStatus, 'playing');
   });
 
   test('remote video load errors surface a dismissible notice and emit webvideo:error without stalling playback', async t => {
