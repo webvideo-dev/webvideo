@@ -34,7 +34,7 @@ const { isDark } = useData()
 </div>
 <div>
 <h2>Keep the original assets</h2>
-<p>An MP4 flattens 3D scenes, diagrams, and UI into pixels. WebVideo renders live HTML, WebGL, and SVG at display resolution and composites effects, motion, and PiP layers live. Explore <a href="/examples.html">the reference examples</a> covering underwater video, procedural HTML views, path motion, cuts, and stage interactions.</p>
+<p>An MP4 flattens 3D scenes, diagrams, and UI into pixels. WebVideo renders live HTML, WebGL, and SVG at display resolution and composites effects, motion, and PiP layers live. Watch <a href="/examples/studio-genie/">Studio in a Bottle</a> for a five-minute narrated walkthrough, or explore <a href="/examples.html">all reference examples</a>.</p>
 </div>
 <div>
 <h2>Use a static host</h2>
