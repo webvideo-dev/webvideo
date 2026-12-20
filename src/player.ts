@@ -29,6 +29,7 @@ import { prepareTimeline } from './timeline.js';
 import { asDomElement, isAllowedMessageOrigin, isEditableOrModalEvent, parseExpectedOrigin, parseHostCommand } from './bridge.js';
 import { companionCss, copyText, formatTimeMs, mountCompanionPanel, mountScrubber, type CompanionController, type CompanionTab, type ScrubberController } from './companion.js';
 import { findDisallowedManifestResource, normalizeHexColor, parsePlaybackQuery, resolveHttpUrl } from './urls.js';
+import { buildShareUrl, isLoopbackUrl, renderQrSvg } from './share.js';
 
 const ICONS = {
   play: 'M6 4l13 8-13 8z',
@@ -162,7 +163,7 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 #wv-time { font:12px/1 ui-monospace,monospace; font-variant-numeric:tabular-nums; opacity:.85; white-space:nowrap; margin:0 4px }
 #wv-volume { width:72px; accent-color:var(--wv-accent); vertical-align:middle }
 .wv-select-pill { background:#8596ad1f!important; font-size:12px!important; padding:0 6px!important; max-width:130px }
-.wv-menu { position:absolute; right:12px; bottom:52px; width:min(280px,calc(100vw - 24px)); background:var(--wv-surface); color:var(--wv-ink); border:1px solid var(--wv-line); border-radius:12px; padding:10px; box-shadow:0 12px 36px rgba(0,0,0,0.45); z-index:70; display:flex; flex-direction:column; gap:6px }
+.wv-menu { position:absolute; right:12px; bottom:52px; width:min(280px,calc(100vw - 24px)); max-height:calc(100vh - 64px); overflow-y:auto; background:var(--wv-surface); color:var(--wv-ink); border:1px solid var(--wv-line); border-radius:12px; padding:10px; box-shadow:0 12px 36px rgba(0,0,0,0.45); z-index:70; display:flex; flex-direction:column; gap:6px }
 .wv-menu[hidden] { display:none }
 .wv-menu label { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; padding:4px 6px }
 .wv-menu label[hidden], .wv-menu label:has(select[hidden]) { display:none }
@@ -170,6 +171,13 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 .wv-menu input[type=range] { width:120px; accent-color:var(--wv-accent) }
 .wv-menu input[type=color] { width:32px; height:26px; border:1px solid var(--wv-line); border-radius:6px; background:transparent; padding:1px; cursor:pointer }
 .wv-menu-primary { width:100%; background:var(--wv-accent)!important; color:var(--wv-accent-ink)!important; font-weight:700!important }
+.wv-share-qr { display:flex; flex-direction:column; align-items:center; gap:6px; margin-top:2px; padding:10px 8px; border-radius:10px; background:var(--wv-canvas); border:1px solid var(--wv-line) }
+.wv-share-qr[hidden] { display:none }
+.wv-share-qr-code { width:144px; height:144px; padding:6px; border-radius:8px; background:#ffffff; display:flex; align-items:center; justify-content:center }
+.wv-share-qr-code svg { width:100%; height:100%; display:block }
+.wv-share-qr-caption { font:500 11px/1.3 system-ui,sans-serif; opacity:.78; text-align:center }
+.wv-share-qr-hint { font:500 11px/1.35 system-ui,sans-serif; opacity:.75; text-align:center; padding:4px 6px; border-radius:6px; background:color-mix(in srgb,var(--wv-accent) 12%,transparent) }
+.wv-share-qr-hint[hidden] { display:none }
 .wv-menu-brand { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:4px; padding:8px 6px 2px; border-top:1px solid var(--wv-line); color:inherit; text-decoration:none; font:600 12px/1 system-ui,sans-serif; opacity:.72; transition:opacity .12s }
 .wv-menu-brand:hover { opacity:1 }
 #wv-guide { background:var(--wv-surface); color:var(--wv-ink); border:1px solid var(--wv-line); border-radius:14px; padding:18px 20px; width:min(420px,calc(100vw - 32px)); box-shadow:0 20px 50px rgba(0,0,0,0.55) }
@@ -207,6 +215,9 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
   #wv-bar .wv-select-pill { min-width:44px; max-width:76px; flex:1 }
   #wv-footer :is(button, select) { padding:0 5px }
   #wv-prev-btn, #wv-next-btn, #wv-fs-stage-btn { display:none }
+}
+@media (max-width:560px), (hover:none) and (pointer:coarse) {
+  #wv-share-qr-block { display:none }
 }
 @media (max-width:440px) {
   #wv-bar:has(.wv-select-pill:not([hidden])) #wv-time { display:none }
@@ -470,6 +481,13 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       <label><input id="wv-share-panel" type="checkbox"> <span>Open companion</span></label>
       <label id="wv-share-captions-row"><input id="wv-share-captions" type="checkbox"> <span>Enable captions</span></label>
       <label>Cut <select id="wv-share-cut" aria-label="Share cut" hidden></select></label>
+      <div id="wv-share-qr-block" class="wv-share-qr">
+        <div id="wv-share-qr" class="wv-share-qr-code" role="img" aria-label="QR code for shareable link">
+          <svg id="wv-share-qr-svg" viewBox="0 0 1 1" shape-rendering="crispEdges" aria-hidden="true"><rect fill="#ffffff"/><path fill="#000000"/></svg>
+        </div>
+        <div class="wv-share-qr-caption">Scan to open on phone</div>
+        <div id="wv-share-qr-hint" class="wv-share-qr-hint" hidden>Loopback URLs (localhost / 127.0.0.1) cannot be opened on a phone until published or served on LAN.</div>
+      </div>
       <input id="wv-share-url" type="text" readonly aria-label="Shareable URL">
       <button id="wv-share-copy" class="wv-menu-primary" type="button">Copy link</button>
     </div>
@@ -548,6 +566,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const shareCaptionsRow = root.querySelector('#wv-share-captions-row') as HTMLElement;
   const shareCaptionsCheck = root.querySelector('#wv-share-captions') as HTMLInputElement;
   const shareCutSelect = root.querySelector('#wv-share-cut') as HTMLSelectElement;
+  const shareQrBlock = root.querySelector('#wv-share-qr-block') as HTMLElement;
+  const shareQrSvg = root.querySelector('#wv-share-qr-svg') as SVGSVGElement;
+  const shareQrBg = shareQrSvg.querySelector('rect') as SVGRectElement;
+  const shareQrPath = shareQrSvg.querySelector('path') as SVGPathElement;
+  const shareQrHint = root.querySelector('#wv-share-qr-hint') as HTMLElement;
   const shareUrlInput = root.querySelector('#wv-share-url') as HTMLInputElement;
   const shareCopyBtn = root.querySelector('#wv-share-copy') as HTMLButtonElement;
   const settingsMenu = root.querySelector('#wv-settings-menu') as HTMLElement;
@@ -2150,8 +2173,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     return isTimeInCutIntervals(resolveCutIntervals(manifest.chapters, cut), timeMs);
   }
 
+  let lastShareQrUrl = '';
+
   function updateShareUrl(): void {
-    const u = new URL(location.href);
     const shareMs = Math.floor(Math.max(0, elapsedMs) + 1e-6);
     const shareSecStr = formatShareSeconds(shareMs);
     shareTimeLabel.textContent = `Start at ${formatTimeMs(elapsedMs)}`;
@@ -2162,29 +2186,31 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const chapterInCut = !chosenCut || (chosenChapterId ? isChapterInCut(chosenChapterId, chosenCut) : true);
     const timeInCut = isTimeInCut(shareMs, chosenCut);
 
-    if (chosenChapterId && chapterInCut) u.searchParams.set('chapter', chosenChapterId);
-    else u.searchParams.delete('chapter');
-
-    if (shareTimeCheck.checked && shareMs > 0 && timeInCut) u.searchParams.set('t', shareSecStr);
-    else u.searchParams.delete('t');
-
-    if (sharePanelCheck.checked) {
-      u.searchParams.set('panel', '1');
-      const tabNow = companion.getTab();
-      if (tabNow !== 'all') u.searchParams.set('tab', tabNow);
-      else u.searchParams.delete('tab');
-    } else {
-      u.searchParams.delete('panel');
-      u.searchParams.delete('tab');
-    }
-
-    if (!shareCaptionsRow.hidden && shareCaptionsCheck.checked) u.searchParams.set('captions', '1');
-    else u.searchParams.delete('captions');
-
-    if (chosenCut) u.searchParams.set('cut', chosenCut.id);
-    else u.searchParams.delete('cut');
-    if (manifest.lang) u.searchParams.set('lang', manifest.lang);
+    const u = buildShareUrl(location.href, {
+      chapter: chosenChapterId && chapterInCut ? chosenChapterId : undefined,
+      startSec: shareTimeCheck.checked && shareMs > 0 && timeInCut ? shareSecStr : undefined,
+      panel: sharePanelCheck.checked,
+      tab: sharePanelCheck.checked ? companion.getTab() : undefined,
+      captions: !shareCaptionsRow.hidden && shareCaptionsCheck.checked,
+      cut: chosenCut?.id,
+      lang: manifest.lang,
+    });
     shareUrlInput.value = u.href;
+    shareQrHint.hidden = !isLoopbackUrl(u);
+    if (u.href !== lastShareQrUrl) {
+      try {
+        const { size, path } = renderQrSvg(u.href);
+        shareQrSvg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+        shareQrBg.setAttribute('width', String(size));
+        shareQrBg.setAttribute('height', String(size));
+        shareQrPath.setAttribute('d', path);
+        shareQrBlock.hidden = false;
+        lastShareQrUrl = u.href;
+      } catch {
+        shareQrBlock.hidden = true;
+        lastShareQrUrl = '';
+      }
+    }
   }
 
   shareBtn.addEventListener('click', e => {
