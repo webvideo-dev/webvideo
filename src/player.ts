@@ -1039,6 +1039,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         ensureAudioContext,
         getAudioContext: () => audioCtx,
         getAudioDecodeContext,
+        getActiveCutIntervals: () => activeCutIntervals,
         getDestinationNode: () => {
           ensureAudioContext();
           return masterGain;
@@ -1218,8 +1219,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         langSelect.appendChild(opt);
       }
     }
-
-    void rootStage.preloadAudio(false, elapsedMs);
   }
 
   function resolveTrackCues(track: WebVideoCaptionTrack): WebVideoCaptionCue[] | undefined {
@@ -1598,12 +1597,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     triggeredCompanionCues.clear();
     lastCompanionPlayMs = undefined;
     includeCompanionStartNext = false;
-    rootStage?.maintainAudioWindow(elapsedMs, playing, playbackRate, true);
-    if (playing) {
+    if (playing && !waitingForAudio) {
       syncAudio(elapsedMs, true);
     } else {
-      pauseReason = 'user';
+      if (!playing) pauseReason = 'user';
       stopAllAudio();
+      rootStage?.maintainAudioWindow(elapsedMs, playing, playbackRate, true);
     }
     renderFrame(elapsedMs, true);
     if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
@@ -2348,6 +2347,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     initialMs = snapSourceTimeToCut(activeCutIntervals, initialMs).timeMs;
   }
   elapsedMs = initialMs;
+  if (!query.autoplay) {
+    void rootStage?.preloadAudio(false, elapsedMs);
+  }
   renderFrame(elapsedMs, true);
 
   readyEmitted = true;

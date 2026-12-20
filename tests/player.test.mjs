@@ -1135,6 +1135,192 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.refetchedC0AfterEviction, true);
   });
 
+  test('nested stage window uses effective child rate without thrashing high-rate child buffers', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 25000,
+        visuals: [
+          subvideo({
+            end_ms: 25000,
+            segments: [{ at_ms: 0, start_ms: 0, end_ms: 25000, rate: 4 }],
+          }),
+        ],
+      }),
+      child: manifest({
+        duration_ms: 100000,
+        audio: [
+          { id: 'early', kind: 'speech', src: 'bed.wav?part=early', start_ms: 0, end_ms: 4000, duration_ms: 4000 },
+          { id: 'ahead', kind: 'speech', src: 'bed.wav?part=ahead', start_ms: 60000, end_ms: 64000, duration_ms: 4000 },
+        ],
+      }),
+    });
+
+    const result = await run(async ({ until, play, advance }) => {
+      const realFetch = window.fetch.bind(window);
+      const counts = { early: 0, ahead: 0 };
+      window.fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        const m = url.match(/part=(early|ahead)/);
+        if (m) counts[m[1]]++;
+        return realFetch(input, init);
+      };
+
+      await play();
+      await until(() => counts.ahead >= 1);
+      // Advance >1s in parent time so parent maintainAudioWindow ticks repeatedly while child plays at 4x.
+      for (let i = 0; i < 12; i++) {
+        advance(1);
+        await new Promise(r => setTimeout(r, 15));
+      }
+      return { counts };
+    });
+
+    assert.equal(result.counts.ahead, 1, `4x child clip should not be evicted and re-fetched: ${JSON.stringify(result.counts)}`);
+  });
+
+  test('rolling look-ahead projects across non-contiguous active cut intervals', async t => {
+    const locales = [
+      { lang: 'en', label: 'English', src: 'webvideo.json' },
+      { lang: 'de', label: 'Deutsch', src: 'webvideo.json?locale=de' },
+    ];
+    const run = await openPlayer(t, browser, {
+      query: 'cut=cut',
+      video: manifest({
+        duration_ms: 100000,
+        lang: 'en',
+        locales,
+        cuts: [cut([0, 5000], [90000, 95000])],
+        audio: [
+          { id: 'seg1', kind: 'speech', src: 'bed.wav?part=seg1', start_ms: 0, end_ms: 4000, duration_ms: 4000 },
+          { id: 'skipped', kind: 'speech', src: 'bed.wav?part=skipped', start_ms: 40000, end_ms: 44000, duration_ms: 4000 },
+          { id: 'seg2', kind: 'speech', src: 'bed.wav?part=seg2', start_ms: 90000, end_ms: 94000, duration_ms: 4000 },
+        ],
+      }),
+    });
+
+    const result = await run(async ({ get, until, play }) => {
+      const realFetch = window.fetch.bind(window);
+      const fetched = new Set();
+      window.fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        const m = url.match(/part=(seg1|skipped|seg2)/);
+        if (m) fetched.add(m[1]);
+        return realFetch(input, init);
+      };
+
+      const langSelect = get('#wv-lang-select');
+      langSelect.value = 'de';
+      langSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      await until(() => fetched.has('seg1'));
+
+      await play();
+      await until(() => fetched.has('seg2'));
+      await new Promise(r => setTimeout(r, 60));
+      return { fetched: [...fetched].sort() };
+    });
+
+    assert.deepEqual(result.fetched, ['seg1', 'seg2']);
+  });
+
+  test('paused deep link warms the resolved initial timestamp instead of t=0', async t => {
+    const run = await openPlayer(t, browser, {
+      query: 't=67',
+      video: manifest({
+        duration_ms: 100000,
+        audio: [
+          { id: 'start', kind: 'speech', src: 'bed.wav?part=start', start_ms: 0, end_ms: 4000, duration_ms: 4000 },
+          { id: 'deep', kind: 'speech', src: 'bed.wav?part=deep', start_ms: 66000, end_ms: 70000, duration_ms: 4000 },
+        ],
+      }),
+    });
+
+    const result = await run(async ({ until }) => {
+      const audioUrls = () => performance.getEntriesByType('resource')
+        .map(e => e.name)
+        .filter(name => name.includes('bed.wav?part='));
+      await until(() => audioUrls().some(u => u.includes('part=deep')));
+      await new Promise(r => setTimeout(r, 80));
+      const urls = audioUrls();
+      return {
+        warmedDeep: urls.some(u => u.includes('part=deep')),
+        warmedStart: urls.some(u => u.includes('part=start')),
+      };
+    });
+
+    assert.equal(result.warmedDeep, true);
+    assert.equal(result.warmedStart, false);
+  });
+
+  test('single seek evicts pre-seek active audio buffers immediately while playing or interaction-paused', async t => {
+    const locales = [
+      { lang: 'en', label: 'English', src: 'webvideo.json' },
+      { lang: 'de', label: 'Deutsch', src: 'webvideo.json?locale=de' },
+    ];
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 120000,
+        lang: 'en',
+        locales,
+        interactions: [button('hold', 300, 1200, undefined, 'start')],
+        audio: [
+          { id: 'c0', kind: 'speech', src: 'bed.wav?part=c0', start_ms: 0, end_ms: 4000, duration_ms: 4000 },
+          music({ id: 'bed0', src: 'bed.wav?part=bed0', start_ms: 0, end_ms: 5000, duration_ms: 5000 }),
+          { id: 'c90', kind: 'speech', src: 'bed.wav?part=c90', start_ms: 90000, end_ms: 94000, duration_ms: 4000 },
+        ],
+      }),
+    });
+
+    const result = await run(async ({ get, until, play, advance, playing }) => {
+      const realFetch = window.fetch.bind(window);
+      const counts = { c0: 0, bed0: 0, c90: 0 };
+      window.fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        const m = url.match(/part=(c0|bed0|c90)/);
+        if (m) counts[m[1]]++;
+        return realFetch(input, init);
+      };
+
+      const seekTo = ms => {
+        const scrub = get('.wv-scrub');
+        const rect = scrub.getBoundingClientRect();
+        const x = rect.left + (ms / 120000) * rect.width;
+        scrub.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
+        scrub.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
+      };
+
+      const langSelect = get('#wv-lang-select');
+      langSelect.value = 'de';
+      langSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      await until(() => counts.c0 === 1);
+
+      // 1. Playing: c0 is actively playing -> single seek to 90s must evict c0 immediately.
+      await play();
+      await until(() => counts.bed0 === 1);
+      const c0BeforePlayingSeek = counts.c0;
+      seekTo(90000);
+      await until(() => counts.c90 >= 1);
+      seekTo(0);
+      await until(() => counts.c0 > c0BeforePlayingSeek);
+      const evictedOnPlayingSeek = counts.c0 > c0BeforePlayingSeek;
+
+      // 2. Interaction pause: bed0 is actively continuing on pause -> single paused seek to 90s must evict bed0.
+      advance(3);
+      await until(() => !playing() && !!get('[data-interaction-id="hold"]'));
+      const bed0BeforePausedSeek = counts.bed0;
+      seekTo(90000);
+      await new Promise(r => setTimeout(r, 60));
+      seekTo(0);
+      await play();
+      await until(() => counts.bed0 > bed0BeforePausedSeek);
+      const evictedOnPausedSeek = counts.bed0 > bed0BeforePausedSeek;
+
+      return { evictedOnPlayingSeek, evictedOnPausedSeek };
+    });
+
+    assert.equal(result.evictedOnPlayingSeek, true);
+    assert.equal(result.evictedOnPausedSeek, true);
+  });
+
   test('built-in stage interactions inherit Companion theme tokens and allow independent overrides', async t => {
     const run = await openPlayer(t, browser, {
       query: 't=0.5&panel=1',
