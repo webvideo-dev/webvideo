@@ -151,19 +151,36 @@ window.addEventListener('pageshow', ev => {
 </script>`
     : `<script type="module" src="${scriptSrc}"></script>`;
   const meta: string[] = [];
+  const hasSocial = Boolean(options?.description || options?.canonicalUrl || options?.posterUrl);
   if (options?.description) {
     const desc = escapeHtml(options.description);
     meta.push(`<meta name="description" content="${desc}">`);
-    meta.push(`<meta property="og:description" content="${desc}">`);
   }
   if (options?.canonicalUrl) {
     const canon = escapeHtml(options.canonicalUrl);
     meta.push(`<link rel="canonical" href="${canon}">`);
-    meta.push(`<meta property="og:url" content="${canon}">`);
   }
-  if (options?.posterUrl) {
-    const poster = escapeHtml(options.posterUrl);
-    meta.push(`<meta property="og:image" content="${poster}">`);
+  if (hasSocial) {
+    meta.push('<meta property="og:type" content="website">');
+    meta.push(`<meta property="og:title" content="${safeTitle}">`);
+    if (options?.description) {
+      meta.push(`<meta property="og:description" content="${escapeHtml(options.description)}">`);
+    }
+    if (options?.canonicalUrl) {
+      meta.push(`<meta property="og:url" content="${escapeHtml(options.canonicalUrl)}">`);
+    }
+    if (options?.posterUrl) {
+      meta.push(`<meta property="og:image" content="${escapeHtml(options.posterUrl)}">`);
+      meta.push(`<meta property="og:image:alt" content="${safeTitle}">`);
+    }
+    meta.push(`<meta name="twitter:card" content="${options?.posterUrl ? 'summary_large_image' : 'summary'}">`);
+    meta.push(`<meta name="twitter:title" content="${safeTitle}">`);
+    if (options?.description) {
+      meta.push(`<meta name="twitter:description" content="${escapeHtml(options.description)}">`);
+    }
+    if (options?.posterUrl) {
+      meta.push(`<meta name="twitter:image" content="${escapeHtml(options.posterUrl)}">`);
+    }
   }
 
   return `<!doctype html>

@@ -167,4 +167,4 @@ For social crawlers that skip JavaScript, include static Open Graph and Twitter 
 <meta name="twitter:image" content="https://example.com/my-video/poster.jpg">
 ```
 
-When generating static player pages from Node.js or build scripts, you can also call `buildWebVideoPlayerHtml(title, viewport, { description, canonicalUrl, posterUrl, playerScriptUrl })` from `@webvideo/player/html` to emit a dark/light-aware HTML shell with `description`, `canonical`, `og:description`, `og:url`, and `og:image` tags pre-wired.
+When generating static player pages from Node.js or build scripts, you can also call `buildWebVideoPlayerHtml(title, viewport, { description, canonicalUrl, posterUrl, playerScriptUrl })` from `@webvideo/player/html` to emit a dark/light-aware HTML shell with `description`, `canonical`, Open Graph (`og:*`), and Twitter Card (`twitter:*`) tags pre-wired.

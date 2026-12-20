@@ -1,6 +1,7 @@
 {
   "version": 1,
   "title": "Beneath the Surface · WebVideo",
+  "description": "An interactive underwater field guide rendered live with WebVideo: layered video, vector overlays, smooth macro picture-in-picture, ducked music, and clickable hotspots.",
   "lang": "en",
   "viewport": {
     "width": 1280,
