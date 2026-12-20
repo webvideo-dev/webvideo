@@ -76,17 +76,28 @@ Look for `my-video/webvideo.json valid`. This checks the JSON structure. Confirm
 
 ## 5. Share the video
 
-Copy `index.html` and `player.js` from `@webvideo/player` (or download [`player.js`](/player/v1/player.js) and the minimal shell from [Share a playable page](/publishing#share-a-playable-page)) beside `webvideo.json` and `title.svg`, then upload the folder to any static HTTPS host:
+Add the minimal `index.html` below beside `webvideo.json` and `title.svg`, matching the `v1` player URL to `"version": 1` in `webvideo.json`, then upload the folder to any static HTTPS host:
+
+```html
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My WebVideo</title>
+<link rel="icon" href="data:,">
+<div id="webvideo-root" data-aspect="16 / 9"></div>
+<script type="module" src="https://webvideo.dev/player/v1/player.js"></script>
+</html>
+```
 
 ```text
 my-video/
   index.html
-  player.js
   webvideo.json
   title.svg
 ```
 
-Viewers can open `https://example.com/my-video/` directly or you can [embed that page in an iframe](/embed#embed-a-player-page). If you host many bundles on one domain, you can also serve a single shared player page on your origin and [point `player-src` at it](/embed#use-a-self-hosted-shared-player). To preview any public manifest URL locally without uploading a player page, run `npx @webvideo/play https://example.com/my-video/webvideo.json`.
+Viewers can open `https://example.com/my-video/` directly or you can [embed that page in an iframe](/embed#embed-a-player-page), and your published bundle receives `v1` player updates automatically. If you prefer not to load the runtime from `webvideo.dev`, point the `<script>` tag at your own hosted `player.js` URL so you can still update just the player in one place—or save [`player.js`](/player/v1/player.js) into the folder and use `./player.js` (keeping in mind that bundling `./player.js` means you must update and redeploy the bundle to update the player; see [Should you include the player?](/publishing#should-you-include-the-player)). To preview any public manifest URL locally without uploading a player page, run `npx @webvideo/play https://example.com/my-video/webvideo.json`.
 
 ## Next steps
 
