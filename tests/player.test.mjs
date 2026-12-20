@@ -1626,4 +1626,277 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.labelWithin, true, 'edge hotspot label must stay inside stage bounds');
     assert.equal(result.labelPlacement, 'top', 'bottom-edge hotspot label should flip above marker');
   });
+
+  test('paused HTML views resume on plain background clicks and Space while preserving drags, selection, controls, and interaction pauses', async t => {
+    const plainHtmlView = `<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; width: 100%; height: 100%; background: #0f172a; color: #f8fafc; font: 20px/1.4 sans-serif; }
+  #bg { position: absolute; inset: 0; }
+  #copy-line { position: absolute; left: 40px; top: 40px; user-select: text; }
+  #action-btn { position: absolute; left: 40px; top: 120px; width: 140px; height: 40px; }
+  #text-in { position: absolute; left: 40px; top: 180px; width: 160px; height: 34px; }
+  #chip { position: absolute; left: 40px; top: 240px; width: 140px; height: 36px; cursor: pointer; background: #334155; }
+  shadow-controls { position: absolute; left: 40px; top: 300px; display: block; }
+</style></head><body>
+  <div id="bg"></div>
+  <p id="copy-line">Selectable live stage copy</p>
+  <button id="action-btn" type="button">Toggle mode</button>
+  <input id="text-in" type="text" value="">
+  <div id="chip">Custom chip</div>
+  <shadow-controls id="shadow-host"></shadow-controls>
+  <script>
+    window.__counts = { btn: 0, chip: 0, shadowBtn: 0 };
+    document.getElementById('action-btn').addEventListener('click', () => { window.__counts.btn++; });
+    document.getElementById('chip').addEventListener('click', () => { window.__counts.chip++; });
+    class ShadowControls extends HTMLElement {
+      constructor() {
+        super();
+        const sr = this.attachShadow({ mode: 'open' });
+        sr.innerHTML = '<button id="s-btn" type="button" style="width:120px;height:34px">Shadow</button><input id="s-in" type="text" style="width:120px;height:30px;margin-left:8px">';
+        sr.getElementById('s-btn').addEventListener('click', () => { window.__counts.shadowBtn++; });
+      }
+    }
+    customElements.define('shadow-controls', ShadowControls);
+    window.addEventListener('message', e => {
+      if (e.data && e.data.type === 'webvideo:step') {
+        window.parent.postMessage({ type: 'webvideo:applied', view: e.data.view, step: e.data.step }, '*');
+      }
+    });
+    window.parent.postMessage({ type: 'webvideo:applied' }, '*');
+  </script>
+</body></html>`;
+
+    const legacyBridgeHtmlView = `<!doctype html>
+<html><body style="margin:0;width:100%;height:100%;background:#111827">
+  <script>
+    window.addEventListener('keydown', e => {
+      if (e.key === ' ') window.parent.postMessage({ type: 'webvideo:key', key: ' ', code: 'Space' }, '*');
+    });
+    document.addEventListener('click', () => {
+      window.parent.postMessage({ type: 'webvideo:key', key: ' ', code: 'Space' }, '*');
+    });
+    window.addEventListener('message', e => {
+      if (e.data && e.data.type === 'webvideo:step') {
+        window.parent.postMessage({ type: 'webvideo:applied', view: e.data.view, step: e.data.step }, '*');
+      }
+    });
+    window.parent.postMessage({ type: 'webvideo:applied' }, '*');
+  </script>
+</body></html>`;
+
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 8000,
+        visuals: [
+          { id: 'plain', kind: 'html', src: 'views/plain/index.html', start_ms: 0, end_ms: 5000 },
+          { id: 'legacy', kind: 'html', src: 'views/legacy/index.html', start_ms: 5000, end_ms: 8000 },
+        ],
+        interactions: [
+          {
+            id: 'prompt-pause',
+            kind: 'cta',
+            start_ms: 3000,
+            end_ms: 3500,
+            pause: 'start',
+            label: 'Continue',
+            point: { x: 0.85, y: 0.85 },
+            action: { kind: 'resume' },
+          },
+        ],
+      }),
+      files: {
+        'views/plain/index.html': plainHtmlView,
+        'views/legacy/index.html': legacyHtmlView(),
+      },
+    });
+
+    function legacyHtmlView() {
+      return legacyBridgeHtmlView;
+    }
+
+    const coords = await run(async ({ get, until }) => {
+      await until(() => {
+        const f = get('.wv-layer iframe');
+        return Boolean(f?.contentDocument?.getElementById('action-btn'));
+      });
+      const stage = get('#wv-stage').getBoundingClientRect();
+      const frame = get('.wv-layer iframe');
+      const fRect = frame.getBoundingClientRect();
+      const doc = frame.contentDocument;
+      const centerOf = el => {
+        const r = el.getBoundingClientRect();
+        return { x: fRect.left + r.left + r.width / 2, y: fRect.top + r.top + r.height / 2 };
+      };
+      const textRect = doc.getElementById('copy-line').getBoundingClientRect();
+      const shadowRoot = doc.getElementById('shadow-host').shadowRoot;
+      return {
+        bg: { x: stage.left + stage.width * 0.65, y: stage.top + stage.height * 0.55 },
+        btn: centerOf(doc.getElementById('action-btn')),
+        input: centerOf(doc.getElementById('text-in')),
+        chip: centerOf(doc.getElementById('chip')),
+        shadowBtn: centerOf(shadowRoot.getElementById('s-btn')),
+        shadowInput: centerOf(shadowRoot.getElementById('s-in')),
+        textStart: { x: fRect.left + textRect.left + 4, y: fRect.top + textRect.top + textRect.height / 2 },
+        textEnd: { x: fRect.left + textRect.left + Math.min(120, textRect.width - 4), y: fRect.top + textRect.top + textRect.height / 2 },
+      };
+    });
+
+    // 1. Click hero to start, click playing HTML scene to pause, click paused HTML scene to resume
+    await run.click(coords.bg.x, coords.bg.y);
+    assert.equal(await run(({ playing }) => playing()), true, 'hero click starts playback');
+
+    await run.click(coords.bg.x, coords.bg.y);
+    assert.equal(await run(({ playing }) => playing()), false, 'first scene click pauses playback');
+
+    await run.click(coords.bg.x, coords.bg.y);
+    const afterResumeClick = await run(({ playing, get }) => ({
+      playing: playing(),
+      activeIsIframe: get('#wv-stage').ownerDocument.activeElement?.tagName === 'IFRAME',
+    }));
+    assert.deepEqual(afterResumeClick, { playing: true, activeIsIframe: false }, 'second scene click resumes and releases iframe focus');
+
+    // 2. Pause, drag across HTML view (>6px): stays paused & focuses iframe; Space resumes cleanly
+    await run.click(coords.bg.x, coords.bg.y);
+    assert.equal(await run(({ playing }) => playing()), false);
+    await run.drag(coords.bg.x, coords.bg.y, coords.bg.x + 60, coords.bg.y + 30);
+    assert.equal(await run(({ playing }) => playing()), false, 'canvas/background drag does not resume');
+    await run.key(' ');
+    assert.equal(await run(({ playing }) => playing()), true, 'Space resumes even after pointer focus entered HTML iframe without webvideo:key');
+
+    // 3. Pause, drag-select text inside HTML view: stays paused; first background click deselects, second resumes
+    await run.click(coords.bg.x, coords.bg.y);
+    await run.drag(coords.textStart.x, coords.textStart.y, coords.textEnd.x, coords.textEnd.y);
+    const afterSelect = await run(({ playing, get }) => ({
+      playing: playing(),
+      selected: (get('.wv-layer iframe').contentWindow.getSelection()?.toString() ?? '').length > 0,
+    }));
+    assert.deepEqual(afterSelect, { playing: false, selected: true }, 'text selection inside paused HTML view stays paused');
+    await run.click(coords.bg.x, coords.bg.y);
+    const afterDeselectClick = await run(({ playing, get }) => ({
+      playing: playing(),
+      selected: (get('.wv-layer iframe').contentWindow.getSelection()?.toString() ?? '').length > 0,
+    }));
+    assert.deepEqual(afterDeselectClick, { playing: false, selected: false }, 'first background click clears text selection without resuming');
+    await run.click(coords.bg.x, coords.bg.y);
+    assert.equal(await run(({ playing }) => playing()), true, 'next background click after clearing selection resumes');
+    await run.click(coords.bg.x, coords.bg.y);
+    assert.equal(await run(({ playing }) => playing()), false);
+
+    // 4. Interactive controls inside paused HTML view (<button>, custom cursor:pointer chip, <input>, Shadow DOM controls) stay paused;
+    //    Space on focused <button> resumes without re-clicking button; Space in light/shadow <input> types a space without resuming
+    await run.click(coords.btn.x, coords.btn.y);
+    await run.click(coords.chip.x, coords.chip.y);
+    await run.click(coords.shadowBtn.x, coords.shadowBtn.y);
+    const afterControls = await run(({ playing, get }) => ({
+      playing: playing(),
+      counts: get('.wv-layer iframe').contentWindow.__counts,
+    }));
+    assert.deepEqual(afterControls, { playing: false, counts: { btn: 1, chip: 1, shadowBtn: 1 } });
+
+    await run.click(coords.btn.x, coords.btn.y); // focus <button> inside iframe (btn count -> 2)
+    await run.key(' ');
+    const afterBtnSpace = await run(({ playing, get }) => ({
+      playing: playing(),
+      counts: get('.wv-layer iframe').contentWindow.__counts,
+    }));
+    assert.deepEqual(afterBtnSpace, { playing: true, counts: { btn: 2, chip: 1, shadowBtn: 1 } }, 'Space resumes without synthesizing extra button click');
+
+    await run.click(coords.bg.x, coords.bg.y); // pause again
+    await run.click(coords.input.x, coords.input.y);
+    await run.key(' ');
+    await run.click(coords.shadowInput.x, coords.shadowInput.y);
+    await run.key(' ');
+    const afterInputSpace = await run(({ playing, get }) => {
+      const doc = get('.wv-layer iframe').contentDocument;
+      return {
+        playing: playing(),
+        val: doc.getElementById('text-in').value,
+        shadowVal: doc.getElementById('shadow-host').shadowRoot.getElementById('s-in').value,
+      };
+    });
+    assert.deepEqual(afterInputSpace, { playing: false, val: ' ', shadowVal: ' ' }, 'Space inside light or Shadow DOM HTML input types space without resuming');
+
+    // 5. Scheduled interaction pause (3000ms): background click in HTML playground does NOT dismiss pause, while Space resumes
+    await run(async ({ play, advance, playing }) => {
+      await play();
+      advance(31); // crosses 3000ms scheduled pause
+      if (playing()) throw new Error('Expected scheduled interaction pause at 3000ms');
+    });
+    await run.click(coords.bg.x, coords.bg.y);
+    assert.equal(await run(({ playing }) => playing()), false, 'background click does not dismiss scheduled interaction pause');
+    await run.key(' ');
+    assert.equal(await run(({ playing }) => playing()), true, 'Space resumes from scheduled interaction pause');
+
+    // 6. Legacy HTML view that also posts webvideo:key Space on click & keydown toggles once (no double-toggle)
+    await run(async ({ advance, until, get }) => {
+      advance(25); // -> 5500ms ('legacy' HTML visual)
+      await until(() => {
+        const frames = [...get('#wv-stage-group').querySelectorAll('.wv-layer')];
+        return frames.some(el => el.style.display !== 'none' && el.querySelector('iframe')?.src.includes('/views/legacy/'));
+      });
+    });
+    await run.click(coords.bg.x, coords.bg.y); // pause on legacy scene
+    assert.equal(await run(({ playing }) => playing()), false);
+    await run.click(coords.bg.x, coords.bg.y); // click paused legacy scene -> must resume once, not double-toggle
+    await new Promise(r => setTimeout(r, 60));
+    assert.equal(await run(({ playing }) => playing()), true, 'legacy click webvideo:key is deduplicated');
+    await run.click(coords.bg.x, coords.bg.y); // pause again
+    await run.click(coords.bg.x, coords.bg.y); // resume
+    await run.click(coords.bg.x, coords.bg.y); // pause
+    await run(async ({ get }) => {
+      const f = [...get('#wv-stage-group').querySelectorAll('iframe')].find(el => el.src.includes('/views/legacy/'));
+      f.focus();
+    });
+    await run.key(' ');
+    await new Promise(r => setTimeout(r, 60));
+    assert.equal(await run(({ playing }) => playing()), true, 'legacy keydown webvideo:key is deduplicated');
+
+    // 7. Focused outer #wv-volume (<input type="range">) still allows Space to toggle playback
+    await run(({ get }) => get('#wv-volume').focus());
+    await run.key(' ');
+    assert.equal(await run(({ playing }) => playing()), false, 'Space pauses even when range slider has focus');
+
+    // 8. Clicking letterbox/pillarbox borders around #wv-stage (#wv-stage-wrap) also toggles play/pause
+    const borderPt = await run(async ({ get, until, advance }) => {
+      const root = get('#webvideo-root');
+      root.style.width = '520px';
+      root.style.height = '560px';
+      await until(() => {
+        advance(1);
+        const wrap = get('#wv-stage-wrap').getBoundingClientRect();
+        const stage = get('#wv-stage').getBoundingClientRect();
+        return stage.top - wrap.top >= 24;
+      });
+      const wrap = get('#wv-stage-wrap').getBoundingClientRect();
+      const stage = get('#wv-stage').getBoundingClientRect();
+      return { x: wrap.left + wrap.width / 2, y: wrap.top + (stage.top - wrap.top) / 2 };
+    });
+    await run.click(borderPt.x, borderPt.y);
+    assert.equal(await run(({ playing }) => playing()), true, 'clicking letterbox border resumes playback');
+    await run.click(borderPt.x, borderPt.y);
+    assert.equal(await run(({ playing }) => playing()), false, 'clicking letterbox border pauses playback');
+
+    // 9. Clicking stage or border while a footer popover (Settings) is open light-dismisses the menu without toggling playback
+    await run(({ get }) => get('#wv-settings-btn').click());
+    assert.equal(await run(({ get }) => !get('#wv-settings-menu').hidden), true);
+    await run.click(borderPt.x, borderPt.y);
+    assert.deepEqual(
+      await run(({ playing, get }) => ({ playing: playing(), menuOpen: !get('#wv-settings-menu').hidden })),
+      { playing: false, menuOpen: false },
+      'border click light-dismisses open menu without resuming',
+    );
+    const stageCorner = await run(({ get }) => {
+      const r = get('#wv-stage').getBoundingClientRect();
+      return { x: r.left + 24, y: r.top + 24 };
+    });
+    await run(({ get }) => get('#wv-settings-btn').click());
+    await run.click(stageCorner.x, stageCorner.y);
+    assert.deepEqual(
+      await run(({ playing, get }) => ({ playing: playing(), menuOpen: !get('#wv-settings-menu').hidden })),
+      { playing: false, menuOpen: false },
+      'HTML scene click light-dismisses open menu without resuming',
+    );
+    await run.click(stageCorner.x, stageCorner.y);
+    assert.equal(await run(({ playing }) => playing()), true, 'subsequent scene click resumes after menu dismissal');
+  });
 });

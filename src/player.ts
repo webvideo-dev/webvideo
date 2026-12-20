@@ -26,7 +26,7 @@ import { parseWebVtt } from './vtt.js';
 import { createWebVideoStage, type StagePauseReason, type TriggeredPausesSnapshot, type WebVideoStage } from './stage.js';
 import { createPerfHud, type PerfHudContext } from './perf-hud.js';
 import { prepareTimeline } from './timeline.js';
-import { isAllowedMessageOrigin, parseExpectedOrigin, parseHostCommand } from './bridge.js';
+import { asDomElement, isAllowedMessageOrigin, isEditableOrModalEvent, parseExpectedOrigin, parseHostCommand } from './bridge.js';
 import { companionCss, copyText, formatTimeMs, mountCompanionPanel, mountScrubber, type CompanionController, type CompanionTab, type ScrubberController } from './companion.js';
 import { findDisallowedManifestResource, normalizeHexColor, parsePlaybackQuery, resolveHttpUrl } from './urls.js';
 
@@ -76,8 +76,8 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 #wv-divider:hover::after, #wv-divider:focus-visible::after, #wv-divider.dragging::after { background:var(--wv-accent); height:56px }
 #wv-divider:focus-visible { outline:none }
 #wv-workspace:not(.panel-open) #wv-divider { display:none }
-#wv-stage-wrap { position:relative; display:flex; align-items:center; justify-content:center; min-width:0; min-height:0; overflow:hidden; background:var(--wv-canvas) }
-#wv-stage { position:relative; overflow:hidden; background:#0b0f19; box-shadow:0 8px 32px #0006; user-select:none }
+#wv-stage-wrap { position:relative; display:flex; align-items:center; justify-content:center; min-width:0; min-height:0; overflow:hidden; background:var(--wv-canvas); user-select:none }
+#wv-stage { position:relative; overflow:hidden; background:#0b0f19; box-shadow:0 8px 32px #0006; user-select:none; outline:none }
 #wv-stage-group, #wv-frame-group, #wv-interactions, .wv-stage-group, .wv-frame-group, .wv-interactions { position:absolute; inset:0; overflow:hidden }
 #wv-stage-group, .wv-stage-group { transform-origin:50% 50%; will-change:transform; isolation:isolate; z-index:1 }
 #wv-frame-group, .wv-frame-group { pointer-events:none; isolation:isolate; z-index:2 }
@@ -413,7 +413,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   // Build Player DOM
   root.innerHTML = `<div id="wv-workspace">
     <div id="wv-stage-wrap">
-      <div id="wv-stage">
+      <div id="wv-stage" tabindex="-1">
         <div id="wv-stage-group"><canvas id="wv-stage-effects"></canvas></div>
         <div id="wv-frame-group"></div>
         <div id="wv-interactions"></div>
@@ -902,6 +902,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     style.setProperty('--wv-accent-ink', luminance < 0.18 ? '#fff' : '#0b0f19');
   }
 
+  let htmlFrameDismissedMenu = false;
+
+  function hasOpenMenu(): boolean {
+    return !shareMenu.hidden || !settingsMenu.hidden || !musicMenu.hidden;
+  }
+
   function closeMenus(): void {
     shareMenu.hidden = true;
     settingsMenu.hidden = true;
@@ -1124,6 +1130,20 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           if (buildRev !== revisionId) return;
           if (guideDialog.open && key !== 'Escape') return;
           handleShortcutKey(key);
+        },
+        onHtmlFramePointerDown: () => {
+          if (buildRev !== revisionId) return;
+          htmlFrameDismissedMenu = hasOpenMenu();
+          if (htmlFrameDismissedMenu) closeMenus();
+        },
+        onHtmlStageClick: () => {
+          if (buildRev !== revisionId) return;
+          const dismissed = htmlFrameDismissedMenu || hasOpenMenu();
+          htmlFrameDismissedMenu = false;
+          closeMenus();
+          if (dismissed) return;
+          if (playing) pause();
+          else if (pauseReason !== 'interaction') play();
         },
         onSubStageLoaded: () => {
           if (buildRev !== revisionId) return;
@@ -1538,7 +1558,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     pauseReason = 'user';
     playing = true;
     posterImg.hidden = true;
+    const heroWasFocused = typeof document !== 'undefined' && document.activeElement === heroBtn;
     heroBtn.hidden = true;
+    if (heroWasFocused) stageEl.focus({ preventScroll: true });
     playBtn.classList.add('alt');
     playBtn.setAttribute('aria-label', 'Pause');
     ensureAudioContext();
@@ -1791,8 +1813,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     closeMenus();
     play();
   });
-  stageEl.addEventListener('click', () => {
+  stageWrap.addEventListener('click', () => {
+    const dismissed = hasOpenMenu();
     closeMenus();
+    stageEl.focus({ preventScroll: true });
+    if (dismissed) return;
     if (playing) pause();
     else play();
   });
@@ -2279,17 +2304,13 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
   }
 
-  function isEditableOrModalTarget(el: HTMLElement | null): boolean {
-    if (!el) return false;
-    if (guideDialog.open && guideDialog.contains(el)) return true;
-    if (el.closest('dialog[open], [role="dialog"], [role="alertdialog"]')) return true;
-    if (el.isContentEditable) return true;
-    const tag = el.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-    if (el.closest('[contenteditable=""], [contenteditable="true"], [role="textbox"], [role="combobox"], [role="searchbox"], .monaco-editor, .cm-editor, .CodeMirror')) {
-      return true;
-    }
-    return false;
+  function isEditableOrModalTarget(e: Event, el: HTMLElement | null, forSpace = false): boolean {
+    if (el && guideDialog.open && guideDialog.contains(el)) return true;
+    return isEditableOrModalEvent(e, { forSpace });
+  }
+
+  function isOutsidePlayerRoot(el: HTMLElement | null): boolean {
+    return Boolean(el && el !== document.body && el !== document.documentElement && !root.contains(el));
   }
 
   // Capture phase handles only plain Space so focused controls (scrubber, divider, etc.)
@@ -2297,9 +2318,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   window.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.key !== ' ' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.isComposing || e.keyCode === 229) return;
-    const el = e.target as HTMLElement | null;
-    if (el && el !== document.body && el !== document.documentElement && !root.contains(el)) return;
-    if (isEditableOrModalTarget(el)) return;
+    const el = asDomElement(e.target);
+    if (isOutsidePlayerRoot(el)) return;
+    if (isEditableOrModalTarget(e, el, true)) return;
     e.preventDefault();
     e.stopPropagation();
     if (!e.repeat) handleShortcutKey(' ');
@@ -2307,8 +2328,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
 
   window.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.key === ' ') return;
-    const el = e.target as HTMLElement | null;
-    if (el && el !== document.body && el !== document.documentElement && !root.contains(el)) return;
+    const el = asDomElement(e.target);
+    if (isOutsidePlayerRoot(el)) return;
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape' && pseudoFullscreen && !guideDialog.open && !e.metaKey && !e.ctrlKey && !e.altKey) {
       closeMenus();
@@ -2321,7 +2342,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (isEditableOrModalTarget(el)) return;
+    if (isEditableOrModalTarget(e, el)) return;
     if (e.repeat && !['ArrowLeft', 'ArrowRight', '[', ']'].includes(e.key)) return;
     if (['ArrowLeft', 'ArrowRight', '[', ']', '/', '?'].includes(e.key)) e.preventDefault();
     handleShortcutKey(e.key);
@@ -2329,9 +2350,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
 
   window.addEventListener('keyup', (e: KeyboardEvent) => {
     if (e.key !== ' ' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
-    const el = e.target as HTMLElement | null;
-    if (el && el !== document.body && el !== document.documentElement && !root.contains(el)) return;
-    if (isEditableOrModalTarget(el)) return;
+    const el = asDomElement(e.target);
+    if (isOutsidePlayerRoot(el)) return;
+    if (isEditableOrModalTarget(e, el, true)) return;
     e.preventDefault();
     e.stopPropagation();
   }, { capture: true, signal: listenerSignal });
