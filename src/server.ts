@@ -250,6 +250,8 @@ export async function serveWebVideo(
       let targetPath = childRef.filePath;
       let targetRel = childRef.relPath;
       let childManifest = await readAndValidateChild(targetPath, targetRel);
+      const primaryCanonical = await realpath(targetPath);
+      let isLeafCycle = nextAncestors.has(primaryCanonical);
       const childAncestors = new Set(nextAncestors);
       if (v.lang && childManifest.locales && v.lang.toLowerCase() !== (childManifest.lang ?? '').toLowerCase()) {
         const loc = childManifest.locales.find(l => l.lang.toLowerCase() === v.lang!.toLowerCase());
@@ -260,17 +262,19 @@ export async function serveWebVideo(
           );
           const locRef = resolveLocalRef(loc.src, childBaseUrl);
           if (locRef) {
-            const primaryCanonical = await realpath(targetPath);
-            if (ancestors.has(primaryCanonical) && depth + 1 <= DEFAULT_MAX_NESTING_DEPTH) {
-              continue;
-            }
             childAncestors.add(primaryCanonical);
             targetPath = locRef.filePath;
             targetRel = locRef.relPath;
             childManifest = await readAndValidateChild(targetPath, targetRel);
+            const locCanonical = await realpath(targetPath);
+            isLeafCycle = isLeafCycle || nextAncestors.has(locCanonical);
           }
         }
       }
+      if (depth + 1 > DEFAULT_MAX_NESTING_DEPTH) {
+        throw new Error(`Maximum webvideo nesting depth (${DEFAULT_MAX_NESTING_DEPTH}) exceeded`);
+      }
+      if (isLeafCycle) continue;
       await validateLocalManifestTree(targetPath, targetRel, childManifest, rootDir, depth + 1, childAncestors, null);
     }
 

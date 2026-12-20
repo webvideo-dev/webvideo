@@ -192,7 +192,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.ok(result);
   });
 
-  test('self-referential nested webvideo mounts once as a leaf stage without infinite recursion', async t => {
+  test('self-referential nested webvideo mounts once as a leaf stage and omits interactions bound to omitted sub-videos', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({
         visuals: [
@@ -205,16 +205,106 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             segments: [{ start_ms: 0, end_ms: 6000, trim_start_ms: 1000, rate: 1 }],
           }),
         ],
+        interactions: [
+          {
+            id: 'on-self',
+            kind: 'cta',
+            label: 'Nested target CTA',
+            visual: 'self-preview',
+            start_ms: 1050,
+            end_ms: 3000,
+            pause: 'start',
+            point: { x: 0.5, y: 0.5 },
+            action: { kind: 'seek', at_ms: 0 },
+          },
+        ],
       }),
     });
-    const counts = await run(async ({ get, until }) => {
+    const result = await run(async ({ get, until, play, advance, playing }) => {
       await until(() => get('.wv-substage img'));
+      await play();
+      advance(2); // root t=200ms -> leaf child t=1200ms (crosses 1050ms inside leaf stage)
       return {
         substages: document.querySelectorAll('.wv-substage').length,
         nestedImgs: document.querySelectorAll('.wv-substage img').length,
+        leafBoundInteractions: document.querySelectorAll('.wv-substage [data-interaction-id="on-self"]').length,
+        stillPlayingAcrossLeafWindow: playing(),
       };
     });
-    assert.deepEqual(counts, { substages: 1, nestedImgs: 1 });
+    assert.deepEqual(result, {
+      substages: 1,
+      nestedImgs: 1,
+      leafBoundInteractions: 0,
+      stillPlayingAcrossLeafWindow: true,
+    });
+  });
+
+  test('companion cues reveal snippets and links without stealing focus, respect omitted or false open, and hide follow narrator', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        chapters: [{
+          ...chapter('One', 0, 6000),
+          transcript: [{
+            id: 'tr1',
+            start_ms: 0,
+            end_ms: 6000,
+            text: 'Hello world',
+            words: [{ text: 'Hello', start_ms: 0, end_ms: 500 }, { text: 'world', start_ms: 500, end_ms: 1000 }],
+          }],
+          snippets: [{ id: 's1', kind: 'code', label: 'Setup', language: 'json', code: '{}' }],
+          links: [{ id: 'l1', label: 'Spec', url: 'https://example.com/spec' }],
+        }],
+        companion: {
+          open: false,
+          tab: 'all',
+          cues: [
+            { at_ms: 50, snippet: 's1' },
+            { at_ms: 150, open: true, tab: 'all' },
+            { at_ms: 250, open: true, snippet: 's1' },
+            { at_ms: 350, open: false, link: 'l1' },
+          ],
+        },
+      }),
+    });
+    const result = await run(async ({ get, play, advance }) => {
+      const isOpen = () => get('#wv-workspace').classList.contains('panel-open');
+      await play();
+      advance(1); // t=100ms: crosses { at_ms: 50, snippet: 's1' } with open omitted
+      const step1 = {
+        open: isOpen(),
+        codeSelected: get('.wv-tab[data-tab="code"]').classList.contains('active'),
+        highlighted: Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight')),
+      };
+      advance(1); // t=200ms: crosses { at_ms: 150, open: true, tab: 'all' }
+      await new Promise(r => setTimeout(r, 720));
+      get('.wv-body').dispatchEvent(new WheelEvent('wheel'));
+      const followVisibleOnAll = !get('.wv-follow-btn').hidden;
+      const playBtn = get('#wv-play-btn');
+      playBtn.focus();
+      advance(1); // t=300ms: crosses { at_ms: 250, open: true, snippet: 's1' }
+      const step3 = {
+        open: isOpen(),
+        followHiddenOnCode: get('.wv-follow-btn').hidden,
+        focusPreserved: document.activeElement === playBtn,
+        highlighted: Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight')),
+      };
+      advance(1); // t=400ms: crosses { at_ms: 350, open: false, link: 'l1' }
+      const step4 = {
+        open: isOpen(),
+        linksSelected: get('.wv-tab[data-tab="links"]').classList.contains('active'),
+        highlighted: Boolean(get('[data-link-id="l1"].wv-reveal-highlight')),
+      };
+      return { step1, followVisibleOnAll, step3, step4 };
+    });
+    assert.deepEqual(result.step1, { open: false, codeSelected: true, highlighted: true });
+    assert.equal(result.followVisibleOnAll, true);
+    assert.deepEqual(result.step3, {
+      open: true,
+      followHiddenOnCode: true,
+      focusPreserved: true,
+      highlighted: true,
+    });
+    assert.deepEqual(result.step4, { open: false, linksSelected: true, highlighted: true });
   });
 
   test('steady playback writes audio parameters only when controls or segment volume change', async t => {

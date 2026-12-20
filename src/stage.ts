@@ -397,6 +397,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   } = options;
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_NESTING_DEPTH;
   const leafStage = Boolean(options.leafStage);
+  const omittedVisualIds = leafStage
+    ? new Set((manifest.visuals ?? []).filter(v => v.kind === 'webvideo').map(v => v.id))
+    : undefined;
   let allowReveal = options.allowReveal ?? (depth === 0);
   const surfaceInteractions: WebVideoInteraction[] = [];
   const activeInteractions: WebVideoInteraction[] = [];
@@ -407,6 +410,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     activeInteractions.length = 0;
     surfaceInteractions.length = 0;
     for (const inter of manifest.interactions ?? []) {
+      if (inter.visual && omittedVisualIds?.has(inter.visual)) continue;
       const filtered = filterInteractionForSurface(inter, allowReveal);
       if (filtered) surfaceInteractions.push(filtered);
     }

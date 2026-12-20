@@ -20,6 +20,7 @@ export interface CompanionRevealOptions {
   link?: string;
   tab?: CompanionTab;
   returnMs?: number;
+  focus?: boolean;
 }
 
 export interface CompanionCallbacks {
@@ -1137,19 +1138,22 @@ export function mountCompanionPanel(
         b.classList.toggle('active', isCurrent);
         b.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
       }
+      followBtn.hidden = nextTab !== 'all' ? true : autoFollow;
       render();
       const targetAttr = options.snippet
         ? `[data-snippet-id="${typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(options.snippet) : options.snippet.replaceAll('"', '\\"')}"]`
         : options.link
           ? `[data-link-id="${typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(options.link) : options.link.replaceAll('"', '\\"')}"]`
           : undefined;
-      if (targetAttr) {
+      if (targetAttr && panelVisible) {
         const el = body.querySelector<HTMLElement>(targetAttr);
         if (el) {
           programmaticScrollUntil = performance.now() + 700;
           el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-          el.tabIndex = -1;
-          el.focus?.({ preventScroll: true });
+          if (options.focus !== false) {
+            el.tabIndex = -1;
+            el.focus?.({ preventScroll: true });
+          }
         }
       }
     },
@@ -1163,8 +1167,24 @@ export function mountCompanionPanel(
     },
     setVisible(visible: boolean) {
       panelVisible = visible;
-      if (visible && pendingHighlight) {
-        highlightActive(false);
+      if (visible) {
+        if (pendingHighlight) {
+          highlightActive(false);
+        }
+        if (activeReveal) {
+          const targetAttr = activeReveal.kind === 'snippet' && activeTab === 'code'
+            ? `[data-snippet-id="${typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(activeReveal.id) : activeReveal.id.replaceAll('"', '\\"')}"]`
+            : activeReveal.kind === 'link' && activeTab === 'links'
+              ? `[data-link-id="${typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(activeReveal.id) : activeReveal.id.replaceAll('"', '\\"')}"]`
+              : undefined;
+          if (targetAttr) {
+            const el = body.querySelector<HTMLElement>(targetAttr);
+            if (el) {
+              programmaticScrollUntil = performance.now() + 700;
+              el.scrollIntoView?.({ behavior: 'instant', block: 'center' });
+            }
+          }
+        }
       }
     },
     setTab,
