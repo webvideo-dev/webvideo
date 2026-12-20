@@ -40,6 +40,7 @@ npx webvideo-export ./my-video --out video.mp4
 | `--width <pixels>` | `manifest.viewport.width` | Output width in pixels (up to `3840`; preserves aspect ratio when `--height` is omitted). |
 | `--height <pixels>` | `manifest.viewport.height` | Output height in pixels (up to `2160`; preserves aspect ratio when `--width` is omitted). |
 | `--burn-captions` | off | Render active caption cues in-frame instead of muxing soft MP4 subtitle tracks. |
+| `--software-gpu` | auto | Force SwiftShader software WebGL/compositing (also reads `WEBVIDEO_SOFTWARE_GPU=1`; enabled automatically on headless Linux hosts without `/dev/dri`). |
 | `--browser <path>` | auto-discovered | Explicit Chrome, Chromium, or Edge executable path (also reads `WEBVIDEO_BROWSER`, `CHROME_PATH`, `CHROMIUM_PATH`). |
 | `--ffmpeg <path>` | `ffmpeg` on `PATH` | Explicit `ffmpeg` executable path (also reads `FFMPEG_PATH`). |
 | `-q, --quiet` | off | Suppress progress output. |
@@ -48,6 +49,6 @@ npx webvideo-export ./my-video --out video.mp4
 ## Deterministic export pipeline
 
 - **Chrome-free stage mode**: Loads the bundle on an ephemeral loopback server with `?controls=hidden` and bypasses interactive `pause: "start" | "end"` stalls so branching bundles export cleanly per cut.
-- **Per-frame settle barrier**: Before capturing each frame, waits for `webvideo:applied` and `webvideo:geometry` from active `kind: "html"` views (including nested `kind: "webvideo"` stages), `document.fonts.ready`, decoded `<img>` elements, and exact `<video>` seeks.
+- **Per-frame settle barrier & static-frame reuse**: Before capturing each frame, waits for `webvideo:applied` and `webvideo:geometry` on view/step changes in active `kind: "html"` views (including nested `kind: "webvideo"` stages), `document.fonts.ready`, decoded `<img>` elements, and exact `<video>` seeks. Unchanged static `svg`/`image` frames reuse the previous PNG buffer directly while preserving exact constant frame rate, and `ffmpeg` writes are pipelined with frame capture.
 - **Sample-accurate offline audio bounce**: Renders the stitched audio mix inside Chromium's `OfflineAudioContext` using the canonical gain envelopes, fades, stereo pan, speech ducking, and nested sub-video curves.
 - **Captions and chapter markers**: Muxes `captions[]` as soft `mov_text` subtitle tracks by default (or burns them into the frame with `--burn-captions`) and embeds chapter markers remapped to the exported cut's timeline.

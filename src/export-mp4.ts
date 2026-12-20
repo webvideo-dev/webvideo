@@ -8,11 +8,18 @@ import type {
 } from './contracts.js';
 import {
   cutToSourceTime,
+  FULL_STAGE_BOX,
   getCutTotalDuration,
   projectChapterSlicesForCut,
   resolveCutIntervals,
   type CutInterval,
 } from './motion.js';
+import {
+  evaluatePreparedCamera,
+  evaluatePreparedImageFrameUrl,
+  evaluatePreparedVisualState,
+  type PreparedTimeline,
+} from './timeline.js';
 
 export const MAX_EXPORT_WIDTH = 3840;
 export const MAX_EXPORT_HEIGHT = 2160;
@@ -157,6 +164,200 @@ export function computeFrameSchedule(
     frames.push({ frameIndex: i, outMs, sourceMs });
   }
   return { totalDurationMs, frames };
+}
+
+function roundKey(n: number): number {
+  return Math.round(n * 1e5);
+}
+
+function hasAscii(bytes: Uint8Array, offset: number, text: string): boolean {
+  if (offset < 0 || offset + text.length > bytes.length) return false;
+  for (let i = 0; i < text.length; i++) {
+    if (bytes[offset + i] !== text.charCodeAt(i)) return false;
+  }
+  return true;
+}
+
+/**
+ * Inspects image or SVG asset bytes to detect native animations (GIF, APNG,
+ * animated WebP, animated AVIF, or SVG with SMIL / CSS keyframes / script).
+ * Unknown formats conservatively return `true` so only proven-static assets
+ * participate in static-frame reuse.
+ */
+export function isAnimatedVisualAsset(bytes: Uint8Array, urlOrPath = ''): boolean {
+  if (bytes.length < 4) return true;
+
+  // JPEG (FF D8): never animated
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return false;
+
+  // GIF (GIF87a / GIF89a): conservatively treat as potentially animated
+  if (hasAscii(bytes, 0, 'GIF87a') || hasAscii(bytes, 0, 'GIF89a')) return true;
+
+  // PNG: static unless an acTL chunk appears before IDAT (APNG)
+  if (
+    bytes.length >= 8
+    && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+    && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+  ) {
+    let offset = 8;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    while (offset + 8 <= bytes.length) {
+      const len = view.getUint32(offset, false);
+      if (hasAscii(bytes, offset + 4, 'acTL')) return true;
+      if (hasAscii(bytes, offset + 4, 'IDAT')) return false;
+      offset += 12 + len;
+    }
+    return false;
+  }
+
+  // WebP (RIFF....WEBP): animated when VP8X animation flag (0x02) is set
+  if (bytes.length >= 12 && hasAscii(bytes, 0, 'RIFF') && hasAscii(bytes, 8, 'WEBP')) {
+    if (bytes.length >= 21 && hasAscii(bytes, 12, 'VP8X')) {
+      return (bytes[20] & 0x02) !== 0;
+    }
+    return false;
+  }
+
+  // AVIF (ISO BMFF ftyp box): animated if compatible brands include "avis"
+  if (bytes.length >= 16 && hasAscii(bytes, 4, 'ftyp')) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const boxSize = Math.min(bytes.length, view.getUint32(0, false));
+    for (let offset = 8; offset + 4 <= boxSize; offset += 4) {
+      if (hasAscii(bytes, offset, 'avis')) return true;
+    }
+    return false;
+  }
+
+  // SVG: check for SMIL animations, CSS animations/keyframes, or inline scripts
+  const ext = urlOrPath.split(/[?#]/)[0]?.toLowerCase() ?? '';
+  const headText = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 512))).trimStart();
+  if (ext.endsWith('.svg') || headText.startsWith('<svg') || (headText.startsWith('<?xml') && headText.includes('<svg'))) {
+    const svgText = new TextDecoder().decode(bytes);
+    return /<(?:animate|animateTransform|animateMotion|animateColor|set|script)\b|@keyframes\b|animation(?:-name)?\s*:/i.test(svgText);
+  }
+
+  // Unknown asset type: conservatively assume potentially animated
+  return true;
+}
+
+/**
+ * Computes a deterministic cache key for a frame whose rendered pixels depend
+ * strictly on declarative static `image`/`svg` layers, camera transform, and
+ * optional burned caption text. Returns `null` whenever any `html`, `video`,
+ * `webvideo`, `effect`, `interaction`, or unverified/animated image asset is
+ * active at `sourceMs`, ensuring dynamic frames are always freshly captured.
+ */
+export function computeStaticFrameKey(
+  manifest: WebVideoManifest,
+  timeline: PreparedTimeline,
+  sourceMs: number,
+  burnedCaptionText?: string,
+  staticAssetUrls?: ReadonlySet<string>,
+  manifestUrl?: URL,
+): string | null {
+  const visualNowMs = manifest.duration_ms > 0 && sourceMs >= manifest.duration_ms
+    ? Math.max(0, manifest.duration_ms - 1)
+    : Math.max(0, sourceMs);
+
+  for (const eff of manifest.effects ?? []) {
+    if (visualNowMs >= eff.start_ms && visualNowMs < eff.end_ms) return null;
+  }
+  for (const inter of manifest.interactions ?? []) {
+    if (visualNowMs >= inter.start_ms && visualNowMs < inter.end_ms) return null;
+  }
+
+  const layers: unknown[] = [];
+  for (const pv of timeline.visualsOrdered) {
+    const v = pv.visual;
+    if (visualNowMs < v.start_ms || visualNowMs >= v.end_ms) continue;
+    if (v.kind === 'html' || v.kind === 'video' || v.kind === 'webvideo') return null;
+
+    const frameUrl = v.kind === 'image' ? evaluatePreparedImageFrameUrl(pv, visualNowMs) : undefined;
+    if (staticAssetUrls) {
+      let activeUrl = frameUrl;
+      if (!activeUrl && v.src) {
+        try {
+          activeUrl = manifestUrl ? new URL(v.src, manifestUrl).href : v.src;
+        } catch {
+          activeUrl = undefined;
+        }
+      }
+      if (!activeUrl || !staticAssetUrls.has(activeUrl)) return null;
+      if (v.mask?.kind === 'svg') {
+        let maskUrl: string | undefined;
+        try {
+          maskUrl = v.mask.src ? (manifestUrl ? new URL(v.mask.src, manifestUrl).href : v.mask.src) : undefined;
+        } catch {
+          maskUrl = undefined;
+        }
+        if (!maskUrl || !staticAssetUrls.has(maskUrl)) return null;
+      }
+    }
+
+    const st = evaluatePreparedVisualState(timeline, pv, visualNowMs);
+    layers.push([
+      v.id,
+      v.kind,
+      v.space ?? 'stage',
+      v.z ?? 0,
+      roundKey(st.box.x),
+      roundKey(st.box.y),
+      roundKey(st.box.width),
+      roundKey(st.box.height),
+      roundKey(st.opacity),
+      roundKey(st.rotationDeg),
+      roundKey(st.scale),
+      roundKey(st.radius),
+      roundKey(st.offsetX),
+      roundKey(st.offsetY),
+      roundKey(st.blur),
+      st.crop
+        ? [
+          roundKey(st.crop.x),
+          roundKey(st.crop.y),
+          roundKey(st.crop.width),
+          roundKey(st.crop.height),
+        ]
+        : 0,
+      st.clipInset
+        ? [
+          roundKey(st.clipInset.top),
+          roundKey(st.clipInset.right),
+          roundKey(st.clipInset.bottom),
+          roundKey(st.clipInset.left),
+        ]
+        : 0,
+      frameUrl ?? '',
+    ]);
+  }
+
+  // Mirror src/stage.ts camera target resolution (visual-local target.box mapping)
+  const cam = evaluatePreparedCamera(timeline, visualNowMs, (move, atMs) => {
+    if (move.target?.box) {
+      if (move.visual) {
+        const pv = timeline.visualsById.get(move.visual);
+        if (pv) {
+          const vs = evaluatePreparedVisualState(timeline, pv, atMs);
+          return {
+            x: vs.box.x + vs.offsetX + move.target.box.x * vs.box.width,
+            y: vs.box.y + vs.offsetY + move.target.box.y * vs.box.height,
+            width: move.target.box.width * vs.box.width,
+            height: move.target.box.height * vs.box.height,
+          };
+        }
+      }
+      return move.target.box;
+    }
+    return FULL_STAGE_BOX;
+  });
+
+  return JSON.stringify([
+    roundKey(cam.scale),
+    roundKey(cam.tx),
+    roundKey(cam.ty),
+    burnedCaptionText ?? '',
+    layers,
+  ]);
 }
 
 export interface ExportCaptionTrack {

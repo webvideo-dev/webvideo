@@ -9,7 +9,7 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
-import { parseExportArgs, inferExportFormat } from '../dist/export.js';
+import { parseExportArgs, inferExportFormat, selectBurnedCaptionTrack } from '../dist/export.js';
 import {
   buildGainCurve,
   collectSpeechWindows,
@@ -21,15 +21,18 @@ import {
   buildFfmetadataChapters,
   buildFfmpegArgs,
   computeFrameSchedule,
+  computeStaticFrameKey,
   createMp4Encoder,
   findFfmpegBinary,
   formatSrt,
+  isAnimatedVisualAsset,
   remapCaptionCuesForCut,
   resolveExportDimensions,
   resolveExportIntervals,
   toIso639_2,
 } from '../dist/export-mp4.js';
-import { findBrowserBinary } from '../dist/export-cdp.js';
+import { findBrowserBinary, shouldUseSwiftShader } from '../dist/export-cdp.js';
+import { prepareTimeline } from '../dist/timeline.js';
 
 const root = resolve(import.meta.dirname, '..');
 const exportBin = join(root, 'packages/export/export.js');
@@ -364,6 +367,141 @@ test('early MP4 encoder exit does not trigger unhandledRejection and surfaces er
   }
 });
 
+test('static frame key reuses unchanged svg/image frames and invalidates on animations, html, effects, or captions', () => {
+  const manifest = {
+    version: 1,
+    duration_ms: 4000,
+    viewport: { width: 1280, height: 720 },
+    visuals: [
+      { id: 'bg', kind: 'svg', src: './bg.svg', start_ms: 0, end_ms: 2000 },
+      {
+        id: 'slide',
+        kind: 'image',
+        src: './s1.png',
+        start_ms: 0,
+        end_ms: 2000,
+        frames: [
+          { at_ms: 0, src: './s1.png' },
+          { at_ms: 1000, src: './s2.png' },
+        ],
+      },
+      { id: 'html1', kind: 'html', src: './v.html', start_ms: 2000, end_ms: 3000 },
+      { id: 'bg2', kind: 'svg', src: './bg.svg', start_ms: 3000, end_ms: 4000 },
+    ],
+    effects: [
+      { id: 'fx1', kind: 'spotlight', start_ms: 3200, end_ms: 3600, target: { box: { x: 0.1, y: 0.1, width: 0.3, height: 0.3 } } },
+    ],
+  };
+  const timeline = prepareTimeline(manifest, new URL('http://127.0.0.1/webvideo.json'));
+
+  const k100 = computeStaticFrameKey(manifest, timeline, 100, 'Hello');
+  const k500 = computeStaticFrameKey(manifest, timeline, 500, 'Hello');
+  assert.ok(k100 !== null);
+  assert.equal(k100, k500, 'Static svg/image frames with same caption should share key');
+
+  // Burned caption change invalidates key
+  const k500Cap = computeStaticFrameKey(manifest, timeline, 500, 'World');
+  assert.notEqual(k500, k500Cap);
+
+  // Image frame switch at 1000ms invalidates key
+  const k1100 = computeStaticFrameKey(manifest, timeline, 1100, 'Hello');
+  assert.ok(k1100 !== null);
+  assert.notEqual(k500, k1100);
+
+  // Active HTML visual is never statically cached
+  assert.equal(computeStaticFrameKey(manifest, timeline, 2500, ''), null);
+
+  // Active effect is never statically cached
+  assert.equal(computeStaticFrameKey(manifest, timeline, 3400, ''), null);
+  assert.ok(computeStaticFrameKey(manifest, timeline, 3800, '') !== null);
+
+  // SwiftShader auto-selection respects hardware GPU availability and explicit overrides
+  assert.equal(shouldUseSwiftShader({ hasHardwareGpu: true, env: {} }), false);
+  assert.equal(shouldUseSwiftShader({ hasHardwareGpu: false, env: {} }), true);
+  assert.equal(shouldUseSwiftShader({ hasHardwareGpu: true, softwareGpu: true, env: {} }), true);
+  assert.equal(shouldUseSwiftShader({ hasHardwareGpu: true, env: { WEBVIDEO_SOFTWARE_GPU: '1' } }), true);
+
+  // Visual-local camera target resolution: camera targeting visual's local full box must change key during zoom
+  const camManifest = {
+    version: 1,
+    duration_ms: 2000,
+    viewport: { width: 1280, height: 720 },
+    visuals: [
+      { id: 'card', kind: 'svg', src: './card.svg', start_ms: 0, end_ms: 2000, box: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 } },
+    ],
+    camera: [
+      {
+        id: 'zoom-card',
+        start_ms: 0,
+        end_ms: 2000,
+        visual: 'card',
+        target: { box: { x: 0, y: 0, width: 1, height: 1 } },
+        transition_ms: 1000,
+      },
+    ],
+  };
+  const camBase = new URL('http://127.0.0.1/webvideo.json');
+  const camTimeline = prepareTimeline(camManifest, camBase);
+  const camStatic = new Set([new URL('./card.svg', camBase).href]);
+  const camK0 = computeStaticFrameKey(camManifest, camTimeline, 0, '', camStatic, camBase);
+  const camK500 = computeStaticFrameKey(camManifest, camTimeline, 500, '', camStatic, camBase);
+  assert.ok(camK0 !== null && camK500 !== null);
+  assert.notEqual(camK0, camK500, 'Visual-local camera zoom must invalidate static frame key');
+
+  // Unverified/animated image assets are excluded from static-frame reuse
+  assert.equal(computeStaticFrameKey(camManifest, camTimeline, 0, '', new Set(), camBase), null);
+
+  // Asset animation classifier covers JPEG, PNG/APNG, GIF, WebP, AVIF, and SVG
+  assert.equal(isAnimatedVisualAsset(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), 'photo.jpg'), false);
+  assert.equal(isAnimatedVisualAsset(Buffer.from('GIF89a\x01\x00\x01\x00'), 'anim.gif'), true);
+  const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const idatChunk = Buffer.from([0, 0, 0, 0, 0x49, 0x44, 0x41, 0x54, 0, 0, 0, 0]);
+  const actlChunk = Buffer.from([0, 0, 0, 0, 0x61, 0x63, 0x54, 0x4c, 0, 0, 0, 0]);
+  assert.equal(isAnimatedVisualAsset(Buffer.concat([pngSig, idatChunk]), 'still.png'), false);
+  assert.equal(isAnimatedVisualAsset(Buffer.concat([pngSig, actlChunk, idatChunk]), 'anim.png'), true);
+  const webpStatic = Buffer.from('RIFF\x18\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x00\x00\x00\x00');
+  const webpAnim = Buffer.from('RIFF\x18\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x02\x00\x00\x00');
+  assert.equal(isAnimatedVisualAsset(webpStatic, 'still.webp'), false);
+  assert.equal(isAnimatedVisualAsset(webpAnim, 'anim.webp'), true);
+  assert.equal(isAnimatedVisualAsset(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'), 'still.svg'), false);
+  assert.equal(isAnimatedVisualAsset(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect><animate attributeName="x" dur="1s"/></rect></svg>'), 'anim.svg'), true);
+  assert.equal(isAnimatedVisualAsset(Buffer.from('<svg><style>@keyframes spin{to{transform:rotate(360deg)}}</style></svg>'), 'css.svg'), true);
+
+  // SVG mask assets must also be proven static before static-frame reuse is allowed
+  const maskManifest = {
+    version: 1,
+    duration_ms: 1000,
+    viewport: { width: 1280, height: 720 },
+    visuals: [
+      {
+        id: 'masked',
+        kind: 'image',
+        src: './still.png',
+        start_ms: 0,
+        end_ms: 1000,
+        mask: { kind: 'svg', src: './mask.svg' },
+      },
+    ],
+  };
+  const maskBase = new URL('http://127.0.0.1/webvideo.json');
+  const maskTimeline = prepareTimeline(maskManifest, maskBase);
+  const onlyImgStatic = new Set([new URL('./still.png', maskBase).href]);
+  assert.equal(computeStaticFrameKey(maskManifest, maskTimeline, 100, '', onlyImgStatic, maskBase), null);
+  const bothStatic = new Set([new URL('./still.png', maskBase).href, new URL('./mask.svg', maskBase).href]);
+  assert.ok(computeStaticFrameKey(maskManifest, maskTimeline, 100, '', bothStatic, maskBase) !== null);
+
+  // Burned-caption track selection mirrors src/player.ts (first track matching default track's lang)
+  const dupTracks = [
+    { lang: 'en', label: 'English (first)', cues: [{ index: 1, start_ms: 0, end_ms: 500, text: 'First track' }] },
+    { lang: 'en', label: 'English (default)', default: true, cues: [{ index: 1, start_ms: 0, end_ms: 1000, text: 'Second track' }] },
+  ];
+  const picked = selectBurnedCaptionTrack(
+    [{ lang: 'en' }, { lang: 'en', default: true }],
+    dupTracks,
+  );
+  assert.equal(picked?.label, 'English (first)');
+});
+
 test('end-to-end MP4 export produces accurate frames, audio, soft/burned captions, and remapped chapters', async t => {
   const browser = findBrowserBinary();
   const ffmpeg = findFfmpegBinary();
@@ -572,6 +710,63 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
     assert.equal(s2, undefined, 'Soft subtitle stream should be omitted when --burn-captions is set');
     assert.equal(probe2.chapters.length, 1);
     assert.equal(probe2.chapters[0].tags.title, 'Opening');
+
+    // 3. Static SVG bundle reuses unchanged frames cleanly while keeping exact CFR frame count
+    const staticDir = join(workDir, 'static-bundle');
+    await mkdir(staticDir, { recursive: true });
+    await writeFile(join(staticDir, 'slide.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1e293b"/></svg>');
+    await writeFile(join(staticDir, 'webvideo.json'), JSON.stringify({
+      version: 1,
+      title: 'Static Slide',
+      duration_ms: 2000,
+      viewport: { width: 320, height: 180 },
+      visuals: [{ id: 's1', kind: 'svg', src: './slide.svg', start_ms: 0, end_ms: 2000 }],
+    }));
+    const staticMp4 = join(workDir, 'static.mp4');
+    const { stdout: staticOut } = await execFileAsync(process.execPath, [
+      exportBin,
+      staticDir,
+      '--fps', '30',
+      '--out', staticMp4,
+    ], { encoding: 'utf8', timeout: 60000 });
+    assert.match(staticOut, /reused 59\/60 static frames/);
+    const probe3 = ffprobeJson(staticMp4);
+    const v3 = probe3.streams.find(s => s.codec_type === 'video');
+    assert.equal(Number(v3.nb_read_frames), 60);
+
+    // 4. Subdirectory locale manifest resolves asset inspection against the locale URL (not server root)
+    const localeDir = join(workDir, 'locale-bundle');
+    await mkdir(join(localeDir, 'fr'), { recursive: true });
+    await writeFile(join(localeDir, 'slide.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1e293b"/></svg>');
+    await writeFile(join(localeDir, 'fr/slide.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1e293b"><animate attributeName="opacity" from="0.2" to="1" dur="1s"/></rect></svg>');
+    await writeFile(join(localeDir, 'webvideo.json'), JSON.stringify({
+      version: 1,
+      title: 'Root Static',
+      lang: 'en',
+      duration_ms: 500,
+      viewport: { width: 320, height: 180 },
+      locales: [{ lang: 'fr', label: 'Français', src: './fr/webvideo.json' }],
+      visuals: [{ id: 's1', kind: 'svg', src: './slide.svg', start_ms: 0, end_ms: 500 }],
+    }));
+    await writeFile(join(localeDir, 'fr/webvideo.json'), JSON.stringify({
+      version: 1,
+      title: 'Locale Animated',
+      lang: 'fr',
+      duration_ms: 500,
+      viewport: { width: 320, height: 180 },
+      visuals: [{ id: 's1', kind: 'svg', src: './slide.svg', start_ms: 0, end_ms: 500 }],
+    }));
+    const localeMp4 = join(workDir, 'locale-fr.mp4');
+    const { stdout: localeOut } = await execFileAsync(process.execPath, [
+      exportBin,
+      localeDir,
+      '--lang', 'fr',
+      '--fps', '10',
+      '--out', localeMp4,
+    ], { encoding: 'utf8', timeout: 60000 });
+    assert.doesNotMatch(localeOut, /reused \d+\/\d+ static frames/);
+    const probe4 = ffprobeJson(localeMp4);
+    assert.equal(Number(probe4.streams.find(s => s.codec_type === 'video').nb_read_frames), 5);
   } finally {
     if (remoteServer) {
       remoteServer.closeAllConnections?.();
