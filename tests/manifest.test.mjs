@@ -282,7 +282,13 @@ test('malformed geometry, invalid intervals and dangling visual references are r
     [{ effects: [{ ...effect, kind: 'laser', waypoints: [], radius: 5 }] }, /laser.*points/i],
     [{ effects: [{ ...effect, kind: 'spotlight', target: { box } }] }, /spotlight.*targets/i],
     [{ effects: [{ ...effect, kind: 'highlight', visual: 'missing', target: { box } }] }, /missing visual/i],
+    [{ companion: { cues: [{ at_ms: 500, snippet: 'ghost' }] } }, /missing snippet/i],
+    [{ companion: { cues: [{ at_ms: 500, tab: 'code', snippet: 's1' }] }, chapters: [chapter('c1', 0, 1000, { snippets: [{ id: 's1', kind: 'code', code: '{}' }] })] }, /at most one of tab, snippet, or link/i],
   ]) {
     assert.match(validateWebVideoManifest(manifest(fields)) ?? '', reason);
   }
+  assertValid(manifest({
+    chapters: [chapter('c1', 0, 1000, { snippets: [{ id: 's1', kind: 'code', code: '{}' }] })],
+    companion: { cues: [{ at_ms: 200, open: true, tab: 'all' }, { at_ms: 600, open: true, snippet: 's1' }] },
+  }), 'companion.cues snippet reveal');
 });

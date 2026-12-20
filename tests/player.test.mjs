@@ -192,6 +192,31 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.ok(result);
   });
 
+  test('self-referential nested webvideo mounts once as a leaf stage without infinite recursion', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        visuals: [
+          { id: 'bg', kind: 'svg', src: 'slide.svg', start_ms: 0, end_ms: 6000 },
+          subvideo({
+            id: 'self-preview',
+            src: 'webvideo.json',
+            muted: true,
+            box: { x: 0.1, y: 0.1, width: 0.8, height: 0.8 },
+            segments: [{ start_ms: 0, end_ms: 6000, trim_start_ms: 1000, rate: 1 }],
+          }),
+        ],
+      }),
+    });
+    const counts = await run(async ({ get, until }) => {
+      await until(() => get('.wv-substage img'));
+      return {
+        substages: document.querySelectorAll('.wv-substage').length,
+        nestedImgs: document.querySelectorAll('.wv-substage img').length,
+      };
+    });
+    assert.deepEqual(counts, { substages: 1, nestedImgs: 1 });
+  });
+
   test('steady playback writes audio parameters only when controls or segment volume change', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({

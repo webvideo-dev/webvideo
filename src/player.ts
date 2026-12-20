@@ -1303,6 +1303,14 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const crossed = collectCrossedCompanionCues(cues, startMs, endMs, triggeredCompanionCues, includeStart, excludeEnd);
     for (const item of crossed) {
       triggeredCompanionCues.add(item.index);
+      if (item.cue.snippet || item.cue.link) {
+        if (item.cue.open !== false) setPanelOpen(true);
+        companion.reveal({
+          snippet: item.cue.snippet,
+          link: item.cue.link,
+        });
+        continue;
+      }
       if (typeof item.cue.open === 'boolean') setPanelOpen(item.cue.open);
       if (item.cue.tab) companion.setTab(item.cue.tab);
     }

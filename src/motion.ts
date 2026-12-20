@@ -877,20 +877,25 @@ export function canonicalManifestUrl(url: string): string {
   }
 }
 
-export function assertValidSubVideoNesting(
+export interface ResolvedSubVideoNesting {
+  canonicalUrl: string;
+  leafCycle: boolean;
+}
+
+export function resolveSubVideoNesting(
   childUrl: string,
   ancestorUrls: ReadonlySet<string>,
   depth: number,
   maxDepth = DEFAULT_MAX_NESTING_DEPTH,
-): string {
-  const canonical = canonicalManifestUrl(childUrl);
-  if (ancestorUrls.has(canonical)) {
-    throw new Error(`Circular webvideo nesting detected: "${canonical}"`);
-  }
+): ResolvedSubVideoNesting {
+  const canonicalUrl = canonicalManifestUrl(childUrl);
   if (depth > maxDepth) {
-    throw new Error(`Maximum webvideo nesting depth (${maxDepth}) exceeded at "${canonical}"`);
+    throw new Error(`Maximum webvideo nesting depth (${maxDepth}) exceeded at "${canonicalUrl}"`);
   }
-  return canonical;
+  return {
+    canonicalUrl,
+    leafCycle: ancestorUrls.has(canonicalUrl),
+  };
 }
 
 export interface EvaluatedSubVideoClock {

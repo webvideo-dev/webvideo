@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <defs>
+    <mask id="screen-cutout">
+      <rect x="0" y="0" width="1280" height="720" fill="white"/>
+      <rect x="282" y="101" width="716" height="403" rx="6" fill="black"/>
+    </mask>
+  </defs>
+  <ellipse cx="640" cy="560" rx="455" ry="24" fill="#1e1b18" opacity="0.28"/>
+  <g mask="url(#screen-cutout)">
+    <rect x="254" y="54" width="772" height="474" rx="24" fill="#1e293b" stroke="#1e1b18" stroke-width="5"/>
+    <rect x="262" y="62" width="756" height="458" rx="18" fill="#0f172a"/>
+    <rect x="282" y="69" width="716" height="27" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+    <circle cx="297" cy="82.5" r="4.5" fill="#ef4444"/>
+    <circle cx="311" cy="82.5" r="4.5" fill="#f59e0b"/>
+    <circle cx="325" cy="82.5" r="4.5" fill="#10b981"/>
+    <text x="346" y="87" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="12.5" font-weight="700" fill="#e2e8f0">npx @webvideo/play ./studio-genie  —  http://0.0.0.0:8080</text>
+    <rect x="836" y="73" width="154" height="19" rx="9.5" fill="#06b6d4"/>
+    <text x="913" y="86.5" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="11" font-weight="900" fill="#082f49" text-anchor="middle">SELF-NESTED LIVE</text>
+  </g>
+  <rect x="282" y="101" width="716" height="403" rx="6" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+  <path d="M196 526 L1084 526 L1056 554 L224 554 Z" fill="#cbd5e1" stroke="#1e1b18" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="572" y="526" width="136" height="9" rx="4" fill="#64748b"/>
+</svg>

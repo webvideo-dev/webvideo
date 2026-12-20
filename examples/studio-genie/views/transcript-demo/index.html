@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Companion Transcript Search and Timeline Revision</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b1018;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #f1f5f9;
+    user-select: none;
+  }
+  .shell {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 62.5% 37.5%;
+  }
+  /* Left column: live self-nested WebVideo sits in top 66%, transport bar sits right below it (well above bottom-left stage overlay!) */
+  .left-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 67.5% 1.6vw 0 1.6vw;
+    background: #0b1018;
+  }
+  .transport {
+    background: #131c2a;
+    border: 1px solid #263449;
+    border-radius: 1.1vw;
+    padding: 1.15vh 1.4vw;
+  }
+  .scrub-row {
+    display: flex;
+    align-items: center;
+    gap: 1.1vw;
+  }
+  .time-lbl {
+    font: 700 1.45vw/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #38bdf8;
+    min-width: 9.2vw;
+  }
+  .track {
+    position: relative;
+    flex: 1;
+    height: 1.15vh;
+    background: #263449;
+    border-radius: 999px;
+  }
+  .fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: #06b6d4;
+    border-radius: 999px;
+    width: 38%;
+  }
+  .thumb {
+    position: absolute;
+    top: 50%;
+    left: 38%;
+    width: 1.6vw;
+    height: 1.6vw;
+    border-radius: 50%;
+    background: #fbbf24;
+    border: 2px solid #0b1018;
+    transform: translate(-50%, -50%);
+  }
+
+  /* Right column: authentic @webvideo/player Companion panel + Agent Revision Prompt docked below transcript! */
+  .companion {
+    background: #151d28;
+    border-left: 1.5px solid #293548;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .tabs {
+    display: flex;
+    gap: 0.55vw;
+    padding: 1.3vh 1.25vw;
+    border-bottom: 1px solid #293548;
+  }
+  .tab {
+    font: 700 1.24vw/1 system-ui, sans-serif;
+    padding: 0.75vh 1.0vw;
+    border-radius: 0.8vw;
+    color: #94a3b8;
+  }
+  .tab.on {
+    background: #06b6d4;
+    color: #082f49;
+  }
+  .search-wrap {
+    padding: 1.1vh 1.25vw;
+    border-bottom: 1px solid #293548;
+  }
+  .search-box {
+    display: flex;
+    align-items: center;
+    gap: 0.7vw;
+    background: #0b1018;
+    border: 1.5px solid #334155;
+    border-radius: 0.9vw;
+    padding: 0.95vh 1.05vw;
+    font: 600 1.38vw/1.2 ui-monospace, monospace;
+    color: #f8fafc;
+  }
+  .search-box.typing {
+    border-color: #22d3ee;
+  }
+  .caret {
+    display: inline-block;
+    width: 2px;
+    height: 1.5vw;
+    background: #22d3ee;
+  }
+  .body {
+    padding: 1.2vh 1.25vw;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1vh;
+    flex: 1;
+    overflow: hidden;
+  }
+  .ch-card {
+    background: rgba(133, 150, 173, 0.08);
+    border: 1.5px solid #334155;
+    border-radius: 1.1vw;
+    padding: 1.15vh 1.2vw;
+  }
+  .ch-card.focus {
+    border-color: #06b6d4;
+  }
+  .ch-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.8vh;
+    font: 700 1.28vw/1.2 system-ui, sans-serif;
+    color: #e2e8f0;
+  }
+  .ch-time {
+    font: 700 1.22vw/1 ui-monospace, monospace;
+    color: #38bdf8;
+  }
+  .para {
+    font: 500 1.38vw/1.48 system-ui, sans-serif;
+    color: #cbd5e1;
+  }
+  .wd {
+    padding: 0.12vh 0.32vw;
+    border-radius: 0.45vw;
+  }
+  .wd.match {
+    background: rgba(251, 191, 36, 0.24);
+    color: #fef08a;
+    border: 1px solid rgba(251, 191, 36, 0.55);
+  }
+  .wd.clicked {
+    background: #06b6d4;
+    color: #082f49;
+    font-weight: 800;
+  }
+  .updated-pill {
+    display: inline-block;
+    background: rgba(16, 185, 129, 0.22);
+    border: 1px solid #34d399;
+    color: #6ee7b7;
+    font: 800 1.05vw/1 ui-monospace, monospace;
+    padding: 0.42vh 0.8vw;
+    border-radius: 999px;
+    margin-bottom: 0.7vh;
+  }
+  .para.revised {
+    color: #ecfdf5;
+    background: rgba(16, 185, 129, 0.14);
+    border-left: 3px solid #34d399;
+    padding: 0.6vh 0.85vw;
+    border-radius: 0.6vw;
+  }
+  .prompt-card {
+    margin: 0 1.25vw 1.3vh 1.25vw;
+    background: #0b1018;
+    border: 1.5px solid #334155;
+    border-radius: 1.1vw;
+    padding: 1.1vh 1.2vw;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6vh;
+  }
+  .prompt-card.active {
+    border-color: #22d3ee;
+    background: #0d1828;
+  }
+  .prompt-kicker {
+    font: 800 1.08vw/1 ui-monospace, monospace;
+    letter-spacing: 0.06em;
+    color: #38bdf8;
+    text-transform: uppercase;
+  }
+  .prompt-text {
+    font: 600 1.28vw/1.35 system-ui, sans-serif;
+    color: #e2e8f0;
+  }
+</style>
+</head>
+<body>
+  <div class="shell">
+    <div class="left-col">
+      <div class="transport">
+        <div class="scrub-row">
+          <span class="time-lbl" id="time-lbl">1:56 / 5:16</span>
+          <div class="track">
+            <div class="fill" id="scrub-fill"></div>
+            <div class="thumb" id="scrub-thumb"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="companion">
+      <div class="tabs">
+        <span class="tab on">All</span>
+        <span class="tab">Chapters</span>
+        <span class="tab">Code</span>
+        <span class="tab">Links</span>
+      </div>
+      <div class="search-wrap">
+        <div class="search-box" id="search-box">
+          <span style="color:#64748b">⌕</span>
+          <span id="search-txt" style="color:#64748b">Search transcript…</span>
+          <span class="caret" id="caret" hidden></span>
+        </div>
+      </div>
+      <div class="body" id="comp-body"></div>
+      <div class="prompt-card" id="prompt-card">
+        <div class="prompt-kicker" id="prompt-kicker">LOCAL PREVIEW · @webvideo/play</div>
+        <div class="prompt-text" id="prompt-text">Reviewing live word-timed transcript alongside nested video…</div>
+      </div>
+    </div>
+  </div>
+  <script src="./demo.js"></script>
+</body>
+</html>

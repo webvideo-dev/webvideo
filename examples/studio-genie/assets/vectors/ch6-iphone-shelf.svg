@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <defs>
+    <linearGradient id="inset-bg-s" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <linearGradient id="hero-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="50%" stop-color="#0e7490"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="c1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient>
+    <linearGradient id="c2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1e3a8a"/></linearGradient>
+    <linearGradient id="c3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7c2d12"/><stop offset="100%" stop-color="#fb923c"/></linearGradient>
+    <linearGradient id="c4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#312e81"/><stop offset="100%" stop-color="#ec4899"/></linearGradient>
+    <filter id="psh-s" x="-10%" y="-6%" width="125%" height="118%">
+      <feDropShadow dx="10" dy="12" stdDeviation="0" flood-color="#1e1b18" flood-opacity="0.88"/>
+    </filter>
+  </defs>
+  <!-- Split comic inset panel -->
+  <polygon points="592,18 1256,18 1256,702 540,702" fill="#1e1b18"/>
+  <polygon points="584,12 1250,12 1250,696 532,696" fill="url(#inset-bg-s)" stroke="#1e1b18" stroke-width="5.5"/>
+  <rect x="602" y="30" width="122" height="28" rx="14" fill="#007cff" stroke="#1e1b18" stroke-width="2.5"/>
+  <text x="663" y="49" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" text-anchor="middle" letter-spacing="0.5">WEBVIDEO iOS</text>
+
+  <!-- iPhone Frame (746..1142, y=24..690) with Pure White #ffffff Shelf UI -->
+  <rect x="746" y="24" width="396" height="666" rx="52" fill="#1e293b" stroke="#1e1b18" stroke-width="5.5" filter="url(#psh-s)"/>
+  <rect x="758" y="36" width="372" height="642" rx="42" fill="#ffffff"/>
+  <!-- Dynamic Island & Status Bar -->
+  <rect x="896" y="47" width="96" height="22" rx="11" fill="#000000"/>
+  <text x="786" y="63" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#111111">9:41</text>
+
+  <!-- Shelf Top Bar: "Library" + Search circle (#f1f3f6) + Add '+' circle (#007cff) -->
+  <text x="776" y="106" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="26" font-weight="800" fill="#111111" letter-spacing="-0.5">Library</text>
+  <circle cx="1056" cy="96" r="16" fill="#f1f3f6"/>
+  <circle cx="1054" cy="94" r="5.5" fill="none" stroke="#1c1c1e" stroke-width="2"/>
+  <line x1="1058" y1="98" x2="1063" y2="103" stroke="#1c1c1e" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="1096" cy="96" r="16" fill="#007cff"/>
+  <path d="M1096 89 v14 M1089 96 h14" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- Hero CONTINUE WATCHING Card (x=774..1114, y=122..322, rx=20) -->
+  <rect x="774" y="122" width="340" height="200" rx="20" fill="url(#hero-grad)"/>
+  <!-- Subtle Genie silhouette motif inside poster -->
+  <circle cx="1035" cy="186" r="42" fill="#22d3ee" opacity="0.22"/>
+  <circle cx="1035" cy="186" r="24" fill="#fbbf24" opacity="0.28"/>
+  <rect x="774" y="192" width="340" height="130" rx="20" fill="#020617" opacity="0.58"/>
+  <text x="792" y="214" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#cbd5e1" letter-spacing="0.9">CONTINUE WATCHING</text>
+  <text x="792" y="241" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="22" font-weight="800" fill="#ffffff">Studio in a Bottle</text>
+  <text x="792" y="260" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="600" fill="#cbd5e1">Chapter 4 of 6 · 1 min left</text>
+  <!-- White Capsule "▶ Resume" Button (center at x=836, y=285 -> norm (0.653, 0.396)) -->
+  <rect x="792" y="271" width="92" height="28" rx="14" fill="#ffffff"/>
+  <polygon points="808,280 817,285 808,290" fill="#111111"/>
+  <text x="823" y="289.5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#111111">Resume</text>
+  <!-- Dark translucent "•••" More circle -->
+  <circle cx="1084" cy="285" r="14" fill="#3c4149" opacity="0.88"/>
+  <text x="1084" y="289" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="900" fill="#ffffff" text-anchor="middle">•••</text>
+  <!-- Bottom white progress bar -->
+  <rect x="792" y="309" width="304" height="3.5" rx="1.75" fill="#ffffff" opacity="0.28"/>
+  <rect x="792" y="309" width="186" height="3.5" rx="1.75" fill="#ffffff"/>
+
+  <!-- "Recently Added" Section + Blue Sort Icon -->
+  <text x="776" y="352" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="17" font-weight="800" fill="#111111">Recently Added</text>
+  <path d="M1092 342 h18 M1095 347 h12 M1098 352 h6" stroke="#007cff" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- 2-Column Poster Grid matching ShelfView.swift & iphone.jpg -->
+  <!-- Row 1 Left: Totality -->
+  <rect x="774" y="364" width="164" height="92" rx="11" fill="url(#c1)"/>
+  <rect x="898" y="436" width="34" height="15" rx="5" fill="#000000" opacity="0.72"/>
+  <text x="915" y="447.5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">0:48</text>
+  <text x="774" y="472" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="700" fill="#111111">Totality</text>
+  <text x="774" y="487" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="500" fill="#8e8e93">5 chapters</text>
+
+  <!-- Row 1 Right: Above the Ridge (downloaded ✓) -->
+  <rect x="950" y="364" width="164" height="92" rx="11" fill="url(#c2)"/>
+  <circle cx="964" cy="378" r="8" fill="#000000" opacity="0.55"/>
+  <text x="964" y="382" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">✓</text>
+  <rect x="1074" y="436" width="34" height="15" rx="5" fill="#000000" opacity="0.72"/>
+  <text x="1091" y="447.5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">0:12</text>
+  <text x="950" y="472" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="700" fill="#111111">Above the Ridge</text>
+  <text x="950" y="487" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="500" fill="#8e8e93">✓ 3 chapters</text>
+
+  <!-- Row 2 Left: Molecular Ramen (downloaded ✓) -->
+  <rect x="774" y="502" width="164" height="92" rx="11" fill="url(#c3)"/>
+  <rect x="898" y="574" width="34" height="15" rx="5" fill="#000000" opacity="0.72"/>
+  <text x="915" y="585.5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">2:28</text>
+  <text x="774" y="609" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="700" fill="#111111">Molecular Ramen</text>
+  <text x="774" y="623" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="500" fill="#8e8e93">✓ 12 chapters</text>
+
+  <!-- Row 2 Right: After Hours -->
+  <rect x="950" y="502" width="164" height="92" rx="11" fill="url(#c4)"/>
+  <rect x="1074" y="574" width="34" height="15" rx="5" fill="#000000" opacity="0.72"/>
+  <text x="1091" y="585.5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">0:12</text>
+  <text x="950" y="609" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="700" fill="#111111">After Hours</text>
+  <text x="950" y="623" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="500" fill="#8e8e93">3 chapters</text>
+
+  <!-- Bottom Translucent Tab Bar (#fafafc, y=628..678): All Videos (active blue), Downloads, Favorites, Collections -->
+  <line x1="758" y1="628" x2="1130" y2="628" stroke="#e5e5e5" stroke-width="1"/>
+  <g transform="translate(804, 642)">
+    <rect x="-8" y="-6" width="7" height="7" rx="1.5" fill="#007cff"/>
+    <rect x="1" y="-6" width="7" height="7" rx="1.5" fill="#007cff"/>
+    <rect x="-8" y="3" width="7" height="7" rx="1.5" fill="#007cff"/>
+    <rect x="1" y="3" width="7" height="7" rx="1.5" fill="#007cff"/>
+    <text x="0" y="21" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#007cff" text-anchor="middle">All Videos</text>
+  </g>
+  <g transform="translate(898, 642)">
+    <circle cx="0" cy="2" r="7.5" fill="none" stroke="#8e8e93" stroke-width="1.6"/>
+    <path d="M0 -2 v7 M-3 2 l3 3 l3 -3" fill="none" stroke="#8e8e93" stroke-width="1.6" stroke-linecap="round"/>
+    <text x="0" y="21" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#8e8e93" text-anchor="middle">Downloads</text>
+  </g>
+  <g transform="translate(990, 642)">
+    <path d="M0 8 C-8 2 -9 -5 -4 -5 C-1 -5 0 -2 0 -2 C0 -2 1 -5 4 -5 C9 -5 8 2 0 8 Z" fill="none" stroke="#8e8e93" stroke-width="1.6"/>
+    <text x="0" y="21" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#8e8e93" text-anchor="middle">Favorites</text>
+  </g>
+  <g transform="translate(1082, 642)">
+    <rect x="-8" y="-4" width="16" height="12" rx="2" fill="none" stroke="#8e8e93" stroke-width="1.6"/>
+    <text x="0" y="21" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#8e8e93" text-anchor="middle">Collections</text>
+  </g>
+  <rect x="884" y="670" width="120" height="4.5" rx="2.25" fill="#111111" opacity="0.25"/>
+</svg>

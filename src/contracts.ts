@@ -546,6 +546,8 @@ export interface WebVideoCompanionCue {
   at_ms: number;
   open?: boolean;
   tab?: WebVideoCompanionTab;
+  snippet?: string;
+  link?: string;
 }
 
 export interface WebVideoCompanionConfig {
@@ -1317,6 +1319,43 @@ export function validateWebVideoManifest(value: unknown): string | null {
         }
         const actionErr = validateAction(`Interaction "${inter.id}"`, inter.action, chapterIds, snippetIds, linkIds);
         if (actionErr) return actionErr;
+      }
+    }
+  }
+
+  if (candidate.companion !== undefined) {
+    if (!isPlainObject(candidate.companion)) return 'Manifest companion must be an object';
+    const comp = candidate.companion;
+    if (comp.open !== undefined && typeof comp.open !== 'boolean') {
+      return 'Manifest companion.open must be a boolean';
+    }
+    if (comp.tab !== undefined && (!isNonEmptyString(comp.tab) || !VALID_COMPANION_TABS.has(comp.tab))) {
+      return `Manifest companion.tab has invalid tab "${String(comp.tab)}"`;
+    }
+    if (comp.cues !== undefined) {
+      if (!Array.isArray(comp.cues)) return 'Manifest companion.cues must be an array';
+      for (let i = 0; i < comp.cues.length; i++) {
+        const cue = comp.cues[i];
+        if (!isPlainObject(cue)) return `Companion cue[${i}] must be an object`;
+        if (!isFiniteNumber(cue.at_ms) || cue.at_ms < 0) return `Companion cue[${i}] requires at_ms >= 0`;
+        if (cue.open !== undefined && typeof cue.open !== 'boolean') {
+          return `Companion cue[${i}] open must be a boolean`;
+        }
+        const hasTab = cue.tab !== undefined;
+        const hasSnippet = cue.snippet !== undefined;
+        const hasLink = cue.link !== undefined;
+        if ((hasTab ? 1 : 0) + (hasSnippet ? 1 : 0) + (hasLink ? 1 : 0) > 1) {
+          return `Companion cue[${i}] may specify at most one of tab, snippet, or link`;
+        }
+        if (hasTab && (!isNonEmptyString(cue.tab) || !VALID_COMPANION_TABS.has(cue.tab))) {
+          return `Companion cue[${i}] has invalid tab "${String(cue.tab)}"`;
+        }
+        if (hasSnippet && (!isNonEmptyString(cue.snippet) || !snippetIds.has(cue.snippet))) {
+          return `Companion cue[${i}] references missing snippet "${String(cue.snippet)}"`;
+        }
+        if (hasLink && (!isNonEmptyString(cue.link) || !linkIds.has(cue.link))) {
+          return `Companion cue[${i}] references missing link "${String(cue.link)}"`;
+        }
       }
     }
   }

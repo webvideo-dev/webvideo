@@ -1120,7 +1120,16 @@
       "properties": {
         "at_ms": { "type": "number", "minimum": 0 },
         "open": { "type": "boolean" },
-        "tab": { "type": "string", "enum": ["all", "chapters", "code", "links"] }
+        "tab": { "type": "string", "enum": ["all", "chapters", "code", "links"] },
+        "snippet": { "type": "string", "minLength": 1 },
+        "link": { "type": "string", "minLength": 1 }
+      },
+      "not": {
+        "anyOf": [
+          { "required": ["tab", "snippet"] },
+          { "required": ["tab", "link"] },
+          { "required": ["snippet", "link"] }
+        ]
       }
     },
     "CompanionConfig": {

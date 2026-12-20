@@ -184,11 +184,11 @@ export async function serveWebVideo(
     if (relFromRoot.startsWith('..') || isAbsolute(relFromRoot)) {
       throw new Error(`Nested manifest "${manifestPath}" escapes the served directory`);
     }
-    if (ancestors.has(canonicalPath)) {
-      throw new Error(`Circular webvideo nesting detected: "${relFromRoot}"`);
-    }
     if (depth > DEFAULT_MAX_NESTING_DEPTH) {
       throw new Error(`Maximum webvideo nesting depth (${DEFAULT_MAX_NESTING_DEPTH}) exceeded`);
+    }
+    if (ancestors.has(canonicalPath)) {
+      return;
     }
     const nextAncestors = new Set(ancestors);
     nextAncestors.add(canonicalPath);
@@ -250,6 +250,7 @@ export async function serveWebVideo(
       let targetPath = childRef.filePath;
       let targetRel = childRef.relPath;
       let childManifest = await readAndValidateChild(targetPath, targetRel);
+      const childAncestors = new Set(nextAncestors);
       if (v.lang && childManifest.locales && v.lang.toLowerCase() !== (childManifest.lang ?? '').toLowerCase()) {
         const loc = childManifest.locales.find(l => l.lang.toLowerCase() === v.lang!.toLowerCase());
         if (loc) {
@@ -259,13 +260,18 @@ export async function serveWebVideo(
           );
           const locRef = resolveLocalRef(loc.src, childBaseUrl);
           if (locRef) {
+            const primaryCanonical = await realpath(targetPath);
+            if (ancestors.has(primaryCanonical) && depth + 1 <= DEFAULT_MAX_NESTING_DEPTH) {
+              continue;
+            }
+            childAncestors.add(primaryCanonical);
             targetPath = locRef.filePath;
             targetRel = locRef.relPath;
             childManifest = await readAndValidateChild(targetPath, targetRel);
           }
         }
       }
-      await validateLocalManifestTree(targetPath, targetRel, childManifest, rootDir, depth + 1, nextAncestors, null);
+      await validateLocalManifestTree(targetPath, targetRel, childManifest, rootDir, depth + 1, childAncestors, null);
     }
 
     if (visitedLocales && parsedManifest.locales) {

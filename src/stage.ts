@@ -16,7 +16,6 @@ import type {
 import { isWebVideoManifest, validateWebVideoManifest } from './contracts.js';
 import { findDisallowedManifestResource, resolveHttpUrl, resolveSameOriginHtmlUrl } from './urls.js';
 import {
-  assertValidSubVideoNesting,
   clamp,
   computeAudioClipBufferOffsetSec,
   DEFAULT_MAX_NESTING_DEPTH,
@@ -31,6 +30,7 @@ import {
   projectChildSpeechWindows,
   projectParentSpeechToChild,
   resolveCutIntervals,
+  resolveSubVideoNesting,
   snapSourceTimeToCut,
   validateVisualParentGraph,
   type CutInterval,
@@ -321,6 +321,7 @@ export interface WebVideoStageOptions {
   ancestorUrls: ReadonlySet<string>;
   depth: number;
   maxDepth?: number;
+  leafStage?: boolean;
   playMusic: boolean;
   allowReveal?: boolean;
   host: WebVideoStageHost;
@@ -395,6 +396,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     host,
   } = options;
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_NESTING_DEPTH;
+  const leafStage = Boolean(options.leafStage);
   let allowReveal = options.allowReveal ?? (depth === 0);
   const surfaceInteractions: WebVideoInteraction[] = [];
   const activeInteractions: WebVideoInteraction[] = [];
@@ -588,7 +590,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     try {
       let childUrl = resolveHttpUrl(v.src, manifestUrl, allowedOrigin);
       if (!childUrl) throw new Error(`Unsupported nested WebVideo URL: ${v.src}`);
-      let canonical = assertValidSubVideoNesting(childUrl.href, ancestorUrls, depth + 1, maxDepth);
+      const nextAncestors = new Set(ancestorUrls);
+      let nesting = resolveSubVideoNesting(childUrl.href, ancestorUrls, depth + 1, maxDepth);
+      let canonical = nesting.canonicalUrl;
+      let leafCycle = nesting.leafCycle;
+      nextAncestors.add(canonical);
       const stripCacheBust = (u: URL): URL => {
         if (!cacheBust) return u;
         const clean = new URL(u.href);
@@ -608,7 +614,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         const resolvedFinal = resolveHttpUrl(res.url, childUrl, allowedOrigin);
         if (!resolvedFinal) throw new Error(`Unsupported redirected nested WebVideo URL: ${res.url}`);
         childUrl = stripCacheBust(resolvedFinal);
-        canonical = assertValidSubVideoNesting(childUrl.href, ancestorUrls, depth + 1, maxDepth);
+        nesting = resolveSubVideoNesting(childUrl.href, ancestorUrls, depth + 1, maxDepth);
+        canonical = nesting.canonicalUrl;
+        leafCycle = leafCycle || nesting.leafCycle;
+        nextAncestors.add(canonical);
       }
       const data: unknown = await res.json();
       const validationErr = validateWebVideoManifest(data);
@@ -622,7 +631,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           const nextChildUrl = resolveHttpUrl(loc.src, childUrl, allowedOrigin);
           if (!nextChildUrl) throw new Error(`Unsupported nested locale URL: ${loc.src}`);
           childUrl = nextChildUrl;
-          canonical = assertValidSubVideoNesting(childUrl.href, ancestorUrls, depth + 1, maxDepth);
+          nesting = resolveSubVideoNesting(childUrl.href, ancestorUrls, depth + 1, maxDepth);
+          canonical = nesting.canonicalUrl;
+          leafCycle = leafCycle || nesting.leafCycle;
+          nextAncestors.add(canonical);
           const locRes = await fetch(withCacheBust(childUrl.href), fetchInit);
           if (allowedOrigin && (locRes.type === 'opaqueredirect' || (locRes.status >= 300 && locRes.status < 400))) {
             throw new Error(`Redirected nested locale URL is not allowed: ${childUrl.href}`);
@@ -632,7 +644,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             const resolvedLocFinal = resolveHttpUrl(locRes.url, childUrl, allowedOrigin);
             if (!resolvedLocFinal) throw new Error(`Unsupported redirected nested locale URL: ${locRes.url}`);
             childUrl = stripCacheBust(resolvedLocFinal);
-            canonical = assertValidSubVideoNesting(childUrl.href, ancestorUrls, depth + 1, maxDepth);
+            nesting = resolveSubVideoNesting(childUrl.href, ancestorUrls, depth + 1, maxDepth);
+            canonical = nesting.canonicalUrl;
+            leafCycle = leafCycle || nesting.leafCycle;
+            nextAncestors.add(canonical);
           }
           const locData: unknown = await locRes.json();
           const locErr = validateWebVideoManifest(locData);
@@ -654,9 +669,6 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       const childCut = v.cut ? childManifest.cuts?.find(c => c.id === v.cut) : undefined;
       sub.cutIntervals = childCut ? resolveCutIntervals(childManifest.chapters, childCut) : undefined;
 
-      const nextAncestors = new Set(ancestorUrls);
-      nextAncestors.add(canonical);
-
       const childStage = createWebVideoStage({
         manifest: childManifest,
         manifestUrl: childUrl,
@@ -667,6 +679,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         ancestorUrls: nextAncestors,
         depth: depth + 1,
         maxDepth,
+        leafStage: leafCycle,
         playMusic: Boolean(v.music),
         allowReveal: false,
         host: {
@@ -885,6 +898,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   for (const pv of timeline.visualsOrdered) {
     const v = pv.visual;
     if (v.kind === 'html') continue;
+    if (v.kind === 'webvideo' && leafStage) continue;
     const vStack = pv.stack;
     const { wrapper, effectCanvas } = createLayerDom(v.space ?? 'stage', vStack.wrapperZ, vStack.effectZ);
     const inner = document.createElement('div');

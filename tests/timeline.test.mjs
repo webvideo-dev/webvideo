@@ -4,7 +4,7 @@ import { chapter } from './helpers/fixtures.mjs';
 import { sampleLaserPosition } from '../dist/effects.js';
 import { parseWebVtt } from '../dist/vtt.js';
 import {
-  assertValidSubVideoNesting,
+  resolveSubVideoNesting,
   collectCrossedCompanionCues,
   computeLayerStackOrder,
   evaluateAudioClipGain,
@@ -250,17 +250,19 @@ test('audio fades combine with gain automation and stereo pan', () => {
   assert.equal(evaluateAudioClipPan({ ...clip, pan: 2.5 }), 1);
 });
 
-test('nested kind: "webvideo" clock/cut mapping, cycle rejection, depth cap, and child speech ducking', () => {
-  // Cycle rejection & depth cap
+test('nested kind: "webvideo" clock/cut mapping, cycle leaf-cutoff, depth cap, and child speech ducking', () => {
+  // Cycle leaf-cutoff & depth cap
   const rootUrl = 'https://example.test/root/webvideo.json';
   const childUrl = 'https://example.test/child/webvideo.json';
   const grandUrl = 'https://example.test/grand/webvideo.json';
   const ancestors = new Set([rootUrl]);
-  assert.equal(assertValidSubVideoNesting(childUrl, ancestors, 1), childUrl);
-  assert.throws(() => assertValidSubVideoNesting(rootUrl + '#hash', ancestors, 1), /Circular webvideo nesting/i);
+  assert.deepEqual(resolveSubVideoNesting(childUrl, ancestors, 1), { canonicalUrl: childUrl, leafCycle: false });
+  assert.deepEqual(resolveSubVideoNesting(rootUrl + '#hash', ancestors, 1), { canonicalUrl: rootUrl, leafCycle: true });
   ancestors.add(childUrl);
-  assert.equal(assertValidSubVideoNesting(grandUrl, ancestors, 2), grandUrl);
-  assert.throws(() => assertValidSubVideoNesting('https://example.test/deep/webvideo.json', ancestors, 3), /Maximum webvideo nesting depth/i);
+  assert.deepEqual(resolveSubVideoNesting(grandUrl, ancestors, 2), { canonicalUrl: grandUrl, leafCycle: false });
+  assert.deepEqual(resolveSubVideoNesting(rootUrl, ancestors, 2), { canonicalUrl: rootUrl, leafCycle: true });
+  assert.throws(() => resolveSubVideoNesting('https://example.test/deep/webvideo.json', ancestors, 3), /Maximum webvideo nesting depth/i);
+  assert.throws(() => resolveSubVideoNesting(rootUrl, ancestors, 3), /Maximum webvideo nesting depth/i);
 
   // Child clock + segment rate + cut interval mapping
   const layer = {

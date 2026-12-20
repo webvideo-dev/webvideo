@@ -1,0 +1,6779 @@
+{
+  "version": 1,
+  "title": "Studio in a Bottle",
+  "description": "Five-minute interactive graphic-novel walkthrough demonstrating decomposed RGBA WebP comic layers, word-timed editorial typography, a deterministic word-clock HTML view, score ducking, live cycle leaf-cutoff self-nesting, and a 2,400-drone WebGL finale.",
+  "lang": "en",
+  "poster": "assets/poster.webp",
+  "background": "#0b1120",
+  "accent": "#06b6d4",
+  "generated_at": "2026-12-20T08:15:00Z",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "duration_ms": 316700,
+  "companion": {
+    "cues": [
+      {
+        "at_ms": 192460,
+        "open": true,
+        "tab": "all"
+      },
+      {
+        "at_ms": 201092,
+        "open": true,
+        "tab": "chapters"
+      },
+      {
+        "at_ms": 204263,
+        "open": true,
+        "tab": "code"
+      },
+      {
+        "at_ms": 205774,
+        "open": true,
+        "snippet": "snip-nb3-layers"
+      },
+      {
+        "at_ms": 314100,
+        "open": true,
+        "tab": "links"
+      }
+    ]
+  },
+  "visuals": [
+    {
+      "id": "editorial-typography",
+      "kind": "html",
+      "title": "Title Scene & Bottom-Left Word-Highlighted Key Messages",
+      "src": "views/typography/index.html",
+      "start_ms": 0,
+      "end_ms": 312200,
+      "z": 44,
+      "space": "frame"
+    },
+    {
+      "id": "ch1-title-bg",
+      "kind": "image",
+      "title": "Title Backdrop: Sunlit Creative Studio",
+      "src": "assets/poster.webp",
+      "fit": "cover",
+      "start_ms": 0,
+      "end_ms": 4600,
+      "z": 4,
+      "space": "stage",
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 500
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 0,
+            "scale": 1
+          },
+          {
+            "at_ms": 4600,
+            "scale": 1.045,
+            "easing": "ease-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch1-heavy-editor",
+      "kind": "image",
+      "title": "Without WebVideo: Heavy Timeline Editors, Render Queues & Gigabyte Exports",
+      "src": "assets/comics/ch1-heavy-editor.webp",
+      "fit": "cover",
+      "start_ms": 4100,
+      "end_ms": 12900,
+      "z": 5,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 500
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 500
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 4100,
+            "scale": 1.04
+          },
+          {
+            "at_ms": 12900,
+            "scale": 1,
+            "easing": "ease-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch1-lightweight-smile",
+      "kind": "image",
+      "title": "With WebVideo: Lightweight Approach That Makes Alex Smile",
+      "src": "assets/comics/ch1-lightweight-smile.webp",
+      "fit": "cover",
+      "start_ms": 12450,
+      "end_ms": 19300,
+      "z": 5,
+      "space": "stage",
+      "enter": {
+        "kind": "wipe-right",
+        "duration_ms": 520,
+        "easing": [
+          0.22,
+          1,
+          0.36,
+          1
+        ]
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 12450,
+            "scale": 1,
+            "x": -0.008
+          },
+          {
+            "at_ms": 19300,
+            "scale": 1.035,
+            "x": 0.008,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch1-awaken-panels",
+      "kind": "image",
+      "title": "Comic Spread: Summoning the Studio Genie From the Screen",
+      "src": "assets/comics/ch1-awaken.webp",
+      "fit": "cover",
+      "start_ms": 18900,
+      "end_ms": 25600,
+      "z": 5,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 480
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 600
+      }
+    },
+    {
+      "id": "ch1-studio-bg",
+      "kind": "image",
+      "title": "Decomposed Layer 0: Sunlit Studio Room",
+      "src": "assets/layers/ch1-bg.webp",
+      "fit": "cover",
+      "start_ms": 25000,
+      "end_ms": 52600,
+      "z": 6,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 600
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 25000,
+            "scale": 1.04,
+            "x": -0.014
+          },
+          {
+            "at_ms": 52600,
+            "scale": 1.04,
+            "x": 0.014,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch1-alex-desk",
+      "kind": "image",
+      "title": "Decomposed Layer 1 (RGBA): Alex & Oak Desk",
+      "src": "assets/layers/ch1-alex-desk.webp",
+      "fit": "cover",
+      "start_ms": 25000,
+      "end_ms": 52600,
+      "z": 12,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 600
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 25000,
+            "scale": 1.02,
+            "x": 0.008
+          },
+          {
+            "at_ms": 52600,
+            "scale": 1.02,
+            "x": -0.008,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch1-genie-float",
+      "kind": "image",
+      "title": "Decomposed Layer 2 (RGBA): Hovering Robot Studio Genie",
+      "src": "assets/layers/ch1-genie.webp",
+      "fit": "cover",
+      "start_ms": 25000,
+      "end_ms": 52600,
+      "z": 18,
+      "space": "stage",
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 650,
+        "easing": [
+          0.22,
+          1,
+          0.36,
+          1
+        ]
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 25000,
+            "scale": 1.01,
+            "x": 0.012,
+            "y": 0.008
+          },
+          {
+            "at_ms": 52600,
+            "scale": 1.03,
+            "x": -0.012,
+            "y": -0.01,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch1-url-card",
+      "kind": "svg",
+      "title": "Zero-Install Entry Card: webvideo.dev & schema.json",
+      "src": "assets/vectors/ch1-url-card.svg",
+      "start_ms": 25600,
+      "end_ms": 52200,
+      "z": 28,
+      "space": "stage",
+      "box": {
+        "x": 0.44,
+        "y": 0.64,
+        "width": 0.36,
+        "height": 0.24
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 480,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 450
+      }
+    },
+    {
+      "id": "ch2-stop-comic",
+      "kind": "image",
+      "title": "Comic Spread: Eager Genie Juggling Gears vs. Alex Raising a Pause Hand",
+      "src": "assets/comics/ch2-stop.webp",
+      "fit": "cover",
+      "start_ms": 52600,
+      "end_ms": 73800,
+      "z": 8,
+      "space": "stage",
+      "enter": {
+        "kind": "wipe-right",
+        "duration_ms": 520,
+        "easing": [
+          0.22,
+          1,
+          0.36,
+          1
+        ]
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 600
+      }
+    },
+    {
+      "id": "ch2-stop-stamp",
+      "kind": "svg",
+      "title": "Comic Stamp: HOLD ON — STORY FIRST!",
+      "src": "assets/vectors/ch2-stop-stamp.svg",
+      "start_ms": 60326,
+      "end_ms": 73400,
+      "z": 26,
+      "space": "stage",
+      "box": {
+        "x": 0.58,
+        "y": 0.6,
+        "width": 0.32,
+        "height": 0.19
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 360,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 400
+      }
+    },
+    {
+      "id": "ch2-plan-bg",
+      "kind": "image",
+      "title": "Storyboard Studio Backdrop",
+      "src": "assets/layers/ch2-bg.webp",
+      "fit": "cover",
+      "start_ms": 73200,
+      "end_ms": 96600,
+      "z": 9,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 600
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 73200,
+            "scale": 1.03,
+            "x": -0.01
+          },
+          {
+            "at_ms": 96600,
+            "scale": 1.03,
+            "x": 0.01,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch2-plan-alex",
+      "kind": "image",
+      "title": "Alex Directing the 6-Chapter Arc (RGBA)",
+      "src": "assets/layers/ch2-alex.webp",
+      "fit": "cover",
+      "start_ms": 73200,
+      "end_ms": 96600,
+      "z": 15,
+      "space": "stage",
+      "enter": {
+        "kind": "slide-right",
+        "duration_ms": 560,
+        "easing": [
+          0.22,
+          1,
+          0.36,
+          1
+        ]
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 73200,
+            "y": 0.03,
+            "scale": 0.96
+          },
+          {
+            "at_ms": 96600,
+            "y": 0.03,
+            "x": -0.008,
+            "scale": 0.96,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch2-plan-genie",
+      "kind": "image",
+      "title": "Robot Genie Conducting the Storyboard Cards (RGBA)",
+      "src": "assets/layers/ch2-genie.webp",
+      "fit": "cover",
+      "start_ms": 73200,
+      "end_ms": 96600,
+      "z": 17,
+      "space": "stage",
+      "enter": {
+        "kind": "slide-left",
+        "duration_ms": 560,
+        "easing": [
+          0.22,
+          1,
+          0.36,
+          1
+        ]
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 73200,
+            "x": 0.04,
+            "y": 0.08,
+            "scale": 0.9
+          },
+          {
+            "at_ms": 96600,
+            "x": 0.025,
+            "y": 0.065,
+            "scale": 0.91,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch2-arc-card-1",
+      "kind": "svg",
+      "title": "Storyboard Card 01",
+      "src": "assets/vectors/ch2-card-1.svg",
+      "start_ms": 74400,
+      "end_ms": 96600,
+      "z": 30,
+      "space": "stage",
+      "box": {
+        "x": 0.045,
+        "y": 0.14,
+        "width": 0.145,
+        "height": 0.16
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 420,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 400
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 74400,
+            "y": 0.17,
+            "rotation_deg": -9,
+            "scale": 0.94
+          },
+          {
+            "at_ms": 75050,
+            "y": 0.14,
+            "rotation_deg": -6,
+            "scale": 1,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch2-arc-card-2",
+      "kind": "svg",
+      "title": "Storyboard Card 02",
+      "src": "assets/vectors/ch2-card-2.svg",
+      "start_ms": 75750,
+      "end_ms": 96600,
+      "z": 31,
+      "space": "stage",
+      "box": {
+        "x": 0.198,
+        "y": 0.08,
+        "width": 0.145,
+        "height": 0.16
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 420,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 400
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 75750,
+            "y": 0.11,
+            "rotation_deg": -6.5,
+            "scale": 0.94
+          },
+          {
+            "at_ms": 76400,
+            "y": 0.08,
+            "rotation_deg": -3.5,
+            "scale": 1,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch2-arc-card-3",
+      "kind": "svg",
+      "title": "Storyboard Card 03",
+      "src": "assets/vectors/ch2-card-3.svg",
+      "start_ms": 77100,
+      "end_ms": 96600,
+      "z": 32,
+      "space": "stage",
+      "box": {
+        "x": 0.351,
+        "y": 0.05,
+        "width": 0.145,
+        "height": 0.16
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 420,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 400
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 77100,
+            "y": 0.08,
+            "rotation_deg": -4.2,
+            "scale": 0.94
+          },
+          {
+            "at_ms": 77750,
+            "y": 0.05,
+            "rotation_deg": -1.2,
+            "scale": 1,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch2-arc-card-4",
+      "kind": "svg",
+      "title": "Storyboard Card 04",
+      "src": "assets/vectors/ch2-card-4.svg",
+      "start_ms": 78450,
+      "end_ms": 96600,
+      "z": 33,
+      "space": "stage",
+      "box": {
+        "x": 0.504,
+        "y": 0.05,
+        "width": 0.145,
+        "height": 0.16
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 420,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 400
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 78450,
+            "y": 0.08,
+            "rotation_deg": -1.8,
+            "scale": 0.94
+          },
+          {
+            "at_ms": 79100,
+            "y": 0.05,
+            "rotation_deg": 1.2,
+            "scale": 1,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch2-arc-card-5",
+      "kind": "svg",
+      "title": "Storyboard Card 05",
+      "src": "assets/vectors/ch2-card-5.svg",
+      "start_ms": 79800,
+      "end_ms": 96600,
+      "z": 34,
+      "space": "stage",
+      "box": {
+        "x": 0.657,
+        "y": 0.08,
+        "width": 0.145,
+        "height": 0.16
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 420,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 400
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 79800,
+            "y": 0.11,
+            "rotation_deg": 0.5,
+            "scale": 0.94
+          },
+          {
+            "at_ms": 80450,
+            "y": 0.08,
+            "rotation_deg": 3.5,
+            "scale": 1,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch2-arc-card-6",
+      "kind": "svg",
+      "title": "Storyboard Card 06",
+      "src": "assets/vectors/ch2-card-6.svg",
+      "start_ms": 81150,
+      "end_ms": 96600,
+      "z": 35,
+      "space": "stage",
+      "box": {
+        "x": 0.81,
+        "y": 0.14,
+        "width": 0.145,
+        "height": 0.16
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 420,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 400
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 81150,
+            "y": 0.17,
+            "rotation_deg": 3,
+            "scale": 0.94
+          },
+          {
+            "at_ms": 81800,
+            "y": 0.14,
+            "rotation_deg": 6,
+            "scale": 1,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch3-voice-comic",
+      "kind": "image",
+      "title": "Comic Scene: Studio Genie Striking the Golden Soundwave Ribbon",
+      "src": "assets/comics/ch3-voice.webp",
+      "fit": "cover",
+      "start_ms": 96600,
+      "end_ms": 112100,
+      "z": 10,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 650
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 96600,
+            "scale": 1,
+            "x": 0
+          },
+          {
+            "at_ms": 112100,
+            "scale": 1.045,
+            "x": -0.014,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch3-clock-bg",
+      "kind": "image",
+      "title": "Warm Studio Backdrop Behind Live Whisper Word-Clock",
+      "src": "assets/layers/ch2-bg.webp",
+      "fit": "cover",
+      "filter": {
+        "brightness": 0.62,
+        "blur": 3
+      },
+      "start_ms": 111500,
+      "end_ms": 140200,
+      "z": 11,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 600
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      }
+    },
+    {
+      "id": "ch3-word-clock-view",
+      "kind": "html",
+      "title": "Live Deterministic Whisper Word-Timestamp & Music Ducking Oscilloscope",
+      "src": "views/word-clock/index.html",
+      "start_ms": 111500,
+      "end_ms": 140200,
+      "z": 20,
+      "space": "stage",
+      "enter": {
+        "kind": "slide-up",
+        "duration_ms": 540,
+        "easing": [
+          0.22,
+          1,
+          0.36,
+          1
+        ]
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 500
+      }
+    },
+    {
+      "id": "ch3-clock-genie",
+      "kind": "image",
+      "title": "Hovering Studio Genie Conducting the Master Clock (RGBA)",
+      "src": "assets/layers/ch2-genie.webp",
+      "fit": "cover",
+      "start_ms": 111800,
+      "end_ms": 140200,
+      "z": 25,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 500
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 111800,
+            "x": 0.055,
+            "y": 0.015,
+            "scale": 1.01
+          },
+          {
+            "at_ms": 140200,
+            "x": 0.045,
+            "y": -0.012,
+            "scale": 1.03,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch4-comic-strip",
+      "kind": "image",
+      "title": "3-Panel Sequential Comic Strip with Character Consistency",
+      "src": "assets/comics/ch4-strip.webp",
+      "fit": "cover",
+      "start_ms": 140200,
+      "end_ms": 162200,
+      "z": 10,
+      "space": "stage",
+      "enter": {
+        "kind": "wipe-right",
+        "duration_ms": 540,
+        "easing": [
+          0.22,
+          1,
+          0.36,
+          1
+        ]
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      }
+    },
+    {
+      "id": "ch4-hero-flat",
+      "kind": "image",
+      "title": "Cohesive Flat Comic Frame (Before Layer Decomposition)",
+      "src": "assets/comics/ch4-hero-flat.webp",
+      "fit": "cover",
+      "start_ms": 161700,
+      "end_ms": 167290,
+      "z": 12,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 500
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 350
+      }
+    },
+    {
+      "id": "ch4-layer0",
+      "kind": "image",
+      "title": "Layer 0: Inpainted Studio Room Backdrop",
+      "src": "assets/layers/ch4-layer0-room.webp",
+      "fit": "cover",
+      "shadow": true,
+      "radius": 0.018,
+      "start_ms": 166940,
+      "end_ms": 212000,
+      "z": 14,
+      "space": "stage",
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 166940,
+            "scale": 1,
+            "x": 0,
+            "y": 0,
+            "radius": 0
+          },
+          {
+            "at_ms": 168440,
+            "scale": 0.72,
+            "x": -0.17,
+            "y": -0.11,
+            "radius": 0.022,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          },
+          {
+            "at_ms": 204500,
+            "scale": 0.72,
+            "x": -0.17,
+            "y": -0.11,
+            "radius": 0.022
+          },
+          {
+            "at_ms": 206800,
+            "scale": 1.02,
+            "x": -0.008,
+            "y": 0,
+            "radius": 0,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          },
+          {
+            "at_ms": 212000,
+            "scale": 1.03,
+            "x": 0.008,
+            "y": 0,
+            "radius": 0,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch4-layer1",
+      "kind": "image",
+      "title": "Layer 1 (RGBA): Alex, Oak Desk & Open Laptop",
+      "src": "assets/layers/ch4-layer1-alex-desk.webp",
+      "fit": "cover",
+      "start_ms": 166940,
+      "end_ms": 212000,
+      "z": 18,
+      "space": "stage",
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 166940,
+            "scale": 1,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "at_ms": 168440,
+            "scale": 0.78,
+            "x": -0.08,
+            "y": 0.09,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          },
+          {
+            "at_ms": 204500,
+            "scale": 0.78,
+            "x": -0.08,
+            "y": 0.09
+          },
+          {
+            "at_ms": 206800,
+            "scale": 1.01,
+            "x": 0.004,
+            "y": 0,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          },
+          {
+            "at_ms": 212000,
+            "scale": 1.01,
+            "x": -0.005,
+            "y": 0,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch4-layer2",
+      "kind": "image",
+      "title": "Layer 2 (RGBA): Swirling Cyan-Gold Genie Plume",
+      "src": "assets/layers/ch4-layer2-plume.webp",
+      "fit": "cover",
+      "start_ms": 166940,
+      "end_ms": 212000,
+      "z": 22,
+      "space": "stage",
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 166940,
+            "scale": 1,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "at_ms": 168440,
+            "scale": 0.81,
+            "x": 0.07,
+            "y": -0.07,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          },
+          {
+            "at_ms": 204500,
+            "scale": 0.81,
+            "x": 0.07,
+            "y": -0.07
+          },
+          {
+            "at_ms": 206800,
+            "scale": 1,
+            "x": 0,
+            "y": 0,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          },
+          {
+            "at_ms": 212000,
+            "scale": 1.015,
+            "x": 0,
+            "y": -0.006,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch4-layer3",
+      "kind": "image",
+      "title": "Layer 3 (RGBA): Hovering Robot Studio Genie & Prisms",
+      "src": "assets/layers/ch4-layer3-genie-props.webp",
+      "fit": "cover",
+      "start_ms": 166940,
+      "end_ms": 212000,
+      "z": 26,
+      "space": "stage",
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 166940,
+            "scale": 1,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "at_ms": 168440,
+            "scale": 0.83,
+            "x": 0.17,
+            "y": 0.06,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          },
+          {
+            "at_ms": 204500,
+            "scale": 0.83,
+            "x": 0.17,
+            "y": 0.06
+          },
+          {
+            "at_ms": 206800,
+            "scale": 1,
+            "x": 0,
+            "y": 0,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          },
+          {
+            "at_ms": 212000,
+            "scale": 1.02,
+            "x": 0.005,
+            "y": -0.01,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch4-tag0",
+      "kind": "svg",
+      "src": "assets/vectors/ch4-tag-0.svg",
+      "parent": "ch4-layer0",
+      "start_ms": 167590,
+      "end_ms": 204500,
+      "z": 32,
+      "space": "stage",
+      "box": {
+        "x": 0.07,
+        "y": 0.08,
+        "width": 0.26,
+        "height": 0.105
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 340,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 340
+      }
+    },
+    {
+      "id": "ch4-tag1",
+      "kind": "svg",
+      "src": "assets/vectors/ch4-tag-1.svg",
+      "parent": "ch4-layer1",
+      "start_ms": 167790,
+      "end_ms": 204500,
+      "z": 33,
+      "space": "stage",
+      "box": {
+        "x": 0.06,
+        "y": 0.57,
+        "width": 0.26,
+        "height": 0.105
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 340,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 340
+      }
+    },
+    {
+      "id": "ch4-tag2",
+      "kind": "svg",
+      "src": "assets/vectors/ch4-tag-2.svg",
+      "parent": "ch4-layer2",
+      "start_ms": 167990,
+      "end_ms": 204500,
+      "z": 34,
+      "space": "stage",
+      "box": {
+        "x": 0.48,
+        "y": 0.25,
+        "width": 0.26,
+        "height": 0.105
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 340,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 340
+      }
+    },
+    {
+      "id": "ch4-tag3",
+      "kind": "svg",
+      "src": "assets/vectors/ch4-tag-3.svg",
+      "parent": "ch4-layer3",
+      "start_ms": 168190,
+      "end_ms": 204500,
+      "z": 35,
+      "space": "stage",
+      "box": {
+        "x": 0.62,
+        "y": 0.62,
+        "width": 0.26,
+        "height": 0.105
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 340,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 340
+      }
+    },
+    {
+      "id": "ch4-inspect-arrow",
+      "kind": "svg",
+      "title": "Comic Sticker Arrow Pointing to Inspect 4-Layer JSON Button",
+      "src": "assets/vectors/ch4-inspect-arrow.svg",
+      "start_ms": 183768,
+      "end_ms": 192395,
+      "z": 46,
+      "space": "frame",
+      "box": {
+        "x": 0.225,
+        "y": 0.7,
+        "width": 0.21,
+        "height": 0.2
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 380,
+        "easing": "spring"
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 183768,
+            "x": 0.215,
+            "y": 0.69,
+            "scale": 0.96
+          },
+          {
+            "at_ms": 184468,
+            "x": 0.225,
+            "y": 0.7,
+            "scale": 1,
+            "easing": [
+              0.22,
+              1,
+              0.36,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch5-desk-bg",
+      "kind": "image",
+      "title": "Clean Oak Studio Desk Backdrop",
+      "src": "assets/comics/ch5-desk-bg.webp",
+      "fit": "cover",
+      "start_ms": 212000,
+      "end_ms": 260000,
+      "z": 10,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      }
+    },
+    {
+      "id": "ch5-transcript-demo",
+      "kind": "html",
+      "title": "Companion Transcript Search, Word-Click Seek, and Timeline Revision Demo",
+      "src": "views/transcript-demo/index.html",
+      "start_ms": 212400,
+      "end_ms": 260000,
+      "z": 19,
+      "space": "stage",
+      "box": {
+        "x": 0.2203125,
+        "y": 0.1402778,
+        "width": 0.559375,
+        "height": 0.5597222
+      },
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 450
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 500
+      }
+    },
+    {
+      "id": "ch5-self-nested-laptop",
+      "kind": "webvideo",
+      "title": "Studio in a Bottle — Live Self-Nested Preview Seeking on Transcript Word Click",
+      "src": "webvideo.json",
+      "muted": true,
+      "music": false,
+      "start_ms": 212500,
+      "end_ms": 260000,
+      "z": 22,
+      "space": "stage",
+      "radius": 0.008,
+      "box": {
+        "x": 0.227,
+        "y": 0.15,
+        "width": 0.34,
+        "height": 0.34
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 480,
+        "easing": [
+          0.22,
+          1,
+          0.36,
+          1
+        ]
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 500
+      },
+      "segments": [
+        {
+          "start_ms": 212500,
+          "end_ms": 233000,
+          "trim_start_ms": 12600,
+          "rate": 1
+        },
+        {
+          "start_ms": 233000,
+          "end_ms": 246600,
+          "trim_start_ms": 116000,
+          "rate": 1
+        },
+        {
+          "start_ms": 246600,
+          "end_ms": 260000,
+          "trim_start_ms": 26800,
+          "rate": 1
+        }
+      ]
+    },
+    {
+      "id": "ch5-laptop-bezel",
+      "kind": "svg",
+      "title": "Comic Laptop Bezel",
+      "src": "assets/vectors/ch5-laptop-bezel.svg",
+      "start_ms": 212000,
+      "end_ms": 260000,
+      "z": 24,
+      "space": "stage",
+      "enter": {
+        "kind": "slide-up",
+        "duration_ms": 520,
+        "easing": [
+          0.22,
+          1,
+          0.36,
+          1
+        ]
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 500
+      }
+    },
+    {
+      "id": "ch5-cli-card",
+      "kind": "svg",
+      "title": "Offline SHA-256 & @webvideo/play Verification Card",
+      "src": "assets/vectors/ch5-cli-card.svg",
+      "start_ms": 215800,
+      "end_ms": 231000,
+      "z": 30,
+      "space": "stage",
+      "box": {
+        "x": 0.62,
+        "y": 0.65,
+        "width": 0.34,
+        "height": 0.21
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 420,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 420
+      }
+    },
+    {
+      "id": "ch6-publish-comic",
+      "kind": "image",
+      "title": "Comic Panel: Studio Genie Saluting as Static Bundle Publishes to the Web",
+      "src": "assets/comics/ch6-publish.webp",
+      "fit": "cover",
+      "start_ms": 260000,
+      "end_ms": 275900,
+      "z": 10,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 600
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 260000,
+            "scale": 1,
+            "y": 0
+          },
+          {
+            "at_ms": 275900,
+            "scale": 1.04,
+            "y": -0.012,
+            "easing": "ease-in-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch6-couch-bg",
+      "kind": "image",
+      "title": "Cozy Living-Room Couch: Alex Watching on iPhone",
+      "src": "assets/comics/ch6-couch-bg.webp",
+      "fit": "cover",
+      "start_ms": 275400,
+      "end_ms": 294407,
+      "z": 12,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 400
+      }
+    },
+    {
+      "id": "ch6-iphone-shelf",
+      "kind": "svg",
+      "title": "Authentic WebVideo iOS App — Shelf Library View",
+      "src": "assets/vectors/ch6-iphone-shelf.svg",
+      "start_ms": 275400,
+      "end_ms": 281300,
+      "z": 26,
+      "space": "stage",
+      "enter": {
+        "kind": "slide-up",
+        "duration_ms": 520,
+        "easing": [
+          0.22,
+          1,
+          0.36,
+          1
+        ]
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 350
+      }
+    },
+    {
+      "id": "ch6-self-nested-iphone",
+      "kind": "webvideo",
+      "title": "Hosted WebVideo Playing Live Inside the WebVideo iOS Player",
+      "src": "webvideo.json",
+      "muted": true,
+      "music": false,
+      "start_ms": 280900,
+      "end_ms": 294357,
+      "z": 20,
+      "space": "stage",
+      "box": {
+        "x": 0.6,
+        "y": 0.1625,
+        "width": 0.275,
+        "height": 0.275
+      },
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 350
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 400
+      },
+      "segments": [
+        {
+          "start_ms": 280900,
+          "end_ms": 294357,
+          "trim_start_ms": 166740,
+          "rate": 1
+        }
+      ]
+    },
+    {
+      "id": "ch6-iphone-ios-app",
+      "kind": "svg",
+      "title": "Authentic WebVideo iOS App — Player & Companion View",
+      "src": "assets/vectors/ch6-iphone-ios-app.svg",
+      "start_ms": 280900,
+      "end_ms": 294357,
+      "z": 27,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 350
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 400
+      }
+    },
+    {
+      "id": "ch6-friends-finale",
+      "kind": "image",
+      "title": "3-Panel Comic Finale: Friends Watching the Shared WebVideo",
+      "src": "assets/comics/ch6-friends.webp",
+      "fit": "cover",
+      "start_ms": 293857,
+      "end_ms": 312700,
+      "z": 28,
+      "space": "stage",
+      "enter": {
+        "kind": "wipe-right",
+        "duration_ms": 500,
+        "easing": [
+          0.22,
+          1,
+          0.36,
+          1
+        ]
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 550
+      },
+      "motion": {
+        "interpolation": "linear",
+        "keyframes": [
+          {
+            "at_ms": 293857,
+            "scale": 1.04
+          },
+          {
+            "at_ms": 312700,
+            "scale": 1,
+            "easing": "ease-out"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch6-drone-outro",
+      "kind": "html",
+      "title": "2,400-Drone Swarm Finale Forming the WebVideo Logo and webvideo.dev",
+      "src": "views/drone-outro/index.html",
+      "start_ms": 312200,
+      "end_ms": 316700,
+      "z": 36,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 550
+      }
+    }
+  ],
+  "audio": [
+    {
+      "id": "studio-music",
+      "kind": "music",
+      "src": "assets/audio/studio-score.m4a",
+      "duration_ms": 24000,
+      "start_ms": 0,
+      "end_ms": 316700,
+      "loop": true,
+      "continue_on_pause": true,
+      "volume": 0.72,
+      "fade_in_ms": 600,
+      "fade_out_ms": 1800,
+      "ducking": {
+        "gain": 0.32,
+        "attack_ms": 180,
+        "release_ms": 480
+      }
+    },
+    {
+      "id": "speech-ch1a",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch1a.m4a",
+      "start_ms": 4200,
+      "end_ms": 25300,
+      "duration_ms": 21100,
+      "volume": 1,
+      "text": "Most five-minute tutorials begin inside a heavy timeline editor, surrounded by render queues and gigabyte exports. Ours begins with an empty folder, an AI agent, and webvideo.dev. Open your laptop, and summon a studio partner, like a robot genie swirling from the screen."
+    },
+    {
+      "id": "speech-ch1b",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch1b.m4a",
+      "start_ms": 27800,
+      "end_ms": 48500,
+      "duration_ms": 20700,
+      "volume": 1,
+      "text": "Ask your agent to produce a WebVideo using webvideo.dev. You need nothing pre-installed and zero WebVideo source code. From webvideo.dev and its documentation alone, your agent learns how layers, audio, camera glides, and interactions all share one master clock."
+    },
+    {
+      "id": "speech-ch2a",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch2a.m4a",
+      "start_ms": 53000,
+      "end_ms": 72700,
+      "duration_ms": 19700,
+      "volume": 1,
+      "text": "Of course, an eager agent wants to write code immediately. That is where human direction steps in: stop, do not implement yet, let us agree on the storyline first. Together we shape the concept and record every step from that first prompt forward."
+    },
+    {
+      "id": "speech-ch2b",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch2b.m4a",
+      "start_ms": 74400,
+      "end_ms": 94400,
+      "duration_ms": 20000,
+      "volume": 1,
+      "text": "We map six chapters onto floating storyboard cards: one calm narrator, short two to three second pauses so each section can breathe, comic panels instead of terminal recordings, and a mobile finale. Those six cards above the desk are the blueprint of this exact video."
+    },
+    {
+      "id": "speech-ch3a",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch3a.m4a",
+      "start_ms": 97000,
+      "end_ms": 111400,
+      "duration_ms": 14400,
+      "volume": 1,
+      "text": "With the storyline locked, production begins with sound, not pixels. Our studio partner generates the English narration using a calm female Gemini voice, pacing each section with room to breathe."
+    },
+    {
+      "id": "speech-ch3b",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch3b.m4a",
+      "start_ms": 112700,
+      "end_ms": 137400,
+      "duration_ms": 24700,
+      "volume": 1,
+      "text": "Next, Whisper word alignment measures the start and end millisecond of every spoken word, turning speech into our deterministic master clock. Captions lock onto each phrase, key words highlight on the syllable, and background music ducks beneath my voice before swelling in the pauses. Seek anywhere, and the stage reconstructs that instant."
+    },
+    {
+      "id": "speech-ch4a",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch4a.m4a",
+      "start_ms": 140600,
+      "end_ms": 161400,
+      "duration_ms": 20800,
+      "volume": 1,
+      "text": "With our master clock in place, it is time to illustrate the story. We leverage Google Nano Banana 3 because it excels at keeping characters consistent across sequential comic panels, giving Alex and the laptop genie the same expressive ink lines and warm studio palette in every scene."
+    },
+    {
+      "id": "speech-ch4b",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch4b.m4a",
+      "start_ms": 162600,
+      "end_ms": 192100,
+      "duration_ms": 29500,
+      "volume": 1,
+      "text": "Even better, Nano Banana 3 layer decomposition peels this flat comic frame into separate transparent WebP layers: the sunlit room, the oak desk, the glowing genie plume, and our hovering robot partner, paired with razor-sharp vector SVG tags. Click the Inspect 4-Layer JSON button on stage now; I will pause right here while the ambient music keeps playing."
+    },
+    {
+      "id": "speech-ch4c",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch4c.m4a",
+      "start_ms": 192850,
+      "end_ms": 209150,
+      "duration_ms": 16300,
+      "volume": 1,
+      "text": "Take a look at the WebVideo Companion panel that just opened beside the stage. Alongside the live word-timed transcript and chapter links, it surfaces real, copyable code fragments, like the exact multi-layer JSON powering this scene."
+    },
+    {
+      "id": "speech-ch5a",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch5a.m4a",
+      "start_ms": 212400,
+      "end_ms": 230900,
+      "duration_ms": 18500,
+      "volume": 1,
+      "text": "With sound and layers ready, the agent assembles webvideo.json, computes cryptographic file hashes for offline verification against schema.json, and launches a local preview using the WebVideo play launcher, still with zero repository setup."
+    },
+    {
+      "id": "speech-ch5b",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch5b.m4a",
+      "start_ms": 232400,
+      "end_ms": 257500,
+      "duration_ms": 25100,
+      "volume": 1,
+      "text": "Look inside the laptop screen on the desk: that is this exact WebVideo nested live inside the preview player. To review and adjust the narrative, type a phrase into the Companion search bar, then click any word in the matching passage and the player seeks straight to that exact position. From there, simply ask your agent to update the narrative at that point in the timeline."
+    },
+    {
+      "id": "speech-ch6a",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch6a.m4a",
+      "start_ms": 260400,
+      "end_ms": 275100,
+      "duration_ms": 14700,
+      "volume": 1,
+      "text": "Because a finished WebVideo bundle is just a self-contained folder of standard web files, publishing it means uploading that folder, with the bundled WebVideo player, to any static web host with CORS enabled."
+    },
+    {
+      "id": "speech-ch6b",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch6b.m4a",
+      "start_ms": 275800,
+      "end_ms": 297900,
+      "duration_ms": 22100,
+      "volume": 1,
+      "text": "Minutes later, away from the desk, Alex opens the hosted link on the couch in the WebVideo iOS app. Every comic layer, word highlight, and chapter plays natively at sixty frames per second. One tap on Share sends it to friends, bringing our journey full circle."
+    },
+    {
+      "id": "speech-ch6c",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/ch6c.m4a",
+      "start_ms": 298300,
+      "end_ms": 312100,
+      "duration_ms": 13800,
+      "volume": 1,
+      "text": "From that very first prompt to the finished five-minute bundle, producing this entire video took right around one hour. Now it is your turn: produce your first WebVideo at webvideo.dev."
+    },
+    {
+      "id": "sfx-title-shimmer",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-genie-swirl.m4a",
+      "start_ms": 350,
+      "end_ms": 2000,
+      "duration_ms": 1650,
+      "volume": 0.5,
+      "pan": 0
+    },
+    {
+      "id": "sfx-genie-summon-word",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-genie-swirl.m4a",
+      "start_ms": 22966,
+      "end_ms": 24616,
+      "duration_ms": 1650,
+      "volume": 0.48,
+      "pan": 0.35
+    },
+    {
+      "id": "sfx-url-card-pop",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-card-snap.m4a",
+      "start_ms": 25600,
+      "end_ms": 26020,
+      "duration_ms": 420,
+      "volume": 0.55,
+      "pan": 0.1
+    },
+    {
+      "id": "sfx-stop-story-first",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-pause-chime.m4a",
+      "start_ms": 60326,
+      "end_ms": 61176,
+      "duration_ms": 850,
+      "volume": 0.68,
+      "pan": -0.2
+    },
+    {
+      "id": "sfx-arc-card-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-card-snap.m4a",
+      "start_ms": 74400,
+      "end_ms": 74820,
+      "duration_ms": 420,
+      "volume": 0.42,
+      "pan": -0.5
+    },
+    {
+      "id": "sfx-arc-card-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-card-snap.m4a",
+      "start_ms": 75750,
+      "end_ms": 76170,
+      "duration_ms": 420,
+      "volume": 0.42,
+      "pan": -0.3
+    },
+    {
+      "id": "sfx-arc-card-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-card-snap.m4a",
+      "start_ms": 77100,
+      "end_ms": 77520,
+      "duration_ms": 420,
+      "volume": 0.42,
+      "pan": -0.09999999999999998
+    },
+    {
+      "id": "sfx-arc-card-4",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-card-snap.m4a",
+      "start_ms": 78450,
+      "end_ms": 78870,
+      "duration_ms": 420,
+      "volume": 0.42,
+      "pan": 0.10000000000000009
+    },
+    {
+      "id": "sfx-arc-card-5",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-card-snap.m4a",
+      "start_ms": 79800,
+      "end_ms": 80220,
+      "duration_ms": 420,
+      "volume": 0.42,
+      "pan": 0.30000000000000004
+    },
+    {
+      "id": "sfx-arc-card-6",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-card-snap.m4a",
+      "start_ms": 81150,
+      "end_ms": 81570,
+      "duration_ms": 420,
+      "volume": 0.42,
+      "pan": 0.5
+    },
+    {
+      "id": "sfx-nb3-layer-peel",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-layer-peel.m4a",
+      "start_ms": 166940,
+      "end_ms": 168240,
+      "duration_ms": 1300,
+      "volume": 0.72,
+      "pan": 0
+    },
+    {
+      "id": "sfx-transcript-word-click",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-card-snap.m4a",
+      "start_ms": 246600,
+      "end_ms": 247020,
+      "duration_ms": 420,
+      "volume": 0.5,
+      "pan": 0.25
+    },
+    {
+      "id": "sfx-ios-shelf-resume",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-card-snap.m4a",
+      "start_ms": 280650,
+      "end_ms": 281070,
+      "duration_ms": 420,
+      "volume": 0.48,
+      "pan": 0.25
+    },
+    {
+      "id": "sfx-ios-share-tap",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-ios-share.m4a",
+      "start_ms": 293017,
+      "end_ms": 294417,
+      "duration_ms": 1400,
+      "volume": 0.75,
+      "pan": 0.3
+    },
+    {
+      "id": "sfx-drone-outro-launch",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-genie-swirl.m4a",
+      "start_ms": 312250,
+      "end_ms": 313900,
+      "duration_ms": 1650,
+      "volume": 0.58,
+      "pan": 0
+    }
+  ],
+  "camera": [
+    {
+      "id": "cam-ch1-panel2",
+      "start_ms": 19000,
+      "end_ms": 25100,
+      "target": {
+        "box": {
+          "x": 0.48,
+          "y": 0.15,
+          "width": 0.5,
+          "height": 0.56
+        }
+      },
+      "padding": {
+        "x": 0.02,
+        "y": 0.02
+      },
+      "transition_ms": 850,
+      "easing": [
+        0.22,
+        1,
+        0.36,
+        1
+      ]
+    },
+    {
+      "id": "cam-ch2-eager",
+      "start_ms": 53100,
+      "end_ms": 60226,
+      "target": {
+        "box": {
+          "x": 0.01,
+          "y": 0.16,
+          "width": 0.49,
+          "height": 0.56
+        }
+      },
+      "padding": {
+        "x": 0.02,
+        "y": 0.02
+      },
+      "transition_ms": 800,
+      "easing": [
+        0.22,
+        1,
+        0.36,
+        1
+      ]
+    },
+    {
+      "id": "cam-ch2-pause",
+      "start_ms": 60226,
+      "end_ms": 72900,
+      "target": {
+        "box": {
+          "x": 0.49,
+          "y": 0.16,
+          "width": 0.49,
+          "height": 0.58
+        }
+      },
+      "padding": {
+        "x": 0.02,
+        "y": 0.02
+      },
+      "transition_ms": 680,
+      "easing": [
+        0.22,
+        1,
+        0.36,
+        1
+      ]
+    },
+    {
+      "id": "cam-ch4-strip-p1",
+      "start_ms": 140800,
+      "end_ms": 147800,
+      "target": {
+        "box": {
+          "x": 0.01,
+          "y": 0.18,
+          "width": 0.48,
+          "height": 0.56
+        }
+      },
+      "padding": {
+        "x": 0.02,
+        "y": 0.02
+      },
+      "transition_ms": 850,
+      "easing": [
+        0.22,
+        1,
+        0.36,
+        1
+      ]
+    },
+    {
+      "id": "cam-ch4-strip-p23",
+      "start_ms": 147800,
+      "end_ms": 161200,
+      "target": {
+        "box": {
+          "x": 0.42,
+          "y": 0.18,
+          "width": 0.56,
+          "height": 0.58
+        }
+      },
+      "padding": {
+        "x": 0.02,
+        "y": 0.02
+      },
+      "transition_ms": 1150,
+      "easing": [
+        0.22,
+        1,
+        0.36,
+        1
+      ]
+    },
+    {
+      "id": "cam-ch4-vector-zoom",
+      "start_ms": 181404,
+      "end_ms": 184424,
+      "target": {
+        "box": {
+          "x": 0.44,
+          "y": 0.16,
+          "width": 0.53,
+          "height": 0.64
+        }
+      },
+      "padding": {
+        "x": 0.02,
+        "y": 0.02
+      },
+      "transition_ms": 850,
+      "easing": [
+        0.22,
+        1,
+        0.36,
+        1
+      ]
+    },
+    {
+      "id": "cam-ch5-laptop-focus",
+      "start_ms": 231800,
+      "end_ms": 257600,
+      "target": {
+        "box": {
+          "x": 0.14,
+          "y": 0.05,
+          "width": 0.72,
+          "height": 0.76
+        }
+      },
+      "padding": {
+        "x": 0.03,
+        "y": 0.03
+      },
+      "transition_ms": 1050,
+      "easing": [
+        0.22,
+        1,
+        0.36,
+        1
+      ]
+    }
+  ],
+  "effects": [
+    {
+      "id": "fx-ch1-url-spotlight",
+      "kind": "spotlight",
+      "start_ms": 35000,
+      "end_ms": 42500,
+      "targets": [
+        {
+          "box": {
+            "x": 0.44,
+            "y": 0.64,
+            "width": 0.36,
+            "height": 0.24
+          }
+        }
+      ],
+      "opacity": 0.4,
+      "shape": "rounded-rect",
+      "radius": 0.03,
+      "softness": 0.04,
+      "in_ms": 450,
+      "out_ms": 500
+    },
+    {
+      "id": "fx-ch2-arc-laser",
+      "kind": "laser",
+      "start_ms": 88200,
+      "end_ms": 93800,
+      "color": "#22d3ee",
+      "opacity": 0.9,
+      "radius": 0.009,
+      "glow": 0.025,
+      "trail_ms": 520,
+      "interpolation": "smooth",
+      "points": [
+        {
+          "x": 0.1175,
+          "y": 0.31800000000000006
+        },
+        {
+          "x": 0.2705,
+          "y": 0.258
+        },
+        {
+          "x": 0.4235,
+          "y": 0.228
+        },
+        {
+          "x": 0.5765,
+          "y": 0.228
+        },
+        {
+          "x": 0.7295,
+          "y": 0.258
+        },
+        {
+          "x": 0.8825000000000001,
+          "y": 0.31800000000000006
+        }
+      ]
+    },
+    {
+      "id": "fx-ch3-syllable-highlight",
+      "kind": "highlight",
+      "visual": "ch3-word-clock-view",
+      "start_ms": 126223,
+      "end_ms": 129163,
+      "target": {
+        "selector": "[data-wv-id=\"whisper-words-grid\"]"
+      },
+      "color": "#22d3ee",
+      "opacity": 0.16,
+      "radius": 0.02,
+      "bottom_border": {
+        "color": "#fbbf24",
+        "opacity": 0.95,
+        "height": 0.006
+      },
+      "in_ms": 220,
+      "out_ms": 350
+    },
+    {
+      "id": "fx-ch3-breather-ducking-spotlight",
+      "kind": "spotlight",
+      "visual": "ch3-word-clock-view",
+      "start_ms": 137200,
+      "end_ms": 139950,
+      "targets": [
+        {
+          "selector": "[data-wv-id=\"ducking-meter\"]"
+        }
+      ],
+      "opacity": 0.52,
+      "shape": "rounded-rect",
+      "radius": 0.025,
+      "softness": 0.035,
+      "in_ms": 320,
+      "out_ms": 420
+    },
+    {
+      "id": "fx-ch5-alex-scrub-cursor",
+      "kind": "cursor",
+      "start_ms": 242100,
+      "end_ms": 254800,
+      "color": "#22d3ee",
+      "samples": [
+        {
+          "at_ms": 242100,
+          "x": 0.52,
+          "y": 0.4
+        },
+        {
+          "at_ms": 242900,
+          "x": 0.66,
+          "y": 0.215
+        },
+        {
+          "at_ms": 245400,
+          "x": 0.66,
+          "y": 0.215
+        },
+        {
+          "at_ms": 246600,
+          "x": 0.635,
+          "y": 0.325
+        },
+        {
+          "at_ms": 251800,
+          "x": 0.635,
+          "y": 0.325
+        },
+        {
+          "at_ms": 253100,
+          "x": 0.66,
+          "y": 0.58
+        },
+        {
+          "at_ms": 254800,
+          "x": 0.66,
+          "y": 0.58
+        }
+      ],
+      "clicks": [
+        {
+          "at_ms": 242900,
+          "x": 0.66,
+          "y": 0.215,
+          "duration_ms": 400
+        },
+        {
+          "at_ms": 246600,
+          "x": 0.635,
+          "y": 0.325,
+          "duration_ms": 480
+        },
+        {
+          "at_ms": 253100,
+          "x": 0.66,
+          "y": 0.58,
+          "duration_ms": 400
+        }
+      ]
+    },
+    {
+      "id": "fx-ch6-ios-shelf-resume-tap",
+      "kind": "cursor",
+      "start_ms": 279800,
+      "end_ms": 281150,
+      "color": "#007cff",
+      "samples": [
+        {
+          "at_ms": 279800,
+          "x": 0.72,
+          "y": 0.48
+        },
+        {
+          "at_ms": 280650,
+          "x": 0.653,
+          "y": 0.396
+        },
+        {
+          "at_ms": 281150,
+          "x": 0.653,
+          "y": 0.396
+        }
+      ],
+      "clicks": [
+        {
+          "at_ms": 280650,
+          "x": 0.653,
+          "y": 0.396,
+          "duration_ms": 450
+        }
+      ]
+    },
+    {
+      "id": "fx-ch6-ios-share-tap",
+      "kind": "cursor",
+      "start_ms": 292317,
+      "end_ms": 294107,
+      "color": "#007cff",
+      "samples": [
+        {
+          "at_ms": 292317,
+          "x": 0.78,
+          "y": 0.72
+        },
+        {
+          "at_ms": 293067,
+          "x": 0.7375,
+          "y": 0.855
+        },
+        {
+          "at_ms": 294107,
+          "x": 0.7375,
+          "y": 0.855
+        }
+      ],
+      "clicks": [
+        {
+          "at_ms": 293067,
+          "x": 0.7375,
+          "y": 0.855,
+          "duration_ms": 500
+        }
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "id": "int-ch2-diary-hotspot",
+      "kind": "hotspot",
+      "label": "View Recorded Production Steps",
+      "start_ms": 88000,
+      "end_ms": 96400,
+      "point": {
+        "x": 0.5,
+        "y": 0.28
+      },
+      "action": {
+        "kind": "reveal",
+        "snippet": "snip-production-diary"
+      }
+    },
+    {
+      "id": "int-ch4-inspect-layers",
+      "kind": "cta",
+      "label": "Inspect 4-Layer JSON",
+      "start_ms": 183768,
+      "end_ms": 192350,
+      "pause": "end",
+      "point": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "action": {
+        "kind": "seek",
+        "at_ms": 192400
+      }
+    },
+    {
+      "id": "int-ch5-leaf-hotspot",
+      "kind": "hotspot",
+      "label": "Inspect Preview & Seek JSON",
+      "start_ms": 247500,
+      "end_ms": 259600,
+      "point": {
+        "x": 0.5,
+        "y": 0.87
+      },
+      "action": {
+        "kind": "reveal",
+        "snippet": "snip-self-nest"
+      }
+    },
+    {
+      "id": "int-ch6-final-links",
+      "kind": "choice",
+      "label": "Start Building with WebVideo",
+      "start_ms": 314100,
+      "end_ms": 316700,
+      "point": {
+        "x": 0.5,
+        "y": 0.89
+      },
+      "choices": [
+        {
+          "id": "lnk-home",
+          "label": "webvideo.dev →",
+          "action": {
+            "kind": "link",
+            "url": "https://webvideo.dev/"
+          }
+        },
+        {
+          "id": "lnk-start",
+          "label": "Quick Start",
+          "action": {
+            "kind": "link",
+            "url": "https://webvideo.dev/start.html"
+          }
+        },
+        {
+          "id": "lnk-spec",
+          "label": "Format Spec",
+          "action": {
+            "kind": "link",
+            "url": "https://webvideo.dev/spec.html"
+          }
+        }
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "id": "ch1",
+      "title": "Out of the Bottle (webvideo.dev)",
+      "start_ms": 0,
+      "end_ms": 52600,
+      "thumbnail": "assets/thumbs/ch1.webp",
+      "transcript": [
+        {
+          "id": "tr-ch1a",
+          "start_ms": 4200,
+          "end_ms": 25300,
+          "speaker": "Narrator",
+          "text": "Most five-minute tutorials begin inside a heavy timeline editor, surrounded by render queues and gigabyte exports. Ours begins with an empty folder, an AI agent, and webvideo.dev. Open your laptop, and summon a studio partner, like a robot genie swirling from the screen.",
+          "words": [
+            {
+              "text": "Most",
+              "start_ms": 4200,
+              "end_ms": 4400
+            },
+            {
+              "text": "five-minute",
+              "start_ms": 4400,
+              "end_ms": 5260
+            },
+            {
+              "text": "tutorials",
+              "start_ms": 5260,
+              "end_ms": 6140
+            },
+            {
+              "text": "begin",
+              "start_ms": 6140,
+              "end_ms": 6500
+            },
+            {
+              "text": "inside",
+              "start_ms": 6500,
+              "end_ms": 7000
+            },
+            {
+              "text": "a",
+              "start_ms": 7000,
+              "end_ms": 7160
+            },
+            {
+              "text": "heavy",
+              "start_ms": 7160,
+              "end_ms": 7500
+            },
+            {
+              "text": "timeline",
+              "start_ms": 7500,
+              "end_ms": 8160
+            },
+            {
+              "text": "editor,",
+              "start_ms": 8160,
+              "end_ms": 8720
+            },
+            {
+              "text": "surrounded",
+              "start_ms": 8720,
+              "end_ms": 9500
+            },
+            {
+              "text": "by",
+              "start_ms": 9500,
+              "end_ms": 9660
+            },
+            {
+              "text": "render",
+              "start_ms": 9660,
+              "end_ms": 10060
+            },
+            {
+              "text": "queues",
+              "start_ms": 10280,
+              "end_ms": 10640
+            },
+            {
+              "text": "and",
+              "start_ms": 10640,
+              "end_ms": 10880
+            },
+            {
+              "text": "gigabyte",
+              "start_ms": 10880,
+              "end_ms": 11420
+            },
+            {
+              "text": "exports.",
+              "start_ms": 11420,
+              "end_ms": 12040
+            },
+            {
+              "text": "Ours",
+              "start_ms": 12681,
+              "end_ms": 13113
+            },
+            {
+              "text": "begins",
+              "start_ms": 13113,
+              "end_ms": 13553
+            },
+            {
+              "text": "with",
+              "start_ms": 13553,
+              "end_ms": 13853
+            },
+            {
+              "text": "an",
+              "start_ms": 13853,
+              "end_ms": 13953
+            },
+            {
+              "text": "empty",
+              "start_ms": 13953,
+              "end_ms": 14193
+            },
+            {
+              "text": "folder,",
+              "start_ms": 14193,
+              "end_ms": 14593
+            },
+            {
+              "text": "an",
+              "start_ms": 15052,
+              "end_ms": 15373
+            },
+            {
+              "text": "AI",
+              "start_ms": 15373,
+              "end_ms": 15633
+            },
+            {
+              "text": "agent,",
+              "start_ms": 15633,
+              "end_ms": 16313
+            },
+            {
+              "text": "and",
+              "start_ms": 16313,
+              "end_ms": 16753
+            },
+            {
+              "text": "webvideo.dev.",
+              "start_ms": 16753,
+              "end_ms": 18173
+            },
+            {
+              "text": "Open",
+              "start_ms": 19106,
+              "end_ms": 19246
+            },
+            {
+              "text": "your",
+              "start_ms": 19246,
+              "end_ms": 19386
+            },
+            {
+              "text": "laptop,",
+              "start_ms": 19386,
+              "end_ms": 19826
+            },
+            {
+              "text": "and",
+              "start_ms": 19826,
+              "end_ms": 20064
+            },
+            {
+              "text": "summon",
+              "start_ms": 20356,
+              "end_ms": 20736
+            },
+            {
+              "text": "a",
+              "start_ms": 20736,
+              "end_ms": 20936
+            },
+            {
+              "text": "studio",
+              "start_ms": 20936,
+              "end_ms": 21496
+            },
+            {
+              "text": "partner,",
+              "start_ms": 21496,
+              "end_ms": 22036
+            },
+            {
+              "text": "like",
+              "start_ms": 22036,
+              "end_ms": 22436
+            },
+            {
+              "text": "a",
+              "start_ms": 22436,
+              "end_ms": 22576
+            },
+            {
+              "text": "robot",
+              "start_ms": 22576,
+              "end_ms": 23116
+            },
+            {
+              "text": "genie",
+              "start_ms": 23116,
+              "end_ms": 23696
+            },
+            {
+              "text": "swirling",
+              "start_ms": 23918,
+              "end_ms": 24447
+            },
+            {
+              "text": "from",
+              "start_ms": 24447,
+              "end_ms": 24767
+            },
+            {
+              "text": "the",
+              "start_ms": 24767,
+              "end_ms": 24847
+            },
+            {
+              "text": "screen.",
+              "start_ms": 24847,
+              "end_ms": 25147
+            }
+          ]
+        },
+        {
+          "id": "tr-ch1b",
+          "start_ms": 27800,
+          "end_ms": 48500,
+          "speaker": "Narrator",
+          "text": "Ask your agent to produce a WebVideo using webvideo.dev. You need nothing pre-installed and zero WebVideo source code. From webvideo.dev and its documentation alone, your agent learns how layers, audio, camera glides, and interactions all share one master clock.",
+          "words": [
+            {
+              "text": "Ask",
+              "start_ms": 27800,
+              "end_ms": 28140
+            },
+            {
+              "text": "your",
+              "start_ms": 28140,
+              "end_ms": 28260
+            },
+            {
+              "text": "agent",
+              "start_ms": 28260,
+              "end_ms": 28620
+            },
+            {
+              "text": "to",
+              "start_ms": 28620,
+              "end_ms": 28880
+            },
+            {
+              "text": "produce",
+              "start_ms": 28880,
+              "end_ms": 29400
+            },
+            {
+              "text": "a",
+              "start_ms": 29400,
+              "end_ms": 29500
+            },
+            {
+              "text": "WebVideo",
+              "start_ms": 29500,
+              "end_ms": 30220
+            },
+            {
+              "text": "using",
+              "start_ms": 30220,
+              "end_ms": 30740
+            },
+            {
+              "text": "webvideo.dev.",
+              "start_ms": 30740,
+              "end_ms": 32240
+            },
+            {
+              "text": "You",
+              "start_ms": 32645,
+              "end_ms": 32961
+            },
+            {
+              "text": "need",
+              "start_ms": 32961,
+              "end_ms": 33141
+            },
+            {
+              "text": "nothing",
+              "start_ms": 33141,
+              "end_ms": 33501
+            },
+            {
+              "text": "pre-installed",
+              "start_ms": 33501,
+              "end_ms": 34321
+            },
+            {
+              "text": "and",
+              "start_ms": 34661,
+              "end_ms": 34821
+            },
+            {
+              "text": "zero",
+              "start_ms": 34821,
+              "end_ms": 35521
+            },
+            {
+              "text": "WebVideo",
+              "start_ms": 35521,
+              "end_ms": 36201
+            },
+            {
+              "text": "source",
+              "start_ms": 36201,
+              "end_ms": 36401
+            },
+            {
+              "text": "code.",
+              "start_ms": 36401,
+              "end_ms": 36761
+            },
+            {
+              "text": "From",
+              "start_ms": 37256,
+              "end_ms": 37543
+            },
+            {
+              "text": "webvideo.dev",
+              "start_ms": 37543,
+              "end_ms": 38883
+            },
+            {
+              "text": "and",
+              "start_ms": 38883,
+              "end_ms": 39123
+            },
+            {
+              "text": "its",
+              "start_ms": 39123,
+              "end_ms": 39303
+            },
+            {
+              "text": "documentation",
+              "start_ms": 39303,
+              "end_ms": 40043
+            },
+            {
+              "text": "alone,",
+              "start_ms": 40043,
+              "end_ms": 40683
+            },
+            {
+              "text": "your",
+              "start_ms": 40683,
+              "end_ms": 41263
+            },
+            {
+              "text": "agent",
+              "start_ms": 41263,
+              "end_ms": 41683
+            },
+            {
+              "text": "learns",
+              "start_ms": 41683,
+              "end_ms": 42203
+            },
+            {
+              "text": "how",
+              "start_ms": 42243,
+              "end_ms": 42303
+            },
+            {
+              "text": "layers,",
+              "start_ms": 42303,
+              "end_ms": 43003
+            },
+            {
+              "text": "audio,",
+              "start_ms": 43003,
+              "end_ms": 43883
+            },
+            {
+              "text": "camera",
+              "start_ms": 43883,
+              "end_ms": 44563
+            },
+            {
+              "text": "glides,",
+              "start_ms": 44563,
+              "end_ms": 45103
+            },
+            {
+              "text": "and",
+              "start_ms": 45103,
+              "end_ms": 45343
+            },
+            {
+              "text": "interactions",
+              "start_ms": 45343,
+              "end_ms": 46323
+            },
+            {
+              "text": "all",
+              "start_ms": 46323,
+              "end_ms": 46943
+            },
+            {
+              "text": "share",
+              "start_ms": 46943,
+              "end_ms": 47123
+            },
+            {
+              "text": "one",
+              "start_ms": 47123,
+              "end_ms": 47623
+            },
+            {
+              "text": "master",
+              "start_ms": 47623,
+              "end_ms": 47923
+            },
+            {
+              "text": "clock.",
+              "start_ms": 47923,
+              "end_ms": 48363
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-kickoff-prompt",
+          "kind": "code",
+          "label": "Zero-Install Agent Kickoff Prompt",
+          "language": "markdown",
+          "code": "Read https://webvideo.dev/spec.html and https://webvideo.dev/schemas/webvideo.v1.json.\nLet us conceptualize a 5-minute interactive WebVideo before writing any code:\n- Agree on the 6-chapter storyline, character metaphor, and 2-3s section breathers first.\n- Record every collaborative step we take from this prompt to the finished bundle."
+        }
+      ],
+      "links": [
+        {
+          "id": "lnk-site",
+          "label": "WebVideo Specification (webvideo.dev)",
+          "url": "https://webvideo.dev/spec.html"
+        },
+        {
+          "id": "lnk-schema",
+          "label": "WebVideo 1.0 JSON Schema",
+          "url": "https://webvideo.dev/schemas/webvideo.v1.json"
+        }
+      ]
+    },
+    {
+      "id": "ch2",
+      "title": "\"Hold On — Story First!\"",
+      "start_ms": 52600,
+      "end_ms": 96600,
+      "thumbnail": "assets/thumbs/ch2.webp",
+      "transcript": [
+        {
+          "id": "tr-ch2a",
+          "start_ms": 53000,
+          "end_ms": 72700,
+          "speaker": "Narrator",
+          "text": "Of course, an eager agent wants to write code immediately. That is where human direction steps in: stop, do not implement yet, let us agree on the storyline first. Together we shape the concept and record every step from that first prompt forward.",
+          "words": [
+            {
+              "text": "Of",
+              "start_ms": 53000,
+              "end_ms": 53020
+            },
+            {
+              "text": "course,",
+              "start_ms": 53020,
+              "end_ms": 53580
+            },
+            {
+              "text": "an",
+              "start_ms": 53580,
+              "end_ms": 53860
+            },
+            {
+              "text": "eager",
+              "start_ms": 53860,
+              "end_ms": 54240
+            },
+            {
+              "text": "agent",
+              "start_ms": 54240,
+              "end_ms": 54760
+            },
+            {
+              "text": "wants",
+              "start_ms": 54760,
+              "end_ms": 55080
+            },
+            {
+              "text": "to",
+              "start_ms": 55080,
+              "end_ms": 55200
+            },
+            {
+              "text": "write",
+              "start_ms": 55200,
+              "end_ms": 55500
+            },
+            {
+              "text": "code",
+              "start_ms": 55500,
+              "end_ms": 55960
+            },
+            {
+              "text": "immediately.",
+              "start_ms": 55960,
+              "end_ms": 56760
+            },
+            {
+              "text": "That",
+              "start_ms": 57132,
+              "end_ms": 57561
+            },
+            {
+              "text": "is",
+              "start_ms": 57561,
+              "end_ms": 57861
+            },
+            {
+              "text": "where",
+              "start_ms": 57861,
+              "end_ms": 57941
+            },
+            {
+              "text": "human",
+              "start_ms": 57941,
+              "end_ms": 58381
+            },
+            {
+              "text": "direction",
+              "start_ms": 58381,
+              "end_ms": 58921
+            },
+            {
+              "text": "steps",
+              "start_ms": 59181,
+              "end_ms": 59441
+            },
+            {
+              "text": "in:",
+              "start_ms": 59441,
+              "end_ms": 59681
+            },
+            {
+              "text": "stop,",
+              "start_ms": 60386,
+              "end_ms": 60924
+            },
+            {
+              "text": "do",
+              "start_ms": 61140,
+              "end_ms": 61534
+            },
+            {
+              "text": "not",
+              "start_ms": 61534,
+              "end_ms": 61834
+            },
+            {
+              "text": "implement",
+              "start_ms": 61834,
+              "end_ms": 62274
+            },
+            {
+              "text": "yet,",
+              "start_ms": 62274,
+              "end_ms": 62734
+            },
+            {
+              "text": "let",
+              "start_ms": 63048,
+              "end_ms": 63455
+            },
+            {
+              "text": "us",
+              "start_ms": 63455,
+              "end_ms": 63615
+            },
+            {
+              "text": "agree",
+              "start_ms": 63615,
+              "end_ms": 64075
+            },
+            {
+              "text": "on",
+              "start_ms": 64075,
+              "end_ms": 64315
+            },
+            {
+              "text": "the",
+              "start_ms": 64315,
+              "end_ms": 64435
+            },
+            {
+              "text": "storyline",
+              "start_ms": 64435,
+              "end_ms": 65055
+            },
+            {
+              "text": "first.",
+              "start_ms": 65055,
+              "end_ms": 65695
+            },
+            {
+              "text": "Together",
+              "start_ms": 66323,
+              "end_ms": 66907
+            },
+            {
+              "text": "we",
+              "start_ms": 66907,
+              "end_ms": 67347
+            },
+            {
+              "text": "shape",
+              "start_ms": 67627,
+              "end_ms": 67847
+            },
+            {
+              "text": "the",
+              "start_ms": 67847,
+              "end_ms": 67967
+            },
+            {
+              "text": "concept",
+              "start_ms": 67967,
+              "end_ms": 68587
+            },
+            {
+              "text": "and",
+              "start_ms": 68744,
+              "end_ms": 69048
+            },
+            {
+              "text": "record",
+              "start_ms": 69048,
+              "end_ms": 69468
+            },
+            {
+              "text": "every",
+              "start_ms": 69468,
+              "end_ms": 70008
+            },
+            {
+              "text": "step",
+              "start_ms": 70008,
+              "end_ms": 70568
+            },
+            {
+              "text": "from",
+              "start_ms": 70568,
+              "end_ms": 70948
+            },
+            {
+              "text": "that",
+              "start_ms": 70948,
+              "end_ms": 71128
+            },
+            {
+              "text": "first",
+              "start_ms": 71128,
+              "end_ms": 71588
+            },
+            {
+              "text": "prompt",
+              "start_ms": 71588,
+              "end_ms": 71968
+            },
+            {
+              "text": "forward.",
+              "start_ms": 71968,
+              "end_ms": 72428
+            }
+          ]
+        },
+        {
+          "id": "tr-ch2b",
+          "start_ms": 74400,
+          "end_ms": 94400,
+          "speaker": "Narrator",
+          "text": "We map six chapters onto floating storyboard cards: one calm narrator, short two to three second pauses so each section can breathe, comic panels instead of terminal recordings, and a mobile finale. Those six cards above the desk are the blueprint of this exact video.",
+          "words": [
+            {
+              "text": "We",
+              "start_ms": 74400,
+              "end_ms": 74500
+            },
+            {
+              "text": "map",
+              "start_ms": 74500,
+              "end_ms": 74880
+            },
+            {
+              "text": "six",
+              "start_ms": 74880,
+              "end_ms": 75220
+            },
+            {
+              "text": "chapters",
+              "start_ms": 75220,
+              "end_ms": 75760
+            },
+            {
+              "text": "onto",
+              "start_ms": 75760,
+              "end_ms": 76080
+            },
+            {
+              "text": "floating",
+              "start_ms": 76080,
+              "end_ms": 76600
+            },
+            {
+              "text": "storyboard",
+              "start_ms": 76600,
+              "end_ms": 77400
+            },
+            {
+              "text": "cards:",
+              "start_ms": 77400,
+              "end_ms": 77840
+            },
+            {
+              "text": "one",
+              "start_ms": 78331,
+              "end_ms": 78752
+            },
+            {
+              "text": "calm",
+              "start_ms": 78752,
+              "end_ms": 79172
+            },
+            {
+              "text": "narrator,",
+              "start_ms": 79172,
+              "end_ms": 79712
+            },
+            {
+              "text": "short",
+              "start_ms": 80491,
+              "end_ms": 80914
+            },
+            {
+              "text": "two",
+              "start_ms": 81334,
+              "end_ms": 81344
+            },
+            {
+              "text": "to",
+              "start_ms": 81334,
+              "end_ms": 81414
+            },
+            {
+              "text": "three",
+              "start_ms": 81414,
+              "end_ms": 81714
+            },
+            {
+              "text": "second",
+              "start_ms": 81714,
+              "end_ms": 81954
+            },
+            {
+              "text": "pauses",
+              "start_ms": 81954,
+              "end_ms": 82554
+            },
+            {
+              "text": "so",
+              "start_ms": 82554,
+              "end_ms": 83034
+            },
+            {
+              "text": "each",
+              "start_ms": 83034,
+              "end_ms": 83174
+            },
+            {
+              "text": "section",
+              "start_ms": 83174,
+              "end_ms": 83534
+            },
+            {
+              "text": "can",
+              "start_ms": 83534,
+              "end_ms": 83734
+            },
+            {
+              "text": "breathe,",
+              "start_ms": 83734,
+              "end_ms": 84174
+            },
+            {
+              "text": "comic",
+              "start_ms": 84760,
+              "end_ms": 85236
+            },
+            {
+              "text": "panels",
+              "start_ms": 85236,
+              "end_ms": 85716
+            },
+            {
+              "text": "instead",
+              "start_ms": 85716,
+              "end_ms": 86156
+            },
+            {
+              "text": "of",
+              "start_ms": 86276,
+              "end_ms": 86356
+            },
+            {
+              "text": "terminal",
+              "start_ms": 86356,
+              "end_ms": 86676
+            },
+            {
+              "text": "recordings,",
+              "start_ms": 86676,
+              "end_ms": 87296
+            },
+            {
+              "text": "and",
+              "start_ms": 87683,
+              "end_ms": 88037
+            },
+            {
+              "text": "a",
+              "start_ms": 88037,
+              "end_ms": 88057
+            },
+            {
+              "text": "mobile",
+              "start_ms": 88057,
+              "end_ms": 88537
+            },
+            {
+              "text": "finale.",
+              "start_ms": 88537,
+              "end_ms": 89057
+            },
+            {
+              "text": "Those",
+              "start_ms": 89722,
+              "end_ms": 90140
+            },
+            {
+              "text": "six",
+              "start_ms": 90140,
+              "end_ms": 90460
+            },
+            {
+              "text": "cards",
+              "start_ms": 90460,
+              "end_ms": 90820
+            },
+            {
+              "text": "above",
+              "start_ms": 90820,
+              "end_ms": 91000
+            },
+            {
+              "text": "the",
+              "start_ms": 91000,
+              "end_ms": 91160
+            },
+            {
+              "text": "desk",
+              "start_ms": 91160,
+              "end_ms": 91520
+            },
+            {
+              "text": "are",
+              "start_ms": 91930,
+              "end_ms": 92010
+            },
+            {
+              "text": "the",
+              "start_ms": 92010,
+              "end_ms": 92070
+            },
+            {
+              "text": "blueprint",
+              "start_ms": 92070,
+              "end_ms": 92650
+            },
+            {
+              "text": "of",
+              "start_ms": 92650,
+              "end_ms": 92970
+            },
+            {
+              "text": "this",
+              "start_ms": 92970,
+              "end_ms": 93410
+            },
+            {
+              "text": "exact",
+              "start_ms": 93410,
+              "end_ms": 93850
+            },
+            {
+              "text": "video.",
+              "start_ms": 93850,
+              "end_ms": 94310
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-production-diary",
+          "kind": "code",
+          "label": "Recorded Production Diary (Steps 01–14)",
+          "language": "markdown",
+          "code": "01. Kickoff prompt: 5-min English how-to using AI agents only, recording every real step.\n02. Course correction: \"Stop, don't implement yet!\" — lock zero-install webvideo.dev framing.\n03. Creative locks: single calm female narrator, Laptop Genie motif, 2-3s breathers, self-nesting.\n04. Spec architecture: designed Cycle Leaf-Cutoff in SPEC.md + drafted 6-chapter script.\n05. Verified Nano Banana 3 character-sheet consistency & multi-layer RGBA decomposition.\n06. Selected 2-step API comic -> RGBA WebP layer pipeline over flat PDF exports.\n07. Implemented Cycle Leaf-Cutoff in player & server + verified in headless Chromium.\n08. Synthesized calm female narration clips (Kore) + offline Whisper word timestamps.\n09. Generated character sheet, sequential comic spreads & RGBA WebP layers (~1.4 MB).\n10. Synthesized Rhodes score (continue_on_pause), stereo SFX & deterministic Word-Clock view.\n11. Assembled webvideo.json with live self-nesting in laptop & WebVideo iOS Shelf/Player.\n12. Independent reviewer agent audited 53 rendered frames, LUFS mix, captions & cuts.\n13. Editorial polish: Title scene, bottom-left word-highlighted key messages, Ch 4 interactive\n    Companion code pause, real WebVideo iOS Shelf/Player UI, and 2,400-drone webvideo.dev outro.\n14. Synced SHA-256 offline bundle inventory and verified zero-error playback."
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "ch3",
+      "title": "The Voice & The Master Clock",
+      "start_ms": 96600,
+      "end_ms": 140200,
+      "thumbnail": "assets/thumbs/ch3.webp",
+      "transcript": [
+        {
+          "id": "tr-ch3a",
+          "start_ms": 97000,
+          "end_ms": 111400,
+          "speaker": "Narrator",
+          "text": "With the storyline locked, production begins with sound, not pixels. Our studio partner generates the English narration using a calm female Gemini voice, pacing each section with room to breathe.",
+          "words": [
+            {
+              "text": "With",
+              "start_ms": 97000,
+              "end_ms": 97140
+            },
+            {
+              "text": "the",
+              "start_ms": 97140,
+              "end_ms": 97360
+            },
+            {
+              "text": "storyline",
+              "start_ms": 97360,
+              "end_ms": 98020
+            },
+            {
+              "text": "locked,",
+              "start_ms": 98020,
+              "end_ms": 98700
+            },
+            {
+              "text": "production",
+              "start_ms": 98761,
+              "end_ms": 99350
+            },
+            {
+              "text": "begins",
+              "start_ms": 99350,
+              "end_ms": 99850
+            },
+            {
+              "text": "with",
+              "start_ms": 99850,
+              "end_ms": 100050
+            },
+            {
+              "text": "sound,",
+              "start_ms": 100050,
+              "end_ms": 100650
+            },
+            {
+              "text": "not",
+              "start_ms": 100650,
+              "end_ms": 101010
+            },
+            {
+              "text": "pixels.",
+              "start_ms": 101010,
+              "end_ms": 101750
+            },
+            {
+              "text": "Our",
+              "start_ms": 102176,
+              "end_ms": 102511
+            },
+            {
+              "text": "studio",
+              "start_ms": 102511,
+              "end_ms": 102931
+            },
+            {
+              "text": "partner",
+              "start_ms": 102931,
+              "end_ms": 103451
+            },
+            {
+              "text": "generates",
+              "start_ms": 103451,
+              "end_ms": 104011
+            },
+            {
+              "text": "the",
+              "start_ms": 104251,
+              "end_ms": 104331
+            },
+            {
+              "text": "English",
+              "start_ms": 104331,
+              "end_ms": 104871
+            },
+            {
+              "text": "narration",
+              "start_ms": 104871,
+              "end_ms": 105511
+            },
+            {
+              "text": "using",
+              "start_ms": 105511,
+              "end_ms": 106071
+            },
+            {
+              "text": "a",
+              "start_ms": 106071,
+              "end_ms": 106531
+            },
+            {
+              "text": "calm",
+              "start_ms": 106531,
+              "end_ms": 106851
+            },
+            {
+              "text": "female",
+              "start_ms": 106851,
+              "end_ms": 107591
+            },
+            {
+              "text": "Gemini",
+              "start_ms": 107591,
+              "end_ms": 108011
+            },
+            {
+              "text": "voice,",
+              "start_ms": 108011,
+              "end_ms": 108491
+            },
+            {
+              "text": "pacing",
+              "start_ms": 108886,
+              "end_ms": 109283
+            },
+            {
+              "text": "each",
+              "start_ms": 109283,
+              "end_ms": 109643
+            },
+            {
+              "text": "section",
+              "start_ms": 109643,
+              "end_ms": 110063
+            },
+            {
+              "text": "with",
+              "start_ms": 110063,
+              "end_ms": 110563
+            },
+            {
+              "text": "room",
+              "start_ms": 110563,
+              "end_ms": 110723
+            },
+            {
+              "text": "to",
+              "start_ms": 110723,
+              "end_ms": 110923
+            },
+            {
+              "text": "breathe.",
+              "start_ms": 110923,
+              "end_ms": 111143
+            }
+          ]
+        },
+        {
+          "id": "tr-ch3b",
+          "start_ms": 112700,
+          "end_ms": 137400,
+          "speaker": "Narrator",
+          "text": "Next, Whisper word alignment measures the start and end millisecond of every spoken word, turning speech into our deterministic master clock. Captions lock onto each phrase, key words highlight on the syllable, and background music ducks beneath my voice before swelling in the pauses. Seek anywhere, and the stage reconstructs that instant.",
+          "words": [
+            {
+              "text": "Next,",
+              "start_ms": 112700,
+              "end_ms": 113200
+            },
+            {
+              "text": "Whisper",
+              "start_ms": 113304,
+              "end_ms": 114091
+            },
+            {
+              "text": "word",
+              "start_ms": 114091,
+              "end_ms": 114331
+            },
+            {
+              "text": "alignment",
+              "start_ms": 114331,
+              "end_ms": 114811
+            },
+            {
+              "text": "measures",
+              "start_ms": 114811,
+              "end_ms": 115291
+            },
+            {
+              "text": "the",
+              "start_ms": 115291,
+              "end_ms": 115491
+            },
+            {
+              "text": "start",
+              "start_ms": 115491,
+              "end_ms": 116071
+            },
+            {
+              "text": "and",
+              "start_ms": 116071,
+              "end_ms": 116231
+            },
+            {
+              "text": "end",
+              "start_ms": 116231,
+              "end_ms": 116651
+            },
+            {
+              "text": "millisecond",
+              "start_ms": 116651,
+              "end_ms": 117491
+            },
+            {
+              "text": "of",
+              "start_ms": 117491,
+              "end_ms": 117651
+            },
+            {
+              "text": "every",
+              "start_ms": 117651,
+              "end_ms": 118171
+            },
+            {
+              "text": "spoken",
+              "start_ms": 118171,
+              "end_ms": 118671
+            },
+            {
+              "text": "word,",
+              "start_ms": 118671,
+              "end_ms": 119071
+            },
+            {
+              "text": "turning",
+              "start_ms": 119373,
+              "end_ms": 119771
+            },
+            {
+              "text": "speech",
+              "start_ms": 120071,
+              "end_ms": 120391
+            },
+            {
+              "text": "into",
+              "start_ms": 120391,
+              "end_ms": 120891
+            },
+            {
+              "text": "our",
+              "start_ms": 120891,
+              "end_ms": 121151
+            },
+            {
+              "text": "deterministic",
+              "start_ms": 121151,
+              "end_ms": 122011
+            },
+            {
+              "text": "master",
+              "start_ms": 122011,
+              "end_ms": 122751
+            },
+            {
+              "text": "clock.",
+              "start_ms": 122751,
+              "end_ms": 123031
+            },
+            {
+              "text": "Captions",
+              "start_ms": 123592,
+              "end_ms": 124243
+            },
+            {
+              "text": "lock",
+              "start_ms": 124243,
+              "end_ms": 124503
+            },
+            {
+              "text": "onto",
+              "start_ms": 124503,
+              "end_ms": 124763
+            },
+            {
+              "text": "each",
+              "start_ms": 124763,
+              "end_ms": 124943
+            },
+            {
+              "text": "phrase,",
+              "start_ms": 124943,
+              "end_ms": 125403
+            },
+            {
+              "text": "key",
+              "start_ms": 125701,
+              "end_ms": 125923
+            },
+            {
+              "text": "words",
+              "start_ms": 125923,
+              "end_ms": 126343
+            },
+            {
+              "text": "highlight",
+              "start_ms": 126343,
+              "end_ms": 126843
+            },
+            {
+              "text": "on",
+              "start_ms": 127423,
+              "end_ms": 127443
+            },
+            {
+              "text": "the",
+              "start_ms": 127443,
+              "end_ms": 127563
+            },
+            {
+              "text": "syllable,",
+              "start_ms": 127563,
+              "end_ms": 127963
+            },
+            {
+              "text": "and",
+              "start_ms": 128333,
+              "end_ms": 128684
+            },
+            {
+              "text": "background",
+              "start_ms": 128684,
+              "end_ms": 129044
+            },
+            {
+              "text": "music",
+              "start_ms": 129044,
+              "end_ms": 129544
+            },
+            {
+              "text": "ducks",
+              "start_ms": 129544,
+              "end_ms": 130004
+            },
+            {
+              "text": "beneath",
+              "start_ms": 130004,
+              "end_ms": 130524
+            },
+            {
+              "text": "my",
+              "start_ms": 130524,
+              "end_ms": 130824
+            },
+            {
+              "text": "voice",
+              "start_ms": 130824,
+              "end_ms": 131384
+            },
+            {
+              "text": "before",
+              "start_ms": 131384,
+              "end_ms": 131804
+            },
+            {
+              "text": "swelling",
+              "start_ms": 131804,
+              "end_ms": 132464
+            },
+            {
+              "text": "in",
+              "start_ms": 132464,
+              "end_ms": 132784
+            },
+            {
+              "text": "the",
+              "start_ms": 132784,
+              "end_ms": 132844
+            },
+            {
+              "text": "pauses.",
+              "start_ms": 132844,
+              "end_ms": 133384
+            },
+            {
+              "text": "Seek",
+              "start_ms": 134097,
+              "end_ms": 134297
+            },
+            {
+              "text": "anywhere,",
+              "start_ms": 134297,
+              "end_ms": 134637
+            },
+            {
+              "text": "and",
+              "start_ms": 134637,
+              "end_ms": 135237
+            },
+            {
+              "text": "the",
+              "start_ms": 135237,
+              "end_ms": 135317
+            },
+            {
+              "text": "stage",
+              "start_ms": 135317,
+              "end_ms": 135797
+            },
+            {
+              "text": "reconstructs",
+              "start_ms": 135797,
+              "end_ms": 136697
+            },
+            {
+              "text": "that",
+              "start_ms": 136697,
+              "end_ms": 136757
+            },
+            {
+              "text": "instant.",
+              "start_ms": 136757,
+              "end_ms": 137157
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-whisper-ducking",
+          "kind": "code",
+          "label": "Speech Clips + Pause-Continuing Music Ducking",
+          "language": "json",
+          "code": "{\n  \"audio\": [\n    {\n      \"id\": \"studio-music\",\n      \"kind\": \"music\",\n      \"src\": \"assets/audio/studio-score.m4a\",\n      \"duration_ms\": 24000,\n      \"loop\": true,\n      \"continue_on_pause\": true,\n      \"ducking\": {\n        \"gain\": 0.32,\n        \"attack_ms\": 180,\n        \"release_ms\": 480\n      }\n    },\n    {\n      \"id\": \"speech-ch3b\",\n      \"kind\": \"speech\",\n      \"src\": \"assets/audio/ch3b.m4a\",\n      \"start_ms\": 112700,\n      \"end_ms\": 137400,\n      \"duration_ms\": 24700\n    }\n  ]\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "ch4",
+      "title": "Comics, Split Layers & Companion Code",
+      "start_ms": 140200,
+      "end_ms": 212000,
+      "thumbnail": "assets/thumbs/ch4.webp",
+      "transcript": [
+        {
+          "id": "tr-ch4a",
+          "start_ms": 140600,
+          "end_ms": 161400,
+          "speaker": "Narrator",
+          "text": "With our master clock in place, it is time to illustrate the story. We leverage Google Nano Banana 3 because it excels at keeping characters consistent across sequential comic panels, giving Alex and the laptop genie the same expressive ink lines and warm studio palette in every scene.",
+          "words": [
+            {
+              "text": "With",
+              "start_ms": 140600,
+              "end_ms": 140780
+            },
+            {
+              "text": "our",
+              "start_ms": 140780,
+              "end_ms": 140880
+            },
+            {
+              "text": "master",
+              "start_ms": 140880,
+              "end_ms": 141320
+            },
+            {
+              "text": "clock",
+              "start_ms": 141320,
+              "end_ms": 141720
+            },
+            {
+              "text": "in",
+              "start_ms": 141720,
+              "end_ms": 141980
+            },
+            {
+              "text": "place,",
+              "start_ms": 141980,
+              "end_ms": 142280
+            },
+            {
+              "text": "it",
+              "start_ms": 142421,
+              "end_ms": 142720
+            },
+            {
+              "text": "is",
+              "start_ms": 142720,
+              "end_ms": 142920
+            },
+            {
+              "text": "time",
+              "start_ms": 142920,
+              "end_ms": 143240
+            },
+            {
+              "text": "to",
+              "start_ms": 143240,
+              "end_ms": 143360
+            },
+            {
+              "text": "illustrate",
+              "start_ms": 143360,
+              "end_ms": 143960
+            },
+            {
+              "text": "the",
+              "start_ms": 143960,
+              "end_ms": 144180
+            },
+            {
+              "text": "story.",
+              "start_ms": 144180,
+              "end_ms": 144560
+            },
+            {
+              "text": "We",
+              "start_ms": 145063,
+              "end_ms": 145352
+            },
+            {
+              "text": "leverage",
+              "start_ms": 145352,
+              "end_ms": 145852
+            },
+            {
+              "text": "Google",
+              "start_ms": 145852,
+              "end_ms": 146352
+            },
+            {
+              "text": "Nano",
+              "start_ms": 146772,
+              "end_ms": 146852
+            },
+            {
+              "text": "Banana",
+              "start_ms": 146852,
+              "end_ms": 147312
+            },
+            {
+              "text": "3",
+              "start_ms": 147312,
+              "end_ms": 147832
+            },
+            {
+              "text": "because",
+              "start_ms": 148097,
+              "end_ms": 148442
+            },
+            {
+              "text": "it",
+              "start_ms": 148442,
+              "end_ms": 148722
+            },
+            {
+              "text": "excels",
+              "start_ms": 148722,
+              "end_ms": 149462
+            },
+            {
+              "text": "at",
+              "start_ms": 149462,
+              "end_ms": 149503
+            },
+            {
+              "text": "keeping",
+              "start_ms": 149503,
+              "end_ms": 149863
+            },
+            {
+              "text": "characters",
+              "start_ms": 149863,
+              "end_ms": 150503
+            },
+            {
+              "text": "consistent",
+              "start_ms": 150503,
+              "end_ms": 151223
+            },
+            {
+              "text": "across",
+              "start_ms": 151223,
+              "end_ms": 151683
+            },
+            {
+              "text": "sequential",
+              "start_ms": 151683,
+              "end_ms": 152423
+            },
+            {
+              "text": "comic",
+              "start_ms": 152423,
+              "end_ms": 152823
+            },
+            {
+              "text": "panels,",
+              "start_ms": 153083,
+              "end_ms": 153343
+            },
+            {
+              "text": "giving",
+              "start_ms": 153762,
+              "end_ms": 154094
+            },
+            {
+              "text": "Alex",
+              "start_ms": 154094,
+              "end_ms": 154874
+            },
+            {
+              "text": "and",
+              "start_ms": 154874,
+              "end_ms": 155154
+            },
+            {
+              "text": "the",
+              "start_ms": 155154,
+              "end_ms": 155334
+            },
+            {
+              "text": "laptop",
+              "start_ms": 155334,
+              "end_ms": 155634
+            },
+            {
+              "text": "genie",
+              "start_ms": 155634,
+              "end_ms": 156394
+            },
+            {
+              "text": "the",
+              "start_ms": 156394,
+              "end_ms": 156594
+            },
+            {
+              "text": "same",
+              "start_ms": 156594,
+              "end_ms": 157034
+            },
+            {
+              "text": "expressive",
+              "start_ms": 157034,
+              "end_ms": 157774
+            },
+            {
+              "text": "ink",
+              "start_ms": 157774,
+              "end_ms": 158214
+            },
+            {
+              "text": "lines",
+              "start_ms": 158214,
+              "end_ms": 158554
+            },
+            {
+              "text": "and",
+              "start_ms": 158554,
+              "end_ms": 158834
+            },
+            {
+              "text": "warm",
+              "start_ms": 158834,
+              "end_ms": 159394
+            },
+            {
+              "text": "studio",
+              "start_ms": 159394,
+              "end_ms": 159874
+            },
+            {
+              "text": "palette",
+              "start_ms": 160214,
+              "end_ms": 160294
+            },
+            {
+              "text": "in",
+              "start_ms": 160294,
+              "end_ms": 160494
+            },
+            {
+              "text": "every",
+              "start_ms": 160494,
+              "end_ms": 161074
+            },
+            {
+              "text": "scene.",
+              "start_ms": 161074,
+              "end_ms": 161194
+            }
+          ]
+        },
+        {
+          "id": "tr-ch4b",
+          "start_ms": 162600,
+          "end_ms": 192100,
+          "speaker": "Narrator",
+          "text": "Even better, Nano Banana 3 layer decomposition peels this flat comic frame into separate transparent WebP layers: the sunlit room, the oak desk, the glowing genie plume, and our hovering robot partner, paired with razor-sharp vector SVG tags. Click the Inspect 4-Layer JSON button on stage now; I will pause right here while the ambient music keeps playing.",
+          "words": [
+            {
+              "text": "Even",
+              "start_ms": 162600,
+              "end_ms": 162800
+            },
+            {
+              "text": "better,",
+              "start_ms": 162800,
+              "end_ms": 163400
+            },
+            {
+              "text": "Nano",
+              "start_ms": 163400,
+              "end_ms": 164200
+            },
+            {
+              "text": "Banana",
+              "start_ms": 164200,
+              "end_ms": 164580
+            },
+            {
+              "text": "3",
+              "start_ms": 164580,
+              "end_ms": 165120
+            },
+            {
+              "text": "layer",
+              "start_ms": 165120,
+              "end_ms": 165360
+            },
+            {
+              "text": "decomposition",
+              "start_ms": 165360,
+              "end_ms": 166340
+            },
+            {
+              "text": "peels",
+              "start_ms": 166940,
+              "end_ms": 167160
+            },
+            {
+              "text": "this",
+              "start_ms": 167160,
+              "end_ms": 167540
+            },
+            {
+              "text": "flat",
+              "start_ms": 167540,
+              "end_ms": 168060
+            },
+            {
+              "text": "comic",
+              "start_ms": 168060,
+              "end_ms": 168460
+            },
+            {
+              "text": "frame",
+              "start_ms": 168460,
+              "end_ms": 168940
+            },
+            {
+              "text": "into",
+              "start_ms": 168940,
+              "end_ms": 169240
+            },
+            {
+              "text": "separate",
+              "start_ms": 169240,
+              "end_ms": 169820
+            },
+            {
+              "text": "transparent",
+              "start_ms": 169820,
+              "end_ms": 170640
+            },
+            {
+              "text": "WebP",
+              "start_ms": 170640,
+              "end_ms": 171280
+            },
+            {
+              "text": "layers:",
+              "start_ms": 171280,
+              "end_ms": 171740
+            },
+            {
+              "text": "the",
+              "start_ms": 172236,
+              "end_ms": 172552
+            },
+            {
+              "text": "sunlit",
+              "start_ms": 172552,
+              "end_ms": 173052
+            },
+            {
+              "text": "room,",
+              "start_ms": 173052,
+              "end_ms": 173472
+            },
+            {
+              "text": "the",
+              "start_ms": 173763,
+              "end_ms": 174002
+            },
+            {
+              "text": "oak",
+              "start_ms": 174162,
+              "end_ms": 174342
+            },
+            {
+              "text": "desk,",
+              "start_ms": 174342,
+              "end_ms": 174742
+            },
+            {
+              "text": "the",
+              "start_ms": 175149,
+              "end_ms": 175403
+            },
+            {
+              "text": "glowing",
+              "start_ms": 175403,
+              "end_ms": 175983
+            },
+            {
+              "text": "genie",
+              "start_ms": 175983,
+              "end_ms": 176563
+            },
+            {
+              "text": "plume,",
+              "start_ms": 176563,
+              "end_ms": 176843
+            },
+            {
+              "text": "and",
+              "start_ms": 177128,
+              "end_ms": 177694
+            },
+            {
+              "text": "our",
+              "start_ms": 177694,
+              "end_ms": 177874
+            },
+            {
+              "text": "hovering",
+              "start_ms": 177874,
+              "end_ms": 178514
+            },
+            {
+              "text": "robot",
+              "start_ms": 178514,
+              "end_ms": 179094
+            },
+            {
+              "text": "partner,",
+              "start_ms": 179094,
+              "end_ms": 179714
+            },
+            {
+              "text": "paired",
+              "start_ms": 179973,
+              "end_ms": 180364
+            },
+            {
+              "text": "with",
+              "start_ms": 180364,
+              "end_ms": 180604
+            },
+            {
+              "text": "razor-sharp",
+              "start_ms": 180604,
+              "end_ms": 181464
+            },
+            {
+              "text": "vector",
+              "start_ms": 181464,
+              "end_ms": 181944
+            },
+            {
+              "text": "SVG",
+              "start_ms": 182284,
+              "end_ms": 182504
+            },
+            {
+              "text": "tags.",
+              "start_ms": 182504,
+              "end_ms": 183024
+            },
+            {
+              "text": "Click",
+              "start_ms": 184018,
+              "end_ms": 184520
+            },
+            {
+              "text": "the",
+              "start_ms": 184520,
+              "end_ms": 184820
+            },
+            {
+              "text": "Inspect",
+              "start_ms": 184820,
+              "end_ms": 185380
+            },
+            {
+              "text": "4-Layer",
+              "start_ms": 185380,
+              "end_ms": 186260
+            },
+            {
+              "text": "JSON",
+              "start_ms": 186260,
+              "end_ms": 186780
+            },
+            {
+              "text": "button",
+              "start_ms": 186780,
+              "end_ms": 187180
+            },
+            {
+              "text": "on",
+              "start_ms": 187180,
+              "end_ms": 187400
+            },
+            {
+              "text": "stage",
+              "start_ms": 187400,
+              "end_ms": 187820
+            },
+            {
+              "text": "now;",
+              "start_ms": 187820,
+              "end_ms": 188200
+            },
+            {
+              "text": "I",
+              "start_ms": 188446,
+              "end_ms": 188691
+            },
+            {
+              "text": "will",
+              "start_ms": 188691,
+              "end_ms": 188871
+            },
+            {
+              "text": "pause",
+              "start_ms": 188871,
+              "end_ms": 189131
+            },
+            {
+              "text": "right",
+              "start_ms": 189131,
+              "end_ms": 189411
+            },
+            {
+              "text": "here",
+              "start_ms": 189411,
+              "end_ms": 189931
+            },
+            {
+              "text": "while",
+              "start_ms": 189931,
+              "end_ms": 190251
+            },
+            {
+              "text": "the",
+              "start_ms": 190251,
+              "end_ms": 190311
+            },
+            {
+              "text": "ambient",
+              "start_ms": 190751,
+              "end_ms": 190971
+            },
+            {
+              "text": "music",
+              "start_ms": 190971,
+              "end_ms": 191371
+            },
+            {
+              "text": "keeps",
+              "start_ms": 191371,
+              "end_ms": 191591
+            },
+            {
+              "text": "playing.",
+              "start_ms": 191591,
+              "end_ms": 191991
+            }
+          ]
+        },
+        {
+          "id": "tr-ch4c",
+          "start_ms": 192850,
+          "end_ms": 209150,
+          "speaker": "Narrator",
+          "text": "Take a look at the WebVideo Companion panel that just opened beside the stage. Alongside the live word-timed transcript and chapter links, it surfaces real, copyable code fragments, like the exact multi-layer JSON powering this scene.",
+          "words": [
+            {
+              "text": "Take",
+              "start_ms": 192850,
+              "end_ms": 193110
+            },
+            {
+              "text": "a",
+              "start_ms": 193110,
+              "end_ms": 193270
+            },
+            {
+              "text": "look",
+              "start_ms": 193270,
+              "end_ms": 193570
+            },
+            {
+              "text": "at",
+              "start_ms": 193570,
+              "end_ms": 193750
+            },
+            {
+              "text": "the",
+              "start_ms": 193750,
+              "end_ms": 193770
+            },
+            {
+              "text": "WebVideo",
+              "start_ms": 193770,
+              "end_ms": 194410
+            },
+            {
+              "text": "Companion",
+              "start_ms": 194410,
+              "end_ms": 195010
+            },
+            {
+              "text": "panel",
+              "start_ms": 195010,
+              "end_ms": 195550
+            },
+            {
+              "text": "that",
+              "start_ms": 195550,
+              "end_ms": 195630
+            },
+            {
+              "text": "just",
+              "start_ms": 195630,
+              "end_ms": 195970
+            },
+            {
+              "text": "opened",
+              "start_ms": 195970,
+              "end_ms": 196470
+            },
+            {
+              "text": "beside",
+              "start_ms": 196470,
+              "end_ms": 196730
+            },
+            {
+              "text": "the",
+              "start_ms": 196730,
+              "end_ms": 196890
+            },
+            {
+              "text": "stage.",
+              "start_ms": 196890,
+              "end_ms": 197350
+            },
+            {
+              "text": "Alongside",
+              "start_ms": 197896,
+              "end_ms": 198732
+            },
+            {
+              "text": "the",
+              "start_ms": 198732,
+              "end_ms": 198832
+            },
+            {
+              "text": "live",
+              "start_ms": 198832,
+              "end_ms": 199372
+            },
+            {
+              "text": "word-timed",
+              "start_ms": 199372,
+              "end_ms": 200252
+            },
+            {
+              "text": "transcript",
+              "start_ms": 200252,
+              "end_ms": 200932
+            },
+            {
+              "text": "and",
+              "start_ms": 200932,
+              "end_ms": 201092
+            },
+            {
+              "text": "chapter",
+              "start_ms": 201092,
+              "end_ms": 201552
+            },
+            {
+              "text": "links,",
+              "start_ms": 201552,
+              "end_ms": 201812
+            },
+            {
+              "text": "it",
+              "start_ms": 202135,
+              "end_ms": 202423
+            },
+            {
+              "text": "surfaces",
+              "start_ms": 202423,
+              "end_ms": 202963
+            },
+            {
+              "text": "real,",
+              "start_ms": 202963,
+              "end_ms": 203483
+            },
+            {
+              "text": "copyable",
+              "start_ms": 203483,
+              "end_ms": 204263
+            },
+            {
+              "text": "code",
+              "start_ms": 204263,
+              "end_ms": 204603
+            },
+            {
+              "text": "fragments,",
+              "start_ms": 204603,
+              "end_ms": 205103
+            },
+            {
+              "text": "like",
+              "start_ms": 205514,
+              "end_ms": 205674
+            },
+            {
+              "text": "the",
+              "start_ms": 205674,
+              "end_ms": 205774
+            },
+            {
+              "text": "exact",
+              "start_ms": 205774,
+              "end_ms": 206314
+            },
+            {
+              "text": "multi-layer",
+              "start_ms": 206314,
+              "end_ms": 207334
+            },
+            {
+              "text": "JSON",
+              "start_ms": 207334,
+              "end_ms": 207794
+            },
+            {
+              "text": "powering",
+              "start_ms": 207794,
+              "end_ms": 208354
+            },
+            {
+              "text": "this",
+              "start_ms": 208354,
+              "end_ms": 208694
+            },
+            {
+              "text": "scene.",
+              "start_ms": 208694,
+              "end_ms": 209034
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-nb3-layers",
+          "kind": "code",
+          "label": "4 Decomposed RGBA WebP Layers + Parent-Bound Vector Tags",
+          "language": "json",
+          "code": "[\n  {\n    \"id\": \"ch4-layer0\",\n    \"kind\": \"image\",\n    \"src\": \"assets/layers/ch4-layer0-room.webp\",\n    \"z\": 14\n  },\n  {\n    \"id\": \"ch4-layer1\",\n    \"kind\": \"image\",\n    \"src\": \"assets/layers/ch4-layer1-alex-desk.webp\",\n    \"z\": 18\n  },\n  {\n    \"id\": \"ch4-layer2\",\n    \"kind\": \"image\",\n    \"src\": \"assets/layers/ch4-layer2-plume.webp\",\n    \"z\": 22\n  },\n  {\n    \"id\": \"ch4-layer3\",\n    \"kind\": \"image\",\n    \"src\": \"assets/layers/ch4-layer3-genie-props.webp\",\n    \"z\": 26\n  },\n  {\n    \"id\": \"ch4-tag3\",\n    \"kind\": \"svg\",\n    \"src\": \"assets/vectors/ch4-tag-3.svg\",\n    \"parent\": \"ch4-layer3\",\n    \"z\": 35\n  }\n]"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "ch5",
+      "title": "Preview, Transcript Search & Revision",
+      "start_ms": 212000,
+      "end_ms": 260000,
+      "thumbnail": "assets/thumbs/ch5.webp",
+      "transcript": [
+        {
+          "id": "tr-ch5a",
+          "start_ms": 212400,
+          "end_ms": 230900,
+          "speaker": "Narrator",
+          "text": "With sound and layers ready, the agent assembles webvideo.json, computes cryptographic file hashes for offline verification against schema.json, and launches a local preview using the WebVideo play launcher, still with zero repository setup.",
+          "words": [
+            {
+              "text": "With",
+              "start_ms": 212400,
+              "end_ms": 212500
+            },
+            {
+              "text": "sound",
+              "start_ms": 212500,
+              "end_ms": 213300
+            },
+            {
+              "text": "and",
+              "start_ms": 213300,
+              "end_ms": 213480
+            },
+            {
+              "text": "layers",
+              "start_ms": 213480,
+              "end_ms": 214000
+            },
+            {
+              "text": "ready,",
+              "start_ms": 214000,
+              "end_ms": 214440
+            },
+            {
+              "text": "the",
+              "start_ms": 214694,
+              "end_ms": 214950
+            },
+            {
+              "text": "agent",
+              "start_ms": 214950,
+              "end_ms": 215410
+            },
+            {
+              "text": "assembles",
+              "start_ms": 215410,
+              "end_ms": 216030
+            },
+            {
+              "text": "webvideo.json,",
+              "start_ms": 216030,
+              "end_ms": 217610
+            },
+            {
+              "text": "computes",
+              "start_ms": 217968,
+              "end_ms": 218591
+            },
+            {
+              "text": "cryptographic",
+              "start_ms": 218591,
+              "end_ms": 219311
+            },
+            {
+              "text": "file",
+              "start_ms": 219311,
+              "end_ms": 219731
+            },
+            {
+              "text": "hashes",
+              "start_ms": 219731,
+              "end_ms": 220171
+            },
+            {
+              "text": "for",
+              "start_ms": 220171,
+              "end_ms": 220451
+            },
+            {
+              "text": "offline",
+              "start_ms": 220451,
+              "end_ms": 220951
+            },
+            {
+              "text": "verification",
+              "start_ms": 220951,
+              "end_ms": 221631
+            },
+            {
+              "text": "against",
+              "start_ms": 221631,
+              "end_ms": 222351
+            },
+            {
+              "text": "schema.json,",
+              "start_ms": 222351,
+              "end_ms": 223451
+            },
+            {
+              "text": "and",
+              "start_ms": 223451,
+              "end_ms": 223734
+            },
+            {
+              "text": "launches",
+              "start_ms": 224022,
+              "end_ms": 224502
+            },
+            {
+              "text": "a",
+              "start_ms": 224502,
+              "end_ms": 224742
+            },
+            {
+              "text": "local",
+              "start_ms": 224742,
+              "end_ms": 225142
+            },
+            {
+              "text": "preview",
+              "start_ms": 225142,
+              "end_ms": 225682
+            },
+            {
+              "text": "using",
+              "start_ms": 225682,
+              "end_ms": 226122
+            },
+            {
+              "text": "the",
+              "start_ms": 226122,
+              "end_ms": 226462
+            },
+            {
+              "text": "WebVideo",
+              "start_ms": 226462,
+              "end_ms": 227142
+            },
+            {
+              "text": "play",
+              "start_ms": 227142,
+              "end_ms": 227502
+            },
+            {
+              "text": "launcher,",
+              "start_ms": 227502,
+              "end_ms": 227842
+            },
+            {
+              "text": "still",
+              "start_ms": 227842,
+              "end_ms": 228164
+            },
+            {
+              "text": "with",
+              "start_ms": 228693,
+              "end_ms": 229093
+            },
+            {
+              "text": "zero",
+              "start_ms": 229093,
+              "end_ms": 229773
+            },
+            {
+              "text": "repository",
+              "start_ms": 229773,
+              "end_ms": 230373
+            },
+            {
+              "text": "setup.",
+              "start_ms": 230373,
+              "end_ms": 230733
+            }
+          ]
+        },
+        {
+          "id": "tr-ch5b",
+          "start_ms": 232400,
+          "end_ms": 257500,
+          "speaker": "Narrator",
+          "text": "Look inside the laptop screen on the desk: that is this exact WebVideo nested live inside the preview player. To review and adjust the narrative, type a phrase into the Companion search bar, then click any word in the matching passage and the player seeks straight to that exact position. From there, simply ask your agent to update the narrative at that point in the timeline.",
+          "words": [
+            {
+              "text": "Look",
+              "start_ms": 232400,
+              "end_ms": 232720
+            },
+            {
+              "text": "inside",
+              "start_ms": 232720,
+              "end_ms": 233160
+            },
+            {
+              "text": "the",
+              "start_ms": 233160,
+              "end_ms": 233460
+            },
+            {
+              "text": "laptop",
+              "start_ms": 233460,
+              "end_ms": 233880
+            },
+            {
+              "text": "screen",
+              "start_ms": 233880,
+              "end_ms": 234400
+            },
+            {
+              "text": "on",
+              "start_ms": 234400,
+              "end_ms": 234540
+            },
+            {
+              "text": "the",
+              "start_ms": 234540,
+              "end_ms": 234720
+            },
+            {
+              "text": "desk:",
+              "start_ms": 234720,
+              "end_ms": 235060
+            },
+            {
+              "text": "that",
+              "start_ms": 235367,
+              "end_ms": 235781
+            },
+            {
+              "text": "is",
+              "start_ms": 235781,
+              "end_ms": 235881
+            },
+            {
+              "text": "this",
+              "start_ms": 235881,
+              "end_ms": 236301
+            },
+            {
+              "text": "exact",
+              "start_ms": 236301,
+              "end_ms": 236861
+            },
+            {
+              "text": "WebVideo",
+              "start_ms": 236861,
+              "end_ms": 237761
+            },
+            {
+              "text": "nested",
+              "start_ms": 237761,
+              "end_ms": 238381
+            },
+            {
+              "text": "live",
+              "start_ms": 238381,
+              "end_ms": 239001
+            },
+            {
+              "text": "inside",
+              "start_ms": 239001,
+              "end_ms": 239381
+            },
+            {
+              "text": "the",
+              "start_ms": 239521,
+              "end_ms": 239601
+            },
+            {
+              "text": "preview",
+              "start_ms": 239601,
+              "end_ms": 240001
+            },
+            {
+              "text": "player.",
+              "start_ms": 240001,
+              "end_ms": 240381
+            },
+            {
+              "text": "To",
+              "start_ms": 240901,
+              "end_ms": 241153
+            },
+            {
+              "text": "review",
+              "start_ms": 241153,
+              "end_ms": 241533
+            },
+            {
+              "text": "and",
+              "start_ms": 241533,
+              "end_ms": 241853
+            },
+            {
+              "text": "adjust",
+              "start_ms": 241853,
+              "end_ms": 242213
+            },
+            {
+              "text": "the",
+              "start_ms": 242213,
+              "end_ms": 242353
+            },
+            {
+              "text": "narrative,",
+              "start_ms": 242353,
+              "end_ms": 242833
+            },
+            {
+              "text": "type",
+              "start_ms": 243202,
+              "end_ms": 243554
+            },
+            {
+              "text": "a",
+              "start_ms": 243554,
+              "end_ms": 243614
+            },
+            {
+              "text": "phrase",
+              "start_ms": 243614,
+              "end_ms": 244074
+            },
+            {
+              "text": "into",
+              "start_ms": 244074,
+              "end_ms": 244274
+            },
+            {
+              "text": "the",
+              "start_ms": 244274,
+              "end_ms": 244374
+            },
+            {
+              "text": "Companion",
+              "start_ms": 244374,
+              "end_ms": 244854
+            },
+            {
+              "text": "search",
+              "start_ms": 245334,
+              "end_ms": 245344
+            },
+            {
+              "text": "bar,",
+              "start_ms": 245334,
+              "end_ms": 245554
+            },
+            {
+              "text": "then",
+              "start_ms": 245803,
+              "end_ms": 246274
+            },
+            {
+              "text": "click",
+              "start_ms": 246274,
+              "end_ms": 246374
+            },
+            {
+              "text": "any",
+              "start_ms": 246374,
+              "end_ms": 246854
+            },
+            {
+              "text": "word",
+              "start_ms": 246854,
+              "end_ms": 247114
+            },
+            {
+              "text": "in",
+              "start_ms": 247114,
+              "end_ms": 247334
+            },
+            {
+              "text": "the",
+              "start_ms": 247334,
+              "end_ms": 247474
+            },
+            {
+              "text": "matching",
+              "start_ms": 247474,
+              "end_ms": 247734
+            },
+            {
+              "text": "passage",
+              "start_ms": 247734,
+              "end_ms": 248354
+            },
+            {
+              "text": "and",
+              "start_ms": 248566,
+              "end_ms": 248875
+            },
+            {
+              "text": "the",
+              "start_ms": 248875,
+              "end_ms": 248935
+            },
+            {
+              "text": "player",
+              "start_ms": 248935,
+              "end_ms": 249435
+            },
+            {
+              "text": "seeks",
+              "start_ms": 249435,
+              "end_ms": 249815
+            },
+            {
+              "text": "straight",
+              "start_ms": 249815,
+              "end_ms": 250275
+            },
+            {
+              "text": "to",
+              "start_ms": 250275,
+              "end_ms": 250435
+            },
+            {
+              "text": "that",
+              "start_ms": 250435,
+              "end_ms": 250615
+            },
+            {
+              "text": "exact",
+              "start_ms": 250915,
+              "end_ms": 251155
+            },
+            {
+              "text": "position.",
+              "start_ms": 251155,
+              "end_ms": 251755
+            },
+            {
+              "text": "From",
+              "start_ms": 252269,
+              "end_ms": 252617
+            },
+            {
+              "text": "there,",
+              "start_ms": 252617,
+              "end_ms": 252977
+            },
+            {
+              "text": "simply",
+              "start_ms": 252977,
+              "end_ms": 253497
+            },
+            {
+              "text": "ask",
+              "start_ms": 253497,
+              "end_ms": 253937
+            },
+            {
+              "text": "your",
+              "start_ms": 253937,
+              "end_ms": 254037
+            },
+            {
+              "text": "agent",
+              "start_ms": 254037,
+              "end_ms": 254457
+            },
+            {
+              "text": "to",
+              "start_ms": 254457,
+              "end_ms": 254757
+            },
+            {
+              "text": "update",
+              "start_ms": 254757,
+              "end_ms": 255177
+            },
+            {
+              "text": "the",
+              "start_ms": 255177,
+              "end_ms": 255397
+            },
+            {
+              "text": "narrative",
+              "start_ms": 255397,
+              "end_ms": 255797
+            },
+            {
+              "text": "at",
+              "start_ms": 255797,
+              "end_ms": 255997
+            },
+            {
+              "text": "that",
+              "start_ms": 255997,
+              "end_ms": 256257
+            },
+            {
+              "text": "point",
+              "start_ms": 256257,
+              "end_ms": 256517
+            },
+            {
+              "text": "in",
+              "start_ms": 256617,
+              "end_ms": 256777
+            },
+            {
+              "text": "the",
+              "start_ms": 256777,
+              "end_ms": 256857
+            },
+            {
+              "text": "timeline.",
+              "start_ms": 256857,
+              "end_ms": 257257
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-play-cli",
+          "kind": "terminal",
+          "label": "Preview Any Folder Locally (Zero Repo Setup)",
+          "language": "sh",
+          "code": "npx @webvideo/play ./studio-genie --host 0.0.0.0 --port 8080"
+        },
+        {
+          "id": "snip-self-nest",
+          "kind": "code",
+          "label": "Timeline Revision Workflow (Search -> Click Word -> Revise)",
+          "language": "markdown",
+          "code": "1. Open Companion -> type a keyword in the Search bar to filter the word-timed transcript.\n2. Click any word in the matching passage to seek the player straight to its timestamp.\n3. Tell your agent: \"At 0:28, change the narrative to: Ask your agent to produce a WebVideo using webvideo.dev.\""
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "ch6",
+      "title": "WebVideo on iOS & Drone Finale",
+      "start_ms": 260000,
+      "end_ms": 316700,
+      "thumbnail": "assets/thumbs/ch6.webp",
+      "transcript": [
+        {
+          "id": "tr-ch6a",
+          "start_ms": 260400,
+          "end_ms": 275100,
+          "speaker": "Narrator",
+          "text": "Because a finished WebVideo bundle is just a self-contained folder of standard web files, publishing it means uploading that folder, with the bundled WebVideo player, to any static web host with CORS enabled.",
+          "words": [
+            {
+              "text": "Because",
+              "start_ms": 260460,
+              "end_ms": 260940
+            },
+            {
+              "text": "a",
+              "start_ms": 260940,
+              "end_ms": 261300
+            },
+            {
+              "text": "finished",
+              "start_ms": 261300,
+              "end_ms": 261940
+            },
+            {
+              "text": "WebVideo",
+              "start_ms": 261940,
+              "end_ms": 262700
+            },
+            {
+              "text": "bundle",
+              "start_ms": 262700,
+              "end_ms": 262980
+            },
+            {
+              "text": "is",
+              "start_ms": 262980,
+              "end_ms": 263180
+            },
+            {
+              "text": "just",
+              "start_ms": 263180,
+              "end_ms": 263640
+            },
+            {
+              "text": "a",
+              "start_ms": 263640,
+              "end_ms": 263660
+            },
+            {
+              "text": "self-contained",
+              "start_ms": 263660,
+              "end_ms": 264600
+            },
+            {
+              "text": "folder",
+              "start_ms": 264600,
+              "end_ms": 265000
+            },
+            {
+              "text": "of",
+              "start_ms": 265000,
+              "end_ms": 265280
+            },
+            {
+              "text": "standard",
+              "start_ms": 265280,
+              "end_ms": 265760
+            },
+            {
+              "text": "web",
+              "start_ms": 265760,
+              "end_ms": 266040
+            },
+            {
+              "text": "files,",
+              "start_ms": 266040,
+              "end_ms": 266480
+            },
+            {
+              "text": "publishing",
+              "start_ms": 266862,
+              "end_ms": 267431
+            },
+            {
+              "text": "it",
+              "start_ms": 267431,
+              "end_ms": 267811
+            },
+            {
+              "text": "means",
+              "start_ms": 267811,
+              "end_ms": 268131
+            },
+            {
+              "text": "uploading",
+              "start_ms": 268131,
+              "end_ms": 268771
+            },
+            {
+              "text": "that",
+              "start_ms": 268771,
+              "end_ms": 269071
+            },
+            {
+              "text": "folder,",
+              "start_ms": 269071,
+              "end_ms": 269511
+            },
+            {
+              "text": "with",
+              "start_ms": 269511,
+              "end_ms": 269991
+            },
+            {
+              "text": "the",
+              "start_ms": 269991,
+              "end_ms": 270171
+            },
+            {
+              "text": "bundled",
+              "start_ms": 270171,
+              "end_ms": 270631
+            },
+            {
+              "text": "WebVideo",
+              "start_ms": 270631,
+              "end_ms": 271211
+            },
+            {
+              "text": "player,",
+              "start_ms": 271211,
+              "end_ms": 271691
+            },
+            {
+              "text": "to",
+              "start_ms": 271691,
+              "end_ms": 272131
+            },
+            {
+              "text": "any",
+              "start_ms": 272131,
+              "end_ms": 272651
+            },
+            {
+              "text": "static",
+              "start_ms": 272651,
+              "end_ms": 273031
+            },
+            {
+              "text": "web",
+              "start_ms": 273031,
+              "end_ms": 273451
+            },
+            {
+              "text": "host",
+              "start_ms": 273451,
+              "end_ms": 273731
+            },
+            {
+              "text": "with",
+              "start_ms": 273731,
+              "end_ms": 274091
+            },
+            {
+              "text": "CORS",
+              "start_ms": 274091,
+              "end_ms": 274511
+            },
+            {
+              "text": "enabled.",
+              "start_ms": 274511,
+              "end_ms": 274791
+            }
+          ]
+        },
+        {
+          "id": "tr-ch6b",
+          "start_ms": 275800,
+          "end_ms": 297900,
+          "speaker": "Narrator",
+          "text": "Minutes later, away from the desk, Alex opens the hosted link on the couch in the WebVideo iOS app. Every comic layer, word highlight, and chapter plays natively at sixty frames per second. One tap on Share sends it to friends, bringing our journey full circle.",
+          "words": [
+            {
+              "text": "Minutes",
+              "start_ms": 275800,
+              "end_ms": 276240
+            },
+            {
+              "text": "later,",
+              "start_ms": 276240,
+              "end_ms": 276760
+            },
+            {
+              "text": "away",
+              "start_ms": 276760,
+              "end_ms": 277260
+            },
+            {
+              "text": "from",
+              "start_ms": 277260,
+              "end_ms": 277620
+            },
+            {
+              "text": "the",
+              "start_ms": 277620,
+              "end_ms": 277820
+            },
+            {
+              "text": "desk,",
+              "start_ms": 277820,
+              "end_ms": 278220
+            },
+            {
+              "text": "Alex",
+              "start_ms": 278506,
+              "end_ms": 279051
+            },
+            {
+              "text": "opens",
+              "start_ms": 279051,
+              "end_ms": 279531
+            },
+            {
+              "text": "the",
+              "start_ms": 279531,
+              "end_ms": 279711
+            },
+            {
+              "text": "hosted",
+              "start_ms": 279711,
+              "end_ms": 280131
+            },
+            {
+              "text": "link",
+              "start_ms": 280131,
+              "end_ms": 280571
+            },
+            {
+              "text": "on",
+              "start_ms": 280571,
+              "end_ms": 280751
+            },
+            {
+              "text": "the",
+              "start_ms": 280751,
+              "end_ms": 280871
+            },
+            {
+              "text": "couch",
+              "start_ms": 280871,
+              "end_ms": 281331
+            },
+            {
+              "text": "in",
+              "start_ms": 281499,
+              "end_ms": 281771
+            },
+            {
+              "text": "the",
+              "start_ms": 281771,
+              "end_ms": 281871
+            },
+            {
+              "text": "WebVideo",
+              "start_ms": 281871,
+              "end_ms": 282651
+            },
+            {
+              "text": "iOS",
+              "start_ms": 282651,
+              "end_ms": 283451
+            },
+            {
+              "text": "app.",
+              "start_ms": 283451,
+              "end_ms": 283871
+            },
+            {
+              "text": "Every",
+              "start_ms": 284613,
+              "end_ms": 285134
+            },
+            {
+              "text": "comic",
+              "start_ms": 285134,
+              "end_ms": 285554
+            },
+            {
+              "text": "layer,",
+              "start_ms": 285554,
+              "end_ms": 286014
+            },
+            {
+              "text": "word",
+              "start_ms": 286014,
+              "end_ms": 286834
+            },
+            {
+              "text": "highlight,",
+              "start_ms": 286834,
+              "end_ms": 287334
+            },
+            {
+              "text": "and",
+              "start_ms": 287334,
+              "end_ms": 287914
+            },
+            {
+              "text": "chapter",
+              "start_ms": 287914,
+              "end_ms": 288374
+            },
+            {
+              "text": "plays",
+              "start_ms": 288374,
+              "end_ms": 288914
+            },
+            {
+              "text": "natively",
+              "start_ms": 288914,
+              "end_ms": 289714
+            },
+            {
+              "text": "at",
+              "start_ms": 289714,
+              "end_ms": 289854
+            },
+            {
+              "text": "sixty",
+              "start_ms": 289854,
+              "end_ms": 290374
+            },
+            {
+              "text": "frames",
+              "start_ms": 290374,
+              "end_ms": 290734
+            },
+            {
+              "text": "per",
+              "start_ms": 290734,
+              "end_ms": 290934
+            },
+            {
+              "text": "second.",
+              "start_ms": 290934,
+              "end_ms": 291414
+            },
+            {
+              "text": "One",
+              "start_ms": 291956,
+              "end_ms": 292387
+            },
+            {
+              "text": "tap",
+              "start_ms": 292387,
+              "end_ms": 292847
+            },
+            {
+              "text": "on",
+              "start_ms": 292847,
+              "end_ms": 293067
+            },
+            {
+              "text": "Share",
+              "start_ms": 293067,
+              "end_ms": 293607
+            },
+            {
+              "text": "sends",
+              "start_ms": 293607,
+              "end_ms": 294227
+            },
+            {
+              "text": "it",
+              "start_ms": 294227,
+              "end_ms": 294367
+            },
+            {
+              "text": "to",
+              "start_ms": 294367,
+              "end_ms": 294527
+            },
+            {
+              "text": "friends,",
+              "start_ms": 294527,
+              "end_ms": 294867
+            },
+            {
+              "text": "bringing",
+              "start_ms": 295286,
+              "end_ms": 295809
+            },
+            {
+              "text": "our",
+              "start_ms": 295809,
+              "end_ms": 296269
+            },
+            {
+              "text": "journey",
+              "start_ms": 296269,
+              "end_ms": 296669
+            },
+            {
+              "text": "full",
+              "start_ms": 296669,
+              "end_ms": 297269
+            },
+            {
+              "text": "circle.",
+              "start_ms": 297269,
+              "end_ms": 297589
+            }
+          ]
+        },
+        {
+          "id": "tr-ch6c",
+          "start_ms": 298300,
+          "end_ms": 312100,
+          "speaker": "Narrator",
+          "text": "From that very first prompt to the finished five-minute bundle, producing this entire video took right around one hour. Now it is your turn: produce your first WebVideo at webvideo.dev.",
+          "words": [
+            {
+              "text": "From",
+              "start_ms": 298330,
+              "end_ms": 298690
+            },
+            {
+              "text": "that",
+              "start_ms": 298690,
+              "end_ms": 298830
+            },
+            {
+              "text": "very",
+              "start_ms": 298830,
+              "end_ms": 299230
+            },
+            {
+              "text": "first",
+              "start_ms": 299230,
+              "end_ms": 299710
+            },
+            {
+              "text": "prompt",
+              "start_ms": 299710,
+              "end_ms": 300170
+            },
+            {
+              "text": "to",
+              "start_ms": 300170,
+              "end_ms": 300450
+            },
+            {
+              "text": "the",
+              "start_ms": 300450,
+              "end_ms": 300490
+            },
+            {
+              "text": "finished",
+              "start_ms": 300490,
+              "end_ms": 300990
+            },
+            {
+              "text": "five-minute",
+              "start_ms": 300990,
+              "end_ms": 301550
+            },
+            {
+              "text": "bundle,",
+              "start_ms": 301550,
+              "end_ms": 301990
+            },
+            {
+              "text": "producing",
+              "start_ms": 301990,
+              "end_ms": 302770
+            },
+            {
+              "text": "this",
+              "start_ms": 302770,
+              "end_ms": 303010
+            },
+            {
+              "text": "entire",
+              "start_ms": 303010,
+              "end_ms": 303530
+            },
+            {
+              "text": "video",
+              "start_ms": 303530,
+              "end_ms": 304010
+            },
+            {
+              "text": "took",
+              "start_ms": 304010,
+              "end_ms": 304350
+            },
+            {
+              "text": "right",
+              "start_ms": 304350,
+              "end_ms": 304690
+            },
+            {
+              "text": "around",
+              "start_ms": 304690,
+              "end_ms": 305050
+            },
+            {
+              "text": "one",
+              "start_ms": 305050,
+              "end_ms": 305390
+            },
+            {
+              "text": "hour.",
+              "start_ms": 305390,
+              "end_ms": 305950
+            },
+            {
+              "text": "Now",
+              "start_ms": 306570,
+              "end_ms": 306963
+            },
+            {
+              "text": "it",
+              "start_ms": 306963,
+              "end_ms": 307263
+            },
+            {
+              "text": "is",
+              "start_ms": 307263,
+              "end_ms": 307303
+            },
+            {
+              "text": "your",
+              "start_ms": 307303,
+              "end_ms": 307583
+            },
+            {
+              "text": "turn:",
+              "start_ms": 307583,
+              "end_ms": 307983
+            },
+            {
+              "text": "produce",
+              "start_ms": 308313,
+              "end_ms": 308533
+            },
+            {
+              "text": "your",
+              "start_ms": 308533,
+              "end_ms": 308913
+            },
+            {
+              "text": "first",
+              "start_ms": 308913,
+              "end_ms": 309353
+            },
+            {
+              "text": "WebVideo",
+              "start_ms": 309353,
+              "end_ms": 309933
+            },
+            {
+              "text": "at",
+              "start_ms": 309933,
+              "end_ms": 310293
+            },
+            {
+              "text": "webvideo.dev.",
+              "start_ms": 310293,
+              "end_ms": 311893
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-embed",
+          "kind": "code",
+          "label": "Host Anywhere Static & Embed with One Tag",
+          "language": "html",
+          "code": "<script type=\"module\" src=\"./player/embed.js\"></script>\n<webvideo-player src=\"./studio-genie/webvideo.json\" controls></webvideo-player>"
+        }
+      ],
+      "links": [
+        {
+          "id": "lnk-wv-home",
+          "label": "webvideo.dev — Home",
+          "url": "https://webvideo.dev/"
+        },
+        {
+          "id": "lnk-wv-start",
+          "label": "Quick Start Guide",
+          "url": "https://webvideo.dev/start.html"
+        },
+        {
+          "id": "lnk-wv-spec",
+          "label": "Format Specification",
+          "url": "https://webvideo.dev/spec.html"
+        },
+        {
+          "id": "lnk-wv-schema",
+          "label": "WebVideo 1.0 JSON Schema",
+          "url": "https://webvideo.dev/schemas/webvideo.v1.json"
+        },
+        {
+          "id": "lnk-examples",
+          "label": "Reference Examples",
+          "url": "https://webvideo.dev/examples.html"
+        }
+      ]
+    }
+  ],
+  "cuts": [
+    {
+      "id": "highlights",
+      "label": "131s Highlights",
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 18423
+        },
+        {
+          "start_ms": 53000,
+          "end_ms": 72678
+        },
+        {
+          "start_ms": 112500,
+          "end_ms": 123281
+        },
+        {
+          "start_ms": 162400,
+          "end_ms": 183274
+        },
+        {
+          "start_ms": 232200,
+          "end_ms": 252005
+        },
+        {
+          "start_ms": 275600,
+          "end_ms": 316700
+        }
+      ]
+    }
+  ],
+  "captions": [
+    {
+      "lang": "en",
+      "label": "English",
+      "default": true,
+      "vtt": "assets/captions/en.vtt",
+      "cues": [
+        {
+          "index": 1,
+          "start_ms": 4200,
+          "end_ms": 8160,
+          "speaker": "Narrator",
+          "text": "Most five-minute tutorials begin inside a heavy timeline"
+        },
+        {
+          "index": 2,
+          "start_ms": 8160,
+          "end_ms": 12160,
+          "speaker": "Narrator",
+          "text": "editor, surrounded by render queues and gigabyte exports."
+        },
+        {
+          "index": 3,
+          "start_ms": 12681,
+          "end_ms": 14713,
+          "speaker": "Narrator",
+          "text": "Ours begins with an empty folder,"
+        },
+        {
+          "index": 4,
+          "start_ms": 15052,
+          "end_ms": 18293,
+          "speaker": "Narrator",
+          "text": "an AI agent, and webvideo.dev."
+        },
+        {
+          "index": 5,
+          "start_ms": 19106,
+          "end_ms": 22036,
+          "speaker": "Narrator",
+          "text": "Open your laptop, and summon a studio partner,"
+        },
+        {
+          "index": 6,
+          "start_ms": 22036,
+          "end_ms": 25267,
+          "speaker": "Narrator",
+          "text": "like a robot genie swirling from the screen."
+        },
+        {
+          "index": 7,
+          "start_ms": 27800,
+          "end_ms": 32360,
+          "speaker": "Narrator",
+          "text": "Ask your agent to produce a WebVideo using webvideo.dev."
+        },
+        {
+          "index": 8,
+          "start_ms": 32645,
+          "end_ms": 36881,
+          "speaker": "Narrator",
+          "text": "You need nothing pre-installed and zero WebVideo source code."
+        },
+        {
+          "index": 9,
+          "start_ms": 37256,
+          "end_ms": 40683,
+          "speaker": "Narrator",
+          "text": "From webvideo.dev and its documentation alone,"
+        },
+        {
+          "index": 10,
+          "start_ms": 40683,
+          "end_ms": 43003,
+          "speaker": "Narrator",
+          "text": "your agent learns how layers,"
+        },
+        {
+          "index": 11,
+          "start_ms": 43003,
+          "end_ms": 48483,
+          "speaker": "Narrator",
+          "text": "audio, camera glides, and interactions all share one master clock."
+        },
+        {
+          "index": 12,
+          "start_ms": 53000,
+          "end_ms": 56880,
+          "speaker": "Narrator",
+          "text": "Of course, an eager agent wants to write code immediately."
+        },
+        {
+          "index": 13,
+          "start_ms": 57132,
+          "end_ms": 59801,
+          "speaker": "Narrator",
+          "text": "That is where human direction steps in:"
+        },
+        {
+          "index": 14,
+          "start_ms": 60386,
+          "end_ms": 62854,
+          "speaker": "Narrator",
+          "text": "stop, do not implement yet,"
+        },
+        {
+          "index": 15,
+          "start_ms": 63048,
+          "end_ms": 65815,
+          "speaker": "Narrator",
+          "text": "let us agree on the storyline first."
+        },
+        {
+          "index": 16,
+          "start_ms": 66323,
+          "end_ms": 70008,
+          "speaker": "Narrator",
+          "text": "Together we shape the concept and record every"
+        },
+        {
+          "index": 17,
+          "start_ms": 70008,
+          "end_ms": 72548,
+          "speaker": "Narrator",
+          "text": "step from that first prompt forward."
+        },
+        {
+          "index": 18,
+          "start_ms": 74400,
+          "end_ms": 77960,
+          "speaker": "Narrator",
+          "text": "We map six chapters onto floating storyboard cards:"
+        },
+        {
+          "index": 19,
+          "start_ms": 78331,
+          "end_ms": 81954,
+          "speaker": "Narrator",
+          "text": "one calm narrator, short two to three second"
+        },
+        {
+          "index": 20,
+          "start_ms": 81954,
+          "end_ms": 84294,
+          "speaker": "Narrator",
+          "text": "pauses so each section can breathe,"
+        },
+        {
+          "index": 21,
+          "start_ms": 84760,
+          "end_ms": 87416,
+          "speaker": "Narrator",
+          "text": "comic panels instead of terminal recordings,"
+        },
+        {
+          "index": 22,
+          "start_ms": 87683,
+          "end_ms": 89177,
+          "speaker": "Narrator",
+          "text": "and a mobile finale."
+        },
+        {
+          "index": 23,
+          "start_ms": 89722,
+          "end_ms": 92070,
+          "speaker": "Narrator",
+          "text": "Those six cards above the desk are the"
+        },
+        {
+          "index": 24,
+          "start_ms": 92070,
+          "end_ms": 94430,
+          "speaker": "Narrator",
+          "text": "blueprint of this exact video."
+        },
+        {
+          "index": 25,
+          "start_ms": 97000,
+          "end_ms": 101870,
+          "speaker": "Narrator",
+          "text": "With the storyline locked, production begins with sound, not pixels."
+        },
+        {
+          "index": 26,
+          "start_ms": 102176,
+          "end_ms": 106071,
+          "speaker": "Narrator",
+          "text": "Our studio partner generates the English narration using"
+        },
+        {
+          "index": 27,
+          "start_ms": 106071,
+          "end_ms": 108611,
+          "speaker": "Narrator",
+          "text": "a calm female Gemini voice,"
+        },
+        {
+          "index": 28,
+          "start_ms": 108886,
+          "end_ms": 111263,
+          "speaker": "Narrator",
+          "text": "pacing each section with room to breathe."
+        },
+        {
+          "index": 29,
+          "start_ms": 112700,
+          "end_ms": 116231,
+          "speaker": "Narrator",
+          "text": "Next, Whisper word alignment measures the start and"
+        },
+        {
+          "index": 30,
+          "start_ms": 116231,
+          "end_ms": 119191,
+          "speaker": "Narrator",
+          "text": "end millisecond of every spoken word,"
+        },
+        {
+          "index": 31,
+          "start_ms": 119373,
+          "end_ms": 123151,
+          "speaker": "Narrator",
+          "text": "turning speech into our deterministic master clock."
+        },
+        {
+          "index": 32,
+          "start_ms": 123592,
+          "end_ms": 125523,
+          "speaker": "Narrator",
+          "text": "Captions lock onto each phrase,"
+        },
+        {
+          "index": 33,
+          "start_ms": 125701,
+          "end_ms": 128083,
+          "speaker": "Narrator",
+          "text": "key words highlight on the syllable,"
+        },
+        {
+          "index": 34,
+          "start_ms": 128333,
+          "end_ms": 133504,
+          "speaker": "Narrator",
+          "text": "and background music ducks beneath my voice before swelling in the pauses."
+        },
+        {
+          "index": 35,
+          "start_ms": 134097,
+          "end_ms": 137277,
+          "speaker": "Narrator",
+          "text": "Seek anywhere, and the stage reconstructs that instant."
+        },
+        {
+          "index": 36,
+          "start_ms": 140600,
+          "end_ms": 142400,
+          "speaker": "Narrator",
+          "text": "With our master clock in place,"
+        },
+        {
+          "index": 37,
+          "start_ms": 142421,
+          "end_ms": 144680,
+          "speaker": "Narrator",
+          "text": "it is time to illustrate the story."
+        },
+        {
+          "index": 38,
+          "start_ms": 145063,
+          "end_ms": 148722,
+          "speaker": "Narrator",
+          "text": "We leverage Google Nano Banana 3 because it"
+        },
+        {
+          "index": 39,
+          "start_ms": 148722,
+          "end_ms": 152943,
+          "speaker": "Narrator",
+          "text": "excels at keeping characters consistent across sequential comic"
+        },
+        {
+          "index": 40,
+          "start_ms": 153083,
+          "end_ms": 156594,
+          "speaker": "Narrator",
+          "text": "panels, giving Alex and the laptop genie the"
+        },
+        {
+          "index": 41,
+          "start_ms": 156594,
+          "end_ms": 161314,
+          "speaker": "Narrator",
+          "text": "same expressive ink lines and warm studio palette in every scene."
+        },
+        {
+          "index": 42,
+          "start_ms": 162600,
+          "end_ms": 167160,
+          "speaker": "Narrator",
+          "text": "Even better, Nano Banana 3 layer decomposition peels"
+        },
+        {
+          "index": 43,
+          "start_ms": 167160,
+          "end_ms": 171280,
+          "speaker": "Narrator",
+          "text": "this flat comic frame into separate transparent WebP"
+        },
+        {
+          "index": 44,
+          "start_ms": 171280,
+          "end_ms": 174862,
+          "speaker": "Narrator",
+          "text": "layers: the sunlit room, the oak desk,"
+        },
+        {
+          "index": 45,
+          "start_ms": 175149,
+          "end_ms": 179094,
+          "speaker": "Narrator",
+          "text": "the glowing genie plume, and our hovering robot"
+        },
+        {
+          "index": 46,
+          "start_ms": 179094,
+          "end_ms": 183144,
+          "speaker": "Narrator",
+          "text": "partner, paired with razor-sharp vector SVG tags."
+        },
+        {
+          "index": 47,
+          "start_ms": 184018,
+          "end_ms": 188320,
+          "speaker": "Narrator",
+          "text": "Click the Inspect 4-Layer JSON button on stage now;"
+        },
+        {
+          "index": 48,
+          "start_ms": 188446,
+          "end_ms": 192111,
+          "speaker": "Narrator",
+          "text": "I will pause right here while the ambient music keeps playing."
+        },
+        {
+          "index": 49,
+          "start_ms": 192850,
+          "end_ms": 195550,
+          "speaker": "Narrator",
+          "text": "Take a look at the WebVideo Companion panel"
+        },
+        {
+          "index": 50,
+          "start_ms": 195550,
+          "end_ms": 197470,
+          "speaker": "Narrator",
+          "text": "that just opened beside the stage."
+        },
+        {
+          "index": 51,
+          "start_ms": 197896,
+          "end_ms": 201932,
+          "speaker": "Narrator",
+          "text": "Alongside the live word-timed transcript and chapter links,"
+        },
+        {
+          "index": 52,
+          "start_ms": 202135,
+          "end_ms": 205223,
+          "speaker": "Narrator",
+          "text": "it surfaces real, copyable code fragments,"
+        },
+        {
+          "index": 53,
+          "start_ms": 205514,
+          "end_ms": 209154,
+          "speaker": "Narrator",
+          "text": "like the exact multi-layer JSON powering this scene."
+        },
+        {
+          "index": 54,
+          "start_ms": 212400,
+          "end_ms": 214560,
+          "speaker": "Narrator",
+          "text": "With sound and layers ready,"
+        },
+        {
+          "index": 55,
+          "start_ms": 214694,
+          "end_ms": 220171,
+          "speaker": "Narrator",
+          "text": "the agent assembles webvideo.json, computes cryptographic file hashes"
+        },
+        {
+          "index": 56,
+          "start_ms": 220171,
+          "end_ms": 223451,
+          "speaker": "Narrator",
+          "text": "for offline verification against schema.json,"
+        },
+        {
+          "index": 57,
+          "start_ms": 223451,
+          "end_ms": 227142,
+          "speaker": "Narrator",
+          "text": "and launches a local preview using the WebVideo"
+        },
+        {
+          "index": 58,
+          "start_ms": 227142,
+          "end_ms": 230853,
+          "speaker": "Narrator",
+          "text": "play launcher, still with zero repository setup."
+        },
+        {
+          "index": 59,
+          "start_ms": 232400,
+          "end_ms": 235180,
+          "speaker": "Narrator",
+          "text": "Look inside the laptop screen on the desk:"
+        },
+        {
+          "index": 60,
+          "start_ms": 235367,
+          "end_ms": 240501,
+          "speaker": "Narrator",
+          "text": "that is this exact WebVideo nested live inside the preview player."
+        },
+        {
+          "index": 61,
+          "start_ms": 240901,
+          "end_ms": 242953,
+          "speaker": "Narrator",
+          "text": "To review and adjust the narrative,"
+        },
+        {
+          "index": 62,
+          "start_ms": 243202,
+          "end_ms": 245674,
+          "speaker": "Narrator",
+          "text": "type a phrase into the Companion search bar,"
+        },
+        {
+          "index": 63,
+          "start_ms": 245803,
+          "end_ms": 248474,
+          "speaker": "Narrator",
+          "text": "then click any word in the matching passage"
+        },
+        {
+          "index": 64,
+          "start_ms": 248566,
+          "end_ms": 251875,
+          "speaker": "Narrator",
+          "text": "and the player seeks straight to that exact position."
+        },
+        {
+          "index": 65,
+          "start_ms": 252269,
+          "end_ms": 255177,
+          "speaker": "Narrator",
+          "text": "From there, simply ask your agent to update"
+        },
+        {
+          "index": 66,
+          "start_ms": 255177,
+          "end_ms": 257377,
+          "speaker": "Narrator",
+          "text": "the narrative at that point in the timeline."
+        },
+        {
+          "index": 67,
+          "start_ms": 260460,
+          "end_ms": 263660,
+          "speaker": "Narrator",
+          "text": "Because a finished WebVideo bundle is just a"
+        },
+        {
+          "index": 68,
+          "start_ms": 263660,
+          "end_ms": 266600,
+          "speaker": "Narrator",
+          "text": "self-contained folder of standard web files,"
+        },
+        {
+          "index": 69,
+          "start_ms": 266862,
+          "end_ms": 269511,
+          "speaker": "Narrator",
+          "text": "publishing it means uploading that folder,"
+        },
+        {
+          "index": 70,
+          "start_ms": 269511,
+          "end_ms": 271691,
+          "speaker": "Narrator",
+          "text": "with the bundled WebVideo player,"
+        },
+        {
+          "index": 71,
+          "start_ms": 271691,
+          "end_ms": 274911,
+          "speaker": "Narrator",
+          "text": "to any static web host with CORS enabled."
+        },
+        {
+          "index": 72,
+          "start_ms": 275800,
+          "end_ms": 278340,
+          "speaker": "Narrator",
+          "text": "Minutes later, away from the desk,"
+        },
+        {
+          "index": 73,
+          "start_ms": 278506,
+          "end_ms": 281451,
+          "speaker": "Narrator",
+          "text": "Alex opens the hosted link on the couch"
+        },
+        {
+          "index": 74,
+          "start_ms": 281499,
+          "end_ms": 283991,
+          "speaker": "Narrator",
+          "text": "in the WebVideo iOS app."
+        },
+        {
+          "index": 75,
+          "start_ms": 284613,
+          "end_ms": 287334,
+          "speaker": "Narrator",
+          "text": "Every comic layer, word highlight,"
+        },
+        {
+          "index": 76,
+          "start_ms": 287334,
+          "end_ms": 291534,
+          "speaker": "Narrator",
+          "text": "and chapter plays natively at sixty frames per second."
+        },
+        {
+          "index": 77,
+          "start_ms": 291956,
+          "end_ms": 294987,
+          "speaker": "Narrator",
+          "text": "One tap on Share sends it to friends,"
+        },
+        {
+          "index": 78,
+          "start_ms": 295286,
+          "end_ms": 297709,
+          "speaker": "Narrator",
+          "text": "bringing our journey full circle."
+        },
+        {
+          "index": 79,
+          "start_ms": 298330,
+          "end_ms": 300990,
+          "speaker": "Narrator",
+          "text": "From that very first prompt to the finished"
+        },
+        {
+          "index": 80,
+          "start_ms": 300990,
+          "end_ms": 306070,
+          "speaker": "Narrator",
+          "text": "five-minute bundle, producing this entire video took right around one hour."
+        },
+        {
+          "index": 81,
+          "start_ms": 306570,
+          "end_ms": 308103,
+          "speaker": "Narrator",
+          "text": "Now it is your turn:"
+        },
+        {
+          "index": 82,
+          "start_ms": 308313,
+          "end_ms": 312013,
+          "speaker": "Narrator",
+          "text": "produce your first WebVideo at webvideo.dev."
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "assets/audio/ch1a.m4a",
+      "bytes": 255666,
+      "sha256": "6be7c8f745cd01629ba6b71ea301436b26d3542c7a696ec209b04c736f7dfcda"
+    },
+    {
+      "path": "assets/audio/ch1b.m4a",
+      "bytes": 251107,
+      "sha256": "23f6628baaf8e4ca6fb7a518858af7b4f86cb7283e3503e4fa8f67afa4489d70"
+    },
+    {
+      "path": "assets/audio/ch2a.m4a",
+      "bytes": 239193,
+      "sha256": "7ccd13166dced97df4ef407e174091dcee0a18b26ed44e8e347477fa4ce835a8"
+    },
+    {
+      "path": "assets/audio/ch2b.m4a",
+      "bytes": 241909,
+      "sha256": "2013d370221e3f500dd20d5b4fa2dd65670b7d50bb66cf3d86d6573dcab005e4"
+    },
+    {
+      "path": "assets/audio/ch3a.m4a",
+      "bytes": 175420,
+      "sha256": "b52078ec1513650710bd341614d44f0a09b311584195d668875adc3ebc5b408f"
+    },
+    {
+      "path": "assets/audio/ch3b.m4a",
+      "bytes": 296626,
+      "sha256": "71117e1c162e0d492703e067a3354688fe758e92c14933fd960c2b404a13c69c"
+    },
+    {
+      "path": "assets/audio/ch4a.m4a",
+      "bytes": 250633,
+      "sha256": "b844173a709fae7f2677b506455c51760f6af21bc6f1e20bb10eac5c6e56debf"
+    },
+    {
+      "path": "assets/audio/ch4b.m4a",
+      "bytes": 357747,
+      "sha256": "0c582c0c6ab93ec3b42767fa93e940087c460a8e44c8d975341092e02ef2eb72"
+    },
+    {
+      "path": "assets/audio/ch4c.m4a",
+      "bytes": 198401,
+      "sha256": "3b4ca67a35357d571018601b0eecd3d15fe7de6f76d3eba7cc6502ae199c01b0"
+    },
+    {
+      "path": "assets/audio/ch5a.m4a",
+      "bytes": 225464,
+      "sha256": "af46008fa4b85f2bf28478a2ee39f71e21bd76fea744694d324880c1c927ba97"
+    },
+    {
+      "path": "assets/audio/ch5b.m4a",
+      "bytes": 303653,
+      "sha256": "6d296db14184d8ab1769dcde5e9e9e3c902e8e9c3b7e114416350908716bf3df"
+    },
+    {
+      "path": "assets/audio/ch6a.m4a",
+      "bytes": 176773,
+      "sha256": "b0e9c03385b25fa7ca60c0dccfd0d576f6b4edff205bf4999ec1fdee0db167a9"
+    },
+    {
+      "path": "assets/audio/ch6b.m4a",
+      "bytes": 268302,
+      "sha256": "ccfeb5d44a5c803326b451f17adbd5ac0ca283f3ba47b5ebddaea5b12b8027d5"
+    },
+    {
+      "path": "assets/audio/ch6c.m4a",
+      "bytes": 167131,
+      "sha256": "8d5bd37060936b46200c9b94a3af6c707beb51693e2d26665f0e5c189b21116e"
+    },
+    {
+      "path": "assets/audio/sfx-card-snap.m4a",
+      "bytes": 4518,
+      "sha256": "e42e9f1e2199259ef88ccda83e78f04c41d94d3898c11f641288dd0a5676b719"
+    },
+    {
+      "path": "assets/audio/sfx-genie-swirl.m4a",
+      "bytes": 20949,
+      "sha256": "1830cc156250dc9fc521384109ebc57861ef1fd140493eebcc600e791db27e8a"
+    },
+    {
+      "path": "assets/audio/sfx-ios-share.m4a",
+      "bytes": 17184,
+      "sha256": "d2624f9f270f1b04a13e110aa65c91e46eb8c942de75c422e7571a7db4b9bb48"
+    },
+    {
+      "path": "assets/audio/sfx-layer-peel.m4a",
+      "bytes": 16095,
+      "sha256": "73f671fd89307ecfcba1b8dd382587c403a3fe217ab95dd63c54e942de2fe02f"
+    },
+    {
+      "path": "assets/audio/sfx-pause-chime.m4a",
+      "bytes": 9165,
+      "sha256": "0c67d0ec127128f95739902ee72a1808e177cc8017545897c9c2ac077054e513"
+    },
+    {
+      "path": "assets/audio/studio-score.m4a",
+      "bytes": 387816,
+      "sha256": "c0d03d903c70a8f334c208e16ba2453b4081432f6e52c285dfee075353be0bf3"
+    },
+    {
+      "path": "assets/captions/en.vtt",
+      "bytes": 6533,
+      "sha256": "51a14dd02b3d972e997c86fa8308b790f5dff350b578f9106bce9fd1b967d2d5"
+    },
+    {
+      "path": "assets/comics/ch1-awaken.webp",
+      "bytes": 91280,
+      "sha256": "f5202f7dc5ee6e1ff69ada4671be7b5d0706fde21b0abf1b4727d8f9a265dd6d"
+    },
+    {
+      "path": "assets/comics/ch1-heavy-editor.webp",
+      "bytes": 158850,
+      "sha256": "851c593a68d3366ced2a7338043608cd07ed4d4ca4681284210dac71f80c8212"
+    },
+    {
+      "path": "assets/comics/ch1-lightweight-smile.webp",
+      "bytes": 70966,
+      "sha256": "4fb5214719c1300479d40d3bbd3e61736211816adc2a3235c8682931da409004"
+    },
+    {
+      "path": "assets/comics/ch2-stop.webp",
+      "bytes": 114042,
+      "sha256": "a780e2a21f98b0d2adff3d4194466e6646daaadcdc6a705204eaa12233c4b9d1"
+    },
+    {
+      "path": "assets/comics/ch3-voice.webp",
+      "bytes": 123948,
+      "sha256": "d4daba6192162c9641df12de79948847f22650f578407ed7423ae170fca8b653"
+    },
+    {
+      "path": "assets/comics/ch4-hero-flat.webp",
+      "bytes": 138512,
+      "sha256": "cf414ed102d67cd9e98d1d9a7f845db8dbcc7fe930d96e98eb3358d7468ffa28"
+    },
+    {
+      "path": "assets/comics/ch4-strip.webp",
+      "bytes": 122334,
+      "sha256": "1930813f498ddc70af53432698a1340ab8bb6bb9e60f66134cb7b1b85a08613e"
+    },
+    {
+      "path": "assets/comics/ch5-desk-bg.webp",
+      "bytes": 92574,
+      "sha256": "006cc6aa795dc9ae9e73ca801288c627abc50beb20c20234e2d2a168a245bfa4"
+    },
+    {
+      "path": "assets/comics/ch6-couch-bg.webp",
+      "bytes": 89700,
+      "sha256": "61d35b2ef259ee87cec112fa568b83912e61fb5610cc75042b1f5c896a9b37e8"
+    },
+    {
+      "path": "assets/comics/ch6-friends.webp",
+      "bytes": 140452,
+      "sha256": "9f877f6b2edf6d050c873559b06173a1ea4f001b7092a1d2b68e2efb7a597a9e"
+    },
+    {
+      "path": "assets/comics/ch6-publish.webp",
+      "bytes": 106564,
+      "sha256": "def7306003f0666c05e69d05cf232b7b12fc38dc9a60039fd0bba568fae44b2d"
+    },
+    {
+      "path": "assets/data/typography.js",
+      "bytes": 14626,
+      "sha256": "728691329409aff646161a1a9316fca99cf421084f1ac6b72caf0a9ccbbc544f"
+    },
+    {
+      "path": "assets/fonts/instrument-serif-italic.woff2",
+      "bytes": 22128,
+      "sha256": "5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7"
+    },
+    {
+      "path": "assets/fonts/instrument-serif.woff2",
+      "bytes": 21032,
+      "sha256": "5eb09b5ac0e28b67c2f041c8ba6d244604ca0c0980d65912ab2d47fed84ddc31"
+    },
+    {
+      "path": "assets/fonts/inter.woff2",
+      "bytes": 48368,
+      "sha256": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90"
+    },
+    {
+      "path": "assets/layers/ch1-alex-desk.webp",
+      "bytes": 57176,
+      "sha256": "776f90de1688c061079cdc661b9804dceffd667bdb14b050ae2017f699a1c7f5"
+    },
+    {
+      "path": "assets/layers/ch1-bg.webp",
+      "bytes": 102814,
+      "sha256": "f8d70f1d96e41a2975f0b44b3bd37cbef519ebb5a73e5fa118757e8c4c917df4"
+    },
+    {
+      "path": "assets/layers/ch1-genie.webp",
+      "bytes": 42810,
+      "sha256": "b2fa2553be8fd590f0e0e6a73f509fa1db25f93e7f8a9db6db2b7d90771a9a24"
+    },
+    {
+      "path": "assets/layers/ch2-alex.webp",
+      "bytes": 47170,
+      "sha256": "0c9c1e188d2773cc7f70488138cecb42a5177533780e94d821b3b5b73f9a50b8"
+    },
+    {
+      "path": "assets/layers/ch2-bg.webp",
+      "bytes": 57000,
+      "sha256": "c6dd2d49ab93b2817932ca5de6159791b6c4f62a8fb949623543f695444720ab"
+    },
+    {
+      "path": "assets/layers/ch2-genie.webp",
+      "bytes": 45598,
+      "sha256": "4c89784f0e6dbe7081a6bf32e0277dee3d1235ee420f14381e2e170e83cb0a8f"
+    },
+    {
+      "path": "assets/layers/ch4-layer0-room.webp",
+      "bytes": 84704,
+      "sha256": "842d386d2e3cfc966d7f5844828b86526027364a852c1e6d29f946a7c3c0335d"
+    },
+    {
+      "path": "assets/layers/ch4-layer1-alex-desk.webp",
+      "bytes": 75692,
+      "sha256": "2046650267862593eb0e9ffedca91b5e947541b7c46add826b11a67590ebb413"
+    },
+    {
+      "path": "assets/layers/ch4-layer2-plume.webp",
+      "bytes": 67738,
+      "sha256": "14079dfd9ca963f4956f2bf9b21b1b019d3df09e62ec0c98a21a551e2005fd8f"
+    },
+    {
+      "path": "assets/layers/ch4-layer3-genie-props.webp",
+      "bytes": 34872,
+      "sha256": "645fc4ada3671ee60c651d01479b5a0acd0d3886b5e0a11a55f630b2255ae827"
+    },
+    {
+      "path": "assets/poster.webp",
+      "bytes": 137840,
+      "sha256": "40a65b13d313e6d5306498b92620c1722f8e6202eaf590326e73a194ef82a865"
+    },
+    {
+      "path": "assets/thumbs/ch1.webp",
+      "bytes": 24600,
+      "sha256": "c792e24b8e47cc91240faf2ac12c4b23344e642fcf3735cbde2bb56dcc45a622"
+    },
+    {
+      "path": "assets/thumbs/ch2.webp",
+      "bytes": 24572,
+      "sha256": "65056f824bffb2807e5a0d3757b0ebe1bd2b1cba0b4e2632755d422561c774ac"
+    },
+    {
+      "path": "assets/thumbs/ch3.webp",
+      "bytes": 24538,
+      "sha256": "9319079ea87e3e1f2969a7d31707c3043e938aa1734764e93bdc14fa23e8e49e"
+    },
+    {
+      "path": "assets/thumbs/ch4.webp",
+      "bytes": 26796,
+      "sha256": "a7f9fdf362f934ee04b8f842778565bb60e16a41dd9b8ef5b77e05198e10e43d"
+    },
+    {
+      "path": "assets/thumbs/ch5.webp",
+      "bytes": 17016,
+      "sha256": "879563c09c0cdd41a4cc307a5eb8e9df0676d368af26ef7e7f8c49fcb5497d56"
+    },
+    {
+      "path": "assets/thumbs/ch6.webp",
+      "bytes": 18932,
+      "sha256": "1b540e7c501911a3f4c30bb7aa47e0a6d1724602ed8e62acd1a433bfb51fecc6"
+    },
+    {
+      "path": "assets/vectors/ch1-url-card.svg",
+      "bytes": 1868,
+      "sha256": "b956d8d204d72c7fa384610475bb0ab043f70895b3c469b490f93ce19e59eccc"
+    },
+    {
+      "path": "assets/vectors/ch2-card-1.svg",
+      "bytes": 940,
+      "sha256": "b97b198ef29519aca866c07411b50fbd57c2578d5bbccbf1d767165678996c27"
+    },
+    {
+      "path": "assets/vectors/ch2-card-2.svg",
+      "bytes": 934,
+      "sha256": "ff252afde7f7c03cadd4c27f86f9ac06f9f650374d944691de5e60a188343dd6"
+    },
+    {
+      "path": "assets/vectors/ch2-card-3.svg",
+      "bytes": 938,
+      "sha256": "0d3dbe3ba9b6819e661c8a982471b9122f427f4993a85721ad18ef3f00170d03"
+    },
+    {
+      "path": "assets/vectors/ch2-card-4.svg",
+      "bytes": 934,
+      "sha256": "e13c1c48549427efb8272017fc2525eb8366a0226d066bb82e093ce4a194acca"
+    },
+    {
+      "path": "assets/vectors/ch2-card-5.svg",
+      "bytes": 947,
+      "sha256": "0abd9480ae54ed4a091b06e00fb3864c18de36e835e30e7d758c1583e63e0714"
+    },
+    {
+      "path": "assets/vectors/ch2-card-6.svg",
+      "bytes": 941,
+      "sha256": "86e30113853e939b799f139c49b2553b31947aa4a35d1e1933f9b7ead3a3f27b"
+    },
+    {
+      "path": "assets/vectors/ch2-stop-stamp.svg",
+      "bytes": 915,
+      "sha256": "e232fde230c6de0a52949e797d8a2943514bc8b889db48b50be2e69bdc142418"
+    },
+    {
+      "path": "assets/vectors/ch4-inspect-arrow.svg",
+      "bytes": 1629,
+      "sha256": "8503ff20057a59b8a3e173b98c5736054b460bcc962351d9fb364d364a0c6242"
+    },
+    {
+      "path": "assets/vectors/ch4-tag-0.svg",
+      "bytes": 730,
+      "sha256": "7b6cc14f92bf4ee4340e37c1f91d03437cb5e1842ee441ec0290075d7ae44ba4"
+    },
+    {
+      "path": "assets/vectors/ch4-tag-1.svg",
+      "bytes": 733,
+      "sha256": "ba3bb332a72e7a741df039a8561b01dfa7f96edc24583546ef5c3398c61808ec"
+    },
+    {
+      "path": "assets/vectors/ch4-tag-2.svg",
+      "bytes": 725,
+      "sha256": "e535d0d5c0b254dca46e9b8d0c406b8e0ae33007128d7d1dea66f8b38be8662f"
+    },
+    {
+      "path": "assets/vectors/ch4-tag-3.svg",
+      "bytes": 733,
+      "sha256": "9407a4f0477210377e706031cc72e069b2987a492eaac1bbdd2214814dfafe8b"
+    },
+    {
+      "path": "assets/vectors/ch5-cli-card.svg",
+      "bytes": 1142,
+      "sha256": "e5fc2bcf6d7b6c94ea25142b1665b21886d30fcc0700ebfcd3d461d1758e323d"
+    },
+    {
+      "path": "assets/vectors/ch5-laptop-bezel.svg",
+      "bytes": 1638,
+      "sha256": "f975dcd94555a5a3301e834c092b7e416128cca95de40b7aa802c2e5c528a333"
+    },
+    {
+      "path": "assets/vectors/ch6-iphone-ios-app.svg",
+      "bytes": 8059,
+      "sha256": "80629a635aee4426b458536347a23bc35260731ca5194d90e366448658fab3b0"
+    },
+    {
+      "path": "assets/vectors/ch6-iphone-shelf.svg",
+      "bytes": 11105,
+      "sha256": "93330fd4b528ed293b46d08f95e3ec8c49475f33e314d62256389d8a1ba83e1c"
+    },
+    {
+      "path": "views/drone-outro/index.html",
+      "bytes": 11113,
+      "sha256": "c1e31186955a3438fcf65b2db32374b525dbdd2d6f229662ff19f7735eb0c37d"
+    },
+    {
+      "path": "views/drone-outro/three.core.min.js",
+      "bytes": 366322,
+      "sha256": "85c74c0fe8f35a348282bc1b2c099aa1e29a0ebf453c9df1c5ba68ea7d6d43f5"
+    },
+    {
+      "path": "views/drone-outro/three.module.min.js",
+      "bytes": 339437,
+      "sha256": "7700815c10cddde77e717bc9186f3f9b0fa64034c76622efc5f895459d2c305e"
+    },
+    {
+      "path": "views/transcript-demo/demo.js",
+      "bytes": 6189,
+      "sha256": "a66d9d4dddfcf52e988b9c4152a4235b0201248095328b1c2ad4aaceb1bbef80"
+    },
+    {
+      "path": "views/transcript-demo/index.html",
+      "bytes": 6067,
+      "sha256": "db1338dd50c769a5ae3887a52a562857bf58fdec325ee0fc59eb07c8353b6426"
+    },
+    {
+      "path": "views/typography/index.html",
+      "bytes": 8015,
+      "sha256": "b6cf359de698b1a8588f8483696520a5ffc4b8d3fb40cab11b0235c72284b951"
+    },
+    {
+      "path": "views/word-clock/clock.js",
+      "bytes": 7953,
+      "sha256": "6de139ba53626d4dc242da2037450e9fd8cfd9604ff97b62e3a8675dda410594"
+    },
+    {
+      "path": "views/word-clock/index.html",
+      "bytes": 4474,
+      "sha256": "975a903002a31ac39d41f66d29a9a9a860b2703f0641fd7470a93ec3c2b07b29"
+    }
+  ]
+}

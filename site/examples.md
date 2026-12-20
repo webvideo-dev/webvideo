@@ -18,6 +18,14 @@ A single-scene Three.js WebGL HTML view synchronized deterministically to `webvi
 
 [Open the full player](/examples/drones/) · [Jump to the formation lock](/examples/drones/?t=14) · [Inspect the manifest](/examples/drones/webvideo.json)
 
+## Studio in a Bottle
+
+A five-minute narrated graphic-novel walkthrough built from sequential comic spreads and decomposed RGBA WebP layers. Watch flat comic artwork peel apart in 2.5D parallax with parent-bound SVG callouts, inspect word-level timestamps and automatic music ducking in a deterministic HTML view, and watch the manifest compose itself live inside laptop and mobile screens via cycle leaf-cutoff self-nesting.
+
+<Example src="/examples/studio-genie/webvideo.json" title="Studio in a Bottle" featured />
+
+[Open the full player](/examples/studio-genie/) · [Watch the highlights](/examples/studio-genie/?cut=highlights) · [Jump to the 4-layer peel](/examples/studio-genie/?chapter=ch4) · [Inspect the manifest](/examples/studio-genie/webvideo.json)
+
 ## Beneath the Surface
 
 Explore WebVideo through an underwater field guide combining MP4 video, photography, SVG overlays, live selectable HTML, camera zoom, macro PiP, Web Audio ducking, cuts, and stage interactions.

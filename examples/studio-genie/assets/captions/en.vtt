@@ -1,0 +1,329 @@
+WEBVTT
+
+1
+00:00:04.200 --> 00:00:08.160
+Most five-minute tutorials begin inside a heavy timeline
+
+2
+00:00:08.160 --> 00:00:12.160
+editor, surrounded by render queues and gigabyte exports.
+
+3
+00:00:12.681 --> 00:00:14.713
+Ours begins with an empty folder,
+
+4
+00:00:15.052 --> 00:00:18.293
+an AI agent, and webvideo.dev.
+
+5
+00:00:19.106 --> 00:00:22.036
+Open your laptop, and summon a studio partner,
+
+6
+00:00:22.036 --> 00:00:25.267
+like a robot genie swirling from the screen.
+
+7
+00:00:27.800 --> 00:00:32.360
+Ask your agent to produce a WebVideo using webvideo.dev.
+
+8
+00:00:32.645 --> 00:00:36.881
+You need nothing pre-installed and zero WebVideo source code.
+
+9
+00:00:37.256 --> 00:00:40.683
+From webvideo.dev and its documentation alone,
+
+10
+00:00:40.683 --> 00:00:43.003
+your agent learns how layers,
+
+11
+00:00:43.003 --> 00:00:48.483
+audio, camera glides, and interactions all share one master clock.
+
+12
+00:00:53.000 --> 00:00:56.880
+Of course, an eager agent wants to write code immediately.
+
+13
+00:00:57.132 --> 00:00:59.801
+That is where human direction steps in:
+
+14
+00:01:00.386 --> 00:01:02.854
+stop, do not implement yet,
+
+15
+00:01:03.048 --> 00:01:05.815
+let us agree on the storyline first.
+
+16
+00:01:06.323 --> 00:01:10.008
+Together we shape the concept and record every
+
+17
+00:01:10.008 --> 00:01:12.548
+step from that first prompt forward.
+
+18
+00:01:14.400 --> 00:01:17.960
+We map six chapters onto floating storyboard cards:
+
+19
+00:01:18.331 --> 00:01:21.954
+one calm narrator, short two to three second
+
+20
+00:01:21.954 --> 00:01:24.294
+pauses so each section can breathe,
+
+21
+00:01:24.760 --> 00:01:27.416
+comic panels instead of terminal recordings,
+
+22
+00:01:27.683 --> 00:01:29.177
+and a mobile finale.
+
+23
+00:01:29.722 --> 00:01:32.070
+Those six cards above the desk are the
+
+24
+00:01:32.070 --> 00:01:34.430
+blueprint of this exact video.
+
+25
+00:01:37.000 --> 00:01:41.870
+With the storyline locked, production begins with sound, not pixels.
+
+26
+00:01:42.176 --> 00:01:46.071
+Our studio partner generates the English narration using
+
+27
+00:01:46.071 --> 00:01:48.611
+a calm female Gemini voice,
+
+28
+00:01:48.886 --> 00:01:51.263
+pacing each section with room to breathe.
+
+29
+00:01:52.700 --> 00:01:56.231
+Next, Whisper word alignment measures the start and
+
+30
+00:01:56.231 --> 00:01:59.191
+end millisecond of every spoken word,
+
+31
+00:01:59.373 --> 00:02:03.151
+turning speech into our deterministic master clock.
+
+32
+00:02:03.592 --> 00:02:05.523
+Captions lock onto each phrase,
+
+33
+00:02:05.701 --> 00:02:08.083
+key words highlight on the syllable,
+
+34
+00:02:08.333 --> 00:02:13.504
+and background music ducks beneath my voice before swelling in the pauses.
+
+35
+00:02:14.097 --> 00:02:17.277
+Seek anywhere, and the stage reconstructs that instant.
+
+36
+00:02:20.600 --> 00:02:22.400
+With our master clock in place,
+
+37
+00:02:22.421 --> 00:02:24.680
+it is time to illustrate the story.
+
+38
+00:02:25.063 --> 00:02:28.722
+We leverage Google Nano Banana 3 because it
+
+39
+00:02:28.722 --> 00:02:32.943
+excels at keeping characters consistent across sequential comic
+
+40
+00:02:33.083 --> 00:02:36.594
+panels, giving Alex and the laptop genie the
+
+41
+00:02:36.594 --> 00:02:41.314
+same expressive ink lines and warm studio palette in every scene.
+
+42
+00:02:42.600 --> 00:02:47.160
+Even better, Nano Banana 3 layer decomposition peels
+
+43
+00:02:47.160 --> 00:02:51.280
+this flat comic frame into separate transparent WebP
+
+44
+00:02:51.280 --> 00:02:54.862
+layers: the sunlit room, the oak desk,
+
+45
+00:02:55.149 --> 00:02:59.094
+the glowing genie plume, and our hovering robot
+
+46
+00:02:59.094 --> 00:03:03.144
+partner, paired with razor-sharp vector SVG tags.
+
+47
+00:03:04.018 --> 00:03:08.320
+Click the Inspect 4-Layer JSON button on stage now;
+
+48
+00:03:08.446 --> 00:03:12.111
+I will pause right here while the ambient music keeps playing.
+
+49
+00:03:12.850 --> 00:03:15.550
+Take a look at the WebVideo Companion panel
+
+50
+00:03:15.550 --> 00:03:17.470
+that just opened beside the stage.
+
+51
+00:03:17.896 --> 00:03:21.932
+Alongside the live word-timed transcript and chapter links,
+
+52
+00:03:22.135 --> 00:03:25.223
+it surfaces real, copyable code fragments,
+
+53
+00:03:25.514 --> 00:03:29.154
+like the exact multi-layer JSON powering this scene.
+
+54
+00:03:32.400 --> 00:03:34.560
+With sound and layers ready,
+
+55
+00:03:34.694 --> 00:03:40.171
+the agent assembles webvideo.json, computes cryptographic file hashes
+
+56
+00:03:40.171 --> 00:03:43.451
+for offline verification against schema.json,
+
+57
+00:03:43.451 --> 00:03:47.142
+and launches a local preview using the WebVideo
+
+58
+00:03:47.142 --> 00:03:50.853
+play launcher, still with zero repository setup.
+
+59
+00:03:52.400 --> 00:03:55.180
+Look inside the laptop screen on the desk:
+
+60
+00:03:55.367 --> 00:04:00.501
+that is this exact WebVideo nested live inside the preview player.
+
+61
+00:04:00.901 --> 00:04:02.953
+To review and adjust the narrative,
+
+62
+00:04:03.202 --> 00:04:05.674
+type a phrase into the Companion search bar,
+
+63
+00:04:05.803 --> 00:04:08.474
+then click any word in the matching passage
+
+64
+00:04:08.566 --> 00:04:11.875
+and the player seeks straight to that exact position.
+
+65
+00:04:12.269 --> 00:04:15.177
+From there, simply ask your agent to update
+
+66
+00:04:15.177 --> 00:04:17.377
+the narrative at that point in the timeline.
+
+67
+00:04:20.460 --> 00:04:23.660
+Because a finished WebVideo bundle is just a
+
+68
+00:04:23.660 --> 00:04:26.600
+self-contained folder of standard web files,
+
+69
+00:04:26.862 --> 00:04:29.511
+publishing it means uploading that folder,
+
+70
+00:04:29.511 --> 00:04:31.691
+with the bundled WebVideo player,
+
+71
+00:04:31.691 --> 00:04:34.911
+to any static web host with CORS enabled.
+
+72
+00:04:35.800 --> 00:04:38.340
+Minutes later, away from the desk,
+
+73
+00:04:38.506 --> 00:04:41.451
+Alex opens the hosted link on the couch
+
+74
+00:04:41.499 --> 00:04:43.991
+in the WebVideo iOS app.
+
+75
+00:04:44.613 --> 00:04:47.334
+Every comic layer, word highlight,
+
+76
+00:04:47.334 --> 00:04:51.534
+and chapter plays natively at sixty frames per second.
+
+77
+00:04:51.956 --> 00:04:54.987
+One tap on Share sends it to friends,
+
+78
+00:04:55.286 --> 00:04:57.709
+bringing our journey full circle.
+
+79
+00:04:58.330 --> 00:05:00.990
+From that very first prompt to the finished
+
+80
+00:05:00.990 --> 00:05:06.070
+five-minute bundle, producing this entire video took right around one hour.
+
+81
+00:05:06.570 --> 00:05:08.103
+Now it is your turn:
+
+82
+00:05:08.313 --> 00:05:12.013
+produce your first WebVideo at webvideo.dev.
