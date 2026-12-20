@@ -1,7 +1,8 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { findBrowser, launchCdp } from './helpers/chromium.mjs';
-import { button, chapter, cut, manifest, music } from './helpers/fixtures.mjs';
+import { button, chapter, cut, makeTestWebm, manifest, music } from './helpers/fixtures.mjs';
 import { openPlayer } from './helpers/player.mjs';
 
 const chromium = findBrowser();
@@ -2311,5 +2312,188 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.ok(result.shortDesktop.copyHeight >= 24, 'copy button keeps full height at 640x360');
     assert.equal(result.shortDesktop.qrVisible, true, 'QR block stays available in scrollable 640x360 desktop embed');
     assert.equal(result.compactHidden, true, 'compact viewport hides QR block');
+  });
+
+  test('remote video buffering pauses master clock, audio, nested videos, and HTML views until canplay resumes playback', async t => {
+    const webm = makeTestWebm();
+    const mediaServer = createServer((req, res) => {
+      if (req.url !== '/clip.webm') {
+        res.writeHead(404).end();
+        return;
+      }
+      const range = req.headers.range;
+      if (range) {
+        const match = /^bytes=(\d+)-(\d*)$/.exec(range);
+        if (match) {
+          const start = Number(match[1]);
+          const end = match[2] ? Math.min(Number(match[2]), webm.length - 1) : webm.length - 1;
+          res.writeHead(206, {
+            'Content-Type': 'video/webm',
+            'Accept-Ranges': 'bytes',
+            'Content-Range': `bytes ${start}-${end}/${webm.length}`,
+            'Content-Length': String(end - start + 1),
+          });
+          res.end(webm.subarray(start, end + 1));
+          return;
+        }
+      }
+      res.writeHead(200, {
+        'Content-Type': 'video/webm',
+        'Accept-Ranges': 'bytes',
+        'Content-Length': String(webm.length),
+      });
+      res.end(webm);
+    });
+    await new Promise(resolve => mediaServer.listen(0, '127.0.0.1', resolve));
+    t.after(() => new Promise(resolve => mediaServer.close(resolve)));
+    const { port } = mediaServer.address();
+    const remoteVideoUrl = `http://127.0.0.1:${port}/clip.webm`;
+
+    const viewHtml = `<!doctype html><meta charset="utf-8"><body><script>
+      window.__steps = [];
+      window.addEventListener('message', e => {
+        if (e.data && e.data.type === 'webvideo:step') window.__steps.push({ playing: e.data.playing, elapsedMs: e.data.elapsedMs });
+      });
+      window.parent.postMessage({ type: 'webvideo:applied', view: 'hud', step: 0 }, '*');
+    </script></body>`;
+
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 6000,
+        meta: { offline: false },
+        visuals: [
+          { id: 'remote-vid', kind: 'video', src: remoteVideoUrl, muted: true, start_ms: 0, end_ms: 6000, z: 1 },
+          { id: 'hud', kind: 'html', src: 'views/hud/index.html', view: 'hud', start_ms: 0, end_ms: 6000, z: 2 },
+          subvideo({ id: 'nested-vid', src: 'child.json', muted: true, music: false, start_ms: 0, end_ms: 6000, z: 3 }),
+        ],
+        audio: [music({ duration_ms: 4000 })],
+      }),
+      child: manifest({
+        duration_ms: 6000,
+        meta: { offline: false },
+        visuals: [
+          { id: 'child-vid', kind: 'video', src: remoteVideoUrl, muted: true, start_ms: 0, end_ms: 6000 },
+        ],
+      }),
+      files: { 'views/hud/index.html': viewHtml },
+      audioSeconds: 4,
+      embed: '',
+    });
+
+    const result = await run(async ({ host, get, until, play, advance, audio }) => {
+      const vid = get('#wv-stage-group > .wv-layer video');
+      const childVid = get('.wv-substage video');
+      const hudWin = () => get('.wv-layer iframe')?.contentWindow;
+      const nowMs = () => Number(get('.wv-scrub').getAttribute('aria-valuenow'));
+      await until(() => vid && childVid && vid.readyState >= 3 && childVid.readyState >= 3 && hudWin()?.__steps?.length > 0);
+      let nativePlayingCount = 0;
+      vid.addEventListener('playing', () => { nativePlayingCount++; }, { once: true });
+      childVid.addEventListener('playing', () => { nativePlayingCount++; }, { once: true });
+      await play();
+      await until(() => nativePlayingCount >= 2);
+      advance(2);
+      const beforeWaitMs = nowMs();
+      const stopsBeforeWait = audio.stops;
+      const htmlPlayingBeforeWait = hudWin().__steps.at(-1)?.playing;
+
+      vid.dispatchEvent(new Event('waiting'));
+      await until(() => host.state.status === 'buffering');
+      const bufferingRootAttr = get('#webvideo-root').dataset.buffering;
+      const bufferingHiddenWhileWaiting = get('#wv-buffering').hidden;
+      const stopsDuringWait = audio.stops;
+      const childPausedWhileWaiting = childVid.paused;
+      await until(() => hudWin().__steps.at(-1)?.playing === false);
+      const htmlPlayingWhileWaiting = hudWin().__steps.at(-1)?.playing;
+
+      // setRate / setMuted while buffering must not clobber status back to 'playing'
+      host.setRate(1.25);
+      await until(() => host.state.playbackRate === 1.25);
+      const statusAfterRate = host.state.status;
+      host.setMuted(true);
+      await until(() => host.state.muted === true);
+      const statusAfterMute = host.state.status;
+
+      advance(4);
+      const duringWaitMs = nowMs();
+
+      vid.dispatchEvent(new Event('canplay'));
+      await until(() => host.state.status === 'playing');
+      const bufferingHiddenAfterResume = get('#wv-buffering').hidden;
+      await until(() => hudWin().__steps.at(-1)?.playing === true);
+      const htmlPlayingAfterResume = hudWin().__steps.at(-1)?.playing;
+      advance(2);
+      const afterResumeMs = nowMs();
+
+      return {
+        src: vid.src,
+        beforeWaitMs,
+        duringWaitMs,
+        afterResumeMs,
+        bufferingRootAttr,
+        bufferingHiddenWhileWaiting,
+        bufferingHiddenAfterResume,
+        audioStoppedOnWait: stopsDuringWait > stopsBeforeWait,
+        childPausedWhileWaiting,
+        htmlPlayingBeforeWait,
+        htmlPlayingWhileWaiting,
+        htmlPlayingAfterResume,
+        statusAfterRate,
+        statusAfterMute,
+      };
+    });
+
+    assert.equal(result.src, remoteVideoUrl);
+    assert.ok(result.beforeWaitMs > 0);
+    assert.equal(result.duringWaitMs, result.beforeWaitMs, 'master clock must not drift while video is buffering');
+    assert.ok(result.afterResumeMs > result.duringWaitMs, 'master clock must resume after canplay');
+    assert.equal(result.bufferingRootAttr, 'true');
+    assert.equal(result.bufferingHiddenWhileWaiting, false);
+    assert.equal(result.bufferingHiddenAfterResume, true);
+    assert.equal(result.audioStoppedOnWait, true);
+    assert.equal(result.childPausedWhileWaiting, true, 'nested child video must pause while parent buffers');
+    assert.equal(result.htmlPlayingBeforeWait, true);
+    assert.equal(result.htmlPlayingWhileWaiting, false, 'active HTML view must receive playing: false while buffering');
+    assert.equal(result.htmlPlayingAfterResume, true, 'active HTML view must resume playing: true after canplay');
+    assert.equal(result.statusAfterRate, 'buffering', 'setRate while buffering must preserve buffering status');
+    assert.equal(result.statusAfterMute, 'buffering', 'setMuted while buffering must preserve buffering status');
+  });
+
+  test('remote video load errors surface a dismissible notice and emit webvideo:error without stalling playback', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 5000,
+        meta: { offline: false },
+        visuals: [
+          { id: 'bad-vid', kind: 'video', src: 'ftp://cdn.example.com/missing.mp4', muted: true, start_ms: 0, end_ms: 5000 },
+        ],
+      }),
+      embed: '',
+    });
+
+    const result = await run(async ({ get, until, play, advance }) => {
+      await until(() => !get('#wv-media-error').hidden);
+      const bannerText = get('#wv-media-error-text').textContent;
+      const errorEvents = window.events.filter(ev => ev.name === 'error');
+      await play();
+      advance(2);
+      const elapsedAfterPlay = Number(get('.wv-scrub').getAttribute('aria-valuenow'));
+      const bufferingHidden = get('#wv-buffering').hidden;
+      get('#wv-media-error-close').click();
+      return {
+        bannerText,
+        errorCount: errorEvents.length,
+        errorVisualId: errorEvents[0]?.visualId,
+        elapsedAfterPlay,
+        bufferingHidden,
+        dismissedHidden: get('#wv-media-error').hidden,
+      };
+    });
+
+    assert.match(result.bannerText, /Invalid video URL for "bad-vid"/);
+    assert.equal(result.errorCount, 1);
+    assert.equal(result.errorVisualId, 'bad-vid');
+    assert.ok(result.elapsedAfterPlay > 0, 'failed video must not hang the master clock in buffering');
+    assert.equal(result.bufferingHidden, true);
+    assert.equal(result.dismissedHidden, true);
   });
 });

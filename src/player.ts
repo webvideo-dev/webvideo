@@ -94,6 +94,15 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 #wv-stage-effects, .wv-stage-effects { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 #wv-captions { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); max-width:88%; padding:6px 14px; border-radius:8px; background:rgba(11,15,25,0.82); color:#f8fafc; font:500 clamp(13px,1.8vw,19px)/1.4 system-ui,sans-serif; text-align:center; pointer-events:none; z-index:50; backdrop-filter:blur(4px) }
 #wv-captions[hidden] { display:none }
+#wv-buffering { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:var(--wv-interaction-pill-radius); background:var(--wv-interaction-surface); color:var(--wv-interaction-ink); border:var(--wv-interaction-border-width) solid var(--wv-interaction-border); box-shadow:var(--wv-interaction-shadow-sm); backdrop-filter:blur(8px); font:600 12px/1.2 var(--wv-interaction-font); pointer-events:none; z-index:49 }
+#wv-buffering[hidden] { display:none }
+#wv-buffering::before { content:''; width:14px; height:14px; border-radius:50%; border:2px solid color-mix(in srgb,var(--wv-interaction-ink) 24%,transparent); border-top-color:var(--wv-interaction-accent); animation:wv-spin .8s linear infinite }
+@keyframes wv-spin { to { transform:rotate(360deg) } }
+#wv-media-error { position:absolute; top:12px; left:50%; transform:translateX(-50%); max-width:min(520px,calc(100% - 24px)); display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:var(--wv-interaction-radius); background:color-mix(in srgb,#7f1d1d 88%,var(--wv-surface)); color:#fef2f2; border:1px solid #f8717188; box-shadow:var(--wv-shadow-md); backdrop-filter:blur(8px); font:500 12px/1.4 var(--wv-font); z-index:51; pointer-events:auto }
+#wv-media-error[hidden] { display:none }
+#wv-media-error-text { flex:1; word-break:break-word }
+#wv-media-error-close { appearance:none; border:0; background:transparent; color:inherit; cursor:pointer; font:700 16px/1 system-ui,sans-serif; padding:0 4px; opacity:.8; border-radius:4px }
+#wv-media-error-close:hover { opacity:1; background:rgba(255,255,255,0.14) }
 #wv-perf-hud { position:absolute; top:10px; left:10px; z-index:52; display:flex; flex-direction:column; gap:2px; padding:7px 10px; border-radius:9px; background:color-mix(in srgb,var(--wv-surface) 84%,transparent); color:var(--wv-ink); border:1px solid var(--wv-line); box-shadow:0 8px 24px rgba(0,0,0,0.32); backdrop-filter:blur(6px); font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; font-variant-numeric:tabular-nums; pointer-events:none; user-select:none; max-width:calc(100% - 20px) }
 #wv-perf-hud[hidden] { display:none }
 .wv-perf-row { display:grid; grid-template-columns:44px minmax(0,1fr); gap:8px; align-items:baseline }
@@ -244,7 +253,7 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
   }
 }
 @media (prefers-reduced-motion:reduce) {
-  .wv-inter-hotspot { animation:none }
+  .wv-inter-hotspot, #wv-buffering::before { animation:none }
   .wv-inter-cta, .wv-inter-choice-btn, .wv-inter-hotspot, .wv-inter-hotspot::before { transition:none }
 }
 ${companionCss}
@@ -423,7 +432,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const assetUrl = (rel: string): string => {
     const u = resolveHttpUrl(rel, manifestUrl, allowedOrigin);
     if (!u) return '';
-    if (currentCacheBust) u.searchParams.set('_wv_rev', currentCacheBust);
+    if (currentCacheBust && u.origin === manifestUrl.origin) u.searchParams.set('_wv_rev', currentCacheBust);
     return u.href;
   };
 
@@ -435,6 +444,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         <div id="wv-frame-group"></div>
         <div id="wv-interactions"></div>
         <div id="wv-captions" role="region" aria-live="polite" aria-label="Captions" hidden></div>
+        <div id="wv-buffering" role="status" aria-live="polite" hidden>Buffering…</div>
+        <div id="wv-media-error" role="alert" hidden>
+          <span id="wv-media-error-text"></span>
+          <button id="wv-media-error-close" type="button" aria-label="Dismiss error">×</button>
+        </div>
         <img id="wv-poster" alt="" hidden>
         <button id="wv-hero" type="button" aria-label="Play video">
           <span id="wv-hero-btn">${iconSvg('play')}</span>
@@ -530,6 +544,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const stageEffectsCanvas = root.querySelector('#wv-stage-effects') as HTMLCanvasElement;
   const interactionsHost = root.querySelector('#wv-interactions') as HTMLElement;
   const captionsEl = root.querySelector('#wv-captions') as HTMLElement;
+  const bufferingEl = root.querySelector('#wv-buffering') as HTMLElement;
+  const mediaErrorEl = root.querySelector('#wv-media-error') as HTMLElement;
+  const mediaErrorTextEl = root.querySelector('#wv-media-error-text') as HTMLElement;
+  const mediaErrorCloseBtn = root.querySelector('#wv-media-error-close') as HTMLButtonElement;
   const posterImg = root.querySelector('#wv-poster') as HTMLImageElement;
   const heroBtn = root.querySelector('#wv-hero') as HTMLButtonElement;
   const heroTitleEl = root.querySelector('#wv-hero-title') as HTMLElement;
@@ -668,6 +686,30 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let playing = false;
   let pauseReason: StagePauseReason = 'user';
   let waitingForAudio = false;
+  let waitingForVideo = false;
+  const isBuffering = (): boolean => playing && (waitingForAudio || waitingForVideo);
+  const currentPlaybackStatus = (): 'playing' | 'buffering' | 'paused' => (
+    playing ? (waitingForAudio || waitingForVideo ? 'buffering' : 'playing') : 'paused'
+  );
+  const updateBufferingUi = (): void => {
+    const active = isBuffering();
+    bufferingEl.hidden = !active;
+    if (active) root.dataset.buffering = 'true';
+    else delete root.dataset.buffering;
+  };
+  const showMediaError = (message: string): void => {
+    mediaErrorTextEl.textContent = message;
+    mediaErrorEl.hidden = false;
+  };
+  const clearMediaErrors = (): void => {
+    mediaErrorTextEl.textContent = '';
+    mediaErrorEl.hidden = true;
+  };
+  mediaErrorEl.addEventListener('click', e => e.stopPropagation());
+  mediaErrorCloseBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    clearMediaErrors();
+  });
   let elapsedMs = 0;
   let playbackRate = query.rate ?? prefs.rate ?? 1;
   let muted = query.muted ?? false;
@@ -782,7 +824,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function syncAudio(nowMs: number, forceRestart = false): void {
-    const activePlaying = playing && !waitingForAudio;
+    const activePlaying = playing && !waitingForAudio && !waitingForVideo;
     if (!activePlaying && pauseReason !== 'interaction') {
       stopAllAudio();
       return;
@@ -901,7 +943,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   function getPerfContext(): PerfHudContext {
     return {
       playing,
-      waitingForAudio,
+      waitingForAudio: waitingForAudio || waitingForVideo,
       audioState: audioCtx ? audioCtx.state : 'idle',
       audioSampleRate: audioCtx?.sampleRate,
       dpr: typeof window !== 'undefined' && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1,
@@ -1107,13 +1149,53 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         },
         onAudioDecoded: () => {
           if (buildRev !== revisionId) return;
-          if ((playing && !waitingForAudio) || (!playing && pauseReason === 'interaction')) {
+          if ((playing && !waitingForAudio && !waitingForVideo) || (!playing && pauseReason === 'interaction')) {
             syncAudio(elapsedMs, false);
           }
         },
+        onVideoBufferingChange: buffering => {
+          if (buildRev !== revisionId || destroyed) return;
+          if (buffering) {
+            if (!playing) return;
+            const changed = !waitingForVideo;
+            waitingForVideo = true;
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+            stopAllAudio();
+            rootStage?.holdForBuffering();
+            updateBufferingUi();
+            if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
+            if (changed) emitState('buffering');
+            return;
+          }
+          if (!waitingForVideo) return;
+          waitingForVideo = false;
+          updateBufferingUi();
+          if (playing && !waitingForAudio) {
+            lastTickTs = performance.now();
+            renderFrame(elapsedMs, false);
+            if (!playing || waitingForVideo || buildRev !== revisionId) return;
+            syncAudio(elapsedMs, true);
+            if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
+            emitState('playing');
+            cancelAnimationFrame(rafId);
+            rafId = requestAnimationFrame(tick);
+          } else if (perfHud.isEnabled()) {
+            perfHud.refresh(getPerfContext(), true);
+          }
+        },
+        onMediaError: err => {
+          if (buildRev !== revisionId || destroyed) return;
+          showMediaError(err.message);
+          emitParent('webvideo:error', {
+            message: err.message,
+            visualId: err.visualId,
+            src: err.src,
+          });
+        },
         getAudioState: () => ({
           elapsedMs,
-          playing: playing && !waitingForAudio,
+          playing: playing && !waitingForAudio && !waitingForVideo,
           rate: playbackRate,
           muted,
           volume,
@@ -1172,7 +1254,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           if (buildRev !== revisionId) return;
           if (typeof pauseAtMs === 'number') {
             const clampedMs = clamp(pauseAtMs, 0, manifest.duration_ms);
-            if (playing && !waitingForAudio) syncCompanionCues(clampedMs, false, false);
+            if (playing && !waitingForAudio && !waitingForVideo) syncCompanionCues(clampedMs, false, false);
             elapsedMs = clampedMs;
           }
           pause('interaction');
@@ -1422,10 +1504,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     rootStage?.renderFrame(visualNowMs, isSeek, mediaPlaying, playbackRate, muted, volume);
     // If an interaction pause rewound and paused playback synchronously, pause() already rendered the updated clock
     if (wasPlaying && !playing) return;
+    if (waitingForVideo) rootStage?.holdForBuffering();
     renderCaptions(visualNowMs);
     scrubber.update(nowMs, manifest.duration_ms, manifest.chapters, activeCutIntervals);
-    companion.setActiveTime(visualNowMs, mediaPlaying);
-    if (!waitingForAudio) syncCompanionCues(nowMs, isSeek);
+    companion.setActiveTime(visualNowMs, mediaPlaying && !waitingForVideo);
+    if (!waitingForAudio && !waitingForVideo) syncCompanionCues(nowMs, isSeek);
     const displayElapsedMs = activeCutIntervals.length > 0 ? sourceToCutTime(activeCutIntervals, nowMs) : nowMs;
     const displayTotalMs = activeCutIntervals.length > 0 ? getCutTotalDuration(activeCutIntervals) : manifest.duration_ms;
     const nextTimeText = `${formatTimeMs(displayElapsedMs)} / ${formatTimeMs(displayTotalMs)}`;
@@ -1488,7 +1571,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function tick(ts: number): void {
-    if (!playing) return;
+    if (!playing || waitingForAudio || waitingForVideo) return;
     const prevElapsedMs = elapsedMs;
     if (lastTickTs > 0) {
       const delta = Math.max(0, Math.min(100, ts - lastTickTs)) * playbackRate;
@@ -1589,7 +1672,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const hudActive = perfHud.isEnabled();
     const frameStart = hudActive ? performance.now() : 0;
     renderFrame(elapsedMs, false);
-    if (!playing) return;
+    if (!playing || waitingForVideo) return;
     syncAudio(elapsedMs, forceAudioRestart);
     if (hudActive) perfHud.recordFrame(ts, performance.now() - frameStart, getPerfContext());
     rafId = requestAnimationFrame(tick);
@@ -1622,9 +1705,18 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const startPlaybackLoop = (): void => {
       if (!playing || session !== playSessionId) return;
       waitingForAudio = false;
+      waitingForVideo = false;
       lastTickTs = performance.now();
       renderFrame(elapsedMs, false);
       if (!playing || session !== playSessionId) return;
+      updateBufferingUi();
+      if (waitingForVideo) {
+        stopAllAudio();
+        if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
+        emitState('buffering');
+        resetIdleTimer();
+        return;
+      }
       syncAudio(elapsedMs, !resumingFromInteraction);
       if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
       emitState('playing');
@@ -1634,7 +1726,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     };
     if (rootStage && !rootStage.isAudioReady(elapsedMs)) {
       waitingForAudio = true;
+      updateBufferingUi();
       if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
+      emitState('buffering');
       void rootStage.prepareAudioForPlay(elapsedMs, playbackRate).then(startPlaybackLoop);
     } else {
       rootStage?.maintainAudioWindow(elapsedMs, true, playbackRate, true);
@@ -1645,12 +1739,15 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   function pause(reason: StagePauseReason = 'user'): void {
     playSessionId++;
     waitingForAudio = false;
+    waitingForVideo = false;
     playing = false;
     pauseReason = reason;
     lastCompanionPlayMs = undefined;
     playBtn.classList.remove('alt');
     playBtn.setAttribute('aria-label', 'Play');
     cancelAnimationFrame(rafId);
+    rafId = 0;
+    updateBufferingUi();
     if (reason === 'interaction') {
       syncAudio(elapsedMs, false);
     } else {
@@ -1682,16 +1779,17 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     triggeredCompanionCues.clear();
     lastCompanionPlayMs = undefined;
     includeCompanionStartNext = false;
-    if (playing && !waitingForAudio) {
+    renderFrame(elapsedMs, true);
+    if (playing && !waitingForAudio && !waitingForVideo) {
       syncAudio(elapsedMs, true);
     } else {
       if (!playing) pauseReason = 'user';
       stopAllAudio();
-      rootStage?.maintainAudioWindow(elapsedMs, playing, playbackRate, true);
+      rootStage?.maintainAudioWindow(elapsedMs, playing && !waitingForVideo, playbackRate, true);
     }
-    renderFrame(elapsedMs, true);
+    updateBufferingUi();
     if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
-    emitState(playing ? 'playing' : 'paused');
+    emitState(currentPlaybackStatus());
   }
 
   function setRate(rate: number): void {
@@ -1699,7 +1797,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     rateSelect.value = String(playbackRate);
     savePrefs({ rate: playbackRate });
     if (playing) syncAudio(elapsedMs, false);
-    emitState(playing ? 'playing' : 'paused');
+    emitState(currentPlaybackStatus());
   }
 
   function setMuted(nextMuted: boolean): void {
@@ -1710,7 +1808,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       syncAudio(elapsedMs, false);
     }
     renderFrame(elapsedMs, false);
-    emitState(playing ? 'playing' : 'paused');
+    emitState(currentPlaybackStatus());
   }
 
   function setVolume(nextVol: number): void {
@@ -1753,7 +1851,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     } else {
       renderFrame(elapsedMs, false);
     }
-    emitState(playing ? 'playing' : 'paused');
+    emitState(currentPlaybackStatus());
   }
 
   function replaceManifest(
@@ -1782,9 +1880,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     playSessionId++;
     reloadSeq++;
     waitingForAudio = false;
+    waitingForVideo = false;
     playing = false;
     cancelAnimationFrame(rafId);
     rafId = 0;
+    updateBufferingUi();
+    clearMediaErrors();
     stopAllAudio();
 
     revisionId++;
@@ -2486,8 +2587,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     lifecycleAbort.abort();
     playing = false;
     waitingForAudio = false;
+    waitingForVideo = false;
     cancelAnimationFrame(rafId);
     rafId = 0;
+    updateBufferingUi();
+    clearMediaErrors();
     if (resizeRafId !== undefined) {
       cancelAnimationFrame(resizeRafId);
       resizeRafId = undefined;

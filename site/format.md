@@ -24,12 +24,15 @@ my-video/
     console/index.html      # Optional isolated HTML view subfolder
 ```
 
-### Path resolution & containment
+### Path resolution & external HTTPS media
 
-- Every relative path in `webvideo.json` resolves against the directory containing the active manifest.
-- Asset paths (`visuals[].src` for ordinary media, `frames[].src`, `mask.src`, `audio[].src`, `captions[].vtt`, `poster`, `chapters[].thumbnail`, `fonts`, `locales[].src`, `files[].path`) stay inside the bundle directory.
-- Give each `kind: "html"` application its own subfolder under `views/` (for example `views/console/index.html`) so its relative scripts, stylesheets, and fonts remain isolated.
-- External URLs are used only for reference `links[]`, stage `interactions[]`, and sibling or cross-origin `kind: "webvideo"` sub-compositions.
+- Every relative path in `webvideo.json` resolves against the directory containing the active manifest and stays inside the bundle directory.
+- Give each `kind: "html"` application its own subfolder under `views/` (for example `views/console/index.html`) so its relative scripts, stylesheets, and fonts remain isolated. `kind: "html"` `src` must stay on the declaring manifest’s own HTTP(S) origin.
+- Passive media (`kind: "video"`, `kind: "image"`, `kind: "svg"`, `mask.src`, `audio[].src`, `captions[].vtt`, `poster`, and `chapters[].thumbnail`) may reference either relative bundle files or direct external `https://` media URLs:
+  - External `kind: "video"` URLs must point directly to a browser-playable file (`MP4` or `WebM`) over HTTPS with HTTP `Range` (`206 Partial Content`) support so seeking, `cuts[]`, and `segments[]` stay accurate.
+  - External `audio[].src` and `captions[].vtt` URLs are loaded via `fetch()`, so the media host must send `Access-Control-Allow-Origin` (CORS) headers.
+  - `files[]` inventories local bundle files only; titles that rely on external HTTPS media URLs should declare `"meta": { "offline": false }` so offline verifiers distinguish them from self-contained bundles.
+- Companion `links[]`, interaction `link` actions, localized manifests (`locales[].src`), and `kind: "webvideo"` sub-compositions may also reference sibling or cross-origin HTTP(S) URLs (with CORS enabled when fetching cross-origin manifests).
 
 ## Master clock & determinism
 

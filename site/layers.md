@@ -71,6 +71,106 @@ For continuous motion, add `motion.keyframes[]` with `"interpolation": "linear"`
 
 Set `parent` to the `id` of another visual in the same `space` to inherit its evaluated translation, scale, and rotation offset without duplicating keyframes. Parent cycles and cross-space parents are rejected at load time.
 
+## External HTTPS media URLs
+
+Passive media layers (`video`, `image`, `svg`, `mask.src`, `audio[]`, and `captions[].vtt`) accept direct `https://` URLs in addition to relative bundle paths:
+
+- **Direct media files over HTTPS**: Point `kind: "video"` `src` directly at a browser-playable `MP4` or `WebM` file hosted on S3, CloudFront, R2, or any CDN (not an HTML watch page).
+- **HTTP `Range` (`206 Partial Content`)**: Required on the media host so scrubbing, `cuts[]`, and `segments[]` seek accurately without downloading the entire file first.
+- **CORS for `fetch()`-loaded assets**: External `audio[].src` and `captions[].vtt` URLs require `Access-Control-Allow-Origin` headers on the media host. External `video`, `image`, and `svg` layers play without CORS unless the player runs in same-origin-only mode.
+- **Buffering & error handling**: `@webvideo/player` pauses the master clock and Web Audio while a remote `<video>` buffers (`waiting` → `canplay`) so overlays, captions, and audio do not drift ahead, and displays a clear error notice if the remote video fails to load.
+- **Offline bundle tradeoff**: `files[]` tracks local bundle files only. Set `"meta": { "offline": false }` on manifests that depend on external URLs.
+
+### Recipe: Make an existing MP4 interactive
+
+Place a small `webvideo.json` in front of an existing hosted MP4 to add chapters, copyable commands, timed vector callouts, camera zooms, interactive pauses, and non-destructive summary cuts—without duplicating or re-encoding the video file:
+
+```json
+{
+  "version": 1,
+  "title": "Deploying in 90 Seconds",
+  "viewport": { "width": 1920, "height": 1080 },
+  "duration_ms": 90000,
+  "meta": { "offline": false },
+  "visuals": [
+    {
+      "id": "recording",
+      "kind": "video",
+      "src": "https://cdn.example.com/videos/deploy-demo.mp4",
+      "start_ms": 0,
+      "end_ms": 90000,
+      "z": 1,
+      "box": { "x": 0, "y": 0, "width": 1, "height": 1 }
+    }
+  ],
+  "camera": [
+    {
+      "id": "zoom-cli",
+      "start_ms": 18000,
+      "end_ms": 28000,
+      "target": { "box": { "x": 0.08, "y": 0.14, "width": 0.48, "height": 0.48 } },
+      "easing": "ease-in-out"
+    }
+  ],
+  "effects": [
+    {
+      "id": "focus-cli",
+      "kind": "highlight",
+      "start_ms": 19000,
+      "end_ms": 27000,
+      "target": { "box": { "x": 0.12, "y": 0.22, "width": 0.36, "height": 0.12 } },
+      "color": "#60a5fa",
+      "opacity": 0.35
+    }
+  ],
+  "interactions": [
+    {
+      "id": "copy-cmd",
+      "kind": "cta",
+      "start_ms": 24000,
+      "end_ms": 30000,
+      "pause": "end",
+      "label": "Copy deploy command",
+      "point": { "x": 0.5, "y": 0.84 },
+      "action": { "kind": "reveal", "snippet": "deploy-cli" }
+    }
+  ],
+  "chapters": [
+    {
+      "id": "setup",
+      "title": "Configure environment",
+      "start_ms": 0,
+      "end_ms": 30000,
+      "transcript": [],
+      "snippets": [
+        { "id": "deploy-cli", "kind": "terminal", "label": "Deploy", "code": "npx deploy-cli --prod" }
+      ],
+      "links": [
+        { "id": "docs", "label": "Deployment guide", "url": "https://docs.example.com/deploy" }
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Verify rollout",
+      "start_ms": 30000,
+      "end_ms": 90000,
+      "transcript": [],
+      "snippets": [],
+      "links": []
+    }
+  ],
+  "cuts": [
+    {
+      "id": "quick-summary",
+      "label": "30s summary",
+      "segments": [{ "chapter": "setup" }]
+    }
+  ]
+}
+```
+
+To replace the original soundtrack with dubbed `audio[]` tracks, set `"muted": true` on the `kind: "video"` layer and schedule `audio[]` clips on the master clock.
+
 ## Nested `kind: "webvideo"` compositions
 
 Compose one WebVideo inside another stage-only (no nested transport chrome, Companion panel, or captions) clipped inside `box` on the shared master clock:
