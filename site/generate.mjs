@@ -31,6 +31,53 @@ function safeJsonLd(data) {
   return JSON.stringify(data).replaceAll('<', '\\u003c')
 }
 
+async function readImageMeta(filePath) {
+  const buf = await readFile(filePath)
+  // PNG
+  if (buf.length >= 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), type: 'image/png' }
+  }
+  // JPEG
+  if (buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2
+    while (i + 3 < buf.length) {
+      if (buf[i] !== 0xff) break
+      while (i < buf.length && buf[i] === 0xff) i++
+      if (i >= buf.length) break
+      const marker = buf[i++]
+      if (marker === 0xd9 || marker === 0xda) break
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue
+      if (i + 1 >= buf.length) break
+      const len = buf.readUInt16BE(i)
+      if (len < 2 || i + len > buf.length) break
+      const isSof = (marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) || (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf)
+      if (isSof && len >= 7) {
+        return { height: buf.readUInt16BE(i + 3), width: buf.readUInt16BE(i + 5), type: 'image/jpeg' }
+      }
+      i += len
+    }
+    return { type: 'image/jpeg' }
+  }
+  // WebP
+  if (buf.length >= 30 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+    const chunk = buf.toString('ascii', 12, 16)
+    if (chunk === 'VP8X') {
+      const width = 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16))
+      const height = 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16))
+      return { width, height, type: 'image/webp' }
+    }
+    if (chunk === 'VP8 ' && buf[23] === 0x9d && buf[24] === 0x01 && buf[25] === 0x2a) {
+      return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff, type: 'image/webp' }
+    }
+    if (chunk === 'VP8L' && buf[20] === 0x2f) {
+      const bits = buf.readUInt32LE(21)
+      return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1, type: 'image/webp' }
+    }
+    return { type: 'image/webp' }
+  }
+  return {}
+}
+
 const PLAYER_CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
@@ -50,6 +97,9 @@ async function playerPage(folder, title, script, manifest, viewport = { width: 1
   const safeTitle = escapeAttr(title)
   const desc = escapeAttr(meta.description || DEFAULT_DESCRIPTION)
   const ogImage = escapeAttr(meta.posterUrl || `${SITE_URL}/og-preview.jpg`)
+  const ogImageWidth = meta.posterWidth || viewport.width
+  const ogImageHeight = meta.posterHeight || viewport.height
+  const ogImageType = meta.posterType ? `\n<meta property="og:image:type" content="${escapeAttr(meta.posterType)}">` : ''
   const canonical = meta.canonicalUrl ? escapeAttr(meta.canonicalUrl) : ''
   const videoJsonLd = !noindex && meta.canonicalUrl ? `\n<script type="application/ld+json">${safeJsonLd({
     '@context': 'https://schema.org',
@@ -67,13 +117,15 @@ async function playerPage(folder, title, script, manifest, viewport = { width: 1
 <meta property="og:type" content="website">
 <meta property="og:title" content="${safeTitle}">
 <meta property="og:description" content="${desc}">${canonical ? `\n<meta property="og:url" content="${canonical}">` : ''}
-<meta property="og:image" content="${ogImage}">
-<meta property="og:image:width" content="${viewport.width}">
-<meta property="og:image:height" content="${viewport.height}">
+<meta property="og:image" content="${ogImage}">${ogImageType}
+<meta property="og:image:width" content="${ogImageWidth}">
+<meta property="og:image:height" content="${ogImageHeight}">
+<meta property="og:image:alt" content="${safeTitle}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${safeTitle}">
 <meta name="twitter:description" content="${desc}">
-<meta name="twitter:image" content="${ogImage}">${videoJsonLd}`
+<meta name="twitter:image" content="${ogImage}">
+<meta name="twitter:image:alt" content="${safeTitle}">${videoJsonLd}`
   await writeFile(join(folder, 'index.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -163,9 +215,14 @@ for (const entry of entries) {
 
   const primary = await json(join(dstDir, 'webvideo.json'))
   const exampleBaseUrl = `${SITE_URL}/examples/${slug}/`
+  const hasLocalPoster = Boolean(primary.poster && !/^https?:\/\//i.test(primary.poster))
   const posterUrl = primary.poster
     ? new URL(primary.poster, exampleBaseUrl).href
     : `${SITE_URL}/og-preview.jpg`
+  const posterFile = hasLocalPoster
+    ? join(dstDir, primary.poster)
+    : (!primary.poster ? join(output, 'og-preview.jpg') : null)
+  const posterMeta = posterFile ? await readImageMeta(posterFile) : {}
   await playerPage(
     dstDir,
     primary.title || slug,
@@ -176,6 +233,9 @@ for (const entry of entries) {
     {
       description: primary.description,
       posterUrl,
+      posterWidth: posterMeta.width,
+      posterHeight: posterMeta.height,
+      posterType: posterMeta.type,
       canonicalUrl: exampleBaseUrl,
       uploadDate: primary.generated_at,
       durationMs: primary.duration_ms,

@@ -1,6 +1,7 @@
 {
   "version": 1,
   "title": "Above the Ridge",
+  "description": "An interactive WebVideo motion piece pairing smooth Catmull-Rom flight paths for a hot-air balloon and birds over a moving highland landscape with frame-pinned typography.",
   "viewport": {
     "width": 1280,
     "height": 720
