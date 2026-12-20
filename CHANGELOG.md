@@ -1,5 +1,11 @@
 # WebVideo changelog
 
+## 1.7.0
+
+- Decode audio lazily with a rolling look-ahead window and buffer eviction (#129)
+- Document format-based versioning policy in README and format guide (#128)
+- Improve OpenGraph and Twitter Card metadata for examples and player HTML (#126)
+
 ## 1.6.3
 
 - Align built-in stage interactions with Companion design system (#125)
