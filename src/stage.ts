@@ -1308,8 +1308,12 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       return { widthPx: dom.lastWidthPx, heightPx: dom.lastHeightPx };
     }
     const st = evaluatePreparedVisualState(timeline, pv, nowMs);
-    const leftPx = (st.box.x + st.offsetX) * stagePxW;
-    const topPx = (st.box.y + st.offsetY) * stagePxH;
+    const rawLeftPx = (st.box.x + st.offsetX) * stagePxW;
+    const rawTopPx = (st.box.y + st.offsetY) * stagePxH;
+    const leftPx = pv.isStaticEffective ? rawLeftPx : 0;
+    const topPx = pv.isStaticEffective ? rawTopPx : 0;
+    const offsetXPx = pv.isStaticEffective ? 0 : rawLeftPx;
+    const offsetYPx = pv.isStaticEffective ? 0 : rawTopPx;
     const widthPx = st.box.width * stagePxW;
     const heightPx = st.box.height * stagePxH;
     dom.lastWidthPx = widthPx;
@@ -1423,14 +1427,19 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       styleRec.webkitMaskPosition = maskPos;
     }
 
-    let transformStr = '';
-    if (st.scale !== 1 && st.rotationDeg !== 0) {
-      transformStr = `scale(${st.scale}) rotate(${st.rotationDeg}deg)`;
-    } else if (st.scale !== 1) {
-      transformStr = `scale(${st.scale})`;
-    } else if (st.rotationDeg !== 0) {
-      transformStr = `rotate(${st.rotationDeg}deg)`;
+    // Apply keyframe motion offsets via GPU translate3d rather than CSS layout left/top so
+    // Blink does not snap fractional subpixel pans to integer CSS pixels on composited layers.
+    const transformParts: string[] = [];
+    if (offsetXPx !== 0 || offsetYPx !== 0) {
+      transformParts.push(`translate3d(${offsetXPx}px, ${offsetYPx}px, 0)`);
     }
+    if (st.scale !== 1) {
+      transformParts.push(`scale(${st.scale})`);
+    }
+    if (st.rotationDeg !== 0) {
+      transformParts.push(`rotate(${st.rotationDeg}deg)`);
+    }
+    const transformStr = transformParts.join(' ');
     if (dom.transform !== transformStr) {
       dom.transform = transformStr;
       wrapper.style.transform = transformStr;

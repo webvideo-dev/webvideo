@@ -2730,4 +2730,60 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.endChapterId, 'second', 'holding final visual frame at end keeps final chapter active');
     assert.match(result.pillAtEnd, /02\/02/);
   });
+
+  test('animated layers route fractional motion offsets through GPU translate3d instead of pixel-snapped CSS left/top', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 4000,
+        visuals: [
+          {
+            id: 'static-card',
+            kind: 'svg',
+            src: 'a.svg',
+            start_ms: 0,
+            end_ms: 4000,
+            box: { x: 0.25, y: 0.1, width: 0.5, height: 0.5 },
+          },
+          {
+            id: 'pan-zoom',
+            kind: 'svg',
+            src: 'b.svg',
+            start_ms: 0,
+            end_ms: 4000,
+            motion: {
+              keyframes: [
+                { at_ms: 0, scale: 1.04, x: 0 },
+                { at_ms: 4000, scale: 1.16, x: -0.03, easing: 'linear' },
+              ],
+            },
+          },
+        ],
+      }),
+      files: {
+        'a.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#2563eb"/></svg>',
+        'b.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#10b981"/></svg>',
+      },
+      embed: '',
+    });
+
+    const result = await run(async ({ host, get, until }) => {
+      host.seek(1000);
+      await until(() => host.state.elapsedMs === 1000);
+      const layers = [...get('#wv-stage-group').querySelectorAll('.wv-layer')];
+      const [staticEl, animatedEl] = layers;
+      return {
+        staticLeft: staticEl.style.left,
+        staticTransform: staticEl.style.transform,
+        animatedLeft: animatedEl.style.left,
+        animatedTop: animatedEl.style.top,
+        animatedTransform: animatedEl.style.transform,
+      };
+    });
+
+    assert.notEqual(result.staticLeft, '0px', 'static layer keeps CSS left offset');
+    assert.equal(result.staticTransform, '');
+    assert.equal(result.animatedLeft, '0px', 'animated layer anchors CSS left at 0px to avoid layout pixel snapping');
+    assert.equal(result.animatedTop, '0px');
+    assert.match(result.animatedTransform, /^translate3d\(-?\d+(?:\.\d+)?px, 0px, 0(?:px)?\) scale\(1\.07\)/);
+  });
 });
