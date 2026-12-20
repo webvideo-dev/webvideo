@@ -25,7 +25,7 @@ window.addEventListener('message', event => {
 window.parent.postMessage({ type: 'webvideo:applied', view: 'intro', step: 0 }, '*')
 ```
 
-When paused and `interactive_on_pause` is not `false`, the player enables pointer events on the iframe so viewers can select text, follow links, or inspect elements directly on the stage.
+When paused and `interactive_on_pause` is not `false`, the player enables pointer events on the iframe so viewers can select text, follow links, drag canvases, or inspect elements directly on the stage. For same-origin HTML views, the reference player automatically forwards keyboard shortcuts and resumes user-paused playback on plain non-drag clicks outside interactive controls; cross-origin views (when using a shared `player-src` on another origin) can forward shortcuts via `webvideo:key`.
 
 ## Built-in stage interactions vs. custom HTML views
 
@@ -41,7 +41,7 @@ When paused and `interactive_on_pause` is not `false`, the player enables pointe
 | Player → HTML | `webvideo:measure` | `{ requestId, view, step, targets }` | Requests normalized `0..1` boxes for semantic CSS selectors. |
 | HTML → Player | `webvideo:geometry` | `{ requestId, geometry }` | Replies with `{ box, boxes, words }` after `document.fonts.ready`. |
 | HTML → Player | `webvideo:navigate` | `{ view, step }` | Syncs the player timeline when a viewer navigates inside a paused HTML view. |
-| HTML → Player | `webvideo:key` | `{ key, code }` | Forwards player keyboard shortcuts (`Space`, `[`, `]`, `T`, `F`, `/`). |
+| HTML → Player | `webvideo:key` | `{ key, code }` | Forwards documented player keyboard shortcuts (`Space`, arrows, `[`, `]`, `M`, `C`, `T`, `/`, `F`, `S`, `?`, `Escape`) from cross-origin views. |
 
 ### Bridge security & scoping guarantees
 

@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { waitFor } from './chromium.mjs';
 import { makeSilentWav } from './fixtures.mjs';
 import { startPlayCli } from './server.mjs';
 
 // Each case gets its own origin, storage and real packaged player.
-export async function openPlayer(t, browser, { video, child, query = '', embed, audioSeconds = 6 }) {
+export async function openPlayer(t, browser, { video, child, files, query = '', embed, audioSeconds = 6 }) {
   const dir = mkdtempSync(join(tmpdir(), 'webvideo-player-'));
-  const write = (name, data) => writeFileSync(join(dir, name), data);
+  const write = (name, data) => {
+    const dest = join(dir, name);
+    mkdirSync(dirname(dest), { recursive: true });
+    writeFileSync(dest, data);
+  };
   let cli, tab;
   const errors = [];
   t.after(async () => {
@@ -23,6 +27,7 @@ export async function openPlayer(t, browser, { video, child, query = '', embed, 
   });
   write('webvideo.json', JSON.stringify(video));
   if (child) write('child.json', JSON.stringify(child));
+  for (const [name, data] of Object.entries(files ?? {})) write(name, data);
   write('slide.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"/>');
   if (video.audio || child?.audio) write('bed.wav', makeSilentWav(audioSeconds));
   if (embed !== undefined) {
@@ -43,7 +48,26 @@ export async function openPlayer(t, browser, { video, child, query = '', embed, 
     ? "!!document.querySelector('#wv-play-btn')"
     : "window.events?.some(event => event.name === 'ready')"));
   await evaluate(`(${setupPlayer})(${Boolean(child)})`);
-  return scenario => browser.evaluate(tab.sessionId, `(${scenario})(window.controls)`, true);
+  const run = scenario => browser.evaluate(tab.sessionId, `(${scenario})(window.controls)`, true);
+  run.click = async (x, y) => {
+    const px = Math.round(x);
+    const py = Math.round(y);
+    await browser.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: px, y: py, button: 'left', clickCount: 1 }, tab.sessionId);
+    await browser.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: px, y: py, button: 'left', clickCount: 1 }, tab.sessionId);
+  };
+  run.drag = async (x1, y1, x2, y2) => {
+    await browser.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: Math.round(x1), y: Math.round(y1), button: 'left', clickCount: 1 }, tab.sessionId);
+    await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round((x1 + x2) / 2), y: Math.round((y1 + y2) / 2), button: 'left', buttons: 1 }, tab.sessionId);
+    await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(x2), y: Math.round(y2), button: 'left', buttons: 1 }, tab.sessionId);
+    await browser.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: Math.round(x2), y: Math.round(y2), button: 'left', clickCount: 1 }, tab.sessionId);
+  };
+  run.key = async (key, code = key === ' ' ? 'Space' : key, vk = key === ' ' ? 32 : 0) => {
+    const down = { type: 'keyDown', key, code, ...(key.length === 1 ? { text: key } : {}), ...(vk ? { windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk } : {}) };
+    const up = { type: 'keyUp', key, code, ...(vk ? { windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk } : {}) };
+    await browser.send('Input.dispatchKeyEvent', down, tab.sessionId);
+    await browser.send('Input.dispatchKeyEvent', up, tab.sessionId);
+  };
+  return run;
 }
 
 // Runs in Chromium. Advance only the player window's animation frames. Network,

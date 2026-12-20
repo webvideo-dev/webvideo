@@ -54,13 +54,60 @@ import {
 import { computeStaticEffectsKey, createEffectRenderer, type GeometryResolver } from './effects.js';
 import type { StagePerfSnapshot } from './perf-hud.js';
 import {
+  asDomElement,
   isAllowedMessageOrigin,
+  isEditableOrModalElement,
+  normalizeShortcutKey,
   parseExpectedOrigin,
   parseViewApplied,
   parseViewGeometry,
   parseViewKey,
   parseViewNavigate,
 } from './bridge.js';
+
+const INTERACTIVE_HTML_CLICK_SELECTOR = [
+  'a[href]',
+  'area[href]',
+  'button',
+  'input',
+  'select',
+  'textarea',
+  'label',
+  'summary',
+  'details',
+  'audio',
+  'video',
+  'option',
+  '[contenteditable=""]',
+  '[contenteditable="true"]',
+  '[onclick]',
+  '[tabindex]:not([tabindex="-1"])',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="checkbox"]',
+  '[role="radio"]',
+  '[role="switch"]',
+  '[role="slider"]',
+  '[role="spinbutton"]',
+  '[role="textbox"]',
+  '[role="combobox"]',
+  '[role="searchbox"]',
+  '[role="menuitem"]',
+  '[role="option"]',
+  '[role="tab"]',
+].join(', ');
+
+function isInteractiveHtmlClickTarget(el: HTMLElement | null, win: Window, doc: Document): boolean {
+  if (!el) return false;
+  if (typeof el.closest === 'function' && el.closest(INTERACTIVE_HTML_CLICK_SELECTOR)) return true;
+  if (el !== doc.body && el !== doc.documentElement && typeof win.getComputedStyle === 'function') {
+    if (win.getComputedStyle(el).cursor === 'pointer') {
+      const bodyCursor = doc.body ? win.getComputedStyle(doc.body).cursor : '';
+      if (bodyCursor !== 'pointer') return true;
+    }
+  }
+  return false;
+}
 
 interface LayerDomCache {
   display: string;
@@ -152,6 +199,8 @@ interface HtmlPoolEntry {
   lastView?: string | number;
   lastStep?: number | string;
   measured: Map<string, WebVideoMeasuredGeometry>;
+  frameListeners?: AbortController;
+  suppressBridgeKey?: { key: string; expiresAt: number };
 }
 
 interface MediaLayerEntry {
@@ -302,6 +351,8 @@ export interface WebVideoStageHost {
   onPauseRequest?: (pauseAtMs?: number) => void;
   onNavigate?: (targetMs: number) => void;
   onShortcutKey?: (key: string) => void;
+  onHtmlStageClick?: () => void;
+  onHtmlFramePointerDown?: () => void;
   onSubStageLoaded?: () => void;
   onAudioDecoded?: () => void;
 }
@@ -741,6 +792,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             if (parentMs !== undefined) host.onNavigate?.(parentMs);
           },
           onShortcutKey: host.onShortcutKey,
+          onHtmlStageClick: host.onHtmlStageClick,
+          onHtmlFramePointerDown: host.onHtmlFramePointerDown,
           onSubStageLoaded: () => onSubStageLoaded(sub),
           onAudioDecoded: host.onAudioDecoded,
           getActiveCutIntervals: () => sub.cutIntervals ?? [],
@@ -854,6 +907,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         entry.loaded = true;
         retirePendingMeasurements(entry);
         entry.measured.clear();
+        bindSameOriginHtmlFrame(entry);
         setTimeout(() => {
           if (!entry.ready) {
             entry.ready = true;
@@ -1707,6 +1761,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       } else if (inter.kind === 'choice') {
         const card = document.createElement('div');
         card.className = 'wv-inter-choice';
+        card.addEventListener('click', e => e.stopPropagation());
         if (inter.label) {
           const h = document.createElement('p');
           h.className = 'wv-inter-choice-title';
@@ -1843,6 +1898,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       if (entry.dom.interactive !== allowInteractive) {
         entry.dom.interactive = allowInteractive;
         entry.wrapper.classList.toggle('wv-interactive', allowInteractive);
+        if (!allowInteractive) releaseHtmlFrameFocus(entry);
       }
 
       const stepVal = evaluatePreparedHtmlStep(pv, visualNowMs);
@@ -1912,6 +1968,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           entry.dom.interactive = false;
           entry.wrapper.classList.remove('wv-interactive');
         }
+        releaseHtmlFrameFocus(entry);
       }
     }
 
@@ -3149,7 +3206,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         case 'webvideo:key': {
           if (!entry.assignedVisualId) break;
           const parsedKey = parseViewKey(msg);
-          if (parsedKey) host.onShortcutKey?.(parsedKey.key);
+          if (parsedKey && !consumeSuppressedFrameKey(entry, parsedKey.key)) {
+            host.onShortcutKey?.(parsedKey.key);
+          }
           break;
         }
       }
@@ -3181,12 +3240,137 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
   }
 
+  function releaseHtmlFrameFocus(entry: HtmlPoolEntry): void {
+    if (typeof document === 'undefined' || document.activeElement !== entry.iframe) return;
+    try {
+      const innerActive = entry.iframe.contentDocument?.activeElement as { blur?: () => void } | null | undefined;
+      innerActive?.blur?.();
+    } catch {
+      // Cross-origin iframe
+    }
+    stageEl.focus({ preventScroll: true });
+    if (document.activeElement === entry.iframe) {
+      entry.iframe.blur();
+    }
+  }
+
+  function recordHandledFrameKey(entry: HtmlPoolEntry, key: string): void {
+    entry.suppressBridgeKey = {
+      key,
+      expiresAt: (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 100,
+    };
+  }
+
+  function consumeSuppressedFrameKey(entry: HtmlPoolEntry, key: string): boolean {
+    const sup = entry.suppressBridgeKey;
+    if (!sup) return false;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now > sup.expiresAt) {
+      entry.suppressBridgeKey = undefined;
+      return false;
+    }
+    if (sup.key !== key) return false;
+    entry.suppressBridgeKey = undefined;
+    return true;
+  }
+
+  function bindSameOriginHtmlFrame(entry: HtmlPoolEntry): void {
+    entry.frameListeners?.abort();
+    entry.frameListeners = undefined;
+    let win: Window | null = null;
+    let doc: Document | null = null;
+    try {
+      win = entry.iframe.contentWindow;
+      doc = entry.iframe.contentDocument;
+      if (!win || !doc || doc.nodeType !== 9) return;
+    } catch {
+      return;
+    }
+    const ac = new AbortController();
+    entry.frameListeners = ac;
+    const { signal } = ac;
+
+    let downState: { x: number; y: number; moved: boolean } | undefined;
+
+    win.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (destroyed || !entry.assignedVisualId) return;
+      if (e.key !== ' ' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.isComposing || e.keyCode === 229) return;
+      const el = asDomElement(e.target);
+      if (isEditableOrModalElement(el, { forSpace: true })) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) {
+        recordHandledFrameKey(entry, ' ');
+        host.onShortcutKey?.(' ');
+      }
+    }, { capture: true, signal });
+
+    win.addEventListener('keyup', (e: KeyboardEvent) => {
+      if (destroyed || !entry.assignedVisualId) return;
+      if (e.key !== ' ' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+      const el = asDomElement(e.target);
+      if (isEditableOrModalElement(el, { forSpace: true })) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, { capture: true, signal });
+
+    win.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (destroyed || !entry.assignedVisualId) return;
+      if (e.defaultPrevented || e.key === ' ' || e.isComposing || e.keyCode === 229) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const normalized = normalizeShortcutKey(e.key);
+      if (!normalized) return;
+      const el = asDomElement(e.target);
+      if (normalized !== 'Escape' && isEditableOrModalElement(el)) return;
+      if (normalized === 'Escape' && el && typeof el.closest === 'function' && el.closest('dialog[open], [role="dialog"], [role="alertdialog"]')) {
+        return;
+      }
+      if ((normalized === 'ArrowLeft' || normalized === 'ArrowRight') && el && typeof el.closest === 'function' && el.closest('[role="slider"], [role="spinbutton"], [role="tablist"]')) {
+        return;
+      }
+      if (e.repeat && !['ArrowLeft', 'ArrowRight', '[', ']'].includes(normalized)) return;
+      if (['ArrowLeft', 'ArrowRight', '[', ']', '/', '?'].includes(normalized)) e.preventDefault();
+      recordHandledFrameKey(entry, normalized);
+      host.onShortcutKey?.(normalized);
+    }, { signal });
+
+    doc.addEventListener('pointerdown', (e: PointerEvent) => {
+      if (destroyed || !entry.assignedVisualId) return;
+      downState = { x: e.clientX, y: e.clientY, moved: false };
+      host.onHtmlFramePointerDown?.();
+    }, { capture: true, passive: true, signal });
+
+    doc.addEventListener('pointermove', (e: PointerEvent) => {
+      if (!downState || downState.moved) return;
+      if (Math.hypot(e.clientX - downState.x, e.clientY - downState.y) > 6) {
+        downState.moved = true;
+      }
+    }, { capture: true, passive: true, signal });
+
+    doc.addEventListener('click', (e: MouseEvent) => {
+      const wasDragged = Boolean(downState?.moved) && e.detail > 0;
+      downState = undefined;
+      if (destroyed || !entry.assignedVisualId || !entry.dom.interactive) return;
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (wasDragged) return;
+      const selectedText = win?.getSelection?.()?.toString() ?? '';
+      if (selectedText.length > 0) return;
+      const el = asDomElement(e.target);
+      if (doc && win && isInteractiveHtmlClickTarget(el, win, doc)) return;
+      recordHandledFrameKey(entry, ' ');
+      host.onHtmlStageClick?.();
+    }, { signal });
+  }
+
   function destroy(): void {
     destroyed = true;
     effectRenderer.destroy();
     retirePendingMeasurements();
     stopAllAudio();
     for (const item of htmlPool) {
+      item.frameListeners?.abort();
+      item.frameListeners = undefined;
       item.measured.clear();
       try { item.iframe.src = 'about:blank'; } catch { /* ignore */ }
       item.effectCanvas.width = 0;

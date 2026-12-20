@@ -189,9 +189,52 @@ export function parseViewNavigate(data: unknown): { view?: string | number; step
   return { view: data.view, step: data.step };
 }
 
+const NON_SPACE_EDITABLE_INPUT_TYPES = new Set(['range', 'color']);
+const EDITABLE_OR_MODAL_SELECTOR = [
+  'dialog[open]',
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[contenteditable=""]',
+  '[contenteditable="true"]',
+  '[role="textbox"]',
+  '[role="combobox"]',
+  '[role="searchbox"]',
+  '.monaco-editor',
+  '.cm-editor',
+  '.CodeMirror',
+].join(', ');
+
+export function normalizeShortcutKey(key: string): string | undefined {
+  return ALLOWED_SHORTCUT_KEYS.get(key);
+}
+
+export function asDomElement(target: EventTarget | null): HTMLElement | null {
+  if (!target || typeof target !== 'object') return null;
+  const node = target as { nodeType?: number; parentElement?: HTMLElement | null };
+  if (node.nodeType === 1) return target as HTMLElement;
+  if (node.nodeType === 3) return node.parentElement ?? null;
+  return null;
+}
+
+export function isEditableOrModalElement(
+  el: HTMLElement | null,
+  options?: { forSpace?: boolean },
+): boolean {
+  if (!el) return false;
+  if (el.isContentEditable) return true;
+  const tag = el.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') {
+    if (!options?.forSpace) return true;
+    const type = ((el as HTMLInputElement).type || 'text').toLowerCase();
+    return !NON_SPACE_EDITABLE_INPUT_TYPES.has(type);
+  }
+  return typeof el.closest === 'function' && Boolean(el.closest(EDITABLE_OR_MODAL_SELECTOR));
+}
+
 export function parseViewKey(data: unknown): { key: string; code?: string } | undefined {
   if (!isPlainObject(data) || data.type !== 'webvideo:key' || typeof data.key !== 'string') return undefined;
-  const normalized = ALLOWED_SHORTCUT_KEYS.get(data.key);
+  const normalized = normalizeShortcutKey(data.key);
   if (!normalized) return undefined;
   if (data.code !== undefined && (typeof data.code !== 'string' || data.code.length > 64)) return undefined;
   return data.code !== undefined ? { key: normalized, code: data.code } : { key: normalized };
