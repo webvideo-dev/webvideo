@@ -688,19 +688,41 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   // Player state
+  const BUFFERING_PILL_DELAY_MS = 200;
   let playing = false;
   let pauseReason: StagePauseReason = 'user';
   let waitingForAudio = false;
   let waitingForVideo = false;
-  const isBuffering = (): boolean => playing && (waitingForAudio || waitingForVideo);
+  let scrubDragging = false;
+  let scrubDragStartTs = 0;
+  let bufferingPillTimer: ReturnType<typeof setTimeout> | undefined;
+  const clearBufferingPillTimer = (): void => {
+    if (bufferingPillTimer !== undefined) {
+      clearTimeout(bufferingPillTimer);
+      bufferingPillTimer = undefined;
+    }
+  };
+  const isBuffering = (): boolean => playing && !scrubDragging && (waitingForAudio || waitingForVideo);
   const currentPlaybackStatus = (): 'playing' | 'buffering' | 'paused' => (
-    playing ? (waitingForAudio || waitingForVideo ? 'buffering' : 'playing') : 'paused'
+    playing ? (!scrubDragging && (waitingForAudio || waitingForVideo) ? 'buffering' : 'playing') : 'paused'
   );
   const updateBufferingUi = (): void => {
     const active = isBuffering();
-    bufferingEl.hidden = !active;
-    if (active) root.dataset.buffering = 'true';
-    else delete root.dataset.buffering;
+    if (active) {
+      root.dataset.buffering = 'true';
+      if (bufferingEl.hidden && bufferingPillTimer === undefined) {
+        bufferingPillTimer = setTimeout(() => {
+          bufferingPillTimer = undefined;
+          if (!destroyed && isBuffering()) {
+            bufferingEl.hidden = false;
+          }
+        }, BUFFERING_PILL_DELAY_MS);
+      }
+    } else {
+      clearBufferingPillTimer();
+      bufferingEl.hidden = true;
+      delete root.dataset.buffering;
+    }
   };
   const showMediaError = (message: string): void => {
     mediaErrorTextEl.textContent = message;
@@ -829,7 +851,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function syncAudio(nowMs: number, forceRestart = false): void {
-    const activePlaying = playing && !waitingForAudio && !waitingForVideo;
+    const activePlaying = playing && !waitingForAudio && !waitingForVideo && !scrubDragging;
     if (!activePlaying && pauseReason !== 'interaction') {
       stopAllAudio();
       return;
@@ -863,7 +885,35 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   };
 
   // Scrubber & Companion
-  const scrubber: ScrubberController = mountScrubber(scrubHost, ms => seek(ms), resolveChapterThumbnail);
+  const setScrubDragging = (active: boolean): void => {
+    if (scrubDragging === active || destroyed) return;
+    scrubDragging = active;
+    if (active) {
+      scrubDragStartTs = performance.now();
+      if (playing) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+        waitingForVideo = false;
+        stopAllAudio();
+        updateBufferingUi();
+      }
+      return;
+    }
+    if (playing && !waitingForAudio) {
+      if (performance.now() - scrubDragStartTs >= 16) {
+        lastTickTs = performance.now();
+      }
+      renderFrame(elapsedMs, false);
+      if (!playing || waitingForVideo || scrubDragging || destroyed) return;
+      syncAudio(elapsedMs, true);
+      updateBufferingUi();
+      if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
+      emitState(currentPlaybackStatus());
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(tick);
+    }
+  };
+  const scrubber: ScrubberController = mountScrubber(scrubHost, ms => seek(ms), resolveChapterThumbnail, setScrubDragging);
   const companion: CompanionController = mountCompanionPanel(companionHost, {
     onSeek: ms => seek(ms),
     onReturn: ms => {
@@ -1154,14 +1204,14 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         },
         onAudioDecoded: () => {
           if (buildRev !== revisionId) return;
-          if ((playing && !waitingForAudio && !waitingForVideo) || (!playing && pauseReason === 'interaction')) {
+          if ((playing && !waitingForAudio && !waitingForVideo && !scrubDragging) || (!playing && pauseReason === 'interaction')) {
             syncAudio(elapsedMs, false);
           }
         },
         onVideoBufferingChange: buffering => {
           if (buildRev !== revisionId || destroyed) return;
           if (buffering) {
-            if (!playing) return;
+            if (!playing || scrubDragging) return;
             const changed = !waitingForVideo;
             waitingForVideo = true;
             cancelAnimationFrame(rafId);
@@ -1176,10 +1226,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           if (!waitingForVideo) return;
           waitingForVideo = false;
           updateBufferingUi();
-          if (playing && !waitingForAudio) {
+          if (playing && !waitingForAudio && !scrubDragging) {
             lastTickTs = performance.now();
             renderFrame(elapsedMs, false);
-            if (!playing || waitingForVideo || buildRev !== revisionId) return;
+            if (!playing || waitingForVideo || scrubDragging || buildRev !== revisionId) return;
             syncAudio(elapsedMs, true);
             if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
             emitState('playing');
@@ -1200,7 +1250,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         },
         getAudioState: () => ({
           elapsedMs,
-          playing: playing && !waitingForAudio && !waitingForVideo,
+          playing: playing && !waitingForAudio && !waitingForVideo && !scrubDragging,
           rate: playbackRate,
           muted,
           volume,
@@ -1504,16 +1554,17 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const endBoundary = Math.min(manifest.duration_ms, lastCutEnd);
     const visualNowMs = nowMs >= endBoundary ? Math.max(0, endBoundary - 1) : nowMs;
 
-    const mediaPlaying = playing && !waitingForAudio;
+    const mediaPlaying = playing && !waitingForAudio && !scrubDragging;
     const wasPlaying = mediaPlaying;
+    const wasWaitingForVideo = waitingForVideo;
     rootStage?.renderFrame(visualNowMs, isSeek, mediaPlaying, playbackRate, muted, volume);
     // If an interaction pause rewound and paused playback synchronously, pause() already rendered the updated clock
     if (wasPlaying && !playing) return;
-    if (waitingForVideo) rootStage?.holdForBuffering();
+    if (wasWaitingForVideo && waitingForVideo) rootStage?.holdForBuffering();
     renderCaptions(visualNowMs);
     scrubber.update(nowMs, manifest.duration_ms, manifest.chapters, activeCutIntervals);
     companion.setActiveTime(visualNowMs, mediaPlaying && !waitingForVideo);
-    if (!waitingForAudio && !waitingForVideo) syncCompanionCues(nowMs, isSeek);
+    if (!waitingForAudio && !waitingForVideo && !scrubDragging) syncCompanionCues(nowMs, isSeek);
     const displayElapsedMs = activeCutIntervals.length > 0 ? sourceToCutTime(activeCutIntervals, nowMs) : nowMs;
     const displayTotalMs = activeCutIntervals.length > 0 ? getCutTotalDuration(activeCutIntervals) : manifest.duration_ms;
     const nextTimeText = `${formatTimeMs(displayElapsedMs)} / ${formatTimeMs(displayTotalMs)}`;
@@ -1583,7 +1634,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function tick(ts: number): void {
-    if (!playing || waitingForAudio || waitingForVideo) return;
+    if (!playing || waitingForAudio || waitingForVideo || scrubDragging) return;
     const prevElapsedMs = elapsedMs;
     if (lastTickTs > 0) {
       const delta = Math.max(0, Math.min(100, ts - lastTickTs)) * playbackRate;
@@ -1706,6 +1757,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const session = ++playSessionId;
     lastCompanionPlayMs = undefined;
     pauseReason = 'user';
+    scrubDragging = false;
     playing = true;
     posterImg.hidden = true;
     const heroWasFocused = typeof document !== 'undefined' && document.activeElement === heroBtn;
@@ -1721,7 +1773,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       lastTickTs = performance.now();
       renderFrame(elapsedMs, false);
       if (!playing || session !== playSessionId) return;
-      if (rootStage?.isVideoBuffering()) waitingForVideo = true;
+      if (!waitingForVideo && rootStage?.isVideoBuffering()) {
+        waitingForVideo = true;
+        rootStage.holdForBuffering();
+      }
       updateBufferingUi();
       if (waitingForVideo) {
         stopAllAudio();
@@ -1753,6 +1808,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     playSessionId++;
     waitingForAudio = false;
     waitingForVideo = false;
+    scrubDragging = false;
     playing = false;
     pauseReason = reason;
     lastCompanionPlayMs = undefined;
@@ -1793,12 +1849,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     lastCompanionPlayMs = undefined;
     includeCompanionStartNext = false;
     renderFrame(elapsedMs, true);
-    if (playing && !waitingForAudio && !waitingForVideo) {
+    if (playing && !waitingForAudio && !waitingForVideo && !scrubDragging) {
       syncAudio(elapsedMs, true);
     } else {
       if (!playing) pauseReason = 'user';
       stopAllAudio();
-      rootStage?.maintainAudioWindow(elapsedMs, playing && !waitingForVideo, playbackRate, true);
+      rootStage?.maintainAudioWindow(elapsedMs, playing && !waitingForVideo && !scrubDragging, playbackRate, true);
     }
     updateBufferingUi();
     if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
@@ -1894,6 +1950,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     reloadSeq++;
     waitingForAudio = false;
     waitingForVideo = false;
+    scrubDragging = false;
     playing = false;
     cancelAnimationFrame(rafId);
     rafId = 0;
@@ -2601,6 +2658,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     playing = false;
     waitingForAudio = false;
     waitingForVideo = false;
+    scrubDragging = false;
     cancelAnimationFrame(rafId);
     rafId = 0;
     updateBufferingUi();
@@ -2658,6 +2716,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     if (destroyed || !rootStage) return;
     posterImg.hidden = true;
     heroBtn.hidden = true;
+    clearBufferingPillTimer();
     bufferingEl.hidden = true;
     interactionsHost.hidden = true;
     if (workspace.classList.contains('panel-open')) setPanelOpen(false);

@@ -273,6 +273,7 @@ export function mountScrubber(
   host: HTMLElement,
   onSeek: (ms: number) => void,
   resolveThumbnail?: (chapter: WebVideoChapter) => string | undefined,
+  onDragChange?: (dragging: boolean) => void,
 ): ScrubberController {
   host.innerHTML = `<div class="wv-scrub" role="slider" tabindex="0" aria-label="Seek timeline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0:00 of 0:00">
     <div class="wv-scrub-segs"></div>
@@ -304,6 +305,7 @@ export function mountScrubber(
   let lastActiveSegIdx = -1;
   let segsSortedNonOverlapping = true;
   let lastSeekAt = 0;
+  let lastSeekMs: number | undefined;
   let pendingSeekTimer: number | undefined;
   let pendingSeekMs: number | undefined;
 
@@ -363,6 +365,12 @@ export function mountScrubber(
     tip.classList.remove('visible');
   };
 
+  const commitSeek = (ms: number) => {
+    lastSeekAt = performance.now();
+    lastSeekMs = ms;
+    onSeek(ms);
+  };
+
   const throttledSeek = (ms: number, immediate = false) => {
     if (immediate) {
       if (pendingSeekTimer !== undefined) {
@@ -370,24 +378,21 @@ export function mountScrubber(
         pendingSeekTimer = undefined;
       }
       pendingSeekMs = undefined;
-      lastSeekAt = performance.now();
-      onSeek(ms);
+      commitSeek(ms);
       return;
     }
     const now = performance.now();
     if (now - lastSeekAt >= 60) {
-      lastSeekAt = now;
-      onSeek(ms);
+      commitSeek(ms);
     } else {
       pendingSeekMs = ms;
       if (pendingSeekTimer === undefined) {
         pendingSeekTimer = window.setTimeout(() => {
           pendingSeekTimer = undefined;
           if (pendingSeekMs !== undefined) {
-            lastSeekAt = performance.now();
             const target = pendingSeekMs;
             pendingSeekMs = undefined;
-            onSeek(target);
+            commitSeek(target);
           }
         }, 60 - (now - lastSeekAt));
       }
@@ -397,7 +402,8 @@ export function mountScrubber(
   scrub.addEventListener('pointerdown', (e: PointerEvent) => {
     dragging = true;
     scrub.classList.add('dragging');
-    scrub.setPointerCapture(e.pointerId);
+    try { scrub.setPointerCapture(e.pointerId); } catch { /* synthetic pointer events */ }
+    onDragChange?.(true);
     const { sourceMs } = clientXToDisplayMs(e.clientX);
     showTip(e.clientX);
     throttledSeek(sourceMs, true);
@@ -414,12 +420,31 @@ export function mountScrubber(
     dragging = false;
     scrub.classList.remove('dragging');
     const { sourceMs } = clientXToDisplayMs(e.clientX);
-    throttledSeek(sourceMs, true);
+    if (pendingSeekMs !== undefined || lastSeekMs !== sourceMs) {
+      throttledSeek(sourceMs, true);
+    } else if (pendingSeekTimer !== undefined) {
+      clearTimeout(pendingSeekTimer);
+      pendingSeekTimer = undefined;
+    }
+    lastSeekMs = undefined;
+    onDragChange?.(false);
   });
   scrub.addEventListener('pointercancel', () => {
+    if (!dragging) return;
     dragging = false;
     scrub.classList.remove('dragging');
+    if (pendingSeekTimer !== undefined) {
+      clearTimeout(pendingSeekTimer);
+      pendingSeekTimer = undefined;
+    }
+    if (pendingSeekMs !== undefined) {
+      const target = pendingSeekMs;
+      pendingSeekMs = undefined;
+      commitSeek(target);
+    }
+    lastSeekMs = undefined;
     hideTip();
+    onDragChange?.(false);
   });
   scrub.addEventListener('pointerleave', () => {
     if (!dragging) hideTip();
