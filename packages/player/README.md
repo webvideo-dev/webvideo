@@ -55,7 +55,7 @@ For a static page, load `embed.js` directly as an ES module.
 | `captions` | `on` (`1`) or `off` (`0`). Defaults to `off`. |
 | `panel`, `tab`, `transcript` | `open` or `closed`, and initial Companion tab (`all`, `chapters`, `code`, `links`). `transcript="open"` is a shorthand that opens the Companion panel. |
 | `theme`, `accent` | `dark` or `light` theme and hex accent color (updates live via `postMessage` without reloading). Built-in stage interactions (`cta`, `choice`, `hotspot`) inherit this Companion theme by default while publisher-defined `kind: "html"` views keep their own isolated CSS. |
-| `background`, `controls` | `transparent` frame background, or `controls="hidden"` to hide the transport footer. |
+| `background`, `controls` | `transparent` frame background, or `controls="hidden"` to hide the transport footer (toggling `controls` updates live via `postMessage` without reloading; while hidden, per-frame scrubber/footer DOM updates are skipped and refreshed immediately when controls return). |
 
 Style `<webvideo-player>`'s corner radius from host CSS with `--wv-radius` (default `12px`).
 
@@ -105,6 +105,30 @@ Place `player.js` and `index.html` beside `webvideo.json` and serve the folder o
 <script type="module" src="./player.js"></script>
 </html>
 ```
+
+### Direct-mount controller & state subscription
+
+When mounting `player.js` directly (without an outer `<webvideo-player>` iframe—for example in a custom web shell or native WebView), await `window.__webvideoReady` or call `mountWebVideoPlayer(root)` directly to obtain a `WebVideoPlayerController`:
+
+```js
+const controller = await window.__webvideoReady;
+controller.setControlsVisible(false);
+
+const unsubscribe = controller.subscribe(state => {
+  // Source time (elapsedMs / durationMs) and cut-relative display time
+  // (displayElapsedMs / displayDurationMs) on the single master clock.
+  renderNativeControls(state);
+}, { timeIntervalMs: 250 });
+
+const unsubscribeEvents = controller.subscribeEvents(event => {
+  if (event.type === 'webvideo:error') reportError(event.detail);
+});
+```
+
+- **`getState()`** returns `{ status, elapsedMs, durationMs, displayElapsedMs, displayDurationMs, chapterId?, cutId?, lang?, playbackRate, muted, volume, controlsVisible, revisionId }`, where `status` is `"playing" | "buffering" | "paused" | "ended"`. Compare `revisionId` (or `getRevisionId()`) to ignore stale callbacks after manifest replacement or close.
+- **`subscribe(listener, options?)`** notifies immediately on subscribe (unless `immediate: false`) and on every discrete state, chapter, seek, loop, cut, locale, controls-visibility, or manifest change. Pass `timeIntervalMs > 0` to receive throttled time updates driven by the player's single master-clock frame loop while actively playing; while paused, buffering, or ended, **zero** timer or polling callbacks run.
+- **`subscribeEvents(listener)`** forwards all player lifecycle events (`webvideo:state`, `webvideo:chapter`, `webvideo:ended`, `webvideo:error`, `webvideo:interaction`, `webvideo:copy`, `webvideo:link`, `webvideo:fullscreen`). Both subscriptions return an unsubscribe function and clear automatically on `destroy()`.
+- **Controls & playback methods**: `play()`, `pause()`, `seek(ms)`, `setRate(rate)`, `setMuted(muted)`, `setVolume(volume)`, `setChapter(chapterId)`, `setCut(cutId)`, `setLang(lang)`, `setControlsVisible(visible)`, `isControlsVisible()`, `replaceManifest(...)`, `reload(...)`, and `destroy()`. When controls are hidden (`?controls=hidden`, `setControlsVisible(false)`, stage-only fullscreen, or idle Cinema mode), the player skips per-frame footer/scrubber DOM updates while preserving commands, chapter events, and subscriptions, and refreshes the footer DOM immediately when controls return.
 
 When a shared player page reads manifests from a different origin (`player-src="/player/index.html"`), enable CORS (`Access-Control-Allow-Origin`) on the manifest and all referenced media/SVG/font files. You can also generate a complete standalone HTML shell programmatically (including `description`, `canonicalUrl`, and `posterUrl` Open Graph tags) with `buildWebVideoPlayerHtml(title, viewport, options)` from `@webvideo/player/html`.
 

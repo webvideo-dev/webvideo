@@ -260,6 +260,36 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 ${companionCss}
 `;
 
+export type WebVideoPlaybackStatus = 'playing' | 'buffering' | 'paused' | 'ended';
+
+export interface WebVideoPlayerStateSnapshot {
+  status: WebVideoPlaybackStatus;
+  elapsedMs: number;
+  durationMs: number;
+  displayElapsedMs: number;
+  displayDurationMs: number;
+  chapterId?: string;
+  cutId?: string;
+  lang?: string;
+  playbackRate: number;
+  muted: boolean;
+  volume: number;
+  controlsVisible: boolean;
+  revisionId: number;
+}
+
+export interface WebVideoPlayerSubscribeOptions {
+  /** Minimum interval in milliseconds between time-progress notifications while actively playing. Omit or set <= 0 to receive only discrete state, chapter, and transport updates. Never fires while paused. */
+  timeIntervalMs?: number;
+  /** Deliver the current state snapshot immediately when subscribing (default: true). */
+  immediate?: boolean;
+}
+
+export interface WebVideoPlayerEvent {
+  type: string;
+  detail: Record<string, unknown>;
+}
+
 export interface WebVideoPlayerController {
   replaceManifest(
     nextManifest: unknown,
@@ -271,12 +301,28 @@ export interface WebVideoPlayerController {
   getElapsedMs(): number;
   isPlaying(): boolean;
   getManifest(): WebVideoManifest;
+  getState(): WebVideoPlayerStateSnapshot;
+  subscribe(
+    listener: (state: WebVideoPlayerStateSnapshot) => void,
+    options?: WebVideoPlayerSubscribeOptions,
+  ): () => void;
+  subscribeEvents(
+    listener: (event: WebVideoPlayerEvent) => void,
+  ): () => void;
+  setControlsVisible(visible: boolean): void;
+  isControlsVisible(): boolean;
   settleFrame(ms: number, timeoutMs?: number): Promise<void>;
   renderOfflineAudio(intervals: readonly CutInterval[], options?: { sampleRate?: number }): Promise<Uint8Array | null>;
   loadCaptionTracks(): Promise<Array<{ lang: string; label?: string; default?: boolean; cues: WebVideoCaptionCue[] }>>;
   seek(ms: number): void;
   play(): void;
   pause(): void;
+  setRate(rate: number): void;
+  setMuted(muted: boolean): void;
+  setVolume(volume: number): void;
+  setChapter(chapterId: string): void;
+  setCut(cutId: string): void;
+  setLang(lang: string): Promise<void>;
   destroy(): void;
 }
 
@@ -310,9 +356,24 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const ancestorOrigin = (window.location as Location & { ancestorOrigins?: DOMStringList }).ancestorOrigins?.[0];
   const expectedParentOrigin = ancestorOrigin && ancestorOrigin !== 'null' ? ancestorOrigin : undefined;
 
+  interface StateSubscriber {
+    listener: (state: WebVideoPlayerStateSnapshot) => void;
+    timeIntervalMs: number;
+    lastNotifiedTs?: number;
+  }
+  const stateSubscribers = new Set<StateSubscriber>();
+  const eventSubscribers = new Set<(event: WebVideoPlayerEvent) => void>();
+
   function emitParent(type: string, detail: Record<string, unknown>): void {
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type, detail }, expectedParentOrigin ?? '*');
+    }
+    if (eventSubscribers.size > 0) {
+      const payload: WebVideoPlayerEvent = { type, detail: { ...detail } };
+      for (const listener of [...eventSubscribers]) {
+        if (!eventSubscribers.has(listener)) continue;
+        try { listener(payload); } catch { /* ignore subscriber errors */ }
+      }
     }
   }
 
@@ -753,6 +814,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let lastChapterPillText = '';
   let lastPrevDisabled: boolean | undefined;
   let lastNextDisabled: boolean | undefined;
+  let transportControlsDirty = true;
   let lastCaptionHidden = true;
   let lastCaptionText = '';
   let readyEmitted = false;
@@ -1005,7 +1067,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function resetIdleTimer(): void {
+    const wasIdle = root.classList.contains('wv-idle');
     root.classList.remove('wv-idle');
+    if (wasIdle) refreshTransportControlsIfVisible();
     if (idleTimer !== undefined) {
       clearTimeout(idleTimer);
       idleTimer = undefined;
@@ -1071,6 +1135,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         case 'setChapter': jumpToChapter(cmd.chapterId); break;
         case 'setCut': setCut(cmd.cutId); break;
         case 'setLang': void switchLocale(cmd.lang); break;
+        case 'setControls': setControlsVisible(cmd.visible); break;
       }
       return;
     }
@@ -1084,6 +1149,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     lastChapterPillText = '';
     lastPrevDisabled = undefined;
     lastNextDisabled = undefined;
+    transportControlsDirty = true;
     lastCaptionHidden = Boolean(captionsEl.hidden);
     lastCaptionText = captionsEl.textContent ?? '';
   }
@@ -1104,6 +1170,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       }
       navigableChapters = included;
     }
+    transportControlsDirty = true;
     companion.setCuts(cuts, activeCut?.id);
   }
 
@@ -1498,22 +1565,92 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     flushCompanionCuesInRange(prevMs, nowMs, includeStart, excludeEndBoundary);
   }
 
-  function renderFrame(nowMs: number, isSeek: boolean): void {
-    // Hold the final frame when playback reaches the end instead of dropping to a blank stage
-    const lastCutEnd = activeCutIntervals.length > 0 ? activeCutIntervals[activeCutIntervals.length - 1].endMs : manifest.duration_ms;
-    const endBoundary = Math.min(manifest.duration_ms, lastCutEnd);
-    const visualNowMs = nowMs >= endBoundary ? Math.max(0, endBoundary - 1) : nowMs;
+  const areTransportControlsVisible = (): boolean => (
+    !footer.hidden
+    && !root.classList.contains('wv-stage-fullscreen')
+    && !(cinemaMode && root.classList.contains('wv-idle'))
+  );
 
-    const mediaPlaying = playing && !waitingForAudio;
-    const wasPlaying = mediaPlaying;
-    rootStage?.renderFrame(visualNowMs, isSeek, mediaPlaying, playbackRate, muted, volume);
-    // If an interaction pause rewound and paused playback synchronously, pause() already rendered the updated clock
-    if (wasPlaying && !playing) return;
-    if (waitingForVideo) rootStage?.holdForBuffering();
-    renderCaptions(visualNowMs);
+  function getState(): WebVideoPlayerStateSnapshot {
+    const status: WebVideoPlaybackStatus = playing
+      ? (waitingForAudio || waitingForVideo ? 'buffering' : 'playing')
+      : (pauseReason === 'ended' ? 'ended' : 'paused');
+    const hasCut = activeCutIntervals.length > 0;
+    const displayElapsedMs = hasCut ? sourceToCutTime(activeCutIntervals, elapsedMs) : elapsedMs;
+    const displayDurationMs = hasCut ? getCutTotalDuration(activeCutIntervals) : manifest.duration_ms;
+    return {
+      status,
+      elapsedMs: Math.round(elapsedMs),
+      durationMs: manifest.duration_ms,
+      displayElapsedMs: Math.round(displayElapsedMs),
+      displayDurationMs: Math.round(displayDurationMs),
+      chapterId: lastChapterId,
+      cutId: activeCut?.id,
+      lang: manifest.lang,
+      playbackRate,
+      muted,
+      volume,
+      controlsVisible: areTransportControlsVisible(),
+      revisionId,
+    };
+  }
+
+  function notifyStateSubscribers(ts?: number): void {
+    if (destroyed || !readyEmitted || stateSubscribers.size === 0) return;
+    const snap = getState();
+    const stamp = ts ?? (lastTickTs > 0 && playing ? lastTickTs : undefined);
+    for (const sub of [...stateSubscribers]) {
+      if (!stateSubscribers.has(sub)) continue;
+      if (stamp !== undefined) sub.lastNotifiedTs = stamp;
+      try { sub.listener({ ...snap }); } catch { /* ignore subscriber errors */ }
+    }
+  }
+
+  function notifyPlayingTimeSubscribers(ts: number): void {
+    if (destroyed || !readyEmitted || stateSubscribers.size === 0) return;
+    let snap: WebVideoPlayerStateSnapshot | undefined;
+    for (const sub of [...stateSubscribers]) {
+      if (!stateSubscribers.has(sub) || sub.timeIntervalMs <= 0) continue;
+      if (sub.lastNotifiedTs !== undefined && ts >= sub.lastNotifiedTs && ts - sub.lastNotifiedTs < sub.timeIntervalMs) {
+        continue;
+      }
+      if (!snap) snap = getState();
+      sub.lastNotifiedTs = ts;
+      try { sub.listener({ ...snap }); } catch { /* ignore subscriber errors */ }
+    }
+  }
+
+  function subscribe(
+    listener: (state: WebVideoPlayerStateSnapshot) => void,
+    options?: WebVideoPlayerSubscribeOptions,
+  ): () => void {
+    if (destroyed) return () => {};
+    const rawInterval = options?.timeIntervalMs;
+    const timeIntervalMs = typeof rawInterval === 'number' && Number.isFinite(rawInterval) && rawInterval > 0
+      ? rawInterval
+      : 0;
+    const entry: StateSubscriber = { listener, timeIntervalMs };
+    stateSubscribers.add(entry);
+    if (options?.immediate !== false) {
+      if (lastTickTs > 0 && playing) entry.lastNotifiedTs = lastTickTs;
+      try { listener(getState()); } catch { /* ignore subscriber errors */ }
+    }
+    return () => {
+      stateSubscribers.delete(entry);
+    };
+  }
+
+  function subscribeEvents(listener: (event: WebVideoPlayerEvent) => void): () => void {
+    if (destroyed) return () => {};
+    eventSubscribers.add(listener);
+    return () => {
+      eventSubscribers.delete(listener);
+    };
+  }
+
+  function syncTransportControls(nowMs: number, ch: WebVideoChapter | undefined): void {
+    transportControlsDirty = false;
     scrubber.update(nowMs, manifest.duration_ms, manifest.chapters, activeCutIntervals);
-    companion.setActiveTime(visualNowMs, mediaPlaying && !waitingForVideo);
-    if (!waitingForAudio && !waitingForVideo) syncCompanionCues(nowMs, isSeek);
     const displayElapsedMs = activeCutIntervals.length > 0 ? sourceToCutTime(activeCutIntervals, nowMs) : nowMs;
     const displayTotalMs = activeCutIntervals.length > 0 ? getCutTotalDuration(activeCutIntervals) : manifest.duration_ms;
     const nextTimeText = `${formatTimeMs(displayElapsedMs)} / ${formatTimeMs(displayTotalMs)}`;
@@ -1522,7 +1659,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       timeLabel.textContent = nextTimeText;
     }
 
-    const ch = companion.getActiveChapter();
     if (ch) {
       const chAllIdx = preparedTimeline.chaptersById.get(ch.id)?.index ?? 0;
       const displayIdx = getChapterIndex(ch, chAllIdx);
@@ -1544,12 +1680,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         lastNextDisabled = nextNextDisabled;
         nextBtn.disabled = nextNextDisabled;
       }
-      if (ch.id !== lastChapterId) {
-        lastChapterId = ch.id;
-        if (readyEmitted) {
-          emitParent('webvideo:chapter', { chapterId: ch.id, index: displayIdx, title: ch.title, startMs: ch.start_ms });
-        }
-      }
     } else {
       if (lastPrevDisabled !== true) {
         lastPrevDisabled = true;
@@ -1562,7 +1692,79 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
   }
 
-  function emitState(status: string): void {
+  function refreshTransportControlsIfVisible(): void {
+    if (!transportControlsDirty || !areTransportControlsVisible()) return;
+    syncTransportControls(elapsedMs, companion.getActiveChapter());
+  }
+
+  let lastControlsVisible = !footer.hidden;
+
+  function setControlsVisible(visible: boolean): void {
+    const nextHidden = !visible;
+    if (footer.hidden === nextHidden) {
+      if (visible) refreshTransportControlsIfVisible();
+      return;
+    }
+    footer.hidden = nextHidden;
+    lastControlsVisible = areTransportControlsVisible();
+    if (!nextHidden) {
+      refreshTransportControlsIfVisible();
+    }
+    scheduleResize();
+    notifyStateSubscribers();
+  }
+
+  const footerObserver = typeof MutationObserver !== 'undefined'
+    ? new MutationObserver(() => {
+        if (destroyed) return;
+        const nextVisible = areTransportControlsVisible();
+        if (nextVisible) refreshTransportControlsIfVisible();
+        if (nextVisible !== lastControlsVisible) {
+          lastControlsVisible = nextVisible;
+          scheduleResize();
+          notifyStateSubscribers();
+        }
+      })
+    : undefined;
+  footerObserver?.observe(footer, { attributes: true, attributeFilter: ['hidden'] });
+
+  function renderFrame(nowMs: number, isSeek: boolean, clockJumped = false): boolean {
+    // Hold the final frame when playback reaches the end instead of dropping to a blank stage
+    const lastCutEnd = activeCutIntervals.length > 0 ? activeCutIntervals[activeCutIntervals.length - 1].endMs : manifest.duration_ms;
+    const endBoundary = Math.min(manifest.duration_ms, lastCutEnd);
+    const visualNowMs = nowMs >= endBoundary ? Math.max(0, endBoundary - 1) : nowMs;
+
+    const mediaPlaying = playing && !waitingForAudio;
+    const wasPlaying = mediaPlaying;
+    rootStage?.renderFrame(visualNowMs, isSeek, mediaPlaying, playbackRate, muted, volume, clockJumped);
+    // If an interaction pause rewound and paused playback synchronously, pause() already rendered the updated clock
+    if (wasPlaying && !playing) return false;
+    if (waitingForVideo) rootStage?.holdForBuffering();
+    renderCaptions(visualNowMs);
+    companion.setActiveTime(visualNowMs, mediaPlaying && !waitingForVideo);
+    if (!waitingForAudio && !waitingForVideo) syncCompanionCues(nowMs, isSeek);
+
+    const ch = companion.getActiveChapter();
+    let chapterChanged = false;
+    if (ch && ch.id !== lastChapterId) {
+      lastChapterId = ch.id;
+      chapterChanged = true;
+      if (readyEmitted) {
+        const chAllIdx = preparedTimeline.chaptersById.get(ch.id)?.index ?? 0;
+        const displayIdx = getChapterIndex(ch, chAllIdx);
+        emitParent('webvideo:chapter', { chapterId: ch.id, index: displayIdx, title: ch.title, startMs: ch.start_ms });
+      }
+    }
+
+    if (areTransportControlsVisible()) {
+      syncTransportControls(nowMs, ch);
+    } else {
+      transportControlsDirty = true;
+    }
+    return chapterChanged;
+  }
+
+  function emitState(status: string, ts?: number): void {
     emitParent('webvideo:state', {
       status,
       elapsedMs: Math.round(elapsedMs),
@@ -1573,6 +1775,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       playbackRate,
       muted,
     });
+    notifyStateSubscribers(ts);
   }
 
   function tick(ts: number): void {
@@ -1676,9 +1879,14 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
 
     const hudActive = perfHud.isEnabled();
     const frameStart = hudActive ? performance.now() : 0;
-    renderFrame(elapsedMs, false);
+    const chapterChanged = renderFrame(elapsedMs, false, forceAudioRestart);
     if (!playing || waitingForVideo) return;
     syncAudio(elapsedMs, forceAudioRestart);
+    if (chapterChanged || forceAudioRestart) {
+      notifyStateSubscribers(ts);
+    } else {
+      notifyPlayingTimeSubscribers(ts);
+    }
     if (hudActive) perfHud.recordFrame(ts, performance.now() - frameStart, getPerfContext());
     rafId = requestAnimationFrame(tick);
   }
@@ -1820,8 +2028,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     volume = clamp(nextVol, 0, 1);
     volumeInput.value = String(volume);
     savePrefs({ volume });
-    if (volume > 0 && muted) setMuted(false);
-    else updateMasterGain();
+    if (volume > 0 && muted) {
+      setMuted(false);
+    } else {
+      updateMasterGain();
+      notifyStateSubscribers();
+    }
   }
 
   function chapterTargetMs(chapterId: string): number | undefined {
@@ -2082,10 +2294,16 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const active = isFullscreenActive();
     if (!active) stageOnlyFullscreen = false;
     const inStageOnly = active && stageOnlyFullscreen;
+    const wasStageOnly = root.classList.contains('wv-stage-fullscreen');
     root.classList.toggle('wv-stage-fullscreen', inStageOnly);
     fsBtn.classList.toggle('alt', active && !stageOnlyFullscreen);
     fsStageBtn.classList.toggle('alt', inStageOnly);
     rootStage?.setAllowReveal(!inStageOnly);
+    if (wasStageOnly !== inStageOnly) {
+      lastControlsVisible = areTransportControlsVisible();
+      if (!inStageOnly) refreshTransportControlsIfVisible();
+      notifyStateSubscribers();
+    }
     scheduleResize();
     window.setTimeout(scheduleResize, 120);
   };
@@ -2606,6 +2824,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       idleTimer = undefined;
     }
     ro.disconnect();
+    footerObserver?.disconnect();
+    stateSubscribers.clear();
+    eventSubscribers.clear();
     perfHud.destroy();
     rootStage?.destroy();
     rootStage = undefined;
@@ -2676,12 +2897,23 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     getElapsedMs: () => elapsedMs,
     isPlaying: () => playing,
     getManifest: () => manifest,
+    getState,
+    subscribe,
+    subscribeEvents,
+    setControlsVisible,
+    isControlsVisible: areTransportControlsVisible,
     settleFrame,
     renderOfflineAudio,
     loadCaptionTracks,
     seek,
     play,
     pause,
+    setRate,
+    setMuted,
+    setVolume,
+    setChapter: jumpToChapter,
+    setCut,
+    setLang: switchLocale,
     destroy,
   };
 }

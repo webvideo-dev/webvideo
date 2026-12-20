@@ -13,6 +13,7 @@ import type {
   WebVideoManifest,
   WebVideoMeasuredGeometry,
   WebVideoStepMediaSync,
+  WebVideoStepMessage,
   WebVideoSubVisual,
 } from './contracts.js';
 import { isWebVideoManifest, validateWebVideoManifest } from './contracts.js';
@@ -192,6 +193,41 @@ function createLayerDomCache(zIndex: number, effectZ: number): LayerDomCache {
   };
 }
 
+interface HtmlDeliveredStepState {
+  visualId: string;
+  view?: string | number;
+  step?: number | string;
+  elapsedMs: number;
+  playing: boolean;
+  rate: number;
+  muted: boolean;
+  media?: WebVideoStepMediaSync[];
+}
+
+function sameHtmlMediaSync(
+  a: readonly WebVideoStepMediaSync[] | undefined,
+  b: readonly WebVideoStepMediaSync[] | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.target !== y.target
+      || x.active !== y.active
+      || x.playing !== y.playing
+      || x.rate !== y.rate
+      || x.muted !== y.muted
+      || x.volume !== y.volume
+      || x.timeSec !== y.timeSec
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 interface HtmlPoolEntry {
   src: string;
   expectedOrigin?: string;
@@ -211,6 +247,7 @@ interface HtmlPoolEntry {
   assignedVisualId?: string;
   lastView?: string | number;
   lastStep?: number | string;
+  lastDeliveredStep?: HtmlDeliveredStepState;
   lastContext?: WebVideoContextMessage;
   measured: Map<string, WebVideoMeasuredGeometry>;
   frameListeners?: AbortController;
@@ -498,6 +535,7 @@ export interface WebVideoStage {
     playbackRate: number,
     muted: boolean,
     volume: number,
+    clockJumped?: boolean,
   ) => void;
   renderEffectsOnly: (nowMs: number) => void;
   syncAudio: (
@@ -599,7 +637,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   let lastReportedVideoBuffering = false;
   let stagePxW = manifest.viewport.width;
   let stagePxH = manifest.viewport.height;
+  let hasRenderedFrame = false;
   let lastRenderedNowMs = 0;
+  let lastRenderedVisualMs = 0;
   let lastRenderedRate = 1;
   let lastRenderedMuted = false;
   let lastRenderedVolume = 1;
@@ -616,6 +656,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   let stageEffectsVisible = false;
   let stageEffectsStaticKey = '';
   let effectRepaints = 0;
+  let htmlStepMessages = 0;
   let geomVersion = 0;
   stageEffectsCanvas.style.display = 'none';
 
@@ -1105,6 +1146,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           for (const resolveLoad of entry.loadWaiters.splice(0)) resolveLoad();
         }
         if (wasLoaded) entry.lastContext = undefined;
+        entry.lastDeliveredStep = undefined;
         entry.suppressedBridgeKeys.length = 0;
         retirePendingMeasurements(entry);
         entry.measured.clear();
@@ -2111,6 +2153,53 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     return true;
   }
 
+  function postHtmlStep(
+    entry: HtmlPoolEntry,
+    visualId: string | undefined,
+    msg: WebVideoStepMessage,
+    targetOrigin = '*',
+  ): void {
+    const win = entry.iframe.contentWindow;
+    if (!win) return;
+    win.postMessage(msg, targetOrigin);
+    htmlStepMessages += 1;
+    if (visualId !== undefined) {
+      entry.lastDeliveredStep = {
+        visualId,
+        view: msg.view,
+        step: msg.step,
+        elapsedMs: msg.elapsedMs,
+        playing: msg.playing,
+        rate: msg.rate,
+        muted: msg.muted,
+        media: msg.media,
+      };
+    } else {
+      entry.lastDeliveredStep = undefined;
+    }
+  }
+
+  function shouldDeliverHtmlStep(
+    hv: HtmlVisual,
+    entry: HtmlPoolEntry,
+    stepVal: number | string | undefined,
+    isSeek: boolean,
+    clockDiscontinuity: boolean,
+    playing: boolean,
+    playbackRate: number,
+    muted: boolean,
+    mediaSync: readonly WebVideoStepMediaSync[] | undefined,
+  ): boolean {
+    if (hv.updates !== 'change') return true;
+    const prev = entry.lastDeliveredStep;
+    if (!prev) return true;
+    if (isSeek || clockDiscontinuity) return true;
+    if (prev.visualId !== hv.id || prev.view !== hv.view || prev.step !== stepVal) return true;
+    if (prev.playing !== playing || prev.rate !== playbackRate || prev.muted !== muted) return true;
+    if (!sameHtmlMediaSync(prev.media, mediaSync)) return true;
+    return false;
+  }
+
   function renderFrame(
     nowMs: number,
     isSeek: boolean,
@@ -2118,12 +2207,18 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     playbackRate: number,
     muted: boolean,
     volume: number,
+    clockJumped = false,
   ): void {
+    const prevVisualNowMs = lastRenderedVisualMs;
+    const hadRenderedFrame = hasRenderedFrame;
     lastRenderedNowMs = nowMs;
     lastRenderedRate = playbackRate;
     lastRenderedMuted = muted;
     lastRenderedVolume = volume;
     const visualNowMs = nowMs >= manifest.duration_ms ? Math.max(0, manifest.duration_ms - 1) : Math.max(0, nowMs);
+    const clockDiscontinuity = clockJumped || (hadRenderedFrame && visualNowMs < prevVisualNowMs);
+    lastRenderedVisualMs = visualNowMs;
+    hasRenderedFrame = true;
 
     // Arbitrate earliest interaction pause across parent + all nested sub-videos before rendering (#2)
     if (depth === 0 && playing && !isSeek && host.onPauseRequest) {
@@ -2214,17 +2309,19 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       entry.lastStep = stepVal;
       if (entry.loaded || entry.ready) {
         syncHtmlEntryContext(entry, activeChapterId, visualChanged);
-        entry.iframe.contentWindow?.postMessage({
-          type: 'webvideo:step',
-          view: hv.view,
-          step: stepVal,
-          seek: isSeek,
-          elapsedMs: visualNowMs,
-          playing,
-          rate: playbackRate,
-          muted,
-          media: mediaSync,
-        }, '*');
+        if (shouldDeliverHtmlStep(hv, entry, stepVal, isSeek, clockDiscontinuity, playing, playbackRate, muted, mediaSync)) {
+          postHtmlStep(entry, hv.id, {
+            type: 'webvideo:step',
+            view: hv.view,
+            step: stepVal,
+            seek: isSeek,
+            elapsedMs: visualNowMs,
+            playing,
+            rate: playbackRate,
+            muted,
+            media: mediaSync,
+          }, '*');
+        }
         if (viewChanged) requestHtmlMeasurements(entry, hv.id);
       }
     }
@@ -2236,6 +2333,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           entry.assignedVisualId = undefined;
           entry.lastView = undefined;
           entry.lastStep = undefined;
+          entry.lastDeliveredStep = undefined;
           entry.lastContext = undefined;
           entry.suppressedBridgeKeys.length = 0;
         }
@@ -2492,17 +2590,29 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             ),
           }))
         : undefined;
-      entry.iframe.contentWindow?.postMessage({
-        type: 'webvideo:step',
-        view: entry.lastView,
-        step: entry.lastStep,
-        seek: false,
-        elapsedMs: lastRenderedNowMs,
-        playing: false,
-        rate: lastRenderedRate,
-        muted: lastRenderedMuted,
-        ...(mediaSync ? { media: mediaSync } : {}),
-      }, entry.expectedOrigin ?? '*');
+      const prev = entry.lastDeliveredStep;
+      const skipHold = hv && hv.kind === 'html' && hv.updates === 'change'
+        && prev !== undefined
+        && prev.visualId === entry.assignedVisualId
+        && prev.view === entry.lastView
+        && prev.step === entry.lastStep
+        && prev.playing === false
+        && prev.rate === lastRenderedRate
+        && prev.muted === lastRenderedMuted
+        && sameHtmlMediaSync(prev.media, mediaSync);
+      if (!skipHold) {
+        postHtmlStep(entry, entry.assignedVisualId, {
+          type: 'webvideo:step',
+          view: entry.lastView,
+          step: entry.lastStep,
+          seek: false,
+          elapsedMs: lastRenderedNowMs,
+          playing: false,
+          rate: lastRenderedRate,
+          muted: lastRenderedMuted,
+          ...(mediaSync ? { media: mediaSync } : {}),
+        }, entry.expectedOrigin ?? '*');
+      }
     }
     for (const sub of subVideos.values()) {
       if (sub.lastActive) sub.stage?.holdForBuffering();
@@ -2587,7 +2697,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         }))
       : undefined;
     if (onlyIfHasMedia && !mediaSync) return;
-    entry.iframe.contentWindow?.postMessage({
+    postHtmlStep(entry, undefined, {
       type: 'webvideo:step',
       view: entry.lastView,
       step: entry.lastStep,
@@ -3833,6 +3943,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     const activeViews = { html: 0, svg: 0, image: 0, video: 0, webvideo: 0 };
     let activeEffects = stageEffectsVisible ? countActiveEffects(timeline.stageEffects, visualNowMs) : 0;
     let totalRepaints = effectRepaints;
+    let totalHtmlStepMessages = htmlStepMessages;
     let activeAudioClips = activeAudioSources.size;
     let videoFramesTotal = 0;
     let videoFramesDropped = 0;
@@ -3877,6 +3988,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         const child = sub.stage.getPerfStats();
         activeEffects += child.activeEffects;
         totalRepaints += child.effectRepaints;
+        totalHtmlStepMessages += child.htmlStepMessages ?? 0;
         activeAudioClips += child.activeAudioClips;
         videoFramesTotal += child.videoFramesTotal;
         videoFramesDropped += child.videoFramesDropped;
@@ -3896,6 +4008,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       videoFramesTotal,
       videoFramesDropped,
       hasActiveVideo,
+      htmlStepMessages: totalHtmlStepMessages,
     };
   }
 
