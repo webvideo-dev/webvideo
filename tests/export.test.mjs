@@ -699,6 +699,40 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
     const probe3 = ffprobeJson(staticMp4);
     const v3 = probe3.streams.find(s => s.codec_type === 'video');
     assert.equal(Number(v3.nb_read_frames), 60);
+
+    // 4. Subdirectory locale manifest resolves asset inspection against the locale URL (not server root)
+    const localeDir = join(workDir, 'locale-bundle');
+    await mkdir(join(localeDir, 'fr'), { recursive: true });
+    await writeFile(join(localeDir, 'slide.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1e293b"/></svg>');
+    await writeFile(join(localeDir, 'fr/slide.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1e293b"><animate attributeName="opacity" from="0.2" to="1" dur="1s"/></rect></svg>');
+    await writeFile(join(localeDir, 'webvideo.json'), JSON.stringify({
+      version: 1,
+      title: 'Root Static',
+      lang: 'en',
+      duration_ms: 500,
+      viewport: { width: 320, height: 180 },
+      locales: [{ lang: 'fr', label: 'Français', src: './fr/webvideo.json' }],
+      visuals: [{ id: 's1', kind: 'svg', src: './slide.svg', start_ms: 0, end_ms: 500 }],
+    }));
+    await writeFile(join(localeDir, 'fr/webvideo.json'), JSON.stringify({
+      version: 1,
+      title: 'Locale Animated',
+      lang: 'fr',
+      duration_ms: 500,
+      viewport: { width: 320, height: 180 },
+      visuals: [{ id: 's1', kind: 'svg', src: './slide.svg', start_ms: 0, end_ms: 500 }],
+    }));
+    const localeMp4 = join(workDir, 'locale-fr.mp4');
+    const { stdout: localeOut } = await execFileAsync(process.execPath, [
+      exportBin,
+      localeDir,
+      '--lang', 'fr',
+      '--fps', '10',
+      '--out', localeMp4,
+    ], { encoding: 'utf8', timeout: 60000 });
+    assert.doesNotMatch(localeOut, /reused \d+\/\d+ static frames/);
+    const probe4 = ffprobeJson(localeMp4);
+    assert.equal(Number(probe4.streams.find(s => s.codec_type === 'video').nb_read_frames), 5);
   } finally {
     if (remoteServer) {
       remoteServer.closeAllConnections?.();

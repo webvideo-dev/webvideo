@@ -191,6 +191,31 @@ export interface ExportResult {
   chapters: number;
 }
 
+export async function resolveActiveManifestUrl(
+  pageUrl: string,
+  initialBundle: string,
+  lang?: string,
+): Promise<URL> {
+  const initialUrl = new URL(initialBundle || './webvideo.json', pageUrl);
+  if (!lang) return initialUrl;
+  try {
+    const res = await fetch(initialUrl);
+    if (!res.ok) return initialUrl;
+    const finalInitialUrl = new URL(res.url || initialUrl.href);
+    const rootManifest = (await res.json()) as Partial<WebVideoManifest>;
+    if ((rootManifest.lang ?? '').toLowerCase() === lang.toLowerCase()) {
+      return finalInitialUrl;
+    }
+    const targetLocale = rootManifest.locales?.find(l => l.lang.toLowerCase() === lang.toLowerCase());
+    if (!targetLocale?.src) return finalInitialUrl;
+    const localeUrl = new URL(targetLocale.src, finalInitialUrl);
+    const locRes = await fetch(localeUrl, { method: 'HEAD' }).catch(() => undefined);
+    return new URL(locRes?.url || localeUrl.href);
+  } catch {
+    return initialUrl;
+  }
+}
+
 export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Promise<ExportResult | undefined> {
   const log = deps.log ?? (line => console.log(line));
   const parsed = parseExportArgs(argv);
@@ -250,7 +275,7 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
     const { sessionId, errors } = await cdp.openPage(pageUrl.href);
 
     // Wait for player to mount and expose its controller
-    const manifest = await cdp.evaluate<WebVideoManifest>(
+    const { manifest, initialBundle } = await cdp.evaluate<{ manifest: WebVideoManifest; initialBundle: string }>(
       sessionId,
       `(async () => {
         const deadline = Date.now() + 20000;
@@ -261,7 +286,11 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
         const ctrl = await window.__webvideoReady;
         if (!ctrl) throw new Error('WebVideo player failed to mount');
         window.__webvideoExportCtrl = ctrl;
-        return ctrl.getManifest();
+        const rootEl = document.getElementById('webvideo-root');
+        return {
+          manifest: ctrl.getManifest(),
+          initialBundle: (rootEl && rootEl.dataset && rootEl.dataset.bundle) || './webvideo.json',
+        };
       })()`,
       30000,
     );
@@ -384,7 +413,7 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
       subtitles: subtitleInputs,
     });
 
-    const manifestBaseUrl = new URL(boundUrl);
+    const manifestBaseUrl = await resolveActiveManifestUrl(boundUrl, initialBundle, parsed.lang);
     const timeline = prepareTimeline(manifest, manifestBaseUrl);
 
     // Inspect image/svg assets once so only proven-static assets participate in frame reuse
