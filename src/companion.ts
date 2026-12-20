@@ -107,6 +107,69 @@ export function safeHref(raw: string): string | undefined {
   return trimmed;
 }
 
+function findSearchMatchRanges(text: string, query: string): Array<[number, number]> {
+  if (!query || !text) return [];
+  const lowerText = text.toLowerCase();
+  const ranges: Array<[number, number]> = [];
+  if (lowerText.length === text.length) {
+    let from = 0;
+    while (from < lowerText.length) {
+      const idx = lowerText.indexOf(query, from);
+      if (idx < 0) break;
+      ranges.push([idx, idx + query.length]);
+      from = idx + query.length;
+    }
+    return ranges;
+  }
+  const charMap: number[] = [];
+  let norm = '';
+  for (let i = 0; i < text.length; i++) {
+    const lc = text[i].toLowerCase();
+    for (let k = 0; k < lc.length; k++) charMap.push(i);
+    norm += lc;
+  }
+  let from = 0;
+  while (from < norm.length) {
+    const idx = norm.indexOf(query, from);
+    if (idx < 0) break;
+    const start = charMap[idx];
+    const end = charMap[idx + query.length - 1] + 1;
+    if (ranges.length === 0 || start >= ranges[ranges.length - 1][1]) {
+      ranges.push([start, end]);
+    }
+    from = idx + query.length;
+  }
+  return ranges;
+}
+
+function appendHighlightedText(
+  container: HTMLElement,
+  text: string,
+  query: string,
+  hitGroups: HTMLElement[][],
+): void {
+  if (!query) {
+    container.appendChild(document.createTextNode(text));
+    return;
+  }
+  const ranges = findSearchMatchRanges(text, query);
+  if (ranges.length === 0) {
+    container.appendChild(document.createTextNode(text));
+    return;
+  }
+  let pos = 0;
+  for (const [start, end] of ranges) {
+    if (start > pos) container.appendChild(document.createTextNode(text.slice(pos, start)));
+    const mark = document.createElement('mark');
+    mark.className = 'wv-search-hit';
+    mark.textContent = text.slice(start, end);
+    container.appendChild(mark);
+    hitGroups.push([mark]);
+    pos = end;
+  }
+  if (pos < text.length) container.appendChild(document.createTextNode(text.slice(pos)));
+}
+
 function formatLinkHost(raw: string): string {
   try {
     const u = new URL(raw, location.href);
@@ -151,8 +214,18 @@ export const companionCss = `
 .wv-tab.active { background:var(--wv-accent, #60a5fa); color:var(--wv-accent-ink, #0b0f19); opacity:1 }
 .wv-close { border:0; background:transparent; color:inherit; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:16px; flex:0 0 auto }
 .wv-close:hover { background:#8596ad2a }
-.wv-search-wrap { padding:8px 12px; border-bottom:1px solid var(--wv-line, #8996aa42) }
-.wv-search { width:100%; box-sizing:border-box; padding:7px 10px; border-radius:8px; border:1px solid var(--wv-line, #8996aa42); background:var(--wv-canvas, #0b1018); color:inherit; font:13px/1.4 system-ui,sans-serif }
+.wv-search-wrap { display:flex; align-items:center; gap:6px; padding:8px 12px; border-bottom:1px solid var(--wv-line, #8996aa42) }
+.wv-search { flex:1; min-width:0; width:100%; box-sizing:border-box; padding:7px 10px; border-radius:8px; border:1px solid var(--wv-line, #8996aa42); background:var(--wv-canvas, #0b1018); color:inherit; font:13px/1.4 system-ui,sans-serif }
+.wv-search-nav { display:flex; align-items:center; gap:3px; flex:0 0 auto }
+.wv-search-nav[hidden] { display:none }
+.wv-search-count { font:600 11px/1 ui-monospace,monospace; opacity:.78; padding:0 4px; white-space:nowrap }
+.wv-search-step { border:1px solid var(--wv-line, #8996aa42); background:#8596ad16; color:inherit; width:24px; height:24px; border-radius:6px; cursor:pointer; font:600 12px/1 system-ui,sans-serif; display:inline-flex; align-items:center; justify-content:center; padding:0 }
+.wv-search-step:hover:not(:disabled) { background:#8596ad30; border-color:var(--wv-accent, #60a5fa) }
+.wv-search-step:disabled { opacity:.35; cursor:default }
+.wv-search-hit { background:rgba(250,204,21,.34); color:inherit; border-radius:3px; padding:0 1px; box-decoration-break:clone; -webkit-box-decoration-break:clone }
+.wv-search-hit-current { background:rgba(250,204,21,.86); color:#0b0f19; box-shadow:0 0 0 1.5px rgba(245,158,11,.92) }
+.wv-word:has(.wv-search-hit) { opacity:1 }
+.wv-word-active .wv-search-hit { background:rgba(250,204,21,.84); color:#0b0f19 }
 .wv-body { flex:1; overflow:auto; padding:12px; display:flex; flex-direction:column; gap:10px; scroll-behavior:smooth }
 .wv-follow-btn { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); border:0; border-radius:999px; padding:7px 14px; font:600 12px/1.2 system-ui,sans-serif; background:var(--wv-accent, #60a5fa); color:var(--wv-accent-ink, #0b0f19); cursor:pointer; box-shadow:0 8px 20px rgba(0,0,0,.35); z-index:10; transition:opacity .15s, transform .15s }
 .wv-follow-btn[hidden] { display:none }
@@ -549,6 +622,8 @@ export function mountCompanionPanel(
   let lastActiveWordEl: HTMLElement | undefined;
   let wordBoundaryIdx = -1; // highest index <= currentMs (or -1 if uninitialized)
   let activeWordIndices: number[] = [];
+  let searchHitGroups: HTMLElement[][] = [];
+  let activeHitIndex = -1;
 
   host.innerHTML = `<aside class="wv-panel" aria-label="Companion panel">
     <div class="wv-head">
@@ -560,7 +635,14 @@ export function mountCompanionPanel(
       </div>
       <button class="wv-close" aria-label="Close companion" title="Close (T)">×</button>
     </div>
-    <div class="wv-search-wrap"><input class="wv-search" type="search" placeholder="Search transcript & snippets (/)" aria-label="Search companion"></div>
+    <div class="wv-search-wrap">
+      <input class="wv-search" type="search" placeholder="Search transcript & snippets (/)" aria-label="Search companion">
+      <div class="wv-search-nav" hidden>
+        <span class="wv-search-count" aria-live="polite"></span>
+        <button class="wv-search-step" type="button" data-dir="-1" aria-label="Previous match" title="Previous match (Shift+Enter)">↑</button>
+        <button class="wv-search-step" type="button" data-dir="1" aria-label="Next match" title="Next match (Enter)">↓</button>
+      </div>
+    </div>
     <div class="wv-body"></div>
     <button class="wv-follow-btn" type="button" hidden>↓ Follow narrator</button>
   </aside>`;
@@ -568,6 +650,9 @@ export function mountCompanionPanel(
   const tabBtns = Array.from(host.querySelectorAll('.wv-tab')) as HTMLButtonElement[];
   const closeBtn = host.querySelector('.wv-close') as HTMLButtonElement;
   const searchInput = host.querySelector('.wv-search') as HTMLInputElement;
+  const searchNav = host.querySelector('.wv-search-nav') as HTMLElement;
+  const searchCount = host.querySelector('.wv-search-count') as HTMLElement;
+  const searchStepBtns = Array.from(host.querySelectorAll('.wv-search-step')) as HTMLButtonElement[];
   const body = host.querySelector('.wv-body') as HTMLElement;
   const followBtn = host.querySelector('.wv-follow-btn') as HTMLButtonElement;
 
@@ -602,9 +687,67 @@ export function mountCompanionPanel(
       setTab(tab);
     });
   }
+  function setActiveSearchHit(index: number, scroll: boolean, smooth = true): void {
+    if (activeHitIndex >= 0 && activeHitIndex < searchHitGroups.length) {
+      for (const el of searchHitGroups[activeHitIndex]) el.classList.remove('wv-search-hit-current');
+    }
+    if (!query) {
+      activeHitIndex = -1;
+      searchNav.hidden = true;
+      searchCount.textContent = '';
+      return;
+    }
+    searchNav.hidden = false;
+    const total = searchHitGroups.length;
+    if (total === 0) {
+      activeHitIndex = -1;
+      searchCount.textContent = '0';
+      for (const btn of searchStepBtns) btn.disabled = true;
+      return;
+    }
+    const nextIdx = ((index % total) + total) % total;
+    activeHitIndex = nextIdx;
+    const group = searchHitGroups[nextIdx];
+    for (const el of group) el.classList.add('wv-search-hit-current');
+    searchCount.textContent = `${nextIdx + 1}/${total}`;
+    for (const btn of searchStepBtns) btn.disabled = total <= 1;
+    if (scroll && panelVisible && group[0]) {
+      const bodyRect = body.getBoundingClientRect();
+      if (bodyRect.height > 0) {
+        const hitRect = group[0].getBoundingClientRect();
+        const targetTop = body.scrollTop + (hitRect.top - bodyRect.top) - bodyRect.height * 0.35;
+        programmaticScrollUntil = performance.now() + 700;
+        body.scrollTo({ top: Math.max(0, targetTop), behavior: smooth ? 'smooth' : 'instant' });
+      }
+    }
+  }
+
+  for (const btn of searchStepBtns) {
+    btn.addEventListener('click', () => {
+      if (searchHitGroups.length === 0) return;
+      const dir = Number(btn.dataset.dir) < 0 ? -1 : 1;
+      setActiveSearchHit((activeHitIndex < 0 ? 0 : activeHitIndex) + dir, true, true);
+    });
+  }
+
   searchInput.addEventListener('input', () => {
     query = searchInput.value.trim().toLowerCase();
     render();
+    if (query && searchHitGroups.length > 0) {
+      setActiveSearchHit(0, true, false);
+    }
+  });
+  searchInput.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Enter' && query && searchHitGroups.length > 0) {
+      e.preventDefault();
+      const dir = e.shiftKey ? -1 : 1;
+      setActiveSearchHit((activeHitIndex < 0 ? 0 : activeHitIndex) + dir, true, true);
+    } else if (e.key === 'Escape' && searchInput.value) {
+      e.preventDefault();
+      searchInput.value = '';
+      query = '';
+      render();
+    }
   });
 
   function updateTabCounts(): void {
@@ -637,6 +780,7 @@ export function mountCompanionPanel(
 
   function scrollActiveWordIntoView(force = false): void {
     if (activeTab !== 'all' || (!autoFollow && !force)) return;
+    if (query && !force) return;
     const activeWord = lastActiveWordEl;
     if (!activeWord || (!force && activeWord === lastScrolledWord)) return;
     const bodyRect = body.getBoundingClientRect();
@@ -664,6 +808,8 @@ export function mountCompanionPanel(
     lastActiveWordEl = undefined;
     wordBoundaryIdx = -1;
     activeWordIndices = [];
+    searchHitGroups = [];
+    activeHitIndex = -1;
     const q = query;
     let renderedCount = 0;
 
@@ -742,7 +888,7 @@ export function mountCompanionPanel(
       numEl.className = 'wv-chapter-num';
       numEl.textContent = String(getChapterIndex(ch, ci));
       const titleEl = document.createElement('span');
-      titleEl.textContent = ch.title;
+      appendHighlightedText(titleEl, ch.title, q, searchHitGroups);
       const timeEl = document.createElement('span');
       timeEl.className = 'wv-chapter-time';
       timeEl.textContent = formatTimeMs(firstIncludedMs ?? ch.start_ms);
@@ -800,23 +946,53 @@ export function mountCompanionPanel(
             p.appendChild(sp);
           }
           if (block.words.length > 0) {
+            const joined = q ? block.words.map(w => w.text).join(' ') : '';
+            const joinedRanges = q ? findSearchMatchRanges(joined, q) : [];
+            const groupMarks: HTMLElement[][] = joinedRanges.map(() => []);
+            let offset = 0;
             for (const w of block.words) {
               const span = document.createElement('span');
               span.className = 'wv-word wv-word-future';
               span.dataset.startMs = String(w.start_ms);
               span.dataset.endMs = String(w.end_ms);
-              span.textContent = w.text;
+              const wLen = w.text.length;
+              const wEnd = offset + wLen;
+              if (joinedRanges.length === 0) {
+                span.textContent = w.text;
+              } else {
+                let pos = 0;
+                for (let ri = 0; ri < joinedRanges.length; ri++) {
+                  const [mStart, mEnd] = joinedRanges[ri];
+                  if (mEnd <= offset) continue;
+                  if (mStart >= wEnd) break;
+                  const localStart = Math.max(0, mStart - offset);
+                  const localEnd = Math.min(wLen, mEnd - offset);
+                  if (localEnd <= localStart) continue;
+                  if (localStart > pos) span.appendChild(document.createTextNode(w.text.slice(pos, localStart)));
+                  const mark = document.createElement('mark');
+                  mark.className = 'wv-search-hit';
+                  mark.textContent = w.text.slice(localStart, localEnd);
+                  span.appendChild(mark);
+                  groupMarks[ri].push(mark);
+                  pos = localEnd;
+                }
+                if (pos < wLen) span.appendChild(document.createTextNode(w.text.slice(pos)));
+              }
               span.addEventListener('click', () => callbacks.onSeek(w.start_ms));
               p.appendChild(span);
               p.appendChild(document.createTextNode(' '));
               wordNodes.push({ el: span, startMs: w.start_ms, endMs: w.end_ms, state: 0 });
+              offset = wEnd + 1;
+            }
+            for (const marks of groupMarks) {
+              if (marks.length > 0) searchHitGroups.push(marks);
             }
           } else {
             const span = document.createElement('span');
             span.className = 'wv-word wv-word-future';
             span.dataset.startMs = String(block.start_ms);
             span.dataset.endMs = String(block.end_ms);
-            span.textContent = block.text;
+            appendHighlightedText(span, block.text, q, searchHitGroups);
             span.addEventListener('click', () => callbacks.onSeek(block.start_ms));
             p.appendChild(span);
             wordNodes.push({ el: span, startMs: block.start_ms, endMs: block.end_ms, state: 0 });
@@ -885,7 +1061,7 @@ export function mountCompanionPanel(
             title.appendChild(badge);
           }
           const label = document.createElement('span');
-          label.textContent = sn.label ?? sn.language ?? sn.kind;
+          appendHighlightedText(label, sn.label ?? sn.language ?? sn.kind, q, searchHitGroups);
           title.appendChild(label);
           const copyBtn = document.createElement('button');
           copyBtn.className = 'wv-copy-btn';
@@ -902,7 +1078,7 @@ export function mountCompanionPanel(
           const pre = document.createElement('pre');
           pre.className = 'wv-snippet-code';
           const code = document.createElement('code');
-          code.textContent = sn.code;
+          appendHighlightedText(code, sn.code, q, searchHitGroups);
           pre.appendChild(code);
           box.append(sh, pre);
           appendRevealBar(box, 'snippet', sn.id, sn.id ? revealRefsBySnippet.get(sn.id) : undefined);
@@ -928,10 +1104,11 @@ export function mountCompanionPanel(
             a.rel = 'noopener noreferrer';
             const lbl = document.createElement('span');
             lbl.className = 'wv-link-label';
-            lbl.textContent = `${ln.label} ↗`;
+            appendHighlightedText(lbl, ln.label, q, searchHitGroups);
+            lbl.appendChild(document.createTextNode(' ↗'));
             const hostEl = document.createElement('span');
             hostEl.className = 'wv-link-host';
-            hostEl.textContent = formatLinkHost(href);
+            appendHighlightedText(hostEl, formatLinkHost(href), q, searchHitGroups);
             a.append(lbl, hostEl);
             a.addEventListener('click', () => callbacks.onLink(ln, ch.id));
             item.appendChild(a);
@@ -983,6 +1160,7 @@ export function mountCompanionPanel(
     } else {
       pendingHighlight = true;
     }
+    setActiveSearchHit(0, false, false);
   }
 
   function applyWordState(node: IndexedWordNode, nextState: 0 | 1 | 2): void {

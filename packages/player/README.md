@@ -165,7 +165,7 @@ The reference player (`player.js`) implements a complete interactive viewing int
 - **Stage Interactions (`cta`, `hotspot`, `choice`)** — Point `hotspot`s (`point: { x, y }`) render a pulsing circular marker with a pointer cursor and an unclipped floating label pill below it; visual/element-attached `hotspot`s (`visual` without `point`, with optional `selector` / `text` / `occurrence`) render a transparent pointer-cursor hit surface with a keyboard focus ring that tracks the visual or measured element across motion, scale, rotation, camera moves, resizing, and fullscreen.
 - **Segmented Chapter Scrubber** — Proportional chapter segments (and cut-projected timelines when a cut is active) with hover/drag timestamp tooltips and static chapter thumbnail previews (`chapters[].thumbnail` or automatic `image`/`svg` fallback).
 - **Resizable Companion Panel** — Draggable and keyboard-resizable side panel (responsive portrait drawer on narrow screens) with four tabs:
-  - **Transcript** — Word-timed follow-along highlighting with auto-scroll, manual-scroll pause + `↓ Follow narrator` button, click-any-word seeking, and cross-resource search (`/`).
+  - **Transcript** — Word-timed follow-along highlighting with auto-scroll, manual-scroll pause + `↓ Follow narrator` button, click-any-word seeking, and cross-resource search (`/`) with live match highlighting, inline match counter (`1/N`), and `↑`/`↓` match navigation.
   - **Chapters** — Chapter list with thumbnails, live per-chapter progress bars, and pill selector for named `cuts[]`.
   - **Code** — Copyable `code` and `>_` `terminal` snippets (supporting `copy_text`), stateful `↩ Return` controls on revealed cards, and derived scene-jump chips from referring `reveal` interactions.
   - **Links** — Sanitized external reference links with auto-pause on click, reveal highlighting, and derived scene-jump chips.
@@ -177,7 +177,7 @@ The reference player (`player.js`) implements a complete interactive viewing int
 | Key | Action |
 | --- | --- |
 | `Space` | Play / pause across player controls (hotspots, choices, transcript entries, and Companion buttons); preserves native typing in inputs, selects, editable fields, editors, and dialogs |
-| `Enter` | Activate the focused control (hotspot, choice, button, link, tab, or transcript entry) |
+| `Enter` / `Shift+Enter` | Activate the focused control (hotspot, choice, button, link, tab, or transcript entry); when Companion search is focused, jump to the next / previous highlighted match |
 | `←` / `→` | Seek ±5 seconds (when scrubber is focused: ±1s, or `Shift` + arrow for ±5s) |
 | `Home` / `End` | Jump to start / end (when scrubber is focused) |
 | `[` / `]` | Previous / next chapter |
@@ -188,4 +188,4 @@ The reference player (`player.js`) implements a complete interactive viewing int
 | `F` | Toggle full-player fullscreen (stage + Companion); falls back to filling the browser viewport where the Fullscreen API is unavailable |
 | `S` | Toggle stage-only fullscreen |
 | `?` | Open keyboard shortcuts dialog |
-| `Escape` | Close open popovers or shortcuts dialog |
+| `Escape` | Clear an active Companion search query when focused, or close open popovers or shortcuts dialog |
