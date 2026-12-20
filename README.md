@@ -141,6 +141,18 @@ Opening a WebVideo gives its publisher no more access than visiting the publishe
 
 ---
 
+## Versioning
+
+`@webvideo/player` and `@webvideo/play` are released in lockstep using `MAJOR.MINOR.PATCH` versions:
+
+- **Major (`1.x.y`)** tracks the integer `"version"` field in `webvideo.json` (`1` → `schemas/webvideo.v1.json`). A major bump (`2.0.0`) corresponds to a new format version (`"version": 2`).
+- **Minor (`1.x.0`)** covers regular feature releases and schema updates. While WebVideo 1.0 is in pre-launch refinement, minor releases may still include breaking adjustments; once 1.0 is frozen at public launch, minor releases will remain strictly backwards-compatible.
+- **Patch (`1.x.y`)** covers bug fixes, performance tweaks, and small improvements.
+
+The `"version"` field inside `webvideo.json` stays the integer `1` across all `1.x.y` package releases.
+
+---
+
 ## Development
 
 Requires Node.js 22+:

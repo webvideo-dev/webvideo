@@ -79,7 +79,7 @@ Only `version`, `viewport`, `duration_ms` and `visuals` are required. This field
 
 | Field | Required | Purpose |
 | --- | --- | --- |
-| `version` | **Yes** | Always `1` for WebVideo 1.0 manifests. |
+| `version` | **Yes** | Always the integer `1` for WebVideo 1.0 manifests across all `1.x.y` releases of `@webvideo/player` and `@webvideo/play`. |
 | `viewport` | **Yes** | Logical stage dimensions in CSS pixels (`width`: even integer `640..3840`, `height`: even integer `360..2160`). Preserves aspect ratio at any display size. |
 | `duration_ms` | **Yes** | Total timeline length in milliseconds (`> 0`). |
 | `visuals[]` | **Yes** | Visual layers (`html`, `svg`, `image`, `video`, `webvideo`) ordered by `start_ms`, then ascending `z`. See [Visual layers & compositing](/layers). |
@@ -100,6 +100,14 @@ Only `version`, `viewport`, `duration_ms` and `visuals` are required. This field
 | `meta` | No | Optional freeform JSON metadata object (also available on `chapters[]`, `visuals[]`, and `interactions[]`). Conforming players ignore `meta`. |
 
 Every discriminated union inside `webvideo.json` uses `kind` (`visuals[]`, `mask`, `effects[]`, `interactions[]`, `action`, `snippets[]`, `audio[]`, and `enter` / `exit` transitions); `type` is reserved for `postMessage` bridge messages.
+
+### Versioning
+
+`@webvideo/player` and `@webvideo/play` are released in lockstep using `MAJOR.MINOR.PATCH` versions:
+
+- **Major (`1.x.y`)** reflects the integer `"version"` field in `webvideo.json` (`1`). A major bump (`2.0.0`) marks a new format version.
+- **Minor (`1.x.0`)** covers regular feature changes and schema updates. While WebVideo 1.0 is in pre-launch refinement, minor releases may still include breaking adjustments; once 1.0 is frozen at public launch, minor releases will remain strictly backwards-compatible.
+- **Patch (`1.x.y`)** covers bug fixes and minor improvements.
 
 ## Validating your package
 
