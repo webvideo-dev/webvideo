@@ -3366,4 +3366,457 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.clearedMarkCount, 0);
     assert.equal(result.navHiddenAfterClear, true);
   });
+
+  test('initial deep-link seek settles and advances frames and audio across both metadata-vs-play orderings and iframe load', async t => {
+    const webm = makeTestWebm();
+    let releaseDelayedVideo;
+    let delayedGate = new Promise(resolve => { releaseDelayedVideo = resolve; });
+    const serveWebm = (req, res) => {
+      const range = req.headers.range;
+      if (range) {
+        const match = /^bytes=(\d+)-(\d*)$/.exec(range);
+        if (match) {
+          const start = Number(match[1]);
+          const end = match[2] ? Math.min(Number(match[2]), webm.length - 1) : webm.length - 1;
+          res.writeHead(206, {
+            'Content-Type': 'video/webm',
+            'Accept-Ranges': 'bytes',
+            'Content-Range': `bytes ${start}-${end}/${webm.length}`,
+            'Content-Length': String(end - start + 1),
+          });
+          res.end(webm.subarray(start, end + 1));
+          return;
+        }
+      }
+      res.writeHead(200, {
+        'Content-Type': 'video/webm',
+        'Accept-Ranges': 'bytes',
+        'Content-Length': String(webm.length),
+      });
+      res.end(webm);
+    };
+    const mediaServer = createServer((req, res) => {
+      if (req.url === '/fast.webm') {
+        serveWebm(req, res);
+        return;
+      }
+      if (req.url === '/delayed.webm') {
+        void delayedGate.then(() => {
+          if (!res.writableEnded) serveWebm(req, res);
+        });
+        return;
+      }
+      if (req.url === '/release') {
+        releaseDelayedVideo();
+        res.writeHead(200, { 'Access-Control-Allow-Origin': '*' }).end('ok');
+        return;
+      }
+      res.writeHead(404).end();
+    });
+    await new Promise(resolve => mediaServer.listen(0, '127.0.0.1', resolve));
+    t.after(() => {
+      releaseDelayedVideo();
+      return new Promise(resolve => mediaServer.close(resolve));
+    });
+    const { port } = mediaServer.address();
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const overlayHtml = `<!doctype html><meta charset="utf-8"><body><script>
+      window.__steps = [];
+      window.addEventListener('message', e => {
+        if (e.data && e.data.type === 'webvideo:step') window.__steps.push({ seek: e.data.seek, playing: e.data.playing, elapsedMs: e.data.elapsedMs });
+      });
+      window.parent.postMessage({ type: 'webvideo:applied', view: 'overlay', step: 0 }, '*');
+    </script></body>`;
+
+    // Ordering A: loadedmetadata arrives BEFORE Play, and an HTML overlay iframe fires load while mounted at t=3.0
+    const runMetaFirst = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 6000,
+        meta: { offline: false },
+        visuals: [
+          { id: 'main', kind: 'video', src: `${baseUrl}/fast.webm`, muted: false, volume: 1, start_ms: 0, end_ms: 6000, z: 1 },
+          { id: 'overlay', kind: 'html', src: 'views/overlay/index.html', view: 'overlay', start_ms: 0, end_ms: 6000, z: 2 },
+        ],
+        audio: [music({ duration_ms: 6000 })],
+      }),
+      files: { 'views/overlay/index.html': overlayHtml },
+      audioSeconds: 6,
+      embed: 'start="3.0"',
+    });
+
+    const metaFirst = await runMetaFirst(async ({ host, get, until, advance, audio }) => {
+      const vid = get('#wv-stage-group > .wv-layer video');
+      const iframe = get('.wv-layer iframe');
+      const win = vid.ownerDocument.defaultView;
+      const nowMs = () => Math.round(parseFloat(get('.wv-scrub-thumb').style.left || '0') / 100 * 6000);
+      await until(() => vid && vid.readyState >= 1 && Math.abs(vid.currentTime - 3) < 0.05 && iframe?.contentWindow?.__steps?.length > 0);
+
+      // Spy on currentTime writes and pause calls to verify a late HTML iframe load never re-seeks or pauses the video
+      const protoDesc = Object.getOwnPropertyDescriptor(win.HTMLMediaElement.prototype, 'currentTime');
+      const seekWritesOnIframeLoad = [];
+      let pausesOnIframeLoad = 0;
+      const origPause = vid.pause.bind(vid);
+      Object.defineProperty(vid, 'currentTime', {
+        configurable: true,
+        get: () => protoDesc.get.call(vid),
+        set: value => {
+          seekWritesOnIframeLoad.push(value);
+          protoDesc.set.call(vid, value);
+        },
+      });
+      vid.pause = () => {
+        pausesOnIframeLoad++;
+        return origPause();
+      };
+      iframe.dispatchEvent(new win.Event('load'));
+      delete vid.currentTime;
+      vid.pause = origPause;
+
+      let videoFrames = 0;
+      const onFrame = () => {
+        videoFrames++;
+        if (videoFrames < 4) vid.requestVideoFrameCallback(onFrame);
+      };
+      vid.requestVideoFrameCallback(onFrame);
+
+      host.play();
+      await until(() => host.state.status === 'playing' && audio.starts.length >= 1 && videoFrames >= 2);
+      const startAudioOffset = audio.starts[0];
+      advance(2);
+      await until(() => !vid.seeking && vid.currentTime > 3.05);
+      return {
+        seekWritesOnIframeLoad,
+        pausesOnIframeLoad,
+        videoFrames,
+        muted: vid.muted,
+        paused: vid.paused,
+        seeking: vid.seeking,
+        videoCurrentTime: vid.currentTime,
+        sourceMs: nowMs(),
+        startAudioOffset,
+        bufferingHidden: get('#wv-buffering').hidden,
+        status: host.state.status,
+      };
+    });
+
+    assert.deepEqual(metaFirst.seekWritesOnIframeLoad, [], 'HTML iframe load must not issue redundant seeks on active video');
+    assert.equal(metaFirst.pausesOnIframeLoad, 0, 'HTML iframe load must not pause the video');
+    assert.ok(metaFirst.videoFrames >= 2, 'actual video frames must advance after initial seek');
+    assert.equal(metaFirst.muted, false);
+    assert.equal(metaFirst.paused, false);
+    assert.equal(metaFirst.seeking, false);
+    assert.ok(metaFirst.videoCurrentTime > 3.05, 'video media time must advance past 3.0 s');
+    assert.ok(metaFirst.sourceMs > 3000, 'master source clock must advance past 3000 ms');
+    assert.ok(Math.abs(metaFirst.startAudioOffset - 3) < 0.25, 'audio must start in sync near 3.0 s');
+    assert.equal(metaFirst.bufferingHidden, true);
+    assert.equal(metaFirst.status, 'playing');
+
+    // Ordering B: Play arrives BEFORE loadedmetadata (media response held until after Play enters buffering)
+    const runPlayFirst = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 6000,
+        meta: { offline: false },
+        visuals: [
+          { id: 'main', kind: 'video', src: `${baseUrl}/delayed.webm`, muted: false, volume: 1, start_ms: 0, end_ms: 6000, z: 1 },
+          { id: 'overlay', kind: 'html', src: 'views/overlay/index.html', view: 'overlay', start_ms: 0, end_ms: 6000, z: 2 },
+        ],
+        audio: [music({ duration_ms: 6000 })],
+      }),
+      files: { 'views/overlay/index.html': overlayHtml },
+      audioSeconds: 6,
+      embed: 'start="3.0"',
+    });
+
+    const playFirst = await runPlayFirst(async ({ host, get, until, advance, audio }) => {
+      const vid = get('#wv-stage-group > .wv-layer video');
+      const nowMs = () => Math.round(parseFloat(get('.wv-scrub-thumb').style.left || '0') / 100 * 6000);
+      const readyStateBeforePlay = vid.readyState;
+      let videoFrames = 0;
+      const onFrame = () => {
+        videoFrames++;
+        if (videoFrames < 4) vid.requestVideoFrameCallback(onFrame);
+      };
+      vid.requestVideoFrameCallback(onFrame);
+
+      host.play();
+      await until(() => host.state.status === 'buffering');
+      const audioStartsWhilePending = audio.starts.length;
+      const elapsedWhilePending = nowMs();
+
+      // Release the delayed video response so loadedmetadata arrives after Play
+      await fetch(`${vid.src.replace('/delayed.webm', '/release')}`);
+      await until(() => host.state.status === 'playing' && audio.starts.length >= 1 && videoFrames >= 2);
+      const startAudioOffset = audio.starts[0];
+      advance(2);
+      await until(() => !vid.seeking && vid.currentTime > 3.05);
+      return {
+        readyStateBeforePlay,
+        audioStartsWhilePending,
+        elapsedWhilePending,
+        videoFrames,
+        muted: vid.muted,
+        paused: vid.paused,
+        seeking: vid.seeking,
+        videoCurrentTime: vid.currentTime,
+        sourceMs: nowMs(),
+        startAudioOffset,
+        bufferingHidden: get('#wv-buffering').hidden,
+        status: host.state.status,
+      };
+    });
+
+    assert.equal(playFirst.readyStateBeforePlay, 0, 'Play must be issued before loadedmetadata arrives');
+    assert.equal(playFirst.audioStartsWhilePending, 0, 'audio must stay held while initial video metadata and seek are pending');
+    assert.equal(playFirst.elapsedWhilePending, 3000, 'master clock must hold at 3000 ms while pending');
+    assert.ok(playFirst.videoFrames >= 2, 'actual video frames must advance once delayed metadata and initial seek settle');
+    assert.equal(playFirst.muted, false);
+    assert.equal(playFirst.paused, false);
+    assert.equal(playFirst.seeking, false);
+    assert.ok(playFirst.videoCurrentTime > 3.05);
+    assert.ok(playFirst.sourceMs > 3000);
+    assert.ok(Math.abs(playFirst.startAudioOffset - 3) < 0.25, 'audio must start in sync near 3.0 s after delayed metadata');
+    assert.equal(playFirst.bufferingHidden, true);
+    assert.equal(playFirst.status, 'playing');
+  });
+
+  test('stuck initial seek at HAVE_ENOUGH_DATA recovers automatically and advances video frames, source time, and audio', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 6000,
+        visuals: [
+          { id: 'elk', kind: 'video', src: 'clip.webm', muted: false, volume: 1, start_ms: 0, end_ms: 6000 },
+        ],
+        audio: [music({ duration_ms: 6000 })],
+      }),
+      files: { 'clip.webm': makeTestWebm() },
+      audioSeconds: 6,
+      embed: 'start="3.0"',
+    });
+
+    const result = await run(async ({ host, get, until, advance, audio }) => {
+      const vid = get('#wv-stage-group > .wv-layer video');
+      const win = vid.ownerDocument.defaultView;
+      const proto = win.HTMLMediaElement.prototype;
+      const ctDesc = Object.getOwnPropertyDescriptor(proto, 'currentTime');
+      const nowMs = () => Math.round(parseFloat(get('.wv-scrub-thumb').style.left || '0') / 100 * 6000);
+      await until(() => vid && vid.readyState >= 3);
+
+      // Reproduce WebKit reaching HAVE_ENOUGH_DATA (readyState === 4) while initial seek stays pending (seeking === true)
+      let stuck = true;
+      let recoverySeekTarget = null;
+      let pausedBeforeRecoverySeek = false;
+      const origPause = vid.pause.bind(vid);
+      Object.defineProperty(vid, 'seeking', {
+        configurable: true,
+        get: () => (stuck ? true : Object.getOwnPropertyDescriptor(proto, 'seeking').get.call(vid)),
+      });
+      Object.defineProperty(vid, 'readyState', {
+        configurable: true,
+        get: () => (stuck ? 4 : Object.getOwnPropertyDescriptor(proto, 'readyState').get.call(vid)),
+      });
+      Object.defineProperty(vid, 'buffered', {
+        configurable: true,
+        get: () => (stuck
+          ? { length: 1, start: () => 0, end: () => 6 }
+          : Object.getOwnPropertyDescriptor(proto, 'buffered').get.call(vid)),
+      });
+      Object.defineProperty(vid, 'currentTime', {
+        configurable: true,
+        get: () => (stuck ? 3 : ctDesc.get.call(vid)),
+        set: value => {
+          if (stuck && Math.abs(value - 3) > 0.005) {
+            recoverySeekTarget = value;
+            pausedBeforeRecoverySeek = vid.paused;
+            // Release the simulated WebKit deadlock on recovery nudge so Chromium runs the real seek + decode + frames
+            stuck = false;
+            delete vid.seeking;
+            delete vid.readyState;
+            delete vid.buffered;
+            delete vid.currentTime;
+            ctDesc.set.call(vid, value);
+            return;
+          }
+          ctDesc.set.call(vid, value);
+        },
+      });
+      vid.pause = () => origPause();
+
+      let videoFrames = 0;
+      const onFrame = () => {
+        videoFrames++;
+        if (videoFrames < 4) vid.requestVideoFrameCallback(onFrame);
+      };
+      vid.requestVideoFrameCallback(onFrame);
+
+      host.play();
+      // Mirror WebKit's instrumented sequence: waiting -> canplay with readyState === 4 and seeking === true, no seeked/playing
+      vid.dispatchEvent(new win.Event('waiting'));
+      vid.dispatchEvent(new win.Event('canplay'));
+      await until(() => host.state.status === 'buffering');
+      const audioStartsWhileStuck = audio.starts.length;
+      const elapsedWhileStuck = nowMs();
+
+      // Bounded recovery should automatically nudge the stuck seek and resume real playback
+      await until(() => recoverySeekTarget !== null && host.state.status === 'playing' && audio.starts.length >= 1 && videoFrames >= 2);
+      const startAudioOffset = audio.starts[0];
+      advance(2);
+      await until(() => !vid.seeking && vid.currentTime > 3.05);
+
+      return {
+        audioStartsWhileStuck,
+        elapsedWhileStuck,
+        recoverySeekTarget,
+        pausedBeforeRecoverySeek,
+        videoFrames,
+        muted: vid.muted,
+        paused: vid.paused,
+        seeking: vid.seeking,
+        videoCurrentTime: vid.currentTime,
+        sourceMs: nowMs(),
+        startAudioOffset,
+        bufferingHidden: get('#wv-buffering').hidden,
+        bufferingAttr: get('#webvideo-root').dataset.buffering,
+        errorHidden: get('#wv-media-error').hidden,
+        errorEvents: window.events.filter(ev => ev.name === 'error'),
+        status: host.state.status,
+      };
+    });
+
+    assert.equal(result.audioStartsWhileStuck, 0, 'audio must not start while initial seek is stuck');
+    assert.equal(result.elapsedWhileStuck, 3000, 'master clock must hold at 3000 ms while stuck');
+    assert.ok(result.recoverySeekTarget !== null && Math.abs(result.recoverySeekTarget - 3.02) < 0.01, 'recovery must nudge to a distinct CMTime near 3.02 s');
+    assert.equal(result.pausedBeforeRecoverySeek, true, 'Attempt 1 must pause before nudging seek to avoid seek-vs-play race');
+    assert.ok(result.videoFrames >= 2, 'real video frames must advance after recovery');
+    assert.equal(result.muted, false);
+    assert.equal(result.paused, false);
+    assert.equal(result.seeking, false);
+    assert.ok(result.videoCurrentTime > 3.05);
+    assert.ok(result.sourceMs > 3000);
+    assert.ok(Math.abs(result.startAudioOffset - 3) < 0.25, 'audio must start in sync near 3.0 s after recovery');
+    assert.equal(result.bufferingHidden, true);
+    assert.equal(result.bufferingAttr, undefined);
+    assert.equal(result.errorHidden, true);
+    assert.deepEqual(result.errorEvents, []);
+    assert.equal(result.status, 'playing');
+  });
+
+  test('unrecoverable stuck seek stops after bounded retries, exits buffering with an actionable error, and recovers on a later seek', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 6000,
+        visuals: [
+          { id: 'elk', kind: 'video', src: 'clip.webm', muted: false, volume: 1, start_ms: 0, end_ms: 6000 },
+        ],
+        audio: [music({ duration_ms: 6000 })],
+      }),
+      files: { 'clip.webm': makeTestWebm() },
+      audioSeconds: 6,
+      embed: 'start="3.0"',
+    });
+
+    const result = await run(async ({ host, get, until, advance }) => {
+      const vid = get('#wv-stage-group > .wv-layer video');
+      const win = vid.ownerDocument.defaultView;
+      const proto = win.HTMLMediaElement.prototype;
+      const ctDesc = Object.getOwnPropertyDescriptor(proto, 'currentTime');
+      const origLoad = vid.load.bind(vid);
+      await until(() => vid && vid.readyState >= 3);
+
+      let permanentlyStuck = true;
+      const seekAttempts = [];
+      let loadAttempts = 0;
+      Object.defineProperty(vid, 'seeking', {
+        configurable: true,
+        get: () => (permanentlyStuck ? true : Object.getOwnPropertyDescriptor(proto, 'seeking').get.call(vid)),
+      });
+      Object.defineProperty(vid, 'readyState', {
+        configurable: true,
+        get: () => (permanentlyStuck ? 4 : Object.getOwnPropertyDescriptor(proto, 'readyState').get.call(vid)),
+      });
+      Object.defineProperty(vid, 'buffered', {
+        configurable: true,
+        get: () => (permanentlyStuck
+          ? { length: 1, start: () => 0, end: () => 6 }
+          : Object.getOwnPropertyDescriptor(proto, 'buffered').get.call(vid)),
+      });
+      Object.defineProperty(vid, 'currentTime', {
+        configurable: true,
+        get: () => (permanentlyStuck ? 3 : ctDesc.get.call(vid)),
+        set: value => {
+          if (permanentlyStuck) {
+            seekAttempts.push(value);
+            return;
+          }
+          ctDesc.set.call(vid, value);
+        },
+      });
+      vid.load = () => {
+        if (permanentlyStuck) {
+          loadAttempts++;
+          return;
+        }
+        return origLoad();
+      };
+
+      host.play();
+      vid.dispatchEvent(new win.Event('waiting'));
+      vid.dispatchEvent(new win.Event('canplay'));
+
+      // Wait for bounded recovery (3 attempts + final timeout) to surface an actionable error and clear buffering
+      await until(() => !get('#wv-media-error').hidden);
+      const errorText = get('#wv-media-error-text').textContent;
+      const errorEventsAfterFail = window.events.filter(ev => ev.name === 'error');
+      const bufferingHiddenAfterFail = get('#wv-buffering').hidden;
+      const bufferingAttrAfterFail = get('#webvideo-root').dataset.buffering;
+      const pausedAfterFail = vid.paused;
+      const seekCountAtFail = seekAttempts.length;
+      const loadCountAtFail = loadAttempts;
+
+      // Verify retries stopped (no unbounded loop)
+      await new Promise(resolve => setTimeout(resolve, 400));
+      const seekCountAfterWait = seekAttempts.length;
+      const loadCountAfterWait = loadAttempts;
+
+      // Once healthy again, an explicit user seek clears the recoverable seek-stall error and resumes real playback
+      permanentlyStuck = false;
+      delete vid.seeking;
+      delete vid.readyState;
+      delete vid.buffered;
+      delete vid.currentTime;
+      vid.load = origLoad;
+
+      host.seek(1500);
+      await until(() => !vid.seeking && !vid.paused && host.state.status === 'playing' && vid.currentTime >= 1.45);
+      advance(2);
+
+      return {
+        errorText,
+        errorEventsAfterFail,
+        bufferingHiddenAfterFail,
+        bufferingAttrAfterFail,
+        pausedAfterFail,
+        seekCountAtFail,
+        loadCountAtFail,
+        seekCountAfterWait,
+        loadCountAfterWait,
+        recoveredPaused: vid.paused,
+        recoveredCurrentTime: vid.currentTime,
+        finalStatus: host.state.status,
+      };
+    });
+
+    assert.match(result.errorText, /Video "elk".*stalled while seeking to 0:03.*Seek again or reload/i);
+    assert.equal(result.errorEventsAfterFail.length, 1);
+    assert.equal(result.errorEventsAfterFail[0].visualId, 'elk');
+    assert.equal(result.bufferingHiddenAfterFail, true, 'buffering pill must hide after bounded recovery fails');
+    assert.equal(result.bufferingAttrAfterFail, undefined);
+    assert.equal(result.pausedAfterFail, true, 'stalled video must pause after terminal failure');
+    assert.equal(result.seekCountAtFail, 2, 'must issue 2 bounded seek retries before reload');
+    assert.equal(result.loadCountAtFail, 1, 'must issue 1 bounded load() reset as the final attempt');
+    assert.equal(result.seekCountAfterWait, result.seekCountAtFail, 'retries must stay bounded after failure');
+    assert.equal(result.loadCountAfterWait, result.loadCountAtFail, 'load() retries must stay bounded after failure');
+    assert.equal(result.recoveredPaused, false, 'subsequent explicit seek must clear recoverable error and resume video');
+    assert.ok(result.recoveredCurrentTime >= 1.45);
+    assert.equal(result.finalStatus, 'playing');
+  });
 });

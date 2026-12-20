@@ -224,6 +224,15 @@ interface VideoSeekGrace {
   timer: ReturnType<typeof setTimeout>;
 }
 
+interface VideoSeekRecovery {
+  targetSec: number;
+  attempts: number;
+  mode: 'ready' | 'unbuffered' | 'reloading';
+  holdPausedUntilSeeked: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+  lastBufferedEndSec?: number;
+}
+
 interface MediaLayerEntry {
   prepared: PreparedVisual;
   visual: SvgVisual | ImageVisual | VideoVisual;
@@ -245,8 +254,11 @@ interface MediaLayerEntry {
   videoActivePlaying?: boolean;
   videoTargetSec?: number;
   videoError?: string;
+  videoErrorRecoverableOnSeek?: boolean;
   pendingVideoSeekSec?: number;
+  videoSeekTargetSec?: number;
   videoSeekGrace?: VideoSeekGrace;
+  videoSeekRecovery?: VideoSeekRecovery;
 }
 
 interface SubVideoEntry {
@@ -409,6 +421,49 @@ export function formatVideoMediaError(
 const VIDEO_END_EPSILON_SEC = 0.05;
 const VIDEO_BUFFERED_EPSILON_SEC = 0.05;
 const VIDEO_BUFFERED_SEEK_GRACE_MS = 100;
+const VIDEO_SEEK_EPSILON_SEC = 0.005;
+const VIDEO_READY_SEEK_STALL_MS = 450;
+const VIDEO_RECOVERY_RETRY_MS = 650;
+const VIDEO_RECOVERY_RELOAD_MS = 1500;
+const VIDEO_UNBUFFERED_SEEK_STALL_MS = 5000;
+const VIDEO_SEEK_NUDGE_SEC = 0.02;
+const VIDEO_MAX_SEEK_RECOVERY_ATTEMPTS = 3;
+
+function clampVideoTime(vid: HTMLVideoElement, targetSec: number): number {
+  const safeTarget = Number.isFinite(targetSec) ? Math.max(0, targetSec) : 0;
+  if (Number.isFinite(vid.duration) && vid.duration > 0) {
+    return Math.min(safeTarget, Math.max(0, vid.duration - 0.01));
+  }
+  return safeTarget;
+}
+
+function getLastBufferedEndSec(vid: HTMLVideoElement): number {
+  const ranges = vid.buffered;
+  if (!ranges || ranges.length === 0) return 0;
+  let maxEnd = 0;
+  for (let i = 0; i < ranges.length; i++) {
+    const end = ranges.end(i);
+    if (Number.isFinite(end) && end > maxEnd) maxEnd = end;
+  }
+  return maxEnd;
+}
+
+function computeRecoveryNudgeSec(vid: HTMLVideoElement, targetSec: number): number {
+  const maxSec = Number.isFinite(vid.duration) && vid.duration > 0
+    ? Math.max(0, vid.duration - 0.01)
+    : targetSec + VIDEO_SEEK_NUDGE_SEC;
+  if (targetSec + VIDEO_SEEK_NUDGE_SEC <= maxSec) {
+    return targetSec + VIDEO_SEEK_NUDGE_SEC;
+  }
+  return Math.max(0, targetSec - VIDEO_SEEK_NUDGE_SEC);
+}
+
+function formatSeekTimeLabel(sec: number): string {
+  const totalSec = Math.max(0, Math.round(sec));
+  const mins = Math.floor(totalSec / 60);
+  const rem = totalSec % 60;
+  return `${mins}:${String(rem).padStart(2, '0')}`;
+}
 
 function isVideoAtEnd(vid: HTMLVideoElement, targetSec?: number): boolean {
   if (Number.isFinite(vid.duration) && vid.duration > 0) {
@@ -1154,7 +1209,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           // Cross-origin iframe handles document.fonts.ready itself
         }
         const st = host.getAudioState();
-        renderFrame(lastRenderedNowMs, true, st.playing, st.rate, st.muted, st.volume);
+        const visualNowMs = currentVisualNowMs();
+        syncHtmlLayers(visualNowMs, true, st.playing, st.rate, st.muted, st.volume, false);
+        renderEffectsOnly(visualNowMs);
         if (entry.assignedVisualId) requestHtmlMeasurements(entry, entry.assignedVisualId);
       });
       iframe.src = src;
@@ -1255,36 +1312,65 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         const sig = videoAbort.signal;
         const onVideoReady = (): void => {
           if (destroyed) return;
-          if (entry.videoError) entry.videoError = undefined;
           if (!vid.seeking) {
+            entry.videoSeekTargetSec = undefined;
             clearVideoSeekGrace(entry);
+            if (entry.pendingVideoSeekSec === undefined) {
+              clearVideoSeekRecovery(entry);
+            }
             if (vid.readyState >= 3 || isVideoAtEnd(vid, entry.videoTargetSec)) {
               entry.videoWaiting = false;
+              if (entry.videoError && !vid.error) {
+                entry.videoError = undefined;
+                entry.videoErrorRecoverableOnSeek = false;
+              }
             }
           }
+          syncVideoSeekWatchdog(entry, vid);
           syncVideoBufferingState();
-        };
-        vid.addEventListener('loadedmetadata', () => {
-          if (destroyed) return;
-          if (entry.pendingVideoSeekSec !== undefined && vid.readyState >= 1) {
-            const target = Math.min(entry.pendingVideoSeekSec, Math.max(0, (vid.duration || entry.pendingVideoSeekSec) - 0.01));
-            entry.pendingVideoSeekSec = undefined;
-            if (Math.abs(vid.currentTime - target) > 0.005) {
-              try { vid.currentTime = target; } catch { /* ignore */ }
-            }
-          }
           if (
-            entry.videoActivePlaying
+            !vid.seeking
+            && entry.videoActivePlaying
+            && entry.pendingVideoSeekSec === undefined
             && vid.paused
             && !vid.ended
             && !entry.videoError
             && !isVideoAtEnd(vid, entry.videoTargetSec)
-            && host.getAudioState().playing
-            && !isVideoBuffering()
+            && (isLayerVideoBuffering(entry) || (host.getAudioState().playing && !isVideoBuffering()))
+          ) {
+            vid.play().catch(() => {});
+          }
+        };
+        vid.addEventListener('loadedmetadata', () => {
+          if (destroyed) return;
+          if (entry.pendingVideoSeekSec !== undefined && vid.readyState >= 1) {
+            const target = clampVideoTime(vid, entry.pendingVideoSeekSec);
+            entry.pendingVideoSeekSec = undefined;
+            if (!entry.videoActivePlaying) {
+              entry.lastHoldTargetSec = target;
+            }
+            if (!isSeekingToTarget(entry, vid, target) && (Math.abs(vid.currentTime - target) > VIDEO_SEEK_EPSILON_SEC || vid.ended)) {
+              issueVideoSeek(entry, vid, target);
+            }
+          }
+          const holdPaused = Boolean(entry.videoSeekRecovery?.holdPausedUntilSeeked) && vid.seeking;
+          if (
+            !holdPaused
+            && entry.videoActivePlaying
+            && vid.paused
+            && !vid.ended
+            && !entry.videoError
+            && !isVideoAtEnd(vid, entry.videoTargetSec)
+            && (isLayerVideoBuffering(entry) || (host.getAudioState().playing && !isVideoBuffering()))
           ) {
             vid.play().catch(() => {});
           }
           onVideoReady();
+        }, { signal: sig });
+        vid.addEventListener('seeking', () => {
+          if (destroyed || !entry.videoActivePlaying || entry.videoError) return;
+          syncVideoSeekWatchdog(entry, vid);
+          syncVideoBufferingState();
         }, { signal: sig });
         vid.addEventListener('waiting', () => {
           if (destroyed) return;
@@ -1293,15 +1379,23 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             clearVideoSeekGrace(entry);
           }
           entry.videoWaiting = true;
+          syncVideoSeekWatchdog(entry, vid);
           syncVideoBufferingState();
         }, { signal: sig });
         vid.addEventListener('canplay', onVideoReady, { signal: sig });
         vid.addEventListener('canplaythrough', onVideoReady, { signal: sig });
         vid.addEventListener('playing', onVideoReady, { signal: sig });
         vid.addEventListener('seeked', onVideoReady, { signal: sig });
+        vid.addEventListener('timeupdate', () => {
+          if (destroyed) return;
+          if (!entry.videoWaiting && !entry.videoSeekRecovery) return;
+          if (!vid.seeking) onVideoReady();
+        }, { signal: sig });
         vid.addEventListener('ended', () => {
           if (destroyed) return;
+          entry.videoSeekTargetSec = undefined;
           clearVideoSeekGrace(entry);
+          clearVideoSeekRecovery(entry);
           entry.videoWaiting = false;
           syncVideoBufferingState();
         }, { signal: sig });
@@ -1309,7 +1403,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           if (destroyed) return;
           const message = formatVideoMediaError(vid.error, v.id, v.src, manifestUrl);
           entry.videoError = message;
+          entry.videoErrorRecoverableOnSeek = false;
+          entry.videoSeekTargetSec = undefined;
           clearVideoSeekGrace(entry);
+          clearVideoSeekRecovery(entry);
           entry.videoWaiting = false;
           syncVideoBufferingState();
           host.onMediaError?.({
@@ -2161,61 +2258,15 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     return true;
   }
 
-  function renderFrame(
-    nowMs: number,
+  function syncHtmlLayers(
+    visualNowMs: number,
     isSeek: boolean,
     playing: boolean,
     playbackRate: number,
     muted: boolean,
     volume: number,
-    settling = false,
+    settling: boolean,
   ): void {
-    const prevRenderedNowMs = lastRenderedNowMs;
-    lastRenderedNowMs = nowMs;
-    const wrappedBack = nowMs < prevRenderedNowMs;
-    lastRenderedRate = playbackRate;
-    lastRenderedMuted = muted;
-    lastRenderedVolume = volume;
-    const visualNowMs = nowMs >= manifest.duration_ms ? Math.max(0, manifest.duration_ms - 1) : Math.max(0, nowMs);
-
-    // Arbitrate earliest interaction pause across parent + all nested sub-videos before rendering (#2)
-    if (depth === 0 && playing && !isSeek && host.onPauseRequest) {
-      const earliest = findEarliestInteractionPause(visualNowMs);
-      if (earliest) {
-        earliest.commit();
-        if (!host.getAudioState().playing) return;
-      }
-    }
-
-    // 1. Stage camera
-    const cam = evaluatePreparedCamera(timeline, visualNowMs, (move, atMs) => {
-      if (move.target?.box) {
-        if (move.visual) {
-          const pv = timeline.visualsById.get(move.visual);
-          if (pv) {
-            const vs = evaluatePreparedVisualState(timeline, pv, atMs);
-            return {
-              x: vs.box.x + vs.offsetX + move.target.box.x * vs.box.width,
-              y: vs.box.y + vs.offsetY + move.target.box.y * vs.box.height,
-              width: move.target.box.width * vs.box.width,
-              height: move.target.box.height * vs.box.height,
-            };
-          }
-        }
-        return move.target.box;
-      }
-      return FULL_STAGE_BOX;
-    });
-    lastCam = cam;
-    const nextStageTransform = cam.scale !== 1
-      ? `scale(${cam.scale}) translate(${cam.tx * 100}%, ${cam.ty * 100}%)`
-      : '';
-    if (nextStageTransform !== lastStageTransform) {
-      lastStageTransform = nextStageTransform;
-      stageGroup.style.transform = nextStageTransform;
-    }
-
-    // 2. Active HTML visuals -> assign to pooled iframes
     const activeChapterId = resolveChapterIdAt(visualNowMs);
     const usedPool = new Set<HtmlPoolEntry>();
     for (const pv of timeline.htmlVisuals) {
@@ -2312,6 +2363,64 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         releaseHtmlFrameFocus(entry);
       }
     }
+  }
+
+  function renderFrame(
+    nowMs: number,
+    isSeek: boolean,
+    playing: boolean,
+    playbackRate: number,
+    muted: boolean,
+    volume: number,
+    settling = false,
+  ): void {
+    const prevRenderedNowMs = lastRenderedNowMs;
+    lastRenderedNowMs = nowMs;
+    const wrappedBack = nowMs < prevRenderedNowMs;
+    lastRenderedRate = playbackRate;
+    lastRenderedMuted = muted;
+    lastRenderedVolume = volume;
+    const visualNowMs = nowMs >= manifest.duration_ms ? Math.max(0, manifest.duration_ms - 1) : Math.max(0, nowMs);
+
+    // Arbitrate earliest interaction pause across parent + all nested sub-videos before rendering (#2)
+    if (depth === 0 && playing && !isSeek && host.onPauseRequest) {
+      const earliest = findEarliestInteractionPause(visualNowMs);
+      if (earliest) {
+        earliest.commit();
+        if (!host.getAudioState().playing) return;
+      }
+    }
+
+    // 1. Stage camera
+    const cam = evaluatePreparedCamera(timeline, visualNowMs, (move, atMs) => {
+      if (move.target?.box) {
+        if (move.visual) {
+          const pv = timeline.visualsById.get(move.visual);
+          if (pv) {
+            const vs = evaluatePreparedVisualState(timeline, pv, atMs);
+            return {
+              x: vs.box.x + vs.offsetX + move.target.box.x * vs.box.width,
+              y: vs.box.y + vs.offsetY + move.target.box.y * vs.box.height,
+              width: move.target.box.width * vs.box.width,
+              height: move.target.box.height * vs.box.height,
+            };
+          }
+        }
+        return move.target.box;
+      }
+      return FULL_STAGE_BOX;
+    });
+    lastCam = cam;
+    const nextStageTransform = cam.scale !== 1
+      ? `scale(${cam.scale}) translate(${cam.tx * 100}%, ${cam.ty * 100}%)`
+      : '';
+    if (nextStageTransform !== lastStageTransform) {
+      lastStageTransform = nextStageTransform;
+      stageGroup.style.transform = nextStageTransform;
+    }
+
+    // 2. Active HTML visuals -> assign to pooled iframes
+    syncHtmlLayers(visualNowMs, isSeek, playing, playbackRate, muted, volume, settling);
 
     // 3. SVG, Image, and Video layers
     for (const item of mediaLayers.values()) {
@@ -2334,11 +2443,13 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           const vid = item.el as HTMLVideoElement;
           if (!vid.paused) vid.pause();
           clearVideoSeekGrace(item);
+          clearVideoSeekRecovery(item);
           item.lastHoldTargetSec = undefined;
           item.videoActivePlaying = false;
           item.videoWaiting = false;
           item.videoTargetSec = undefined;
           item.pendingVideoSeekSec = undefined;
+          item.videoSeekTargetSec = undefined;
         }
         continue;
       }
@@ -2364,6 +2475,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         );
         item.videoActivePlaying = segState.playing;
         item.videoTargetSec = segState.timeSec;
+        if (isSeek && item.videoError && item.videoErrorRecoverableOnSeek) {
+          item.videoError = undefined;
+          item.videoErrorRecoverableOnSeek = false;
+        }
         const nextMuted = muted || segState.muted;
         if (item.lastMediaMuted !== nextMuted) {
           item.lastMediaMuted = nextMuted;
@@ -2379,15 +2494,27 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           item.lastMediaRate = nextRate;
           vid.playbackRate = nextRate;
         }
+        const recoveringReload = item.videoSeekRecovery?.mode === 'reloading';
         if (vid.readyState >= 1) {
-          item.pendingVideoSeekSec = undefined;
-          const clampedTarget = Math.min(segState.timeSec, Math.max(0, (vid.duration || segState.timeSec) - 0.01));
+          const clampedTarget = clampVideoTime(vid, segState.timeSec);
+          if (!recoveringReload) {
+            item.pendingVideoSeekSec = undefined;
+          } else {
+            item.pendingVideoSeekSec = clampedTarget;
+          }
           if (segState.playing) {
             item.lastHoldTargetSec = undefined;
             const drift = Math.abs(vid.currentTime - clampedTarget);
-            const shouldSeek = isSeek
-              || (wrappedBack && (drift > 0.005 || vid.ended))
-              || (!vid.seeking && drift > 0.28);
+            const alreadySeekingTarget = isSeekingToTarget(item, vid, clampedTarget);
+            const alreadyAtTarget = !vid.seeking && !vid.ended && drift <= VIDEO_SEEK_EPSILON_SEC;
+            const recoveryOwnsSeek = Boolean(item.videoSeekRecovery)
+              && Math.abs(item.videoSeekRecovery!.targetSec - clampedTarget) <= VIDEO_SEEK_EPSILON_SEC
+              && (vid.seeking || recoveringReload);
+            const shouldSeek = !recoveryOwnsSeek && (
+              (isSeek && !alreadySeekingTarget && !alreadyAtTarget)
+              || (wrappedBack && (drift > VIDEO_SEEK_EPSILON_SEC || vid.ended))
+              || (!vid.seeking && drift > 0.28)
+            );
             if (shouldSeek) {
               const canGraceSeek = !isSeek
                 && nextMuted
@@ -2395,38 +2522,50 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
                 && isTimeBuffered(vid, clampedTarget);
               item.videoWaiting = false;
               clearVideoSeekGrace(item);
-              try { vid.currentTime = clampedTarget; } catch { /* ignore */ }
+              clearVideoSeekRecovery(item);
+              issueVideoSeek(item, vid, clampedTarget);
               if (canGraceSeek && vid.seeking) {
                 armVideoSeekGrace(item, clampedTarget, vid.readyState < 3);
               }
-            } else if (!vid.seeking) {
+            } else if (!vid.seeking && !recoveringReload) {
+              item.videoSeekTargetSec = undefined;
               clearVideoSeekGrace(item);
+              clearVideoSeekRecovery(item);
             }
           } else {
             clearVideoSeekGrace(item);
+            clearVideoSeekRecovery(item);
             const targetChanged = item.lastHoldTargetSec === undefined
-              || Math.abs(item.lastHoldTargetSec - clampedTarget) > 0.005;
+              || Math.abs(item.lastHoldTargetSec - clampedTarget) > VIDEO_SEEK_EPSILON_SEC;
             if (isSeek || targetChanged) {
               item.lastHoldTargetSec = clampedTarget;
-              if (Math.abs(vid.currentTime - clampedTarget) > 0.005 || isSeek) {
-                try { vid.currentTime = clampedTarget; } catch { /* ignore */ }
+              const alreadySeekingTarget = isSeekingToTarget(item, vid, clampedTarget);
+              const alreadyAtTarget = !vid.seeking && !vid.ended && Math.abs(vid.currentTime - clampedTarget) <= VIDEO_SEEK_EPSILON_SEC;
+              if (!alreadySeekingTarget && !alreadyAtTarget) {
+                issueVideoSeek(item, vid, clampedTarget);
               }
             }
           }
         } else {
           clearVideoSeekGrace(item);
+          if (!segState.playing) clearVideoSeekRecovery(item);
           item.lastHoldTargetSec = undefined;
           item.pendingVideoSeekSec = segState.timeSec;
         }
         if (segState.playing && !item.videoError) {
+          const holdPaused = Boolean(item.videoSeekRecovery?.holdPausedUntilSeeked)
+            && (vid.seeking || item.pendingVideoSeekSec !== undefined);
           if (isVideoAtEnd(vid, segState.timeSec)) {
             clearVideoSeekGrace(item);
+            clearVideoSeekRecovery(item);
             item.videoWaiting = false;
-          } else if (vid.paused && !vid.ended) {
+          } else if (!holdPaused && vid.paused && !vid.ended) {
             vid.play().catch(() => {});
           }
+          syncVideoSeekWatchdog(item, vid);
         } else {
           clearVideoSeekGrace(item);
+          clearVideoSeekRecovery(item);
           item.videoWaiting = false;
           if (!vid.paused) {
             vid.pause();
@@ -2534,6 +2673,201 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     syncVideoBufferingState();
   }
 
+  function isSeekingToTarget(item: MediaLayerEntry, vid: HTMLVideoElement, targetSec: number): boolean {
+    return vid.seeking
+      && item.videoSeekTargetSec !== undefined
+      && Math.abs(item.videoSeekTargetSec - targetSec) <= VIDEO_SEEK_EPSILON_SEC;
+  }
+
+  function issueVideoSeek(item: MediaLayerEntry, vid: HTMLVideoElement, targetSec: number): void {
+    item.videoSeekTargetSec = targetSec;
+    try { vid.currentTime = targetSec; } catch { /* ignore */ }
+    if (!vid.seeking) {
+      item.videoSeekTargetSec = undefined;
+    }
+  }
+
+  function clearVideoSeekRecovery(item: MediaLayerEntry): void {
+    const recovery = item.videoSeekRecovery;
+    if (!recovery) return;
+    if (recovery.timer !== undefined) clearTimeout(recovery.timer);
+    item.videoSeekRecovery = undefined;
+  }
+
+  function scheduleVideoSeekRecoveryTimer(item: MediaLayerEntry, vid: HTMLVideoElement, delayMs: number): void {
+    const recovery = item.videoSeekRecovery;
+    if (!recovery || destroyed) return;
+    if (recovery.timer !== undefined) clearTimeout(recovery.timer);
+    recovery.timer = setTimeout(() => {
+      if (destroyed || item.videoSeekRecovery !== recovery) return;
+      recovery.timer = undefined;
+      runVideoSeekRecoveryStep(item, vid);
+    }, delayMs);
+  }
+
+  function failStuckVideoSeek(item: MediaLayerEntry, vid: HTMLVideoElement, targetSec: number): void {
+    if (destroyed) return;
+    clearVideoSeekGrace(item);
+    clearVideoSeekRecovery(item);
+    item.pendingVideoSeekSec = undefined;
+    item.videoSeekTargetSec = undefined;
+    item.videoWaiting = false;
+    if (!vid.paused) {
+      try { vid.pause(); } catch { /* ignore */ }
+    }
+    const displaySrc = sanitizeMediaErrorUrl(item.visual.src ?? '', manifestUrl);
+    const message = `Video "${item.visual.id}" (${displaySrc}) stalled while seeking to ${formatSeekTimeLabel(targetSec)}. Seek again or reload to retry.`;
+    item.videoError = message;
+    item.videoErrorRecoverableOnSeek = true;
+    syncVideoBufferingState();
+    host.onMediaError?.({
+      visualId: item.visual.id,
+      src: displaySrc,
+      message,
+    });
+  }
+
+  function runVideoSeekRecoveryStep(item: MediaLayerEntry, vid: HTMLVideoElement): void {
+    const recovery = item.videoSeekRecovery;
+    if (!recovery || destroyed) return;
+    if (!item.videoActivePlaying || item.videoError || isVideoAtEnd(vid, item.videoTargetSec)) {
+      clearVideoSeekRecovery(item);
+      return;
+    }
+    const settled = !vid.seeking
+      && item.pendingVideoSeekSec === undefined
+      && (vid.readyState >= 3 || isVideoAtEnd(vid, item.videoTargetSec));
+    if (settled) {
+      clearVideoSeekRecovery(item);
+      item.videoSeekTargetSec = undefined;
+      item.videoWaiting = false;
+      syncVideoBufferingState();
+      return;
+    }
+
+    if (recovery.mode === 'unbuffered' && recovery.attempts === 0) {
+      const nextBufferedEnd = getLastBufferedEndSec(vid);
+      const prevBufferedEnd = recovery.lastBufferedEndSec ?? 0;
+      if (nextBufferedEnd > prevBufferedEnd + VIDEO_BUFFERED_EPSILON_SEC) {
+        recovery.lastBufferedEndSec = nextBufferedEnd;
+        scheduleVideoSeekRecoveryTimer(item, vid, VIDEO_UNBUFFERED_SEEK_STALL_MS);
+        return;
+      }
+    }
+
+    const targetSec = clampVideoTime(vid, item.videoTargetSec ?? recovery.targetSec);
+    recovery.targetSec = targetSec;
+
+    if (recovery.attempts >= VIDEO_MAX_SEEK_RECOVERY_ATTEMPTS) {
+      failStuckVideoSeek(item, vid, targetSec);
+      return;
+    }
+
+    recovery.attempts += 1;
+    clearVideoSeekGrace(item);
+
+    if (recovery.attempts === 1 && vid.readyState >= 1) {
+      recovery.mode = 'ready';
+      recovery.holdPausedUntilSeeked = true;
+      const nudgedSec = computeRecoveryNudgeSec(vid, targetSec);
+      if (!vid.paused) {
+        try { vid.pause(); } catch { /* ignore */ }
+      }
+      issueVideoSeek(item, vid, nudgedSec);
+      if (!vid.seeking) {
+        recovery.holdPausedUntilSeeked = false;
+        if (vid.readyState >= 3) {
+          clearVideoSeekRecovery(item);
+          item.videoWaiting = false;
+          syncVideoBufferingState();
+          return;
+        }
+        if (vid.paused && !vid.ended && (isLayerVideoBuffering(item) || (host.getAudioState().playing && !isVideoBuffering()))) {
+          vid.play().catch(() => {});
+        }
+      }
+      scheduleVideoSeekRecoveryTimer(item, vid, VIDEO_RECOVERY_RETRY_MS);
+      return;
+    }
+
+    if (recovery.attempts === 2 && vid.readyState >= 1) {
+      recovery.mode = 'ready';
+      recovery.holdPausedUntilSeeked = false;
+      issueVideoSeek(item, vid, targetSec);
+      if (vid.paused && !vid.ended) {
+        vid.play().catch(() => {});
+      }
+      if (!vid.seeking && vid.readyState >= 3) {
+        clearVideoSeekRecovery(item);
+        item.videoWaiting = false;
+        syncVideoBufferingState();
+        return;
+      }
+      scheduleVideoSeekRecoveryTimer(item, vid, VIDEO_RECOVERY_RETRY_MS);
+      return;
+    }
+
+    recovery.attempts = VIDEO_MAX_SEEK_RECOVERY_ATTEMPTS;
+    recovery.mode = 'reloading';
+    recovery.holdPausedUntilSeeked = true;
+    item.pendingVideoSeekSec = targetSec;
+    item.videoSeekTargetSec = undefined;
+    if (!vid.paused) {
+      try { vid.pause(); } catch { /* ignore */ }
+    }
+    try { vid.load(); } catch { /* ignore */ }
+    scheduleVideoSeekRecoveryTimer(item, vid, VIDEO_RECOVERY_RELOAD_MS);
+  }
+
+  function syncVideoSeekWatchdog(item: MediaLayerEntry, vid: HTMLVideoElement): void {
+    if (destroyed || item.visual.kind !== 'video') return;
+    if (!item.videoActivePlaying || item.videoError || isVideoAtEnd(vid, item.videoTargetSec)) {
+      clearVideoSeekRecovery(item);
+      return;
+    }
+    const hasPendingReload = item.videoSeekRecovery?.mode === 'reloading' && item.pendingVideoSeekSec !== undefined;
+    if (!vid.seeking && !hasPendingReload) {
+      if (item.videoSeekRecovery) clearVideoSeekRecovery(item);
+      return;
+    }
+    if (hasActiveBufferedSeekGrace(item, vid)) {
+      return;
+    }
+
+    const targetSec = clampVideoTime(vid, item.videoSeekTargetSec ?? item.videoTargetSec ?? vid.currentTime);
+    const readyAndBuffered = vid.readyState >= 3 && isTimeBuffered(vid, targetSec);
+    const existing = item.videoSeekRecovery;
+
+    if (!existing) {
+      const mode: VideoSeekRecovery['mode'] = readyAndBuffered ? 'ready' : 'unbuffered';
+      item.videoSeekRecovery = {
+        targetSec,
+        attempts: 0,
+        mode,
+        holdPausedUntilSeeked: false,
+        lastBufferedEndSec: getLastBufferedEndSec(vid),
+      };
+      scheduleVideoSeekRecoveryTimer(
+        item,
+        vid,
+        readyAndBuffered ? VIDEO_READY_SEEK_STALL_MS : VIDEO_UNBUFFERED_SEEK_STALL_MS,
+      );
+      return;
+    }
+
+    if (existing.attempts === 0 && existing.mode === 'unbuffered' && readyAndBuffered) {
+      existing.mode = 'ready';
+      existing.targetSec = targetSec;
+      scheduleVideoSeekRecoveryTimer(item, vid, VIDEO_READY_SEEK_STALL_MS);
+      return;
+    }
+
+    if (existing.mode === 'reloading' && item.pendingVideoSeekSec === undefined && readyAndBuffered) {
+      existing.mode = 'ready';
+      scheduleVideoSeekRecoveryTimer(item, vid, VIDEO_RECOVERY_RETRY_MS);
+    }
+  }
+
   function clearVideoSeekGrace(item: MediaLayerEntry): void {
     const grace = item.videoSeekGrace;
     if (!grace) return;
@@ -2545,7 +2879,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     clearVideoSeekGrace(item);
     const timer = setTimeout(() => {
       item.videoSeekGrace = undefined;
-      if (!destroyed) syncVideoBufferingState();
+      if (!destroyed) {
+        syncVideoSeekWatchdog(item, item.el as HTMLVideoElement);
+        syncVideoBufferingState();
+      }
     }, VIDEO_BUFFERED_SEEK_GRACE_MS);
     item.videoSeekGrace = {
       targetSec,
@@ -2579,7 +2916,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     const vid = item.el as HTMLVideoElement;
     if (isVideoAtEnd(vid, item.videoTargetSec)) return false;
     if (hasActiveBufferedSeekGrace(item, vid)) return false;
-    return Boolean(item.videoWaiting) || vid.readyState < 3 || vid.seeking;
+    return Boolean(item.videoWaiting) || item.pendingVideoSeekSec !== undefined || vid.readyState < 3 || vid.seeking;
   }
 
   function isVideoBuffering(): boolean {
@@ -2732,9 +3069,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         const vid = item.el as HTMLVideoElement;
         if (!vid.paused) vid.pause();
         clearVideoSeekGrace(item);
+        clearVideoSeekRecovery(item);
         item.videoActivePlaying = false;
         item.videoWaiting = false;
         item.videoTargetSec = undefined;
+        item.videoSeekTargetSec = undefined;
       }
     }
     lastReportedVideoBuffering = false;
@@ -3896,11 +4235,14 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     htmlPool.length = 0;
     for (const item of mediaLayers.values()) {
       clearVideoSeekGrace(item);
+      clearVideoSeekRecovery(item);
       item.videoAbort?.abort();
       item.videoAbort = undefined;
       item.videoWaiting = false;
       item.videoActivePlaying = false;
       item.videoTargetSec = undefined;
+      item.videoSeekTargetSec = undefined;
+      item.videoErrorRecoverableOnSeek = false;
       if (item.visual.kind === 'video') {
         const vid = item.el as HTMLVideoElement;
         try {
