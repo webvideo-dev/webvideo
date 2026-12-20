@@ -9,7 +9,7 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
-import { parseExportArgs, inferExportFormat, selectBurnedCaptionTrack } from '../dist/export.js';
+import { parseExportArgs, inferExportFormat, resolveExportWorkerCount, selectBurnedCaptionTrack } from '../dist/export.js';
 import {
   buildGainCurve,
   collectSpeechWindows,
@@ -30,6 +30,7 @@ import {
   remapCaptionCuesForCut,
   resolveExportDimensions,
   resolveExportIntervals,
+  resolveVideoEncoder,
   toIso639_2,
 } from '../dist/export-mp4.js';
 import { buildBrowserLaunchArgs, findBrowserBinary, shouldUseSwiftShader } from '../dist/export-cdp.js';
@@ -157,6 +158,34 @@ test('export CLI argument parsing, format inference, and dimension calculation',
     () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--pix-fmt', 'yuv422p']),
     /--pix-fmt must be one of: yuv420p, yuv444p/,
   );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--encoder', 'hevc']),
+    /--encoder must be one of: auto, libx264, h264_nvenc, h264_videotoolbox/,
+  );
+  assert.equal(parseExportArgs(['./examples/basic', '--out', 'a.mp4']).encoder, 'auto');
+  assert.equal(parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--encoder', 'libx264']).encoder, 'libx264');
+  assert.equal(resolveVideoEncoder('/nonexistent/ffmpeg', { choice: 'libx264' }), 'libx264');
+  assert.equal(resolveVideoEncoder('/nonexistent/ffmpeg', { choice: 'auto', softwareGpu: true }), 'libx264');
+  assert.throws(
+    () => resolveVideoEncoder('/nonexistent/ffmpeg', { choice: 'h264_nvenc' }),
+    /Video encoder "h264_nvenc" is unavailable/,
+  );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--workers', '0']),
+    /--workers must be an integer/,
+  );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--workers', '17']),
+    /--workers must be an integer/,
+  );
+  assert.equal(parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--workers', '6']).workers, 6);
+  assert.equal(resolveExportWorkerCount({ uniqueFrameCount: 900, softwareGpu: true, cpuCount: 16 }), 1);
+  assert.equal(resolveExportWorkerCount({ uniqueFrameCount: 8, softwareGpu: false, cpuCount: 16 }), 1);
+  assert.equal(resolveExportWorkerCount({ uniqueFrameCount: 900, outputPixels: 1280 * 720, softwareGpu: false, cpuCount: 16 }), 8);
+  assert.equal(resolveExportWorkerCount({ uniqueFrameCount: 900, outputPixels: 1920 * 1080, softwareGpu: false, cpuCount: 16 }), 6);
+  assert.equal(resolveExportWorkerCount({ uniqueFrameCount: 900, outputPixels: 3840 * 2160, softwareGpu: false, cpuCount: 16 }), 4);
+  assert.equal(resolveExportWorkerCount({ uniqueFrameCount: 900, outputPixels: 1280 * 720, softwareGpu: false, cpuCount: 4 }), 2);
+  assert.equal(resolveExportWorkerCount({ explicit: 4, uniqueFrameCount: 900, softwareGpu: true, cpuCount: 16 }), 4);
 
   // Explicit -f mp4 muxer, BT.709 VUI tags, quality options, and scale skip when PNG matches output size
   const ffmpegArgsScaled = buildFfmpegArgs({
@@ -203,15 +232,60 @@ test('export CLI argument parsing, format inference, and dimension calculation',
   assert.equal(readPngDimensions(Buffer.from('not-a-png')), undefined);
 
   // Browser launch flags enforce sRGB color profile and disable subpixel font hinting
-  const launchArgs = buildBrowserLaunchArgs({
+  const linuxGpuArgs = buildBrowserLaunchArgs({
     userDataDir: '/tmp/chrome-test',
     usePipe: true,
+    platform: 'linux',
     hasHardwareGpu: true,
     env: {},
   });
-  assert.ok(launchArgs.includes('--force-color-profile=srgb'));
-  assert.ok(launchArgs.includes('--font-render-hinting=none'));
-  assert.ok(!launchArgs.includes('--use-angle=swiftshader'));
+  assert.ok(linuxGpuArgs.includes('--force-color-profile=srgb'));
+  assert.ok(linuxGpuArgs.includes('--font-render-hinting=none'));
+  assert.ok(linuxGpuArgs.includes('--use-gl=angle'));
+  assert.ok(linuxGpuArgs.includes('--use-angle=default'));
+  assert.ok(linuxGpuArgs.includes('--ignore-gpu-blocklist'));
+  assert.ok(!linuxGpuArgs.includes('--use-angle=swiftshader'));
+
+  // Hardware video encoder FFmpeg arg generation preserves BT.709 color tags
+  const nvencArgs = buildFfmpegArgs({
+    ffmpegPath: '/usr/bin/ffmpeg',
+    outPath: '/tmp/out.mp4',
+    fps: 60,
+    width: 3840,
+    height: 2160,
+    inputWidth: 3840,
+    inputHeight: 2160,
+    crf: 14,
+    preset: 'slow',
+    pixFmt: 'yuv444p',
+    videoEncoder: 'h264_nvenc',
+  });
+  assert.equal(nvencArgs[nvencArgs.indexOf('-c:v') + 1], 'h264_nvenc');
+  assert.equal(nvencArgs[nvencArgs.indexOf('-preset') + 1], 'p5');
+  assert.equal(nvencArgs[nvencArgs.indexOf('-cq') + 1], '14');
+  assert.equal(nvencArgs[nvencArgs.indexOf('-pix_fmt') + 1], 'yuv444p');
+  assert.ok(nvencArgs.includes('-bsf:v'));
+
+  const macGpuArgs = buildBrowserLaunchArgs({
+    userDataDir: '/tmp/chrome-test',
+    usePipe: true,
+    platform: 'darwin',
+    hasHardwareGpu: true,
+    env: {},
+  });
+  assert.ok(!macGpuArgs.includes('--use-angle=swiftshader'));
+  assert.ok(!macGpuArgs.includes('--use-angle=default'));
+
+  const swArgs = buildBrowserLaunchArgs({
+    userDataDir: '/tmp/chrome-test',
+    usePipe: true,
+    platform: 'linux',
+    hasHardwareGpu: true,
+    softwareGpu: true,
+    env: {},
+  });
+  assert.ok(swArgs.includes('--use-angle=swiftshader'));
+  assert.ok(!swArgs.includes('--use-angle=default'));
 
   // 4K scaling on 1920x1080 uses logical 1920x1080 @ 2x DPR
   const uhd = resolveExportDimensions({ width: 1920, height: 1080 }, 3840);

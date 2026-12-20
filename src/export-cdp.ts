@@ -95,7 +95,10 @@ export interface CdpClient {
     sessionId?: string,
     timeoutMs?: number,
   ): Promise<T>;
-  openPage(url: string): Promise<{ sessionId: string; targetId: string; errors: string[] }>;
+  openPage(
+    url: string,
+    viewport?: { width: number; height: number; deviceScaleFactor?: number },
+  ): Promise<{ sessionId: string; targetId: string; errors: string[] }>;
   evaluate<T = unknown>(sessionId: string, expression: string, timeoutMs?: number): Promise<T>;
   capturePng(sessionId: string, timeoutMs?: number): Promise<Buffer>;
   setViewport(
@@ -144,14 +147,21 @@ export function buildBrowserLaunchArgs(options: {
   platform?: NodeJS.Platform;
   hasHardwareGpu?: boolean;
 }): string[] {
-  const gpuArgs = shouldUseSwiftShader({
+  const platform = options.platform ?? process.platform;
+  const useSwiftShader = shouldUseSwiftShader({
     softwareGpu: options.softwareGpu,
     env: options.env,
-    platform: options.platform,
+    platform,
     hasHardwareGpu: options.hasHardwareGpu,
-  })
+  });
+  // On Linux, Chromium's --headless=new defaults to --use-gl=disabled unless ANGLE is
+  // requested explicitly, which disables WebGL and forces CPU compositing even when a
+  // hardware GPU is present in /dev/dri.
+  const gpuArgs = useSwiftShader
     ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-    : [];
+    : platform === 'linux'
+      ? ['--use-gl=angle', '--use-angle=default', '--ignore-gpu-blocklist']
+      : [];
 
   return [
     '--headless=new',
@@ -397,7 +407,10 @@ export async function launchCdpBrowser(
     });
   }
 
-  async function openPage(url: string): Promise<{ sessionId: string; targetId: string; errors: string[] }> {
+  async function openPage(
+    url: string,
+    viewport?: { width: number; height: number; deviceScaleFactor?: number },
+  ): Promise<{ sessionId: string; targetId: string; errors: string[] }> {
     const { browserContextId } = await send<{ browserContextId: string }>('Target.createBrowserContext');
     const { targetId } = await send<{ targetId: string }>('Target.createTarget', {
       url: 'about:blank',
@@ -412,6 +425,45 @@ export async function launchCdpBrowser(
     await send('Page.enable', {}, sessionId);
     await send('Runtime.enable', {}, sessionId);
     await send('Network.enable', {}, sessionId);
+    if (viewport) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.deviceScaleFactor ?? 1,
+        mobile: false,
+      }, sessionId);
+    }
+    // Preserve WebGL drawing buffers across compositor swaps and expose a synchronous
+    // 1x1 readPixels GPU command-buffer fence so headless screenshot readbacks never
+    // capture an in-flight or cleared backbuffer on 3D/shader HTML views.
+    await send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => {
+        if (typeof HTMLCanvasElement !== 'undefined') {
+          const contexts = new Set();
+          const pixel = new Uint8Array(4);
+          const orig = HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext = function(type, attrs) {
+            const isGl = type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl';
+            if (isGl) {
+              attrs = Object.assign({}, attrs, { preserveDrawingBuffer: true });
+            }
+            const ctx = orig.call(this, type, attrs);
+            if (isGl && ctx) contexts.add(ctx);
+            return ctx;
+          };
+          window.__webvideoFlushWebGL = () => {
+            for (const gl of contexts) {
+              try {
+                if (!gl.isContextLost()) {
+                  gl.flush();
+                  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+                }
+              } catch {}
+            }
+          };
+        }
+      })();`,
+    }, sessionId);
     const nav = await send<{ errorText?: string }>('Page.navigate', { url }, sessionId);
     if (nav.errorText) {
       throw new Error(`Navigation failed: ${nav.errorText}`);
@@ -452,6 +504,7 @@ export async function launchCdpBrowser(
     const { data } = await send<{ data: string }>('Page.captureScreenshot', {
       format: 'png',
       fromSurface: true,
+      optimizeForSpeed: true,
     }, sessionId, timeoutMs);
     return Buffer.from(data, 'base64');
   }

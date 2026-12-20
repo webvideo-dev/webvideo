@@ -1,6 +1,6 @@
 ---
 title: Packaging & Static Hosting
-description: Optionally optimize a valid WebVideo bundle with standard web tools, decide whether to include player.js, and deploy to any static HTTP host or CDN.
+description: Optionally optimize a valid WebVideo bundle with standard web tools, decide whether to include player.js, deploy to any static HTTP host or CDN, or export linear MP4 deliverables.
 ---
 
 # Packaging & static hosting
@@ -173,3 +173,22 @@ For social crawlers that skip JavaScript, include static Open Graph and Twitter 
 ```
 
 When generating static player pages from Node.js or build scripts, you can also call `buildWebVideoPlayerHtml(title, viewport, { description, canonicalUrl, posterUrl, playerScriptUrl })` from `@webvideo/player/html` to emit a dark/light-aware HTML shell with `description`, `canonical`, Open Graph (`og:*`), and Twitter Card (`twitter:*`) tags pre-wired.
+
+## Exporting linear MP4 deliverables
+
+Publish the native WebVideo bundle whenever viewers open your video on the web or inside documentation—vector typography, live `kind: "html"` views, stage interactions, searchable transcripts, and localized tracks stay interactive and crisp at any display resolution.
+
+When you also need a flat video file for destinations that do not run web embeds (video hosting platforms, social feeds, chat attachments, or offline presentation files), export a deterministic Rec.709 H.264 `.mp4` (up to 4K 60fps) from the same local directory or remote `webvideo.json` URL with [`@webvideo/export`](/export):
+
+```sh
+# Default H.264 MP4 (30fps, manifest viewport resolution, soft captions + chapters)
+npx @webvideo/export ./my-video --out my-video.mp4
+
+# Export a specific cut, chapter, or language at 4K 60fps
+npx @webvideo/export ./my-video --cut highlight --fps 60 --width 3840 --out highlight-4k.mp4
+
+# High-fidelity 4:4:4 chroma for razor-sharp 1px UI and diagram edges
+npx @webvideo/export ./my-video --crf 14 --preset slow --pix-fmt yuv444p --out my-video-444.mp4
+```
+
+During export, `@webvideo/export` automatically suppresses clickable stage `interactions[]` prompts and interactive pause stalls, bounces sample-accurate 48 kHz audio (preserving gain envelopes, fades, stereo pan, and speech ducking), muxes `captions[]` as soft `mov_text` subtitle tracks (or burns them in-frame with `--burn-captions`), embeds remapped chapter markers, and uses parallel headless browser workers plus hardware H.264 encoding (`h264_nvenc` / `h264_videotoolbox` with `libx264` fallback) when available. See [Exporting to MP4](/export) for all CLI flags.

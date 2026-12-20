@@ -102,13 +102,14 @@ TypeScript reference implementation of the WebVideo 1.0 runtime (`src/`), packag
 
 - **[`@webvideo/player`](packages/player/README.md)** (`packages/player/`) — Standalone browser player runtime (`player.js`), `<webvideo-player>` Custom Element (`embed.js`), embeddable HTML shell, bundled JSON Schema, and TypeScript contract/URL helpers. Covers the reference UI (segmented scrubber, Companion panel, music mixer, Cinema mode, keyboard shortcuts), embedding API, and self-hosting.
 - **[`@webvideo/play`](packages/play/README.md)** (`packages/play/`) — Zero-config Node.js CLI launcher that serves a local WebVideo folder or proxies a remote `webvideo.json` URL in the reference player.
-- **[`@webvideo/export`](packages/export/README.md)** (`packages/export/`) — Zero-dependency Node.js CLI that deterministically exports a local or remote WebVideo bundle (or a named `--cut`, `--chapter`, or `--lang`) to frame-accurate MP4 video (up to 4K 60fps) with sample-accurate audio, captions, and chapter markers.
+- **[`@webvideo/export`](packages/export/README.md)** (`packages/export/`) — Zero-dependency Node.js CLI that deterministically exports a local or remote WebVideo bundle (or a named `--cut`, `--chapter`, or `--lang`) to color-accurate MP4 video (up to 4K 60fps, `yuv420p` or `yuv444p`) using parallel headless browser workers, hardware H.264 encoding (`h264_nvenc` / `h264_videotoolbox` with `libx264` fallback), static-frame reuse, sample-accurate audio, captions, and chapter markers.
 
-The [CLI guide](https://webvideo.dev/cli.html) and [player guide](https://webvideo.dev/player-api.html) cover npm and local installation. Run the checked-in launcher from the repository root with Node.js 22 or later, or embed a hosted example in a page. See the [quick start](https://webvideo.dev/start.html) to author your own video.
+The [CLI guide](https://webvideo.dev/cli.html), [export guide](https://webvideo.dev/export.html), and [player guide](https://webvideo.dev/player-api.html) cover npm and local installation. Run the checked-in launcher or exporter from the repository root with Node.js 22 or later, or embed a hosted example in a page. See the [quick start](https://webvideo.dev/start.html) to author your own video.
 
 ```sh
 node packages/play/play.js ./examples/totality
 node packages/play/play.js ./examples/totality --watch   # hot-reload local edits in place
+node packages/export/export.js ./examples/totality --cut highlight --out highlight.mp4
 ```
 
 On interactive desktops, `@webvideo/play` opens the preview in your default browser automatically (pass `--no-open` to print the URL only; see [`packages/play/README.md`](packages/play/README.md) for `--watch`, `--open`, and headless workflows).

@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import type {
   Viewport,
@@ -516,6 +516,91 @@ export function findFfmpegBinary(
   }
 }
 
+export type VideoEncoderName = 'libx264' | 'h264_nvenc' | 'h264_videotoolbox';
+
+export const EXPORT_VIDEO_ENCODERS = ['auto', 'libx264', 'h264_nvenc', 'h264_videotoolbox'] as const;
+export type ExportVideoEncoderChoice = (typeof EXPORT_VIDEO_ENCODERS)[number];
+export const DEFAULT_EXPORT_ENCODER: ExportVideoEncoderChoice = 'auto';
+
+const NVENC_PRESET_MAP: Record<ExportPreset, string> = {
+  ultrafast: 'p1',
+  superfast: 'p2',
+  veryfast: 'p3',
+  faster: 'p3',
+  fast: 'p4',
+  medium: 'p4',
+  slow: 'p5',
+  slower: 'p6',
+  veryslow: 'p7',
+};
+
+export function probeVideoEncoder(
+  ffmpegPath: string,
+  encoder: VideoEncoderName,
+  pixFmt: ExportPixFmt = DEFAULT_EXPORT_PIX_FMT,
+): boolean {
+  const probe = spawnSync(
+    ffmpegPath,
+    [
+      '-hide_banner',
+      '-loglevel', 'error',
+      '-f', 'lavfi',
+      '-i', 'color=c=black:s=256x256:d=0.04:r=25',
+      '-frames:v', '1',
+      '-c:v', encoder,
+      '-pix_fmt', pixFmt,
+      '-f', 'null',
+      '-',
+    ],
+    { stdio: 'ignore', timeout: 5000 },
+  );
+  return probe.status === 0;
+}
+
+/**
+ * Probes for a working hardware H.264 encoder for the target pixel format,
+ * falling back to CPU `libx264` when unavailable or unsupported.
+ */
+export function detectHardwareVideoEncoder(
+  ffmpegPath: string,
+  options: { pixFmt?: ExportPixFmt; platform?: NodeJS.Platform } = {},
+): VideoEncoderName {
+  const pixFmt = options.pixFmt ?? DEFAULT_EXPORT_PIX_FMT;
+  const platform = options.platform ?? process.platform;
+  const candidates: VideoEncoderName[] = platform === 'darwin'
+    ? (pixFmt === 'yuv444p' ? [] : ['h264_videotoolbox'])
+    : ['h264_nvenc'];
+
+  for (const candidate of candidates) {
+    if (probeVideoEncoder(ffmpegPath, candidate, pixFmt)) return candidate;
+  }
+  return 'libx264';
+}
+
+export function resolveVideoEncoder(
+  ffmpegPath: string,
+  options: {
+    choice?: ExportVideoEncoderChoice;
+    pixFmt?: ExportPixFmt;
+    softwareGpu?: boolean;
+    platform?: NodeJS.Platform;
+  } = {},
+): VideoEncoderName {
+  const choice = options.choice ?? DEFAULT_EXPORT_ENCODER;
+  const pixFmt = options.pixFmt ?? DEFAULT_EXPORT_PIX_FMT;
+  if (choice === 'libx264') return 'libx264';
+  if (choice === 'h264_nvenc' || choice === 'h264_videotoolbox') {
+    if (!probeVideoEncoder(ffmpegPath, choice, pixFmt)) {
+      throw new Error(
+        `Video encoder "${choice}" is unavailable or does not support --pix-fmt ${pixFmt} with ffmpeg at "${ffmpegPath}"`,
+      );
+    }
+    return choice;
+  }
+  if (options.softwareGpu) return 'libx264';
+  return detectHardwareVideoEncoder(ffmpegPath, { pixFmt, platform: options.platform });
+}
+
 export interface Mp4SubtitleInput {
   path: string;
   lang: string;
@@ -534,6 +619,7 @@ export interface Mp4EncoderOptions {
   crf?: number;
   preset?: ExportPreset;
   pixFmt?: ExportPixFmt;
+  videoEncoder?: VideoEncoderName;
   audioWavPath?: string;
   metadataPath?: string;
   subtitles?: readonly Mp4SubtitleInput[];
@@ -586,23 +672,56 @@ export function buildFfmpegArgs(options: Mp4EncoderOptions): string[] {
   const crf = options.crf ?? DEFAULT_EXPORT_CRF;
   const preset = options.preset ?? DEFAULT_EXPORT_PRESET;
   const pixFmt = options.pixFmt ?? DEFAULT_EXPORT_PIX_FMT;
+  const videoEncoder = options.videoEncoder ?? 'libx264';
   const needsScale = options.inputWidth !== options.width || options.inputHeight !== options.height;
   const scaleFilter = needsScale
     ? `scale=${options.width}:${options.height}:flags=lanczos:out_color_matrix=bt709:out_range=tv`
     : 'scale=out_color_matrix=bt709:out_range=tv';
   const vf = `${scaleFilter},format=${pixFmt},setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`;
 
-  args.push(
-    '-c:v', 'libx264',
-    '-pix_fmt', pixFmt,
-    '-preset', preset,
-    '-crf', String(crf),
-    '-vf', vf,
-    '-colorspace', 'bt709',
-    '-color_primaries', 'bt709',
-    '-color_trc', 'bt709',
-    '-color_range', 'tv',
-  );
+  if (videoEncoder === 'h264_nvenc') {
+    const nvencPreset = NVENC_PRESET_MAP[preset] ?? 'p4';
+    const rcArgs = crf === 0
+      ? ['-rc', 'constqp', '-qp', '0']
+      : ['-rc', 'vbr', '-cq', String(crf), '-b:v', '0'];
+    args.push(
+      '-c:v', 'h264_nvenc',
+      '-pix_fmt', pixFmt,
+      '-preset', nvencPreset,
+      ...rcArgs,
+      '-vf', vf,
+      '-colorspace', 'bt709',
+      '-color_primaries', 'bt709',
+      '-color_trc', 'bt709',
+      '-color_range', 'tv',
+      '-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0',
+    );
+  } else if (videoEncoder === 'h264_videotoolbox') {
+    const qv = Math.round(Math.max(1, Math.min(100, 100 - crf * 1.6)));
+    args.push(
+      '-c:v', 'h264_videotoolbox',
+      '-pix_fmt', pixFmt,
+      '-q:v', String(qv),
+      '-vf', vf,
+      '-colorspace', 'bt709',
+      '-color_primaries', 'bt709',
+      '-color_trc', 'bt709',
+      '-color_range', 'tv',
+      '-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0',
+    );
+  } else {
+    args.push(
+      '-c:v', 'libx264',
+      '-pix_fmt', pixFmt,
+      '-preset', preset,
+      '-crf', String(crf),
+      '-vf', vf,
+      '-colorspace', 'bt709',
+      '-color_primaries', 'bt709',
+      '-color_trc', 'bt709',
+      '-color_range', 'tv',
+    );
+  }
 
   if (audioIdx !== undefined) {
     args.push('-c:a', 'aac', '-b:a', '192k', '-ar', '48000');

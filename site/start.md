@@ -103,4 +103,5 @@ Viewers can open `https://example.com/my-video/` directly or you can [embed that
 
 - [Author a timeline](/format) with [layers](/layers), [sound and captions](/audio), or [chapters and cuts](/navigation).
 - [Package and verify `files[]` for offline publishing](/publishing#collect-the-files-generate-the-offline-inventory).
+- [Export a linear MP4 deliverable up to 4K 60fps](/export).
 - [Explore a two-chapter example](/examples#explore-webvideo) and inspect its source.

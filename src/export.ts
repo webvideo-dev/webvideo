@@ -1,21 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { WebVideoCaptionCue, WebVideoManifest } from './contracts.js';
-import { findBrowserBinary, launchCdpBrowser } from './export-cdp.js';
+import { findBrowserBinary, launchCdpBrowser, shouldUseSwiftShader } from './export-cdp.js';
 import {
   buildFfmetadataChapters,
   computeFrameSchedule,
   computeStaticFrameKey,
   createMp4Encoder,
   DEFAULT_EXPORT_CRF,
+  DEFAULT_EXPORT_ENCODER,
   DEFAULT_EXPORT_FPS,
   DEFAULT_EXPORT_PIX_FMT,
   DEFAULT_EXPORT_PRESET,
   EXPORT_PIX_FMTS,
   EXPORT_PRESETS,
+  EXPORT_VIDEO_ENCODERS,
   findFfmpegBinary,
   formatSrt,
   isAnimatedVisualAsset,
@@ -28,9 +30,11 @@ import {
   remapCaptionCuesForCut,
   resolveExportDimensions,
   resolveExportIntervals,
+  resolveVideoEncoder,
   type ExportCaptionTrack,
   type ExportPixFmt,
   type ExportPreset,
+  type ExportVideoEncoderChoice,
   type Mp4Encoder,
   type Mp4SubtitleInput,
 } from './export-mp4.js';
@@ -56,9 +60,11 @@ export const EXPORT_CLI_USAGE = [
   '  --width <pixels>       Output width in pixels (max: 3840; preserves aspect ratio if --height omitted)',
   '  --height <pixels>      Output height in pixels (max: 2160; preserves aspect ratio if --width omitted)',
   '  --crf <0..51>          H.264 constant rate factor, lower is higher quality (default: 18)',
-  '  --preset <name>        x264 speed/compression preset: ultrafast..veryslow (default: medium)',
+  '  --preset <name>        Encoding speed/compression preset: ultrafast..veryslow (default: medium)',
   '  --pix-fmt <fmt>        Pixel format: yuv420p or yuv444p (default: yuv420p)',
+  '  --encoder <name>       H.264 encoder: auto, libx264, h264_nvenc, h264_videotoolbox (default: auto)',
   '  --burn-captions        Render active caption cues in-frame',
+  '  --workers <1..16>      Parallel headless browser workers (default: auto)',
   '  --software-gpu         Force SwiftShader software WebGL/compositing',
   '  --browser <path>       Path to Chrome, Chromium, or Edge executable',
   '  --ffmpeg <path>        Path to ffmpeg executable',
@@ -80,7 +86,9 @@ export interface ParsedExportArgs {
   crf: number;
   preset: ExportPreset;
   pixFmt: ExportPixFmt;
+  encoder: ExportVideoEncoderChoice;
   burnCaptions: boolean;
+  workers?: number;
   softwareGpu: boolean;
   browser?: string;
   ffmpeg?: string;
@@ -144,6 +152,39 @@ function parsePixFmt(raw: string | undefined): ExportPixFmt {
   throw new Error(`--pix-fmt must be one of: ${EXPORT_PIX_FMTS.join(', ')}`);
 }
 
+function parseEncoderChoice(raw: string | undefined): ExportVideoEncoderChoice {
+  if (raw === undefined) return DEFAULT_EXPORT_ENCODER;
+  const normalized = raw.trim().toLowerCase();
+  if ((EXPORT_VIDEO_ENCODERS as readonly string[]).includes(normalized)) {
+    return normalized as ExportVideoEncoderChoice;
+  }
+  throw new Error(`--encoder must be one of: ${EXPORT_VIDEO_ENCODERS.join(', ')}`);
+}
+
+export const MAX_EXPORT_WORKERS = 16;
+
+export function resolveExportWorkerCount(options: {
+  explicit?: number;
+  uniqueFrameCount: number;
+  outputPixels?: number;
+  softwareGpu?: boolean;
+  cpuCount?: number;
+}): number {
+  const maxUseful = Math.max(1, options.uniqueFrameCount);
+  if (options.explicit !== undefined) {
+    return Math.max(1, Math.min(MAX_EXPORT_WORKERS, options.explicit, maxUseful));
+  }
+  if (options.softwareGpu || options.uniqueFrameCount < 24) {
+    return 1;
+  }
+  const pixels = options.outputPixels ?? 1280 * 720;
+  // Scale max concurrent browser workers inversely with pixel area to bound GPU VRAM
+  const resolutionCap = pixels > 1920 * 1080 ? 4 : pixels > 1280 * 720 ? 6 : 8;
+  const cores = Math.max(1, options.cpuCount ?? cpus().length);
+  const auto = Math.floor(cores * 0.5);
+  return Math.max(1, Math.min(resolutionCap, auto, Math.ceil(options.uniqueFrameCount / 24)));
+}
+
 export function parseExportArgs(argv: string[]): ParsedExportArgs {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -159,7 +200,9 @@ export function parseExportArgs(argv: string[]): ParsedExportArgs {
       crf: { type: 'string' },
       preset: { type: 'string' },
       'pix-fmt': { type: 'string' },
+      encoder: { type: 'string' },
       'burn-captions': { type: 'boolean', default: false },
+      workers: { type: 'string' },
       'software-gpu': { type: 'boolean', default: false },
       browser: { type: 'string' },
       ffmpeg: { type: 'string' },
@@ -179,6 +222,7 @@ export function parseExportArgs(argv: string[]): ParsedExportArgs {
       crf: DEFAULT_EXPORT_CRF,
       preset: DEFAULT_EXPORT_PRESET,
       pixFmt: DEFAULT_EXPORT_PIX_FMT,
+      encoder: DEFAULT_EXPORT_ENCODER,
       burnCaptions: false,
       softwareGpu: false,
       quiet: Boolean(values.quiet),
@@ -205,6 +249,8 @@ export function parseExportArgs(argv: string[]): ParsedExportArgs {
   const crf = parseCrf(values.crf);
   const preset = parsePreset(values.preset);
   const pixFmt = parsePixFmt(values['pix-fmt']);
+  const encoder = parseEncoderChoice(values.encoder);
+  const workers = parsePositiveInt(values.workers, '--workers', MAX_EXPORT_WORKERS);
   const format = inferExportFormat(outRaw, values.format);
 
   return {
@@ -221,7 +267,9 @@ export function parseExportArgs(argv: string[]): ParsedExportArgs {
     crf,
     preset,
     pixFmt,
+    encoder,
     burnCaptions: Boolean(values['burn-captions']),
+    workers,
     softwareGpu: Boolean(values['software-gpu']),
     browser: values.browser?.trim() || undefined,
     ffmpeg: values.ffmpeg?.trim() || undefined,
@@ -311,11 +359,18 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
   if (!ffmpegPath) {
     throw new Error('Could not find ffmpeg on PATH. Install ffmpeg or pass --ffmpeg <path>.');
   }
+  const useSoftwareGpu = shouldUseSwiftShader({ softwareGpu: parsed.softwareGpu });
+  const videoEncoder = resolveVideoEncoder(ffmpegPath, {
+    choice: parsed.encoder,
+    pixFmt: parsed.pixFmt,
+    softwareGpu: useSoftwareGpu,
+  });
 
   const workDir = await mkdtemp(join(tmpdir(), 'webvideo-export-'));
   const serverAbort = new AbortController();
   let serverPromise: Promise<void> | undefined;
   let cdp: Awaited<ReturnType<typeof launchCdpBrowser>> | undefined;
+  const extraCdps: Array<Awaited<ReturnType<typeof launchCdpBrowser>>> = [];
 
   try {
     const boundUrl = await new Promise<string>((resolveUrl, rejectUrl) => {
@@ -385,10 +440,6 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       })()`,
     );
-
-    if (!parsed.quiet) {
-      log(`Exporting ${dims.outputWidth}x${dims.outputHeight} @ ${parsed.fps}fps (${frames.length} frames, ${(totalDurationMs / 1000).toFixed(2)}s) -> ${parsed.outPath}`);
-    }
 
     // 1. Bounce sample-accurate audio offline inside Chromium's OfflineAudioContext
     const wavByteLength = await cdp.evaluate<number>(
@@ -483,6 +534,7 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
           crf: parsed.crf,
           preset: parsed.preset,
           pixFmt: parsed.pixFmt,
+          videoEncoder,
           audioWavPath,
           metadataPath,
           subtitles: subtitleInputs,
@@ -533,7 +585,105 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
       return cue ? (cue.speaker ? `${cue.speaker}: ${cue.text}` : cue.text) : '';
     };
 
-    let lastStaticKey: string | null = null;
+    // Pre-compute static-frame reuse schedule so only unique frames are captured
+    const isReusedFrame: boolean[] = new Array(frames.length).fill(false);
+    const uniqueFrameIndices: number[] = [];
+    {
+      let prevKey: string | null = null;
+      for (let i = 0; i < frames.length; i++) {
+        const key = computeStaticFrameKey(
+          manifest,
+          timeline,
+          frames[i].sourceMs,
+          resolveBurnedCaptionAt(frames[i].sourceMs),
+          staticAssetUrls,
+          manifestBaseUrl,
+        );
+        if (i > 0 && key !== null && key === prevKey) {
+          isReusedFrame[i] = true;
+        } else {
+          uniqueFrameIndices.push(i);
+          prevKey = key;
+        }
+      }
+    }
+
+    const outputPixels = dims.outputWidth * dims.outputHeight;
+    const workerCount = resolveExportWorkerCount({
+      explicit: parsed.workers,
+      uniqueFrameCount: uniqueFrameIndices.length,
+      outputPixels,
+      softwareGpu: useSoftwareGpu,
+    });
+
+    if (!parsed.quiet) {
+      const workerTag = workerCount > 1 ? `, ${workerCount} workers` : '';
+      const gpuTag = useSoftwareGpu ? ', swiftshader' : '';
+      log(`Exporting ${dims.outputWidth}x${dims.outputHeight} @ ${parsed.fps}fps (${frames.length} frames, ${(totalDurationMs / 1000).toFixed(2)}s, ${videoEncoder}${workerTag}${gpuTag}) -> ${parsed.outPath}`);
+    }
+
+    // Launch isolated Chromium capture workers (1 tab + 1 GPU process per worker so concurrent
+    // Page.captureScreenshot readbacks never contend on a shared GPU compositor mailbox)
+    interface CaptureWorker {
+      client: Awaited<ReturnType<typeof launchCdpBrowser>>;
+      sessionId: string;
+    }
+    const workers: CaptureWorker[] = [{ client: cdp, sessionId }];
+    const allPageErrors: string[][] = [errors];
+    const warmupMs = frames[0]?.sourceMs ?? 0;
+    if (workerCount > 1) {
+      const settled = await Promise.allSettled(
+        Array.from({ length: workerCount - 1 }, async () => {
+          const workerClient = await launchCdpBrowser(browserPath, { softwareGpu: parsed.softwareGpu });
+          extraCdps.push(workerClient);
+          const tab = await workerClient.openPage(pageUrl.href, {
+            width: dims.logicalWidth,
+            height: dims.logicalHeight,
+            deviceScaleFactor: dims.deviceScaleFactor,
+          });
+          await workerClient.evaluate(
+            tab.sessionId,
+            `(async () => {
+              const deadline = Date.now() + 20000;
+              while (!window.__webvideoReady && Date.now() < deadline) {
+                await new Promise(r => setTimeout(r, 20));
+              }
+              if (!window.__webvideoReady) throw new Error('Timed out waiting for WebVideo player to initialize');
+              const ctrl = await window.__webvideoReady;
+              if (!ctrl) throw new Error('WebVideo player failed to mount');
+              window.__webvideoExportCtrl = ctrl;
+              const iframes = Array.from(document.querySelectorAll('iframe'));
+              await Promise.all(iframes.map(f => new Promise(resolve => {
+                try {
+                  const doc = f.contentDocument;
+                  if (doc && doc.location.href !== 'about:blank' && doc.readyState === 'complete') return resolve();
+                } catch {}
+                f.addEventListener('load', () => resolve(), { once: true });
+                setTimeout(resolve, 5000);
+              })));
+              await ctrl.settleFrame(${warmupMs});
+            })()`,
+            30000,
+          );
+          // Prime Chromium's Viz surface embedding for child iframes/WebGL before real captures
+          await workerClient.capturePng(tab.sessionId, 30000);
+          return { client: workerClient, sessionId: tab.sessionId, errors: tab.errors };
+        }),
+      );
+      const firstRejected = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      if (firstRejected) {
+        throw firstRejected.reason instanceof Error
+          ? firstRejected.reason
+          : new Error(String(firstRejected.reason));
+      }
+      for (const r of settled) {
+        if (r.status === 'fulfilled') {
+          workers.push({ client: r.value.client, sessionId: r.value.sessionId });
+          allPageErrors.push(r.value.errors);
+        }
+      }
+    }
+
     let lastPng: Buffer | undefined;
     let reusedFrames = 0;
     let pendingWrite: Promise<void> = Promise.resolve();
@@ -551,44 +701,125 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
 
     const startedMs = performance.now();
     let lastProgressMs = startedMs;
+    const reportProgress = (completedCount: number): void => {
+      if (parsed.quiet) return;
+      const now = performance.now();
+      if (completedCount === frames.length || now - lastProgressMs >= 2000) {
+        lastProgressMs = now;
+        const elapsedSec = Math.max(0.001, (now - startedMs) / 1000);
+        const pct = Math.round((completedCount / frames.length) * 100);
+        const rate = (completedCount / elapsedSec).toFixed(1);
+        const reuseNote = reusedFrames > 0 ? `, ${reusedFrames} reused` : '';
+        log(`Progress: ${completedCount}/${frames.length} frames (${pct}%, ${rate} fps${reuseNote})`);
+      }
+    };
 
     try {
-      for (let i = 0; i < frames.length; i++) {
-        if (writeError) throw writeError;
-        const frame = frames[i];
-        const staticKey = computeStaticFrameKey(
-          manifest,
-          timeline,
-          frame.sourceMs,
-          resolveBurnedCaptionAt(frame.sourceMs),
-          staticAssetUrls,
-          manifestBaseUrl,
-        );
-        if (staticKey !== null && staticKey === lastStaticKey && lastPng !== undefined) {
-          reusedFrames++;
-          await enqueueWrite(lastPng);
-        } else {
-          await cdp.evaluate(
-            sessionId,
-            `window.__webvideoExportCtrl.settleFrame(${frame.sourceMs})`,
-            30000,
-          );
-          const png = await cdp.capturePng(sessionId, 30000);
-          lastStaticKey = staticKey;
-          lastPng = png;
-          await enqueueWrite(png);
-        }
-        if (!parsed.quiet) {
-          const now = performance.now();
-          if (i + 1 === frames.length || now - lastProgressMs >= 2000) {
-            lastProgressMs = now;
-            const elapsedSec = Math.max(0.001, (now - startedMs) / 1000);
-            const pct = Math.round(((i + 1) / frames.length) * 100);
-            const rate = ((i + 1) / elapsedSec).toFixed(1);
-            const reuseNote = reusedFrames > 0 ? `, ${reusedFrames} reused` : '';
-            log(`Progress: ${i + 1}/${frames.length} frames (${pct}%, ${rate} fps${reuseNote})`);
+      if (workers.length === 1) {
+        for (let i = 0; i < frames.length; i++) {
+          if (writeError) throw writeError;
+          if (isReusedFrame[i] && lastPng !== undefined) {
+            reusedFrames++;
+            await enqueueWrite(lastPng);
+          } else {
+            await cdp.evaluate(
+              sessionId,
+              `window.__webvideoExportCtrl.settleFrame(${frames[i].sourceMs})`,
+              30000,
+            );
+            const png = await cdp.capturePng(sessionId, 60000);
+            lastPng = png;
+            await enqueueWrite(png);
           }
+          reportProgress(i + 1);
         }
+      } else {
+        // Bounded lookahead reorder buffer: W isolated browsers capture contiguous mini-batches in parallel,
+        // keeping <video> decode and HTML view state sequential while 1 ordered writer feeds ffmpeg.
+        const batchSize = outputPixels > 1920 * 1080 ? 2 : 4;
+        const maxInFlight = workers.length * batchSize * 2;
+        const readyPngs = new Map<number, Buffer>();
+        let nextUniqueCursor = 0;
+        let nextToEncode = 0;
+        let workerFailure: Error | undefined;
+        let wakeWorkers: Array<() => void> = [];
+        let wakeWriter: (() => void) | undefined;
+
+        const notifyWorkers = () => {
+          const callbacks = wakeWorkers;
+          wakeWorkers = [];
+          for (const cb of callbacks) cb();
+        };
+        const notifyWriter = () => {
+          const cb = wakeWriter;
+          wakeWriter = undefined;
+          cb?.();
+        };
+
+        const writerTask = (async () => {
+          while (nextToEncode < frames.length) {
+            if (writeError) throw writeError;
+            if (workerFailure) throw workerFailure;
+            if (isReusedFrame[nextToEncode] && lastPng !== undefined) {
+              reusedFrames++;
+              await enqueueWrite(lastPng);
+              nextToEncode++;
+              reportProgress(nextToEncode);
+              notifyWorkers();
+              continue;
+            }
+            const png = readyPngs.get(nextToEncode);
+            if (png !== undefined) {
+              readyPngs.delete(nextToEncode);
+              lastPng = png;
+              await enqueueWrite(png);
+              nextToEncode++;
+              reportProgress(nextToEncode);
+              notifyWorkers();
+              continue;
+            }
+            await new Promise<void>(resolve => { wakeWriter = resolve; });
+          }
+        })();
+
+        const workerTasks = workers.map(async worker => {
+          while (true) {
+            if (workerFailure || writeError) return;
+            if (nextUniqueCursor >= uniqueFrameIndices.length) return;
+            const firstFrameIdx = uniqueFrameIndices[nextUniqueCursor];
+            if (firstFrameIdx >= nextToEncode + maxInFlight) {
+              await new Promise<void>(resolve => { wakeWorkers.push(resolve); });
+              continue;
+            }
+            const batchStart = nextUniqueCursor;
+            const batchEnd = Math.min(uniqueFrameIndices.length, batchStart + batchSize);
+            nextUniqueCursor = batchEnd;
+            try {
+              for (let cursor = batchStart; cursor < batchEnd; cursor++) {
+                if (workerFailure || writeError) return;
+                const frameIdx = uniqueFrameIndices[cursor];
+                await worker.client.evaluate(
+                  worker.sessionId,
+                  `window.__webvideoExportCtrl.settleFrame(${frames[frameIdx].sourceMs})`,
+                  30000,
+                );
+                const png = await worker.client.capturePng(worker.sessionId, 60000);
+                readyPngs.set(frameIdx, png);
+                notifyWriter();
+              }
+            } catch (err) {
+              if (!workerFailure) {
+                workerFailure = err instanceof Error ? err : new Error(String(err));
+              }
+              notifyWriter();
+              notifyWorkers();
+              return;
+            }
+          }
+        });
+
+        await Promise.all([writerTask, ...workerTasks]);
+        if (workerFailure) throw workerFailure;
       }
       await pendingWrite;
       if (writeError) throw writeError;
@@ -598,8 +829,9 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
       throw err;
     }
 
-    if (errors.length > 0) {
-      throw new Error(`Page errors occurred during export:\n${errors.join('\n')}`);
+    const mergedErrors = allPageErrors.flat();
+    if (mergedErrors.length > 0) {
+      throw new Error(`Page errors occurred during export:\n${mergedErrors.join('\n')}`);
     }
 
     const chapterCount = (ffmetaText.match(/^\[CHAPTER\]$/gm) ?? []).length;
@@ -622,7 +854,10 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
       chapters: chapterCount,
     };
   } finally {
-    await cdp?.close().catch(() => {});
+    await Promise.all([
+      cdp?.close().catch(() => {}),
+      ...extraCdps.map(c => c.close().catch(() => {})),
+    ]);
     serverAbort.abort();
     await serverPromise?.catch(() => {});
     await rm(workDir, { recursive: true, force: true }).catch(() => {});
