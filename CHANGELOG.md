@@ -1,5 +1,10 @@
 # WebVideo changelog
 
+## 1.9.1
+
+- Accelerate @webvideo/export with parallel browser workers, hardware H.264 encoding, and Linux ANGLE GPU (#151)
+- Fix ended-video buffering stall (#148) and revert PR #145 (#149)
+
 ## 1.9.0
 
 - Improve @webvideo/export color accuracy and video quality options (#143) (#147)
