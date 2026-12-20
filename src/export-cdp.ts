@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
@@ -113,11 +113,40 @@ interface PendingRequest {
   reject: (err: Error) => void;
 }
 
-export async function launchCdpBrowser(browserPath: string): Promise<CdpClient> {
+export function detectHardwareGpu(platform: NodeJS.Platform = process.platform): boolean {
+  if (platform === 'darwin' || platform === 'win32') return true;
+  try {
+    const entries = readdirSync('/dev/dri');
+    return entries.some(name => name.startsWith('renderD') || name.startsWith('card'));
+  } catch {
+    return false;
+  }
+}
+
+export function shouldUseSwiftShader(options: {
+  softwareGpu?: boolean;
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  hasHardwareGpu?: boolean;
+} = {}): boolean {
+  if (options.softwareGpu) return true;
+  const envVal = (options.env ?? process.env).WEBVIDEO_SOFTWARE_GPU?.trim().toLowerCase();
+  if (envVal === '1' || envVal === 'true') return true;
+  const hasGpu = options.hasHardwareGpu ?? detectHardwareGpu(options.platform);
+  return !hasGpu;
+}
+
+export async function launchCdpBrowser(
+  browserPath: string,
+  options: { softwareGpu?: boolean } = {},
+): Promise<CdpClient> {
   const userDataDir = mkdtempSync(join(tmpdir(), 'webvideo-export-chrome-'));
   const env = { ...process.env };
   delete env.DBUS_SESSION_BUS_ADDRESS;
   const usePipe = process.platform !== 'win32';
+  const gpuArgs = shouldUseSwiftShader({ softwareGpu: options.softwareGpu })
+    ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : [];
 
   const args = [
     '--headless=new',
@@ -133,9 +162,7 @@ export async function launchCdpBrowser(browserPath: string): Promise<CdpClient> 
     '--disable-extensions',
     '--disable-sync',
     '--disable-dev-shm-usage',
-    '--use-gl=angle',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
+    ...gpuArgs,
     '--autoplay-policy=no-user-gesture-required',
     '--mute-audio',
     '--hide-scrollbars',

@@ -21,6 +21,7 @@ import {
   buildFfmetadataChapters,
   buildFfmpegArgs,
   computeFrameSchedule,
+  computeStaticFrameKey,
   createMp4Encoder,
   findFfmpegBinary,
   formatSrt,
@@ -29,7 +30,8 @@ import {
   resolveExportIntervals,
   toIso639_2,
 } from '../dist/export-mp4.js';
-import { findBrowserBinary } from '../dist/export-cdp.js';
+import { findBrowserBinary, shouldUseSwiftShader } from '../dist/export-cdp.js';
+import { prepareTimeline } from '../dist/timeline.js';
 
 const root = resolve(import.meta.dirname, '..');
 const exportBin = join(root, 'packages/export/export.js');
@@ -364,6 +366,61 @@ test('early MP4 encoder exit does not trigger unhandledRejection and surfaces er
   }
 });
 
+test('static frame key reuses unchanged svg/image frames and invalidates on animations, html, effects, or captions', () => {
+  const manifest = {
+    version: 1,
+    duration_ms: 4000,
+    viewport: { width: 1280, height: 720 },
+    visuals: [
+      { id: 'bg', kind: 'svg', src: './bg.svg', start_ms: 0, end_ms: 2000 },
+      {
+        id: 'slide',
+        kind: 'image',
+        src: './s1.png',
+        start_ms: 0,
+        end_ms: 2000,
+        frames: [
+          { at_ms: 0, src: './s1.png' },
+          { at_ms: 1000, src: './s2.png' },
+        ],
+      },
+      { id: 'html1', kind: 'html', src: './v.html', start_ms: 2000, end_ms: 3000 },
+      { id: 'bg2', kind: 'svg', src: './bg.svg', start_ms: 3000, end_ms: 4000 },
+    ],
+    effects: [
+      { id: 'fx1', kind: 'spotlight', start_ms: 3200, end_ms: 3600, target: { box: { x: 0.1, y: 0.1, width: 0.3, height: 0.3 } } },
+    ],
+  };
+  const timeline = prepareTimeline(manifest, new URL('http://127.0.0.1/webvideo.json'));
+
+  const k100 = computeStaticFrameKey(manifest, timeline, 100, 'Hello');
+  const k500 = computeStaticFrameKey(manifest, timeline, 500, 'Hello');
+  assert.ok(k100 !== null);
+  assert.equal(k100, k500, 'Static svg/image frames with same caption should share key');
+
+  // Burned caption change invalidates key
+  const k500Cap = computeStaticFrameKey(manifest, timeline, 500, 'World');
+  assert.notEqual(k500, k500Cap);
+
+  // Image frame switch at 1000ms invalidates key
+  const k1100 = computeStaticFrameKey(manifest, timeline, 1100, 'Hello');
+  assert.ok(k1100 !== null);
+  assert.notEqual(k500, k1100);
+
+  // Active HTML visual is never statically cached
+  assert.equal(computeStaticFrameKey(manifest, timeline, 2500, ''), null);
+
+  // Active effect is never statically cached
+  assert.equal(computeStaticFrameKey(manifest, timeline, 3400, ''), null);
+  assert.ok(computeStaticFrameKey(manifest, timeline, 3800, '') !== null);
+
+  // SwiftShader auto-selection respects hardware GPU availability and explicit overrides
+  assert.equal(shouldUseSwiftShader({ hasHardwareGpu: true, env: {} }), false);
+  assert.equal(shouldUseSwiftShader({ hasHardwareGpu: false, env: {} }), true);
+  assert.equal(shouldUseSwiftShader({ hasHardwareGpu: true, softwareGpu: true, env: {} }), true);
+  assert.equal(shouldUseSwiftShader({ hasHardwareGpu: true, env: { WEBVIDEO_SOFTWARE_GPU: '1' } }), true);
+});
+
 test('end-to-end MP4 export produces accurate frames, audio, soft/burned captions, and remapped chapters', async t => {
   const browser = findBrowserBinary();
   const ffmpeg = findFfmpegBinary();
@@ -572,6 +629,29 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
     assert.equal(s2, undefined, 'Soft subtitle stream should be omitted when --burn-captions is set');
     assert.equal(probe2.chapters.length, 1);
     assert.equal(probe2.chapters[0].tags.title, 'Opening');
+
+    // 3. Static SVG bundle reuses unchanged frames cleanly while keeping exact CFR frame count
+    const staticDir = join(workDir, 'static-bundle');
+    await mkdir(staticDir, { recursive: true });
+    await writeFile(join(staticDir, 'slide.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1e293b"/></svg>');
+    await writeFile(join(staticDir, 'webvideo.json'), JSON.stringify({
+      version: 1,
+      title: 'Static Slide',
+      duration_ms: 2000,
+      viewport: { width: 320, height: 180 },
+      visuals: [{ id: 's1', kind: 'svg', src: './slide.svg', start_ms: 0, end_ms: 2000 }],
+    }));
+    const staticMp4 = join(workDir, 'static.mp4');
+    const { stdout: staticOut } = await execFileAsync(process.execPath, [
+      exportBin,
+      staticDir,
+      '--fps', '30',
+      '--out', staticMp4,
+    ], { encoding: 'utf8', timeout: 60000 });
+    assert.match(staticOut, /reused 59\/60 static frames/);
+    const probe3 = ffprobeJson(staticMp4);
+    const v3 = probe3.streams.find(s => s.codec_type === 'video');
+    assert.equal(Number(v3.nb_read_frames), 60);
   } finally {
     if (remoteServer) {
       remoteServer.closeAllConnections?.();

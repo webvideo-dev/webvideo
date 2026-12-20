@@ -8,11 +8,18 @@ import type {
 } from './contracts.js';
 import {
   cutToSourceTime,
+  FULL_STAGE_BOX,
   getCutTotalDuration,
   projectChapterSlicesForCut,
   resolveCutIntervals,
   type CutInterval,
 } from './motion.js';
+import {
+  evaluatePreparedCamera,
+  evaluatePreparedImageFrameUrl,
+  evaluatePreparedVisualState,
+  type PreparedTimeline,
+} from './timeline.js';
 
 export const MAX_EXPORT_WIDTH = 3840;
 export const MAX_EXPORT_HEIGHT = 2160;
@@ -157,6 +164,94 @@ export function computeFrameSchedule(
     frames.push({ frameIndex: i, outMs, sourceMs });
   }
   return { totalDurationMs, frames };
+}
+
+function roundKey(n: number): number {
+  return Math.round(n * 1e5);
+}
+
+/**
+ * Computes a deterministic cache key for a frame whose rendered pixels depend
+ * strictly on declarative static `image`/`svg` layers, camera transform, and
+ * optional burned caption text. Returns `null` whenever any `html`, `video`,
+ * `webvideo`, `effect`, or `interaction` is active at `sourceMs`, ensuring
+ * animated or interactive frames are always freshly captured.
+ */
+export function computeStaticFrameKey(
+  manifest: WebVideoManifest,
+  timeline: PreparedTimeline,
+  sourceMs: number,
+  burnedCaptionText?: string,
+): string | null {
+  const visualNowMs = manifest.duration_ms > 0 && sourceMs >= manifest.duration_ms
+    ? Math.max(0, manifest.duration_ms - 1)
+    : Math.max(0, sourceMs);
+
+  for (const eff of manifest.effects ?? []) {
+    if (visualNowMs >= eff.start_ms && visualNowMs < eff.end_ms) return null;
+  }
+  for (const inter of manifest.interactions ?? []) {
+    if (visualNowMs >= inter.start_ms && visualNowMs < inter.end_ms) return null;
+  }
+
+  const layers: unknown[] = [];
+  for (const pv of timeline.visualsOrdered) {
+    const v = pv.visual;
+    if (visualNowMs < v.start_ms || visualNowMs >= v.end_ms) continue;
+    if (v.kind === 'html' || v.kind === 'video' || v.kind === 'webvideo') return null;
+
+    const st = evaluatePreparedVisualState(timeline, pv, visualNowMs);
+    const frameUrl = v.kind === 'image' ? evaluatePreparedImageFrameUrl(pv, visualNowMs) : undefined;
+    layers.push([
+      v.id,
+      v.kind,
+      v.space ?? 'stage',
+      v.z ?? 0,
+      roundKey(st.box.x),
+      roundKey(st.box.y),
+      roundKey(st.box.width),
+      roundKey(st.box.height),
+      roundKey(st.opacity),
+      roundKey(st.rotationDeg),
+      roundKey(st.scale),
+      roundKey(st.radius),
+      roundKey(st.offsetX),
+      roundKey(st.offsetY),
+      roundKey(st.blur),
+      st.crop
+        ? [
+          roundKey(st.crop.x),
+          roundKey(st.crop.y),
+          roundKey(st.crop.width),
+          roundKey(st.crop.height),
+        ]
+        : 0,
+      st.clipInset
+        ? [
+          roundKey(st.clipInset.top),
+          roundKey(st.clipInset.right),
+          roundKey(st.clipInset.bottom),
+          roundKey(st.clipInset.left),
+        ]
+        : 0,
+      frameUrl ?? '',
+    ]);
+  }
+
+  const cam = evaluatePreparedCamera(timeline, visualNowMs, (move, atMs) => {
+    if (move.target?.box) return move.target.box;
+    const targetPv = move.visual ? timeline.visualsById.get(move.visual) : undefined;
+    if (targetPv) return evaluatePreparedVisualState(timeline, targetPv, atMs).box;
+    return FULL_STAGE_BOX;
+  });
+
+  return JSON.stringify([
+    roundKey(cam.scale),
+    roundKey(cam.tx),
+    roundKey(cam.ty),
+    burnedCaptionText ?? '',
+    layers,
+  ]);
 }
 
 export interface ExportCaptionTrack {

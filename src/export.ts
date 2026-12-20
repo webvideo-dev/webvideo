@@ -3,11 +3,12 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import type { WebVideoManifest } from './contracts.js';
+import type { WebVideoCaptionCue, WebVideoManifest } from './contracts.js';
 import { findBrowserBinary, launchCdpBrowser } from './export-cdp.js';
 import {
   buildFfmetadataChapters,
   computeFrameSchedule,
+  computeStaticFrameKey,
   createMp4Encoder,
   DEFAULT_EXPORT_FPS,
   findFfmpegBinary,
@@ -26,6 +27,7 @@ import {
   normalizeRemoteWebVideoUrl,
   serveWebVideo,
 } from './server.js';
+import { prepareTimeline } from './timeline.js';
 
 export type ExportFormat = 'mp4';
 
@@ -42,6 +44,7 @@ export const EXPORT_CLI_USAGE = [
   '  --width <pixels>       Output width in pixels (max: 3840; preserves aspect ratio if --height omitted)',
   '  --height <pixels>      Output height in pixels (max: 2160; preserves aspect ratio if --width omitted)',
   '  --burn-captions        Render active caption cues in-frame',
+  '  --software-gpu         Force SwiftShader software WebGL/compositing',
   '  --browser <path>       Path to Chrome, Chromium, or Edge executable',
   '  --ffmpeg <path>        Path to ffmpeg executable',
   '  -q, --quiet            Suppress progress output',
@@ -60,6 +63,7 @@ export interface ParsedExportArgs {
   width?: number;
   height?: number;
   burnCaptions: boolean;
+  softwareGpu: boolean;
   browser?: string;
   ffmpeg?: string;
   quiet: boolean;
@@ -107,6 +111,7 @@ export function parseExportArgs(argv: string[]): ParsedExportArgs {
       width: { type: 'string' },
       height: { type: 'string' },
       'burn-captions': { type: 'boolean', default: false },
+      'software-gpu': { type: 'boolean', default: false },
       browser: { type: 'string' },
       ffmpeg: { type: 'string' },
       quiet: { type: 'boolean', short: 'q', default: false },
@@ -123,6 +128,7 @@ export function parseExportArgs(argv: string[]): ParsedExportArgs {
       format: 'mp4',
       fps: DEFAULT_EXPORT_FPS,
       burnCaptions: false,
+      softwareGpu: false,
       quiet: Boolean(values.quiet),
     };
   }
@@ -158,6 +164,7 @@ export function parseExportArgs(argv: string[]): ParsedExportArgs {
     width,
     height,
     burnCaptions: Boolean(values['burn-captions']),
+    softwareGpu: Boolean(values['software-gpu']),
     browser: values.browser?.trim() || undefined,
     ffmpeg: values.ffmpeg?.trim() || undefined,
     quiet: Boolean(values.quiet),
@@ -176,6 +183,7 @@ export interface ExportResult {
   height: number;
   fps: number;
   frameCount: number;
+  reusedFrames: number;
   durationMs: number;
   hasAudio: boolean;
   subtitleTracks: number;
@@ -237,7 +245,7 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
     if (parsed.lang) pageUrl.searchParams.set('lang', parsed.lang);
     if (parsed.cut) pageUrl.searchParams.set('cut', parsed.cut);
 
-    cdp = await launchCdpBrowser(browserPath);
+    cdp = await launchCdpBrowser(browserPath, { softwareGpu: parsed.softwareGpu });
     const { sessionId, errors } = await cdp.openPage(pageUrl.href);
 
     // Wait for player to mount and expose its controller
@@ -328,26 +336,32 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
       await writeFile(audioWavPath, Buffer.concat(chunks));
     }
 
-    // 2. Load and remap captions for soft MP4 subtitle tracks (mov_text)
+    // 2. Load captions (either for soft MP4 subtitle tracks or static-frame tracking when burned in-frame)
     const subtitleInputs: Mp4SubtitleInput[] = [];
-    if (!parsed.burnCaptions && (manifest.captions?.length ?? 0) > 0) {
+    let burnedCaptionCues: WebVideoCaptionCue[] | undefined;
+    if ((manifest.captions?.length ?? 0) > 0) {
       const loadedTracks = await cdp.evaluate<ExportCaptionTrack[]>(
         sessionId,
         `window.__webvideoExportCtrl.loadCaptionTracks()`,
         30000,
       );
-      for (let i = 0; i < loadedTracks.length; i++) {
-        const track = loadedTracks[i];
-        const remapped = remapCaptionCuesForCut(track.cues, intervals);
-        if (remapped.length === 0) continue;
-        const srtPath = join(workDir, `captions-${i}.srt`);
-        await writeFile(srtPath, formatSrt(remapped), 'utf8');
-        subtitleInputs.push({
-          path: srtPath,
-          lang: track.lang,
-          label: track.label,
-          default: Boolean(track.default) || (loadedTracks.length === 1),
-        });
+      if (parsed.burnCaptions) {
+        const activeTrack = loadedTracks.find(t => t.default) ?? loadedTracks[0];
+        burnedCaptionCues = activeTrack?.cues;
+      } else {
+        for (let i = 0; i < loadedTracks.length; i++) {
+          const track = loadedTracks[i];
+          const remapped = remapCaptionCuesForCut(track.cues, intervals);
+          if (remapped.length === 0) continue;
+          const srtPath = join(workDir, `captions-${i}.srt`);
+          await writeFile(srtPath, formatSrt(remapped), 'utf8');
+          subtitleInputs.push({
+            path: srtPath,
+            lang: track.lang,
+            label: track.label,
+            default: Boolean(track.default) || (loadedTracks.length === 1),
+          });
+        }
       }
     }
 
@@ -356,7 +370,7 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
     const metadataPath = join(workDir, 'chapters.ffmeta');
     await writeFile(metadataPath, ffmetaText, 'utf8');
 
-    // 4. Stream settled frames to ffmpeg
+    // 4. Stream settled frames to ffmpeg with static-frame reuse & write pipelining
     await mkdir(dirname(parsed.outPath), { recursive: true });
     const encoder = createMp4Encoder({
       ffmpegPath,
@@ -369,16 +383,72 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
       subtitles: subtitleInputs,
     });
 
+    const timeline = prepareTimeline(manifest, new URL('http://127.0.0.1/webvideo.json'));
+    const resolveBurnedCaptionAt = (sourceMs: number): string | undefined => {
+      if (!parsed.burnCaptions || !burnedCaptionCues || burnedCaptionCues.length === 0) return undefined;
+      const visualNowMs = manifest.duration_ms > 0 && sourceMs >= manifest.duration_ms
+        ? Math.max(0, manifest.duration_ms - 1)
+        : Math.max(0, sourceMs);
+      const cue = burnedCaptionCues.find(c => visualNowMs >= c.start_ms && visualNowMs < c.end_ms);
+      return cue ? (cue.speaker ? `${cue.speaker}: ${cue.text}` : cue.text) : '';
+    };
+
+    let lastStaticKey: string | null = null;
+    let lastPng: Buffer | undefined;
+    let reusedFrames = 0;
+    let pendingWrite: Promise<void> = Promise.resolve();
+    let writeError: Error | undefined;
+    const enqueueWrite = (png: Buffer): Promise<void> => {
+      const prev = pendingWrite;
+      const next = prev.then(() => encoder.writeFrame(png));
+      next.catch(err => {
+        if (!writeError) writeError = err instanceof Error ? err : new Error(String(err));
+      });
+      pendingWrite = next;
+      return prev;
+    };
+
+    const startedMs = performance.now();
+    let lastProgressMs = startedMs;
+
     try {
-      for (const frame of frames) {
-        await cdp.evaluate(
-          sessionId,
-          `window.__webvideoExportCtrl.settleFrame(${frame.sourceMs})`,
-          30000,
+      for (let i = 0; i < frames.length; i++) {
+        if (writeError) throw writeError;
+        const frame = frames[i];
+        const staticKey = computeStaticFrameKey(
+          manifest,
+          timeline,
+          frame.sourceMs,
+          resolveBurnedCaptionAt(frame.sourceMs),
         );
-        const png = await cdp.capturePng(sessionId, 30000);
-        await encoder.writeFrame(png);
+        if (staticKey !== null && staticKey === lastStaticKey && lastPng !== undefined) {
+          reusedFrames++;
+          await enqueueWrite(lastPng);
+        } else {
+          await cdp.evaluate(
+            sessionId,
+            `window.__webvideoExportCtrl.settleFrame(${frame.sourceMs})`,
+            30000,
+          );
+          const png = await cdp.capturePng(sessionId, 30000);
+          lastStaticKey = staticKey;
+          lastPng = png;
+          await enqueueWrite(png);
+        }
+        if (!parsed.quiet) {
+          const now = performance.now();
+          if (i + 1 === frames.length || now - lastProgressMs >= 2000) {
+            lastProgressMs = now;
+            const elapsedSec = Math.max(0.001, (now - startedMs) / 1000);
+            const pct = Math.round(((i + 1) / frames.length) * 100);
+            const rate = ((i + 1) / elapsedSec).toFixed(1);
+            const reuseNote = reusedFrames > 0 ? `, ${reusedFrames} reused` : '';
+            log(`Progress: ${i + 1}/${frames.length} frames (${pct}%, ${rate} fps${reuseNote})`);
+          }
+        }
       }
+      await pendingWrite;
+      if (writeError) throw writeError;
       await encoder.finish();
     } catch (err) {
       encoder.abort();
@@ -391,7 +461,8 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
 
     const chapterCount = (ffmetaText.match(/^\[CHAPTER\]$/gm) ?? []).length;
     if (!parsed.quiet) {
-      log(`Wrote ${parsed.outPath}`);
+      const reuseSummary = reusedFrames > 0 ? ` (reused ${reusedFrames}/${frames.length} static frames)` : '';
+      log(`Wrote ${parsed.outPath}${reuseSummary}`);
     }
 
     return {
@@ -401,6 +472,7 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
       height: dims.outputHeight,
       fps: parsed.fps,
       frameCount: frames.length,
+      reusedFrames,
       durationMs: totalDurationMs,
       hasAudio: Boolean(audioWavPath),
       subtitleTracks: subtitleInputs.length,
