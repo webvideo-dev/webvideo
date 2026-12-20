@@ -11,17 +11,14 @@ Choose the URL you want to share before uploading anything. A **folder URL** nee
 
 ### Share a playable page
 
-For a link that opens directly in a browser, save [player.js](/player/v1/player.js) and the `index.html` below beside the manifest. If you [installed the player with npm](/player-api#install-with-npm), copy both files from `node_modules/@webvideo/player/`. With these two optional files, the [quick start bundle](/start) looks like this.
+For a folder URL that opens directly in a browser, place an `index.html` shell beside `webvideo.json` that loads the `v1` player matching `"version": 1` in your manifest:
 
 ```text
 my-video/
   index.html
-  player.js
   webvideo.json
   title.svg
 ```
-
-Upload this directory and share `https://example.com/my-video/`. An [iframe](/embed) can load the same page. Hosting all dependencies together avoids cross-origin requests. To customize the title or metadata, edit the copied shell or use this minimal `index.html` with [player.js](/player/v1/player.js).
 
 ```html
 <!doctype html>
@@ -31,11 +28,18 @@ Upload this directory and share `https://example.com/my-video/`. An [iframe](/em
 <title>My WebVideo</title>
 <link rel="icon" href="data:,">
 <div id="webvideo-root" data-aspect="16 / 9"></div>
-<script type="module" src="./player.js"></script>
+<script type="module" src="https://webvideo.dev/player/v1/player.js"></script>
 </html>
 ```
 
-To test the standalone page before uploading, run this command from the parent of `my-video` and open `http://127.0.0.1:8080/`.
+Upload this directory and share `https://example.com/my-video/`. An [iframe](/embed) can load the same page. Because the ES module executes inside your own page's origin, `webvideo.json`, media, and same-origin `kind: "html"` views load directly from your host without publisher CORS setup, while your published video automatically receives `v1` player updates and browser fixes without redeploying the bundle. Local preview (`@webvideo/play`) and dedicated WebVideo players ignore `index.html` and run their own `v1` runtime against `webvideo.json` and `files[]`.
+
+You can also customize where `index.html` loads `player.js` from (or pass `playerScriptUrl` to `buildWebVideoPlayerHtml` from `@webvideo/player/html`):
+
+- **Custom hosted player URL**: If you do not want to point to `https://webvideo.dev/player/v1/player.js`, point the `<script type="module" src="...">` tag at a `player.js` URL you host yourself (for example `/player/v1/player.js` on your own domain, or another static server you control that returns `Access-Control-Allow-Origin` for cross-origin module loads). That lets you update just the player in one place without modifying or re-uploading published bundles.
+- **Bundled `./player.js` inside the folder**: To keep the folder self-contained with zero external script requests, copy [`player.js`](/player/v1/player.js) (or `node_modules/@webvideo/player/player.js`) beside `index.html` and set `src="./player.js"`. **Note:** bundling `./player.js` freezes that copy of the player inside the folder, which means you must replace `player.js` in the bundle and redeploy it whenever you want to update the player.
+
+To test the standalone page locally before uploading, run this command from the parent of `my-video` and open `http://127.0.0.1:8080/`.
 
 ```sh
 npx http-server ./my-video -a 127.0.0.1 -p 8080 -c-1
@@ -73,7 +77,7 @@ Upload the packaged folder to any static HTTPS host or CDN—Amazon S3 + CloudFr
 - Serve `webvideo.json` and all relative assets from the same directory tree.
 - Set standard MIME types (`application/json` for `.json`, `text/javascript` for `.js`, `image/svg+xml` for `.svg`, `text/vtt` for `.vtt`, `audio/mpeg` / `audio/mp4` for audio, `video/mp4` / `video/webm` for video).
 - Enable HTTP `Range` (`206 Partial Content`) support on your host/CDN so embedded `video` and audio layers seek smoothly.
-- Use long-lived immutable cache headers on versioned assets and short lifetimes (`max-age=60` or `no-cache`) on `webvideo.json` and `index.html`.
+- Use long-lived immutable cache headers on versioned assets, short or revalidating cache headers (for example `max-age=300` with `ETag`) on unversioned `player.js` and `embed.js` files so player updates propagate promptly, and short lifetimes (`max-age=60` or `no-cache`) on `webvideo.json` and `index.html`.
 
 ## Cross-origin playback (CORS)
 
