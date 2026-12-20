@@ -228,6 +228,11 @@ interface MediaLayerEntry {
   lastMediaMuted?: boolean;
   lastMediaVolume?: number;
   lastMediaRate?: number;
+  videoAbort?: AbortController;
+  videoBuffering?: boolean;
+  videoActivePlaying?: boolean;
+  videoError?: string;
+  pendingVideoSeekSec?: number;
 }
 
 interface SubVideoEntry {
@@ -335,6 +340,66 @@ function filterInteractionForSurface(
   return inter;
 }
 
+export interface StageMediaError {
+  visualId: string;
+  src: string;
+  message: string;
+}
+
+export function sanitizeMediaErrorUrl(rawSrc: string, manifestUrl?: URL): string {
+  try {
+    const resolved = manifestUrl ? new URL(rawSrc, manifestUrl) : new URL(rawSrc);
+    if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') {
+      if (resolved.protocol === 'data:' || resolved.protocol === 'javascript:') {
+        return resolved.protocol;
+      }
+      resolved.username = '';
+      resolved.password = '';
+      resolved.search = '';
+      resolved.hash = '';
+      return resolved.href;
+    }
+    if (manifestUrl && resolved.origin === manifestUrl.origin && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawSrc)) {
+      return rawSrc.split(/[?#]/, 1)[0] || rawSrc;
+    }
+    return `${resolved.origin}${resolved.pathname}`;
+  } catch {
+    return rawSrc.replace(/^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)[^/@?#]+@/, '$1').split(/[?#]/, 1)[0] || rawSrc;
+  }
+}
+
+export function formatVideoMediaError(
+  error: { code?: number; message?: string } | null | undefined,
+  visualId: string,
+  rawSrc: string,
+  manifestUrl?: URL,
+): string {
+  const displaySrc = sanitizeMediaErrorUrl(rawSrc, manifestUrl);
+  const code = error?.code;
+  const detail = typeof error?.message === 'string' && error.message.trim() ? ` (${error.message.trim()})` : '';
+  switch (code) {
+    case 1:
+      return `Video "${visualId}" playback was aborted (${displaySrc}).`;
+    case 2:
+      return `Network error loading video "${visualId}" (${displaySrc}). Check HTTPS availability and HTTP Range support${detail}.`;
+    case 3:
+      return `Failed to decode video "${visualId}" (${displaySrc}). The file may be corrupted or use an unsupported codec${detail}.`;
+    case 4:
+      return `Could not load video "${visualId}" (${displaySrc}). The media file was not found, blocked, or uses an unsupported format${detail}.`;
+    default:
+      return `Failed to load video "${visualId}" (${displaySrc})${detail}.`;
+  }
+}
+
+function isVideoAtEnd(vid: HTMLVideoElement, targetSec?: number): boolean {
+  if (vid.ended) return true;
+  if (Number.isFinite(vid.duration) && vid.duration > 0) {
+    if (vid.currentTime >= vid.duration - 0.05) return true;
+    if (targetSec !== undefined && targetSec >= vid.duration - 0.05) return true;
+  }
+  return false;
+}
+
 export type StagePauseReason = 'user' | 'interaction' | 'ended';
 
 export interface WebVideoRuntimeContext {
@@ -379,6 +444,8 @@ export interface WebVideoStageHost {
   onHtmlFramePointerDown?: () => void;
   onSubStageLoaded?: () => void;
   onAudioDecoded?: () => void;
+  onVideoBufferingChange?: (buffering: boolean) => void;
+  onMediaError?: (error: StageMediaError) => void;
 }
 
 export interface WebVideoStageOptions {
@@ -445,6 +512,8 @@ export interface WebVideoStage {
   maintainAudioWindow: (atMs: number, playing: boolean, playbackRate?: number, force?: boolean) => void;
   evictAllUnusedAudio: () => void;
   isAudioReady: (atMs?: number) => boolean;
+  isVideoBuffering: () => boolean;
+  holdForBuffering: () => void;
   hasAudibleMusic: () => boolean;
   handleWindowMessage: (event: MessageEvent) => boolean;
   syncHtmlContext: () => void;
@@ -519,9 +588,13 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   })();
 
   let destroyed = false;
+  let lastReportedVideoBuffering = false;
   let stagePxW = manifest.viewport.width;
   let stagePxH = manifest.viewport.height;
   let lastRenderedNowMs = 0;
+  let lastRenderedRate = 1;
+  let lastRenderedMuted = false;
+  let lastRenderedVolume = 1;
   let lastInteractionPlayMs: number | undefined;
   let includeInteractionStartNext = false;
   const timeline = options.prepared ?? prepareTimeline(manifest, manifestUrl);
@@ -591,6 +664,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     if (!cacheBust) return href;
     try {
       const u = new URL(href);
+      if (u.origin !== manifestUrl.origin) return href;
       u.searchParams.set('_wv_rev', cacheBust);
       return u.href;
     } catch {
@@ -900,6 +974,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           onHtmlFramePointerDown: host.onHtmlFramePointerDown,
           onSubStageLoaded: () => onSubStageLoaded(sub),
           onAudioDecoded: host.onAudioDecoded,
+          onVideoBufferingChange: () => syncVideoBufferingState(),
+          onMediaError: err => host.onMediaError?.(err),
           getActiveCutId: () => childCut?.id,
           getActiveCutIntervals: () => sub.cutIntervals ?? [],
           getRuntimeContext: host.getRuntimeContext,
@@ -1079,14 +1155,22 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
 
     let el: HTMLImageElement | HTMLVideoElement;
+    let videoAbort: AbortController | undefined;
+    let initialVideoError: string | undefined;
     if (v.kind === 'video') {
       const vid = document.createElement('video');
-      vid.src = assetUrl(v.src);
+      const resolvedVideoUrl = assetUrl(v.src);
+      if (resolvedVideoUrl) {
+        vid.src = resolvedVideoUrl;
+      } else {
+        initialVideoError = `Invalid video URL for "${v.id}" (${sanitizeMediaErrorUrl(v.src, manifestUrl)}).`;
+      }
       if (manifest.poster) vid.poster = assetUrl(manifest.poster);
       vid.playsInline = true;
       vid.preload = 'auto';
       vid.muted = v.muted ?? initialMuted;
       vid.style.objectFit = v.fit ?? 'contain';
+      videoAbort = new AbortController();
       el = vid;
     } else {
       const img = document.createElement('img');
@@ -1099,7 +1183,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       el = img;
     }
     inner.appendChild(el);
-    mediaLayers.set(v.id, {
+    const entry: MediaLayerEntry = {
       prepared: pv,
       visual: v,
       wrapper,
@@ -1110,7 +1194,76 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       effectCanvasDirty: false,
       effectCanvasVisible: false,
       effectStaticKey: '',
-    });
+      videoAbort,
+      videoBuffering: false,
+      videoActivePlaying: false,
+      videoError: initialVideoError,
+    };
+    mediaLayers.set(v.id, entry);
+    if (v.kind === 'video') {
+      if (initialVideoError) {
+        const sanitized = sanitizeMediaErrorUrl(v.src, manifestUrl);
+        queueMicrotask(() => {
+          if (!destroyed) host.onMediaError?.({ visualId: v.id, src: sanitized, message: initialVideoError! });
+        });
+      } else if (videoAbort) {
+        const vid = el as HTMLVideoElement;
+        const sig = videoAbort.signal;
+        const onVideoReady = (): void => {
+          if (destroyed) return;
+          if (entry.videoError) entry.videoError = undefined;
+          if (entry.videoBuffering && (vid.readyState >= 3 || isVideoAtEnd(vid)) && !vid.seeking) {
+            entry.videoBuffering = false;
+            syncVideoBufferingState();
+          }
+        };
+        vid.addEventListener('loadedmetadata', () => {
+          if (destroyed) return;
+          if (entry.pendingVideoSeekSec !== undefined && vid.readyState >= 1) {
+            const target = Math.min(entry.pendingVideoSeekSec, Math.max(0, (vid.duration || entry.pendingVideoSeekSec) - 0.01));
+            entry.pendingVideoSeekSec = undefined;
+            if (Math.abs(vid.currentTime - target) > 0.005) {
+              try { vid.currentTime = target; } catch { /* ignore */ }
+            }
+          }
+          if (entry.videoActivePlaying && vid.paused && !entry.videoError && !isVideoBuffering()) {
+            vid.play().catch(() => {});
+          }
+          onVideoReady();
+        }, { signal: sig });
+        vid.addEventListener('waiting', () => {
+          if (destroyed) return;
+          if (!entry.videoActivePlaying || entry.videoError || isVideoAtEnd(vid)) return;
+          if (!entry.videoBuffering) {
+            entry.videoBuffering = true;
+            syncVideoBufferingState();
+          }
+        }, { signal: sig });
+        vid.addEventListener('canplay', onVideoReady, { signal: sig });
+        vid.addEventListener('canplaythrough', onVideoReady, { signal: sig });
+        vid.addEventListener('playing', onVideoReady, { signal: sig });
+        vid.addEventListener('seeked', onVideoReady, { signal: sig });
+        vid.addEventListener('ended', () => {
+          if (destroyed) return;
+          if (entry.videoBuffering) {
+            entry.videoBuffering = false;
+            syncVideoBufferingState();
+          }
+        }, { signal: sig });
+        vid.addEventListener('error', () => {
+          if (destroyed) return;
+          const message = formatVideoMediaError(vid.error, v.id, v.src, manifestUrl);
+          entry.videoError = message;
+          entry.videoBuffering = false;
+          syncVideoBufferingState();
+          host.onMediaError?.({
+            visualId: v.id,
+            src: sanitizeMediaErrorUrl(v.src, manifestUrl),
+            message,
+          });
+        }, { signal: sig });
+      }
+    }
   }
 
   function applyLayerTransform(
@@ -1952,6 +2105,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     volume: number,
   ): void {
     lastRenderedNowMs = nowMs;
+    lastRenderedRate = playbackRate;
+    lastRenderedMuted = muted;
+    lastRenderedVolume = volume;
     const visualNowMs = nowMs >= manifest.duration_ms ? Math.max(0, manifest.duration_ms - 1) : Math.max(0, nowMs);
 
     // Arbitrate earliest interaction pause across parent + all nested sub-videos before rendering (#2)
@@ -2109,6 +2265,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           const vid = item.el as HTMLVideoElement;
           if (!vid.paused) vid.pause();
           item.lastHoldTargetSec = undefined;
+          item.videoActivePlaying = false;
+          item.videoBuffering = false;
+          item.pendingVideoSeekSec = undefined;
         }
         continue;
       }
@@ -2132,6 +2291,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           v.muted ?? muted,
           v.volume ?? volume,
         );
+        item.videoActivePlaying = segState.playing;
         const nextMuted = muted || segState.muted;
         if (item.lastMediaMuted !== nextMuted) {
           item.lastMediaMuted = nextMuted;
@@ -2148,6 +2308,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           vid.playbackRate = nextRate;
         }
         if (vid.readyState >= 1) {
+          item.pendingVideoSeekSec = undefined;
           const clampedTarget = Math.min(segState.timeSec, Math.max(0, (vid.duration || segState.timeSec) - 0.01));
           if (segState.playing) {
             item.lastHoldTargetSec = undefined;
@@ -2167,11 +2328,19 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           }
         } else {
           item.lastHoldTargetSec = undefined;
+          item.pendingVideoSeekSec = segState.timeSec;
         }
-        if (segState.playing && vid.paused) {
-          vid.play().catch(() => {});
-        } else if (!segState.playing && !vid.paused) {
-          vid.pause();
+        if (segState.playing && !item.videoError) {
+          if (vid.paused) {
+            vid.play().catch(() => {});
+          }
+          item.videoBuffering = !isVideoAtEnd(vid, segState.timeSec)
+            && (Boolean(item.videoBuffering) || vid.readyState < 3 || vid.seeking);
+        } else {
+          item.videoBuffering = false;
+          if (!vid.paused) {
+            vid.pause();
+          }
         }
       }
     }
@@ -2267,6 +2436,72 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     // 5. Vector effects & stage interactions
     renderEffectsOnly(visualNowMs);
     syncInteractions(visualNowMs, playing, cam);
+    syncVideoBufferingState();
+  }
+
+  function isVideoBuffering(): boolean {
+    for (const item of mediaLayers.values()) {
+      if (item.visual.kind !== 'video' || !item.videoActivePlaying || item.videoError) continue;
+      const vid = item.el as HTMLVideoElement;
+      if (isVideoAtEnd(vid)) continue;
+      if (item.videoBuffering || vid.readyState < 3 || vid.seeking) return true;
+    }
+    for (const sub of subVideos.values()) {
+      if (sub.lastActive && sub.stage?.isVideoBuffering()) return true;
+    }
+    return false;
+  }
+
+  function holdForBuffering(): void {
+    if (destroyed) return;
+    for (const item of mediaLayers.values()) {
+      if (item.visual.kind !== 'video' || !item.videoActivePlaying || item.videoBuffering || item.videoError) continue;
+      const vid = item.el as HTMLVideoElement;
+      if (!vid.paused) vid.pause();
+    }
+    for (const entry of htmlPool) {
+      if (!entry.assignedVisualId || entry.dom.display === 'none' || (!entry.loaded && !entry.ready)) continue;
+      const pv = timeline.visualsById.get(entry.assignedVisualId);
+      const hv = pv?.visual;
+      const mediaSync: WebVideoStepMediaSync[] | undefined = hv && hv.kind === 'html' && pv.htmlMedia && pv.htmlMedia.length > 0
+        ? pv.htmlMedia.map(m => ({
+            target: m.target,
+            ...evaluateVideoSegmentTimeSorted(
+              m.segments,
+              hv.start_ms,
+              lastRenderedNowMs,
+              false,
+              lastRenderedRate,
+              lastRenderedMuted,
+              lastRenderedVolume,
+            ),
+          }))
+        : undefined;
+      entry.iframe.contentWindow?.postMessage({
+        type: 'webvideo:step',
+        view: entry.lastView,
+        step: entry.lastStep,
+        seek: false,
+        elapsedMs: lastRenderedNowMs,
+        playing: false,
+        rate: lastRenderedRate,
+        muted: lastRenderedMuted,
+        ...(mediaSync ? { media: mediaSync } : {}),
+      }, entry.expectedOrigin ?? '*');
+    }
+    for (const sub of subVideos.values()) {
+      if (sub.lastActive) sub.stage?.holdForBuffering();
+    }
+  }
+
+  function syncVideoBufferingState(): void {
+    if (destroyed) return;
+    const nextBuffering = isVideoBuffering();
+    if (nextBuffering) holdForBuffering();
+    if (nextBuffering !== lastReportedVideoBuffering) {
+      lastReportedVideoBuffering = nextBuffering;
+      host.onVideoBufferingChange?.(nextBuffering);
+    }
   }
 
   function stopSingleActiveSource(clipId: string): void {
@@ -2356,8 +2591,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       if (item.visual.kind === 'video') {
         const vid = item.el as HTMLVideoElement;
         if (!vid.paused) vid.pause();
+        item.videoActivePlaying = false;
+        item.videoBuffering = false;
       }
     }
+    lastReportedVideoBuffering = false;
     for (const entry of htmlPool) {
       suspendHtmlEntryMedia(entry, 1, false);
     }
@@ -3507,6 +3745,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
     htmlPool.length = 0;
     for (const item of mediaLayers.values()) {
+      item.videoAbort?.abort();
+      item.videoAbort = undefined;
+      item.videoBuffering = false;
+      item.videoActivePlaying = false;
       if (item.visual.kind === 'video') {
         const vid = item.el as HTMLVideoElement;
         try {
@@ -3650,6 +3892,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     maintainAudioWindow,
     evictAllUnusedAudio,
     isAudioReady,
+    isVideoBuffering,
+    holdForBuffering,
     hasAudibleMusic,
     handleWindowMessage,
     syncHtmlContext,

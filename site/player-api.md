@@ -103,14 +103,14 @@ player.addEventListener('webvideo:interaction', event => {
 | Event | When it fires & `event.detail` fields |
 | --- | --- |
 | `webvideo:ready` | First playable state and manifest metadata are ready. |
-| `webvideo:state` | Playback status, rate, mute, locale, or cut changed (`status`, `elapsedMs`, `durationMs`, `chapterId`, `cutId`, `lang`, `playbackRate`, `muted`). |
+| `webvideo:state` | Playback status (`"ready"`, `"playing"`, `"buffering"`, `"paused"`), rate, mute, locale, or cut changed (`status`, `elapsedMs`, `durationMs`, `chapterId`, `cutId`, `lang`, `playbackRate`, `muted`). |
 | `webvideo:chapter` | Active chapter changed (`chapterId`, `index`, `title`, `startMs`). |
 | `webvideo:copy` | Viewer copied a Companion code or terminal snippet (`chapterId`, `kind`, `label`, `language`). |
 | `webvideo:link` | Viewer followed a Companion reference link (`chapterId`, `label`, `url`). |
 | `webvideo:interaction` | Viewer activated a stage `cta`, `hotspot`, or `choice` (`id`, `kind`, `label`, `action`, plus `choice` and optional `choiceId` when `choices[].id` is set). |
 | `webvideo:fullscreen` | The player entered or left its viewport-filling fallback (`active`) because the browser has no usable Fullscreen API, for example Brave or other WebKit views on iPadOS/iOS. `<webvideo-player>` grows itself to the viewport while `active` is `true`. |
 | `webvideo:ended` | Playback reached the end of the timeline or active cut (`elapsedMs`). |
-| `webvideo:error` | A reported load or language switch failed (`message`). Check browser requests separately for missing media. |
+| `webvideo:error` | Manifest or locale load failed (`message`), or an individual `kind: "video"` layer failed to load/decode (`message`, `visualId`, `src` with query strings and credentials stripped) as a non-fatal notice while playback continues. Check browser requests separately for missing images, SVGs, audio, or captions. |
 
 ## Host ↔ player bridge guarantees
 

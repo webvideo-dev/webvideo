@@ -4,6 +4,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import Ajv from 'ajv';
 import { validateWebVideoManifest } from '../dist/contracts.js';
+import { formatVideoMediaError, sanitizeMediaErrorUrl } from '../dist/stage.js';
 import { parsePlaybackQuery, webVideoUrls } from '../dist/urls.js';
 import { buildShareUrl, isLoopbackUrl, renderQrSvg } from '../dist/share.js';
 import { getChapterIndex } from '../dist/motion.js';
@@ -31,8 +32,8 @@ test('published examples and localized manifests conform to both validators', as
   }
 });
 
-test('manifest examples in the specification and getting started guide are playable', async () => {
-  for (const path of ['SPEC.md', 'site/start.md']) {
+test('manifest examples in the specification and documentation guides are playable', async () => {
+  for (const path of ['SPEC.md', 'site/start.md', 'site/layers.md']) {
     const md = await readFile(path, 'utf8');
     let count = 0;
     for (const [, raw] of md.matchAll(/`{3}json\n([\s\S]*?)\n`{3}/g)) {
@@ -324,4 +325,25 @@ test('share URLs strip embed-only params, detect loopback hosts, and render dete
   assert.ok(qr1.size >= 25);
   assert.match(qr1.path, /^M\d+ \d+h\d+v1h-\d+z/);
   assert.notEqual(qr1.path, qr2.path);
+});
+
+test('external video error messages explain failure causes and strip signed URL query parameters', () => {
+  const base = new URL('https://docs.example.com/demo/webvideo.json');
+  const signed = 'https://cdn.example.com/videos/demo.mp4?X-Amz-Signature=secret-token&Expires=12345#frag';
+  assert.equal(sanitizeMediaErrorUrl(signed, base), 'https://cdn.example.com/videos/demo.mp4');
+  assert.equal(sanitizeMediaErrorUrl('assets/demo.mp4?v=1', base), 'assets/demo.mp4');
+  assert.equal(sanitizeMediaErrorUrl('s3://bucket/clip.mp4?X-Amz-Signature=secret#frag', base), 's3://bucket/clip.mp4');
+  assert.equal(sanitizeMediaErrorUrl('ftp://user:pass@host.example.com/clip.mp4?token=secret#frag', base), 'ftp://host.example.com/clip.mp4');
+  assert.equal(sanitizeMediaErrorUrl('data:video/mp4;base64,AAAA', base), 'data:');
+  assert.equal(sanitizeMediaErrorUrl('javascript:alert(1)', base), 'javascript:');
+
+  const netErr = formatVideoMediaError({ code: 2 }, 'main', signed, base);
+  assert.match(netErr, /Network error loading video "main"/);
+  assert.match(netErr, /https:\/\/cdn\.example\.com\/videos\/demo\.mp4/);
+  assert.match(netErr, /HTTP Range/);
+  assert.doesNotMatch(netErr, /secret-token/);
+
+  const srcErr = formatVideoMediaError({ code: 4 }, 'main', signed, base);
+  assert.match(srcErr, /Could not load video "main"/);
+  assert.doesNotMatch(srcErr, /secret-token/);
 });
