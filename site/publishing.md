@@ -36,7 +36,7 @@ Upload this directory and share `https://example.com/my-video/`. An [iframe](/em
 
 You can also customize where `index.html` loads `player.js` from (or pass `playerScriptUrl` to `buildWebVideoPlayerHtml` from `@webvideo/player/html`):
 
-- **Custom hosted player URL**: If you do not want to point to `https://webvideo.dev/player/v1/player.js`, point the `<script type="module" src="...">` tag at a `player.js` URL you host yourself (for example `/player/v1/player.js` on your own domain or another static server you control). That lets you update just the player in one place without modifying or re-uploading published bundles.
+- **Custom hosted player URL**: If you do not want to point to `https://webvideo.dev/player/v1/player.js`, point the `<script type="module" src="...">` tag at a `player.js` URL you host yourself (for example `/player/v1/player.js` on your own domain, or another static server you control that returns `Access-Control-Allow-Origin` for cross-origin module loads). That lets you update just the player in one place without modifying or re-uploading published bundles.
 - **Bundled `./player.js` inside the folder**: To keep the folder self-contained with zero external script requests, copy [`player.js`](/player/v1/player.js) (or `node_modules/@webvideo/player/player.js`) beside `index.html` and set `src="./player.js"`. **Note:** bundling `./player.js` freezes that copy of the player inside the folder, which means you must replace `player.js` in the bundle and redeploy it whenever you want to update the player.
 
 To test the standalone page locally before uploading, run this command from the parent of `my-video` and open `http://127.0.0.1:8080/`.
