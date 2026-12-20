@@ -64,7 +64,7 @@ import '@webvideo/player'
 | `captions` | `on` or `off`. |
 | `panel`, `tab`, `transcript` | `open` or `closed`, and initial Companion tab (`all`, `chapters`, `code`, `links`). `transcript="open"` is a shorthand that opens the Companion panel. |
 | `theme`, `accent` | `dark` or `light` UI theme and hex accent color (updates live via `postMessage` without reloading). |
-| `background`, `controls` | `transparent` frame background or `controls="hidden"` to hide the transport bar (updates live via `postMessage` without reloading; skips per-frame hidden scrubber/footer DOM work and refreshes immediately when restored). |
+| `background`, `controls` | `transparent` frame background or `controls="hidden"` to hide the transport bar. |
 
 Customize the outer frame's corner radius from host CSS with `--wv-radius` (default `12px`).
 
@@ -116,30 +116,6 @@ player.addEventListener('webvideo:interaction', event => {
 
 `<webvideo-player>` and `player.js` communicate over a narrow `postMessage` bridge following [MDN’s messaging security guidance](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns):
 
-- **Host → Player (`webvideo:cmd`)**: Only accepted when the player is embedded (`window.parent !== window`), `event.source === window.parent`, and `event.origin` matches the embedding parent origin when available (accounting for opaque `'null'` sandbox origins). Commands are limited to `play`, `pause`, `restart`, `seek` (`ms >= 0`), `setRate` (`0.25..4`), `setMuted` (boolean), `setVolume` (`0..1`), `setChapter`, `setCut`, `setLang`, `setControls` (`visible`), and `setAppearance` (`theme` / `accent`). Unknown commands and out-of-range payloads are ignored.
+- **Host → Player (`webvideo:cmd`)**: Only accepted when the player is embedded (`window.parent !== window`), `event.source === window.parent`, and `event.origin` matches the embedding parent origin when available (accounting for opaque `'null'` sandbox origins). Commands are limited to `play`, `pause`, `restart`, `seek` (`ms >= 0`), `setRate` (`0.25..4`), `setMuted` (boolean), `setVolume` (`0..1`), `setChapter`, `setCut`, `setLang`, and `setAppearance` (`theme` / `accent`). Unknown commands and out-of-range payloads are ignored.
 - **Player → Host (forwarded events)**: `<webvideo-player>` accepts only the eight documented `webvideo:*` event types from `event.source === iframe.contentWindow` matching the expected player origin (allowing opaque `'null'` sandbox origins). Non-`ready`/`error` events arriving before the current frame reaches `webvideo:ready` are ignored, and `player.state` merges only validated state fields.
 - **Separation from HTML views**: `kind: "html"` views inside the stage cannot send `webvideo:cmd` to the player or emit host events directly; they are restricted to the [HTML view bridge](/html-views#bridge-security-scoping-guarantees).
-
-## Direct-mount controller & state subscription
-
-Custom shells and native WebViews that mount `player.js` directly (`window.__webvideoReady` or `mountWebVideoPlayer(root)`) without an outer `<webvideo-player>` iframe can read and subscribe to playback state without polling:
-
-```js
-const controller = await window.__webvideoReady
-controller.setControlsVisible(false)
-
-const unsubscribe = controller.subscribe(state => {
-  // Single master clock: source time (elapsedMs/durationMs) and cut-relative
-  // display time (displayElapsedMs/displayDurationMs).
-  syncHostControls(state)
-}, { timeIntervalMs: 250 })
-
-const unsubscribeEvents = controller.subscribeEvents(event => {
-  if (event.type === 'webvideo:error') handleError(event.detail)
-})
-```
-
-- **`getState()`** returns `{ status, elapsedMs, durationMs, displayElapsedMs, displayDurationMs, chapterId?, cutId?, lang?, playbackRate, muted, volume, controlsVisible, revisionId }` (`status` is `"playing" | "buffering" | "paused" | "ended"`). Use `revisionId` to ignore stale callbacks after `replaceManifest()` or teardown.
-- **`subscribe(listener, options?)`** pushes discrete state, chapter, seek, loop, cut, locale, and controls-visibility changes immediately (plus an initial snapshot unless `immediate: false`). Setting `timeIntervalMs > 0` adds throttled time updates driven by the player’s existing frame loop while actively playing; while paused, buffering, or ended, **zero** callbacks or background timers run.
-- **`subscribeEvents(listener)`** delivers the same `webvideo:*` event stream (`webvideo:state`, `webvideo:chapter`, `webvideo:ended`, `webvideo:error`, `webvideo:interaction`, `webvideo:copy`, `webvideo:link`, `webvideo:fullscreen`) to direct-mount hosts. Both subscriptions return an unsubscribe function and clear on `destroy()`.
-- **Controls & playback methods**: `play()`, `pause()`, `seek(ms)`, `setRate(rate)`, `setMuted(muted)`, `setVolume(volume)`, `setChapter(chapterId)`, `setCut(cutId)`, `setLang(lang)`, `setControlsVisible(visible)`, `isControlsVisible()`, `replaceManifest(...)`, `reload(...)`, and `destroy()`. Hiding controls skips per-frame footer and scrubber DOM updates while keeping commands, chapter events, and subscriptions active, and refreshes the footer immediately when controls return.

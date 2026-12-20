@@ -11,7 +11,6 @@ export type HostCommand =
   | { command: 'setChapter'; chapterId: string }
   | { command: 'setCut'; cutId: string }
   | { command: 'setLang'; lang: string }
-  | { command: 'setControls'; visible: boolean }
   | { command: 'setAppearance'; theme?: 'dark' | 'light'; accent?: string | null };
 
 const MAX_ID_LENGTH = 256;
@@ -129,10 +128,6 @@ export function parseHostCommand(data: unknown): HostCommand | undefined {
     case 'setLang':
       return typeof data.lang === 'string' && data.lang.length <= MAX_ID_LENGTH
         ? { command: 'setLang', lang: data.lang }
-        : undefined;
-    case 'setControls':
-      return typeof data.visible === 'boolean'
-        ? { command: 'setControls', visible: data.visible }
         : undefined;
     case 'setAppearance': {
       const out: { command: 'setAppearance'; theme?: 'dark' | 'light'; accent?: string | null } = {
