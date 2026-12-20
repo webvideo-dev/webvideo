@@ -265,11 +265,6 @@
           }
         },
         "interactive_on_pause": { "type": "boolean" },
-        "updates": {
-          "type": "string",
-          "enum": ["frame", "change"],
-          "description": "Controls webvideo:step delivery while active: \"frame\" (default) sends every rendered frame; \"change\" sends only on mount/reuse, view/step changes, seeks or loops, transport changes, or embedded media[] updates."
-        },
         "meta": { "$ref": "#/definitions/Meta" }
       }
     },

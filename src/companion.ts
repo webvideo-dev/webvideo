@@ -11,7 +11,7 @@ import {
   type CutInterval,
   type ProjectedCutChapterSlice,
 } from './motion.js';
-import { findChapterIndexAt, type PreparedRevealReference } from './timeline.js';
+import { findContainingChapterAt, type PreparedRevealReference } from './timeline.js';
 
 export type CompanionTab = 'all' | 'chapters' | 'code' | 'links';
 
@@ -246,21 +246,23 @@ export function mountScrubber(
   };
 
   const chapterInfoAtDisplayMs = (displayMs: number): { chapter: WebVideoChapter; displayIndex: number } | undefined => {
+    const probeMs = currentDuration > 0 && displayMs >= currentDuration
+      ? Math.max(0, currentDuration - 1)
+      : displayMs;
     if (currentCutIntervals.length > 0) {
       if (currentProjectedSlices.length === 0) return undefined;
       for (const slice of currentProjectedSlices) {
-        if (displayMs >= slice.startMs && displayMs < slice.endMs) {
+        if (probeMs >= slice.startMs && probeMs < slice.endMs) {
           const arrIdx = currentChapters.indexOf(slice.chapter);
           return { chapter: slice.chapter, displayIndex: getChapterIndex(slice.chapter, Math.max(0, arrIdx)) };
         }
       }
-      const last = currentProjectedSlices[currentProjectedSlices.length - 1];
-      const arrIdx = currentChapters.indexOf(last.chapter);
-      return { chapter: last.chapter, displayIndex: getChapterIndex(last.chapter, Math.max(0, arrIdx)) };
+      return undefined;
     }
-    const idx = findChapterIndexAt(currentChapters, displayMs);
-    if (idx < 0) return undefined;
-    return { chapter: currentChapters[idx], displayIndex: getChapterIndex(currentChapters[idx], idx) };
+    const ch = findContainingChapterAt(currentChapters, probeMs);
+    if (!ch) return undefined;
+    const idx = currentChapters.indexOf(ch);
+    return { chapter: ch, displayIndex: getChapterIndex(ch, Math.max(0, idx)) };
   };
 
   const showTip = (clientX: number) => {
@@ -630,8 +632,7 @@ export function mountCompanionPanel(
   }
 
   function getActiveChapter(): WebVideoChapter | undefined {
-    const idx = findChapterIndexAt(chapters, currentMs);
-    return idx >= 0 ? chapters[idx] : undefined;
+    return findContainingChapterAt(chapters, currentMs);
   }
 
   function scrollActiveWordIntoView(force = false): void {

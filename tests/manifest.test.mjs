@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import Ajv from 'ajv';
-import { parseHostCommand } from '../dist/bridge.js';
 import { validateWebVideoManifest } from '../dist/contracts.js';
 import { formatVideoMediaError, sanitizeMediaErrorUrl } from '../dist/stage.js';
 import { parsePlaybackQuery, webVideoUrls } from '../dist/urls.js';
@@ -347,43 +346,4 @@ test('external video error messages explain failure causes and strip signed URL 
   const srcErr = formatVideoMediaError({ code: 4 }, 'main', signed, base);
   assert.match(srcErr, /Could not load video "main"/);
   assert.doesNotMatch(srcErr, /secret-token/);
-});
-
-test('html visual updates opt-in and setControls host command validate cleanly', () => {
-  for (const mode of ['frame', 'change']) {
-    const valid = manifest({
-      visuals: [{
-        id: 'deck',
-        kind: 'html',
-        src: 'views/deck/index.html',
-        start_ms: 0,
-        end_ms: 3000,
-        updates: mode,
-      }],
-    });
-    assertValid(valid, `updates=${mode}`);
-  }
-
-  const invalid = manifest({
-    visuals: [{
-      id: 'deck',
-      kind: 'html',
-      src: 'views/deck/index.html',
-      start_ms: 0,
-      end_ms: 3000,
-      updates: 'manual',
-    }],
-  });
-  assert.equal(validate(invalid), false);
-  assert.match(String(validateWebVideoManifest(invalid)), /updates must be "frame" or "change"/);
-
-  assert.deepEqual(parseHostCommand({ type: 'webvideo:cmd', command: 'setControls', visible: false }), {
-    command: 'setControls',
-    visible: false,
-  });
-  assert.deepEqual(parseHostCommand({ type: 'webvideo:cmd', command: 'setControls', visible: true }), {
-    command: 'setControls',
-    visible: true,
-  });
-  assert.equal(parseHostCommand({ type: 'webvideo:cmd', command: 'setControls', visible: 'hidden' }), undefined);
 });

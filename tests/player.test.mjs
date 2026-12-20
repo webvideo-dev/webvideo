@@ -2458,6 +2458,186 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.statusAfterMute, 'buffering', 'setMuted while buffering must preserve buffering status');
   });
 
+  test('video ending slightly before composition ends cleanly without stalling in buffering when loop is off', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 6150,
+        chapters: [
+          chapter('part-one', 0, 3000),
+          chapter('part-two', 3000, 6150),
+        ],
+        visuals: [
+          { id: 'clip', kind: 'video', src: 'clip.webm', muted: true, start_ms: 0, end_ms: 6150 },
+        ],
+      }),
+      files: { 'clip.webm': makeTestWebm() },
+      embed: 'muted',
+    });
+
+    const result = await run(async ({ host, get, until, play, advance }) => {
+      const vid = get('#wv-stage-group > .wv-layer video');
+      const nowMs = () => Math.round(parseFloat(get('.wv-scrub-thumb').style.left || '0') / 100 * 6150);
+      const seekAndSettle = async targetMs => {
+        host.seek(targetMs);
+        await until(() => Math.abs(host.state.elapsedMs - targetMs) < 50 && !vid.seeking && host.state.status === 'playing');
+      };
+      const stepUntil = (predicate, maxSteps = 20) => {
+        for (let i = 0; i < maxSteps && !predicate(); i++) advance(1);
+      };
+      await until(() => vid && vid.readyState >= 3);
+
+      await play();
+      stepUntil(() => nowMs() >= 200);
+      host.pause();
+      await until(() => host.state.status === 'paused');
+      host.play();
+      await until(() => host.state.status === 'playing');
+
+      // Explicit mid-video seek must settle via seeked (even without waiting) and resume playback
+      await seekAndSettle(3000);
+      const timeAfterMidSeek = vid.currentTime;
+      stepUntil(() => nowMs() >= 3100);
+      const elapsedAfterMidSeek = nowMs();
+
+      // Advance near the end of the 6.0s video and let the media element finish naturally
+      await seekAndSettle(5920);
+      await until(() => vid.ended);
+
+      let rewoundToZeroInTail = false;
+      let playCallsInTail = 0;
+      const origPlay = vid.play.bind(vid);
+      vid.play = (...args) => {
+        playCallsInTail++;
+        return origPlay(...args);
+      };
+      const onSeekingInTail = () => {
+        if (vid.currentTime < 0.5) rewoundToZeroInTail = true;
+      };
+      vid.addEventListener('seeking', onSeekingInTail);
+
+      // Step through the 150 ms tail after the video ended without freezing in buffering
+      stepUntil(() => nowMs() >= 6020);
+      const statusInTail = host.state.status;
+      const elapsedInTail = nowMs();
+      stepUntil(() => window.events.some(ev => ev.name === 'ended'));
+      await until(() => window.events.some(ev => ev.name === 'ended'));
+
+      vid.removeEventListener('seeking', onSeekingInTail);
+      const endedEvent = window.events.find(ev => ev.name === 'ended');
+
+      return {
+        timeAfterMidSeek,
+        elapsedAfterMidSeek,
+        playCallsInTail,
+        rewoundToZeroInTail,
+        statusInTail,
+        elapsedInTail,
+        finalStatus: host.state.status,
+        finalElapsedMs: nowMs(),
+        finalVideoTime: vid.currentTime,
+        endedEventMs: endedEvent?.elapsedMs,
+        bufferingHidden: get('#wv-buffering').hidden,
+      };
+    });
+
+    assert.ok(result.timeAfterMidSeek >= 2.8 && result.timeAfterMidSeek <= 3.5, 'explicit seek must position video');
+    assert.ok(result.elapsedAfterMidSeek >= 3100, 'master clock must advance after explicit seek');
+    assert.equal(result.playCallsInTail, 0, 'ended video must not have play() called during composition tail');
+    assert.equal(result.rewoundToZeroInTail, false, 'ended video must not rewind to 0 during composition tail');
+    assert.equal(result.statusInTail, 'playing');
+    assert.ok(result.elapsedInTail >= 6020 && result.elapsedInTail < 6150);
+    assert.equal(result.finalStatus, 'paused');
+    assert.equal(result.finalElapsedMs, 6150);
+    assert.equal(result.endedEventMs, 6150);
+    assert.ok(result.finalVideoTime >= 5.9, 'video should remain on its final frame instead of resetting to 0');
+    assert.equal(result.bufferingHidden, true);
+  });
+
+  test('video ending slightly before composition loops cleanly across repeated passes and recovers from explicit seeks', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 6150,
+        visuals: [
+          { id: 'clip', kind: 'video', src: 'clip.webm', muted: true, start_ms: 0, end_ms: 6150 },
+        ],
+      }),
+      files: { 'clip.webm': makeTestWebm() },
+      embed: 'loop muted',
+    });
+
+    const result = await run(async ({ host, get, until, play, advance }) => {
+      const vid = get('#wv-stage-group > .wv-layer video');
+      const nowMs = () => Math.round(parseFloat(get('.wv-scrub-thumb').style.left || '0') / 100 * 6150);
+      const seekAndSettle = async targetMs => {
+        host.seek(targetMs);
+        await until(() => Math.abs(host.state.elapsedMs - targetMs) < 50 && !vid.seeking && host.state.status === 'playing');
+      };
+      const stepUntil = (predicate, maxSteps = 20) => {
+        for (let i = 0; i < maxSteps && !predicate(); i++) advance(1);
+      };
+      await until(() => vid && vid.readyState >= 3);
+      await play();
+
+      const passResults = [];
+      for (let pass = 0; pass < 2; pass++) {
+        await seekAndSettle(5920);
+        await until(() => vid.ended);
+
+        // Advance into the tail (6000..6150) and verify playback does not stall
+        stepUntil(() => nowMs() >= 6020);
+        const tailStatus = host.state.status;
+
+        // Advance past 6150 so the loop wraps back to 0 and restarts the video
+        stepUntil(() => nowMs() < 500);
+        await until(() => !vid.seeking && host.state.status === 'playing');
+        const afterWrapElapsed = nowMs();
+        const afterWrapVideoTime = vid.currentTime;
+        stepUntil(() => nowMs() >= 200);
+        const afterWrapAdvanceElapsed = nowMs();
+        passResults.push({
+          tailStatus,
+          afterWrapElapsed,
+          afterWrapVideoTime,
+          afterWrapAdvanceElapsed,
+          statusAfterWrapAdvance: host.state.status,
+          pausedAfterWrap: vid.paused,
+        });
+      }
+
+      // Explicit seek back from an ended tail must also resume cleanly
+      await seekAndSettle(5920);
+      await until(() => vid.ended);
+      stepUntil(() => nowMs() >= 6020);
+      await seekAndSettle(2000);
+      const videoTimeAfterSeekBack = vid.currentTime;
+      stepUntil(() => nowMs() >= 2200);
+      const elapsedAfterSeekBack = nowMs();
+
+      return {
+        passResults,
+        videoTimeAfterSeekBack,
+        elapsedAfterSeekBack,
+        statusAfterSeekBack: host.state.status,
+        endedCount: window.events.filter(ev => ev.name === 'ended').length,
+        bufferingHidden: get('#wv-buffering').hidden,
+      };
+    });
+
+    for (const [i, pass] of result.passResults.entries()) {
+      assert.equal(pass.tailStatus, 'playing', `pass ${i + 1}: must stay playing in tail`);
+      assert.equal(pass.afterWrapElapsed, 0, `pass ${i + 1}: loop must wrap master clock to 0`);
+      assert.ok(pass.afterWrapVideoTime < 1, `pass ${i + 1}: video must seek back to start on loop wrap`);
+      assert.ok(pass.afterWrapAdvanceElapsed >= 200, `pass ${i + 1}: master clock must continue advancing after wrap`);
+      assert.equal(pass.statusAfterWrapAdvance, 'playing', `pass ${i + 1}: status must remain playing after wrap`);
+      assert.equal(pass.pausedAfterWrap, false, `pass ${i + 1}: video element must resume playing after wrap`);
+    }
+    assert.ok(result.videoTimeAfterSeekBack >= 1.8 && result.videoTimeAfterSeekBack <= 2.5);
+    assert.ok(result.elapsedAfterSeekBack >= 2200);
+    assert.equal(result.statusAfterSeekBack, 'playing');
+    assert.equal(result.endedCount, 0);
+    assert.equal(result.bufferingHidden, true);
+  });
+
   test('remote video load errors surface a dismissible notice and emit webvideo:error without stalling playback', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({
@@ -2497,566 +2677,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.dismissedHidden, true);
   });
 
-  test('hidden controls skip per-frame footer DOM updates, preserve chapter events, and refresh immediately on restore', async t => {
-    const run = await openPlayer(t, browser, {
-      video: manifest({
-        duration_ms: 6000,
-        chapters: [
-          chapter('intro', 0, 2000),
-          chapter('middle', 2000, 4000),
-          chapter('outro', 4000, 6000),
-        ],
-      }),
-      embed: 'controls="hidden"',
-    });
-
-    const result = await run(async ({ host, get, until, advance }) => {
-      const iframeWin = host.shadowRoot.querySelector('iframe').contentWindow;
-      const ctrl = await iframeWin.__webvideoReady;
-      const footer = get('#wv-footer');
-      const chapterEvents = [];
-      host.addEventListener('webvideo:chapter', e => chapterEvents.push(e.detail.chapterId));
-
-      let footerMutations = 0;
-      const mo = new iframeWin.MutationObserver(recs => { footerMutations += recs.length; });
-      mo.observe(footer, { subtree: true, attributes: true, characterData: true, childList: true });
-
-      const initialHidden = footer.hidden;
-      const initialAriaNow = get('.wv-scrub').getAttribute('aria-valuenow');
-      const initialTimeText = get('#wv-time').textContent;
-
-      // Play across chapter boundary (0 -> 2500ms) while controls are hidden
-      ctrl.play();
-      await new Promise(r => setTimeout(r, 10));
-      // Discrete play() updates #wv-play-btn accessibility state once; frames must emit 0 mutations
-      footerMutations = 0;
-      advance(25);
-      await new Promise(r => setTimeout(r, 20));
-      const mutationsWhileHidden = footerMutations;
-      const ariaWhileHidden = get('.wv-scrub').getAttribute('aria-valuenow');
-      const timeWhileHidden = get('#wv-time').textContent;
-      const stateWhileHidden = ctrl.getState();
-
-      // Restore controls live via <webvideo-player> attribute (must not reload iframe)
-      const frameBeforeToggle = host.shadowRoot.querySelector('iframe').contentWindow;
-      host.removeAttribute('controls');
-      await until(() => !footer.hidden);
-      const sameWindow = host.shadowRoot.querySelector('iframe').contentWindow === frameBeforeToggle;
-      const ariaAfterRestore = Number(get('.wv-scrub').getAttribute('aria-valuenow'));
-      const timeAfterRestore = get('#wv-time').textContent;
-      const pillAfterRestore = get('#wv-chapter-pill').textContent;
-      const prevDisabledAfterRestore = get('#wv-prev-btn').disabled;
-      const nextDisabledAfterRestore = get('#wv-next-btn').disabled;
-
-      // Hide again via controller API while paused and seek to outro (4500ms)
-      ctrl.pause();
-      ctrl.setControlsVisible(false);
-      await new Promise(r => setTimeout(r, 20));
-      footerMutations = 0;
-      ctrl.seek(4500);
-      await new Promise(r => setTimeout(r, 20));
-      const mutationsOnHiddenSeek = footerMutations;
-
-      // Restore via controller API while paused -> must refresh synchronously
-      ctrl.setControlsVisible(true);
-      const timeAfterSecondRestore = get('#wv-time').textContent;
-      const pillAfterSecondRestore = get('#wv-chapter-pill').textContent;
-      const nextDisabledAtOutro = get('#wv-next-btn').disabled;
-
-      mo.disconnect();
-      return {
-        initialHidden,
-        initialAriaNow,
-        initialTimeText,
-        mutationsWhileHidden,
-        ariaWhileHidden,
-        timeWhileHidden,
-        stateWhileHidden,
-        chapterEvents,
-        sameWindow,
-        ariaAfterRestore,
-        timeAfterRestore,
-        pillAfterRestore,
-        prevDisabledAfterRestore,
-        nextDisabledAfterRestore,
-        mutationsOnHiddenSeek,
-        timeAfterSecondRestore,
-        pillAfterSecondRestore,
-        nextDisabledAtOutro,
-      };
-    });
-
-    assert.equal(result.initialHidden, true);
-    assert.equal(result.mutationsWhileHidden, 0, 'hidden footer must receive zero DOM mutations during playback');
-    assert.equal(result.ariaWhileHidden, result.initialAriaNow);
-    assert.equal(result.timeWhileHidden, result.initialTimeText);
-    assert.equal(result.stateWhileHidden.chapterId, 'middle');
-    assert.equal(result.stateWhileHidden.controlsVisible, false);
-    assert.ok(result.chapterEvents.includes('middle'), 'chapter events must still fire while controls are hidden');
-    assert.equal(result.sameWindow, true, 'toggling controls attribute must not reload the iframe');
-    assert.ok(result.ariaAfterRestore >= 35 && result.ariaAfterRestore <= 50);
-    assert.equal(result.timeAfterRestore, '0:02 / 0:06');
-    assert.match(result.pillAfterRestore, /02\/03 · middle/);
-    assert.equal(result.prevDisabledAfterRestore, false);
-    assert.equal(result.nextDisabledAfterRestore, false);
-    assert.equal(result.mutationsOnHiddenSeek, 0, 'seeking while controls are hidden must not mutate hidden footer DOM');
-    assert.equal(result.timeAfterSecondRestore, '0:04 / 0:06');
-    assert.match(result.pillAfterSecondRestore, /03\/03 · outro/);
-    assert.equal(result.nextDisabledAtOutro, true);
-  });
-
-  test('html layers preserve frame updates by default and honor updates: "change" across steps, media, pauses, seeks and loops', async t => {
-    const htmlView = id => `<!doctype html><html><body><script>
-      window.__steps = [];
-      window.addEventListener('message', e => {
-        if (e.data && e.data.type === 'webvideo:step') {
-          window.__steps.push({
-            view: e.data.view,
-            step: e.data.step,
-            seek: e.data.seek,
-            elapsedMs: Math.round(e.data.elapsedMs),
-            playing: e.data.playing,
-            rate: e.data.rate,
-            muted: e.data.muted,
-            media: e.data.media ? e.data.media.map(m => ({
-              target: m.target,
-              active: m.active,
-              playing: m.playing,
-              timeSec: Math.round(m.timeSec * 100) / 100,
-            })) : undefined,
-          });
-          parent.postMessage({ type: 'webvideo:applied', view: e.data.view, step: e.data.step }, '*');
-        }
-      });
-    </script></body></html>`;
-
-    const run = await openPlayer(t, browser, {
-      video: manifest({
-        duration_ms: 3000,
-        chapters: [chapter('c1', 0, 1500), chapter('c2', 1500, 3000)],
-        visuals: [
-          {
-            id: 'animated',
-            kind: 'html',
-            src: 'views/animated/index.html',
-            view: 'anim',
-            start_ms: 0,
-            end_ms: 3000,
-          },
-          {
-            id: 'change-steps',
-            kind: 'html',
-            src: 'views/steps/index.html',
-            view: 'deck',
-            updates: 'change',
-            start_ms: 0,
-            end_ms: 3000,
-            steps: [
-              { at_ms: 0, step: 0 },
-              { at_ms: 1000, step: 1 },
-              { at_ms: 2000, step: 2 },
-            ],
-          },
-          {
-            id: 'change-media',
-            kind: 'html',
-            src: 'views/media/index.html',
-            view: 'player',
-            updates: 'change',
-            start_ms: 0,
-            end_ms: 3000,
-            media: [{
-              target: 'clip',
-              segments: [{ start_ms: 1000, end_ms: 1800, trim_start_ms: 500 }],
-            }],
-          },
-        ],
-        interactions: [
-          { ...button('gate', 1500, 2200), pause: 'start' },
-        ],
-      }),
-      files: {
-        'views/animated/index.html': htmlView('animated'),
-        'views/steps/index.html': htmlView('steps'),
-        'views/media/index.html': htmlView('media'),
-      },
-      query: 'muted=1&loop=1',
-    });
-
-    const result = await run(async ({ until, play, advance }) => {
-      const ctrl = await window.__webvideoReady;
-      const frameByTitle = name => Array.from(document.querySelectorAll('iframe')).find(f => f.src.includes(`/views/${name}/`));
-      await until(() => {
-        const a = frameByTitle('animated')?.contentWindow?.__steps;
-        const s = frameByTitle('steps')?.contentWindow?.__steps;
-        const m = frameByTitle('media')?.contentWindow?.__steps;
-        return a?.length > 0 && s?.length > 0 && m?.length > 0;
-      });
-      const resetLogs = () => {
-        for (const name of ['animated', 'steps', 'media']) {
-          frameByTitle(name).contentWindow.__steps.length = 0;
-        }
-      };
-      const snapshot = () => ({
-        animated: [...frameByTitle('animated').contentWindow.__steps],
-        steps: [...frameByTitle('steps').contentWindow.__steps],
-        media: [...frameByTitle('media').contentWindow.__steps],
-      });
-
-      resetLogs();
-      await play();
-      // Advance 0 -> 900ms (still in step 0 and before media segment at 1000ms)
-      advance(9);
-      await new Promise(r => setTimeout(r, 20));
-      const phase1 = snapshot();
-
-      // Advance 900 -> 1600ms: crosses step 1 (1000ms), enters active media segment (1000..1800), hits interaction pause at 1500ms!
-      resetLogs();
-      advance(7);
-      await new Promise(r => setTimeout(r, 20));
-      const phase2 = snapshot();
-      const pausedAtInteraction = !ctrl.isPlaying();
-      const pausedElapsed = Math.round(ctrl.getElapsedMs());
-
-      // Resume past interaction pause and advance through media end (1800ms), step 2 (2000ms), post-media gap (2000..2900), and loop wrap (3000 -> 0)
-      resetLogs();
-      ctrl.play();
-      advance(16);
-      await new Promise(r => setTimeout(r, 20));
-      const phase3 = snapshot();
-
-      // Explicit seek while paused on updates: "change" must still deliver with seek: true
-      ctrl.pause();
-      await new Promise(r => setTimeout(r, 20));
-      resetLogs();
-      ctrl.seek(2400);
-      await new Promise(r => setTimeout(r, 20));
-      const phaseSeek = snapshot();
-
-      return { phase1, phase2, pausedAtInteraction, pausedElapsed, phase3, phaseSeek };
-    });
-
-    // Phase 1 (0 -> 900ms, 9 playing frames):
-    // - default animated HTML receives every frame
-    assert.ok(result.phase1.animated.length >= 9, `default animated HTML should get per-frame updates, got ${result.phase1.animated.length}`);
-    // - updates: "change" step view gets only the single playing=true transition
-    assert.equal(result.phase1.steps.length, 1, 'change-driven step view should only get playing=true in phase 1');
-    assert.equal(result.phase1.steps[0].playing, true);
-    assert.equal(result.phase1.steps[0].step, 0);
-    // - updates: "change" media view is in a pre-segment gap (0..900ms): only playing=true transition, zero steady-gap spam
-    assert.equal(result.phase1.media.length, 1, 'change-driven media view in gap should not spam steady frames');
-    assert.equal(result.phase1.media[0].media[0].active, false);
-
-    // Phase 2 (900 -> 1500ms interaction pause):
-    assert.equal(result.pausedAtInteraction, true, 'interaction pause must trigger at 1500ms');
-    assert.equal(result.pausedElapsed, 1500);
-    // - step view receives step=1 at 1000ms and playing=false at interaction pause (1500ms)
-    assert.equal(result.phase2.steps.length, 2, `expected 2 step messages (step 1 + interaction pause), got ${JSON.stringify(result.phase2.steps)}`);
-    assert.equal(result.phase2.steps[0].step, 1);
-    assert.equal(result.phase2.steps[1].playing, false);
-    assert.equal(result.phase2.steps[1].elapsedMs, 1500);
-    // - media view receives frame updates during active segment (1000..1500ms) and playing=false at pause
-    const activeMediaMsgs = result.phase2.media.filter(m => m.media[0].active && m.media[0].playing);
-    assert.ok(activeMediaMsgs.length >= 4, 'embedded media segment must stay frame-synced while actively playing');
-    assert.equal(result.phase2.media.at(-1).playing, false);
-    assert.equal(result.phase2.media.at(-1).media[0].timeSec, 1);
-
-    // Phase 3 (resume at 1500ms -> media ends 1800ms -> step 2 at 2000ms -> loop wrap to 0ms):
-    // - step view gets resume (playing:true), step=2, and loop wrap (step=0, elapsedMs=0) — NOT 16 frames!
-    assert.ok(result.phase3.steps.length <= 5, `expected only discrete transitions in phase 3, got ${result.phase3.steps.length}`);
-    assert.ok(result.phase3.steps.some(m => m.step === 2), 'step 2 must be delivered');
-    assert.ok(result.phase3.steps.some(m => m.step === 0 && m.elapsedMs === 0), 'loop wrap must deliver step 0 at 0ms');
-    // - media view gets active segment updates (1500..1800), gap exit at 1800, then stays quiet during 1900..2900 gap until loop wrap!
-    const gapQuietMsgs = result.phase3.media.filter(m => m.elapsedMs >= 1900 && m.elapsedMs < 3000);
-    assert.equal(gapQuietMsgs.length, 0, 'change-driven media view must skip steady frames in post-segment gap');
-
-    // Phase 4 (explicit seek while paused):
-    assert.equal(result.phaseSeek.steps.length, 1);
-    assert.equal(result.phaseSeek.steps[0].seek, true);
-    assert.equal(result.phaseSeek.steps[0].step, 2);
-    assert.equal(result.phaseSeek.steps[0].elapsedMs, 2400);
-  });
-
-  test('direct-mount state and event subscriptions avoid paused polling, track cut display time, and clear on destroy', async t => {
-    const run = await openPlayer(t, browser, {
-      video: manifest({
-        duration_ms: 6000,
-        chapters: [
-          chapter('a', 0, 2000),
-          chapter('b', 2000, 4000),
-          chapter('c', 4000, 6000),
-        ],
-        cuts: [cut('a', 'c')],
-      }),
-      query: 'controls=hidden&muted=1',
-    });
-
-    const result = await run(async ({ advance }) => {
-      const ctrl = await window.__webvideoReady;
-      const discrete = [];
-      const throttled = [];
-      const events = [];
-
-      const unsubDiscrete = ctrl.subscribe(s => discrete.push(s), { immediate: false });
-      const unsubThrottled = ctrl.subscribe(s => throttled.push(s), { timeIntervalMs: 250 });
-      const unsubEvents = ctrl.subscribeEvents(e => events.push(e));
-
-      const initialSnapshot = throttled[0];
-
-      // Paused interval: zero callbacks should fire without state changes
-      await new Promise(r => setTimeout(r, 320));
-      const discreteWhilePaused = discrete.length;
-      const throttledWhilePaused = throttled.length;
-
-      // Apply named cut (includes a: 0..2000 and c: 4000..6000 -> displayDurationMs = 4000)
-      ctrl.setCut('cut');
-      ctrl.seek(4500);
-      const cutSnap = ctrl.getState();
-
-      // Play from 4500ms -> 6000ms (completion)
-      discrete.length = 0;
-      throttled.length = 0;
-      events.length = 0;
-      ctrl.play();
-      // 15 ticks * 100ms = 1500ms -> reaches 6000ms end
-      advance(16);
-      const playingDiscrete = [...discrete];
-      const playingThrottled = [...throttled];
-      const playingEvents = [...events];
-
-      // Paused after completion: zero callbacks
-      const countAtEnd = throttled.length;
-      await new Promise(r => setTimeout(r, 200));
-      const countAfterWait = throttled.length;
-
-      // Destroy must clear subscribers so no callbacks fire afterward
-      ctrl.destroy();
-      const countBeforePostDestroy = throttled.length;
-      unsubDiscrete();
-      unsubThrottled();
-      unsubEvents();
-
-      return {
-        initialSnapshot,
-        discreteWhilePaused,
-        throttledWhilePaused,
-        cutSnap,
-        playingDiscrete,
-        playingThrottled,
-        playingEvents,
-        countAtEnd,
-        countAfterWait,
-        countBeforePostDestroy,
-      };
-    });
-
-    assert.equal(result.initialSnapshot.status, 'paused');
-    assert.equal(result.initialSnapshot.controlsVisible, false);
-    assert.equal(result.initialSnapshot.durationMs, 6000);
-    assert.equal(result.initialSnapshot.displayDurationMs, 6000);
-    assert.equal(result.initialSnapshot.revisionId, 1);
-
-    assert.equal(result.discreteWhilePaused, 0, 'zero discrete callbacks while paused');
-    assert.equal(result.throttledWhilePaused, 1, 'only immediate snapshot while paused — zero polling');
-
-    assert.equal(result.cutSnap.cutId, 'cut');
-    assert.equal(result.cutSnap.elapsedMs, 4500, 'source elapsedMs preserved');
-    assert.equal(result.cutSnap.durationMs, 6000, 'source durationMs preserved');
-    assert.equal(result.cutSnap.displayElapsedMs, 2500, 'cut-relative displayElapsedMs computed');
-    assert.equal(result.cutSnap.displayDurationMs, 4000, 'cut-relative displayDurationMs computed');
-    assert.equal(result.cutSnap.chapterId, 'c');
-
-    // Discrete subscriber saw only play + ended (zero per-frame updates!)
-    assert.deepEqual(result.playingDiscrete.map(s => s.status), ['playing', 'ended']);
-    // Throttled subscriber (250ms over 1500ms) saw play + ~4-5 throttled ticks + ended (far fewer than 16 frames!)
-    assert.ok(result.playingThrottled.length >= 4 && result.playingThrottled.length <= 8,
-      `expected throttled ~250ms updates over 1500ms, got ${result.playingThrottled.length}`);
-    assert.equal(result.playingThrottled.at(-1).status, 'ended');
-    assert.ok(result.playingEvents.some(e => e.type === 'webvideo:ended'), 'subscribeEvents must receive webvideo:ended');
-    assert.equal(result.countAfterWait, result.countAtEnd, 'zero callbacks while ended/paused');
-  });
-
-  test('cinema idle transitions notify controlsVisible subscribers and refresh controls on wake or cinema exit', async t => {
-    const run = await openPlayer(t, browser, {
-      video: manifest({
-        duration_ms: 6000,
-        chapters: [
-          chapter('intro', 0, 2000),
-          chapter('middle', 2000, 4000),
-          chapter('outro', 4000, 6000),
-        ],
-      }),
-      query: 'muted=1',
-    });
-
-    const result = await run(async ({ get, advance }) => {
-      const ctrl = await window.__webvideoReady;
-      const root = get('#webvideo-root');
-      const footer = get('#wv-footer');
-      const cinemaCheck = get('#wv-cinema-check');
-
-      let idleCallback = null;
-      const origSetTimeout = window.setTimeout;
-      const origClearTimeout = window.clearTimeout;
-      window.setTimeout = (fn, delay, ...args) => {
-        if (delay === 2800) {
-          idleCallback = () => fn(...args);
-          return 999999;
-        }
-        return origSetTimeout(fn, delay, ...args);
-      };
-      window.clearTimeout = id => {
-        if (id === 999999) {
-          idleCallback = null;
-          return;
-        }
-        origClearTimeout(id);
-      };
-
-      const states = [];
-      const unsub = ctrl.subscribe(s => states.push(s), { immediate: false });
-      let footerMutations = 0;
-      const mo = new MutationObserver(recs => { footerMutations += recs.length; });
-      mo.observe(footer, { subtree: true, attributes: true, characterData: true, childList: true });
-
-      try {
-        cinemaCheck.checked = true;
-        cinemaCheck.dispatchEvent(new Event('change'));
-        ctrl.play();
-        advance(3); // 300ms
-        states.length = 0;
-
-        // Trigger cinema idle hide -> must notify subscribers with controlsVisible: false
-        idleCallback();
-        const afterIdleHide = states.map(s => s.controlsVisible);
-        const stateWhileIdle = ctrl.getState();
-
-        // Advance across chapter boundary while cinema-idle -> zero footer DOM mutations
-        mo.takeRecords();
-        footerMutations = 0;
-        advance(20); // 2300ms (chapter 'middle')
-        await new Promise(r => origSetTimeout(r, 10));
-        const mutationsWhileIdle = footerMutations;
-
-        // Wake via pointermove -> must refresh footer immediately and notify controlsVisible: true
-        states.length = 0;
-        root.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
-        const afterWake = states.map(s => s.controlsVisible);
-        const timeAfterWake = get('#wv-time').textContent;
-        const pillAfterWake = get('#wv-chapter-pill').textContent;
-
-        // Re-enter idle, advance into 'outro', then exit Cinema mode directly via checkbox
-        states.length = 0;
-        idleCallback();
-        const afterSecondIdle = states.map(s => s.controlsVisible);
-        advance(20); // 4300ms (chapter 'outro')
-        states.length = 0;
-        cinemaCheck.checked = false;
-        cinemaCheck.dispatchEvent(new Event('change'));
-        const afterCinemaExit = states.map(s => s.controlsVisible);
-        const timeAfterCinemaExit = get('#wv-time').textContent;
-        const pillAfterCinemaExit = get('#wv-chapter-pill').textContent;
-
-        return {
-          afterIdleHide,
-          stateWhileIdle,
-          mutationsWhileIdle,
-          afterWake,
-          timeAfterWake,
-          pillAfterWake,
-          afterSecondIdle,
-          afterCinemaExit,
-          timeAfterCinemaExit,
-          pillAfterCinemaExit,
-        };
-      } finally {
-        unsub();
-        mo.disconnect();
-        window.setTimeout = origSetTimeout;
-        window.clearTimeout = origClearTimeout;
-      }
-    });
-
-    assert.deepEqual(result.afterIdleHide, [false], 'entering cinema idle must notify controlsVisible: false');
-    assert.equal(result.stateWhileIdle.controlsVisible, false);
-    assert.equal(result.mutationsWhileIdle, 0, 'cinema-idle footer must skip per-frame DOM updates');
-    assert.deepEqual(result.afterWake, [true], 'waking from cinema idle must notify controlsVisible: true');
-    assert.equal(result.timeAfterWake, '0:02 / 0:06');
-    assert.match(result.pillAfterWake, /02\/03 · middle/);
-    assert.deepEqual(result.afterSecondIdle, [false]);
-    assert.deepEqual(result.afterCinemaExit, [true], 'exiting idle cinema mode must notify controlsVisible: true');
-    assert.equal(result.timeAfterCinemaExit, '0:04 / 0:06', 'exiting idle cinema mode must immediately refresh footer time');
-    assert.match(result.pillAfterCinemaExit, /03\/03 · outro/, 'exiting idle cinema mode must immediately refresh chapter pill');
-  });
-
-  test('short parent cut jumps propagate clock discontinuities to nested change-driven HTML views', async t => {
-    const childHtml = `<!doctype html><html><body><script>
-      window.__steps = [];
-      window.addEventListener('message', e => {
-        if (e.data && e.data.type === 'webvideo:step') {
-          window.__steps.push({ elapsedMs: Math.round(e.data.elapsedMs), playing: e.data.playing, seek: e.data.seek });
-          parent.postMessage({ type: 'webvideo:applied', view: e.data.view, step: e.data.step }, '*');
-        }
-      });
-    </script></body></html>`;
-
-    const run = await openPlayer(t, browser, {
-      video: manifest({
-        duration_ms: 4000,
-        chapters: [
-          chapter('a', 0, 1000),
-          chapter('skip', 1000, 1100),
-          chapter('b', 1100, 4000),
-        ],
-        cuts: [cut('a', 'b')],
-        visuals: [
-          subvideo({ start_ms: 0, end_ms: 4000 }),
-        ],
-      }),
-      child: manifest({
-        duration_ms: 4000,
-        visuals: [{
-          id: 'nested-static',
-          kind: 'html',
-          src: 'views/nested/index.html',
-          view: 'nested',
-          updates: 'change',
-          start_ms: 0,
-          end_ms: 4000,
-        }],
-      }),
-      files: {
-        'views/nested/index.html': childHtml,
-      },
-      query: 'cut=cut&muted=1',
-    });
-
-    const result = await run(async ({ until, play, advance }) => {
-      const iframe = () => document.querySelector('.wv-substage iframe');
-      await until(() => iframe()?.contentWindow?.__steps?.length > 0);
-      const log = iframe().contentWindow.__steps;
-      log.length = 0;
-
-      await play();
-      advance(9); // 0 -> 900ms (steady frames before cut boundary)
-      await new Promise(r => setTimeout(r, 20));
-      const beforeCut = [...log];
-
-      log.length = 0;
-      advance(2); // 900 -> 1000ms (jumps 100ms across excluded 'skip' chapter to 1100ms, then 1200ms)
-      await new Promise(r => setTimeout(r, 20));
-      const acrossCut = [...log];
-
-      return { beforeCut, acrossCut };
-    });
-
-    assert.equal(result.beforeCut.length, 1, 'nested change-driven HTML view must only receive playing: true during steady playback');
-    assert.equal(result.beforeCut[0].playing, true);
-    assert.equal(result.acrossCut.length, 1, 'short 100ms parent cut jump must deliver exactly one webvideo:step to nested change-driven HTML');
-    assert.ok(result.acrossCut[0].elapsedMs >= 1100, `expected nested HTML elapsedMs >= 1100 after cut jump, got ${result.acrossCut[0].elapsedMs}`);
-  });
-
-  test('chapterId clears to undefined in chapter gaps and notifies subscribers without emitting malformed chapter events', async t => {
+  test('chapter gaps clear active chapter state without prematurely emitting final webvideo:chapter', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({
         duration_ms: 3000,
@@ -3065,43 +2686,48 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
           chapter('second', 2000, 3000),
         ],
       }),
-      query: 'controls=hidden&muted=1',
+      embed: '',
     });
 
-    const result = await run(async ({ advance }) => {
-      const ctrl = await window.__webvideoReady;
-      const states = [];
+    const result = await run(async ({ host, get, until, play, advance }) => {
       const chapterEvents = [];
-      const unsubStates = ctrl.subscribe(s => states.push({ status: s.status, chapterId: s.chapterId, elapsedMs: s.elapsedMs }), { immediate: false });
-      const unsubEvents = ctrl.subscribeEvents(e => {
-        if (e.type === 'webvideo:chapter') chapterEvents.push(e.detail.chapterId);
-      });
-
-      const initialChapter = ctrl.getState().chapterId;
-      ctrl.play();
+      host.addEventListener('webvideo:chapter', ev => chapterEvents.push(ev.detail.chapterId));
+      const pillAtStart = get('#wv-chapter-pill').textContent;
+      await play();
       advance(12); // 1200ms -> inside gap [1000, 2000)
-      const gapState = ctrl.getState();
+      host.pause();
+      await until(() => host.state.status === 'paused');
+      const pillInGap = get('#wv-chapter-pill').textContent;
+      const gapStateChapter = host.state.chapterId;
+      const chaptersBeforeEntry = [...chapterEvents];
 
-      // Seek back into 'first' -> must restore chapterId and emit webvideo:chapter again
-      ctrl.seek(500);
-      const backInFirst = ctrl.getState();
-
-      // Advance into 'second' and to completion (3000ms)
-      ctrl.seek(2200);
-      advance(10); // reaches 3000ms end
-      const endState = ctrl.getState();
-
-      unsubStates();
-      unsubEvents();
-      return { initialChapter, gapState, backInFirst, endState, states, chapterEvents };
+      // Re-enter 'first', then advance into 'second' and to completion (3000ms)
+      host.seek(500);
+      await until(() => host.state.elapsedMs === 500);
+      host.seek(2200);
+      await until(() => host.state.elapsedMs === 2200);
+      host.play();
+      await until(() => host.state.status === 'playing');
+      advance(12);
+      await until(() => window.events.some(ev => ev.name === 'ended'));
+      const pillAtEnd = get('#wv-chapter-pill').textContent;
+      return {
+        pillAtStart,
+        pillInGap,
+        gapStateChapter,
+        chaptersBeforeEntry,
+        pillAtEnd,
+        endChapterId: host.state.chapterId,
+        allChapters: [...chapterEvents],
+      };
     });
 
-    assert.equal(result.initialChapter, 'first');
-    assert.equal(result.gapState.chapterId, undefined, 'chapterId must clear to undefined inside a chapter gap');
-    assert.ok(result.states.some(s => s.chapterId === undefined && s.elapsedMs >= 1000), 'discrete subscriber must be notified when leaving a chapter into a gap');
-    assert.equal(result.backInFirst.chapterId, 'first');
-    assert.deepEqual(result.chapterEvents, ['first', 'second'], 'webvideo:chapter must fire on re-entering first and entering second, never for gap');
-    assert.equal(result.endState.status, 'ended');
-    assert.equal(result.endState.chapterId, 'second', 'holding final visual frame at end keeps final chapter active');
+    assert.match(result.pillAtStart, /01\/02/);
+    assert.equal(result.pillInGap, 'Chapters');
+    assert.equal(result.gapStateChapter, undefined, 'chapterId must clear to undefined inside a chapter gap');
+    assert.deepEqual(result.chaptersBeforeEntry, [], 'gap must not prematurely emit final chapter');
+    assert.deepEqual(result.allChapters, ['first', 'second'], 're-entering first and entering second must each emit webvideo:chapter');
+    assert.equal(result.endChapterId, 'second', 'holding final visual frame at end keeps final chapter active');
+    assert.match(result.pillAtEnd, /02\/02/);
   });
 });

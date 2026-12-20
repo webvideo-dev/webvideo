@@ -16,7 +16,6 @@ export interface StagePerfSnapshot {
   videoFramesTotal: number;
   videoFramesDropped: number;
   hasActiveVideo: boolean;
-  htmlStepMessages?: number;
 }
 
 export interface PerfHudContext {

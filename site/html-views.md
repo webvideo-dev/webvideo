@@ -27,29 +27,6 @@ window.parent.postMessage({ type: 'webvideo:applied', view: 'intro', step: 0 }, 
 
 When paused and `interactive_on_pause` is not `false`, the player enables pointer events on the iframe so viewers can select text, follow links, drag canvases, or inspect elements directly on the stage. For same-origin HTML views, the reference player automatically forwards keyboard shortcuts and resumes user-paused playback on plain non-drag clicks outside interactive controls; cross-origin views (when using a shared `player-src` on another origin) can forward shortcuts via `webvideo:key`.
 
-### Change-driven updates (`updates: "change"`)
-
-By default (`updates: "frame"`), the player sends `webvideo:step` on every rendered frame so views that animate continuously from `elapsedMs` stay frame-accurate on every clock tick. Static HTML pages and discrete step-driven views that do not interpolate per-frame motion can opt into `"updates": "change"` on their `kind: "html"` visual entry to avoid redundant per-frame `postMessage` traffic and iframe work:
-
-```json
-{
-  "id": "architecture-card",
-  "kind": "html",
-  "src": "views/card/index.html",
-  "view": "overview",
-  "updates": "change",
-  "start_ms": 0,
-  "end_ms": 12000,
-  "steps": [
-    { "at_ms": 0, "step": 0 },
-    { "at_ms": 4000, "step": 1 },
-    { "at_ms": 8000, "step": 2 }
-  ]
-}
-```
-
-With `"updates": "change"`, the player still delivers `webvideo:step` on initial mount or pooled-iframe reuse, on every `view` or `step` transition, on seeks, loop wraps, and cut jumps, on transport changes (`playing`, `rate`, `muted`, interaction pauses, and buffering holds), and whenever an evaluated embedded `media[]` entry changes (continuing frame updates while an embedded media track is actively playing and going quiet while paused or holding in a segment gap). Keep the default `"frame"` mode for any view whose rendering depends on continuous `elapsedMs` changes within a single step.
-
 ## Built-in stage interactions vs. custom HTML views
 
 - **Built-in stage interactions** (`interactions[]` in `webvideo.json`: `cta`, `choice`, and `hotspot`) are rendered by the reference player and inherit the WebVideo and Companion theme (`dark`/`light` surface, text, border, typography, and `accent` color) automatically.
@@ -59,7 +36,7 @@ With `"updates": "change"`, the player still delivers `webvideo:step` on initial
 
 | Direction | `data.type` | Payload | Purpose |
 | --- | --- | --- | --- |
-| Player → HTML | `webvideo:step` | `{ view, step, seek, elapsedMs, playing, rate, muted, media }` | Sent on view/step changes and every rendered frame while active by default (`updates: "frame"`), or only on mount/reuse, view/step changes, seeks/loops/cut jumps, transport changes, and embedded `media[]` updates when `updates: "change"` is set. |
+| Player → HTML | `webvideo:step` | `{ view, step, seek, elapsedMs, playing, rate, muted, media }` | Sent on view/step changes and every rendered frame while active. |
 | Player → HTML | `webvideo:context` | `{ lang?, durationMs, chapterId?, cutId?, theme, accent?, captionsEnabled, reducedMotion, interactive, nested, manifestUrl?, shareUrl? }` | Low-frequency read-only runtime context sent on view mount/reuse and whenever any context field changes. |
 | HTML → Player | `webvideo:applied` | `{ view, step }` | Confirms async mount completed so the player reveals the iframe without flash. |
 | Player → HTML | `webvideo:measure` | `{ requestId, view, step, targets }` | Requests normalized `0..1` boxes for semantic CSS selectors. |
