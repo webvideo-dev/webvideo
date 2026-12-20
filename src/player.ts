@@ -1523,6 +1523,15 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
 
     const ch = companion.getActiveChapter();
+    const nextChapterId = ch?.id;
+    if (nextChapterId !== lastChapterId) {
+      lastChapterId = nextChapterId;
+      if (ch && readyEmitted) {
+        const chAllIdx = preparedTimeline.chaptersById.get(ch.id)?.index ?? 0;
+        const displayIdx = getChapterIndex(ch, chAllIdx);
+        emitParent('webvideo:chapter', { chapterId: ch.id, index: displayIdx, title: ch.title, startMs: ch.start_ms });
+      }
+    }
     if (ch) {
       const chAllIdx = preparedTimeline.chaptersById.get(ch.id)?.index ?? 0;
       const displayIdx = getChapterIndex(ch, chAllIdx);
@@ -1544,13 +1553,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         lastNextDisabled = nextNextDisabled;
         nextBtn.disabled = nextNextDisabled;
       }
-      if (ch.id !== lastChapterId) {
-        lastChapterId = ch.id;
-        if (readyEmitted) {
-          emitParent('webvideo:chapter', { chapterId: ch.id, index: displayIdx, title: ch.title, startMs: ch.start_ms });
-        }
-      }
     } else {
+      if (lastChapterPillText !== 'Chapters') {
+        lastChapterPillText = 'Chapters';
+        chapterPill.textContent = 'Chapters';
+      }
       if (lastPrevDisabled !== true) {
         lastPrevDisabled = true;
         prevBtn.disabled = true;

@@ -2676,4 +2676,58 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.bufferingHidden, true);
     assert.equal(result.dismissedHidden, true);
   });
+
+  test('chapter gaps clear active chapter state without prematurely emitting final webvideo:chapter', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 3000,
+        chapters: [
+          chapter('first', 0, 1000),
+          chapter('second', 2000, 3000),
+        ],
+      }),
+      embed: '',
+    });
+
+    const result = await run(async ({ host, get, until, play, advance }) => {
+      const chapterEvents = [];
+      host.addEventListener('webvideo:chapter', ev => chapterEvents.push(ev.detail.chapterId));
+      const pillAtStart = get('#wv-chapter-pill').textContent;
+      await play();
+      advance(12); // 1200ms -> inside gap [1000, 2000)
+      host.pause();
+      await until(() => host.state.status === 'paused');
+      const pillInGap = get('#wv-chapter-pill').textContent;
+      const gapStateChapter = host.state.chapterId;
+      const chaptersBeforeEntry = [...chapterEvents];
+
+      // Re-enter 'first', then advance into 'second' and to completion (3000ms)
+      host.seek(500);
+      await until(() => host.state.elapsedMs === 500);
+      host.seek(2200);
+      await until(() => host.state.elapsedMs === 2200);
+      host.play();
+      await until(() => host.state.status === 'playing');
+      advance(12);
+      await until(() => window.events.some(ev => ev.name === 'ended'));
+      const pillAtEnd = get('#wv-chapter-pill').textContent;
+      return {
+        pillAtStart,
+        pillInGap,
+        gapStateChapter,
+        chaptersBeforeEntry,
+        pillAtEnd,
+        endChapterId: host.state.chapterId,
+        allChapters: [...chapterEvents],
+      };
+    });
+
+    assert.match(result.pillAtStart, /01\/02/);
+    assert.equal(result.pillInGap, 'Chapters');
+    assert.equal(result.gapStateChapter, undefined, 'chapterId must clear to undefined inside a chapter gap');
+    assert.deepEqual(result.chaptersBeforeEntry, [], 'gap must not prematurely emit final chapter');
+    assert.deepEqual(result.allChapters, ['first', 'second'], 're-entering first and entering second must each emit webvideo:chapter');
+    assert.equal(result.endChapterId, 'second', 'holding final visual frame at end keeps final chapter active');
+    assert.match(result.pillAtEnd, /02\/02/);
+  });
 });
