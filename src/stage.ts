@@ -363,8 +363,10 @@ export interface WebVideoStage {
   stopAllAudio: (preserveEndedPause?: boolean) => void;
   stopNonContinuingAudio: () => void;
   suspendMedia: () => void;
-  preloadAudio: (decode?: boolean, priorityMs?: number) => Promise<void>;
-  prepareAudioForPlay: (atMs: number) => Promise<void>;
+  preloadAudio: (decode?: boolean, priorityMs?: number, playbackRate?: number) => Promise<void>;
+  prepareAudioForPlay: (atMs: number, playbackRate?: number) => Promise<void>;
+  maintainAudioWindow: (atMs: number, playing: boolean, playbackRate?: number, force?: boolean) => void;
+  evictAllUnusedAudio: () => void;
   isAudioReady: (atMs?: number) => boolean;
   hasAudibleMusic: () => boolean;
   handleWindowMessage: (event: MessageEvent) => boolean;
@@ -743,7 +745,19 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         },
       });
       sub.stage = childStage;
-      void childStage.preloadAudio();
+      if (audioWindowCenterMs !== undefined) {
+        const lookaheadMs = computeLookaheadMs(audioWindowPlaying, audioWindowRate);
+        if (isSubVideoInRange(sub, audioWindowCenterMs, audioWindowCenterMs + lookaheadMs)) {
+          childStage.maintainAudioWindow(
+            getSubVideoAtMs(sub, audioWindowCenterMs),
+            audioWindowPlaying,
+            audioWindowRate,
+            true,
+          );
+        }
+      } else if (isSubVideoInWindow(sub, 0)) {
+        void childStage.preloadAudio(false, getSubVideoAtMs(sub, 0));
+      }
       onSubStageLoaded(sub);
     } catch (err) {
       sub.error = err instanceof Error ? err.message : String(err);
@@ -2196,15 +2210,54 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   }
 
   const AUDIO_READY_LEAD_MS = 2500;
+  const AUDIO_LOOKAHEAD_BASE_MS = 20000;
+  const AUDIO_RETAIN_BEHIND_MS = 10000;
+  const AUDIO_RETAIN_HYSTERESIS_MS = 10000;
+  const AUDIO_WINDOW_STEP_MS = 1000;
   const MUSIC_READY_GRACE_MS = 150;
-  const AUDIO_DEFERRED_CONCURRENCY = 4;
+  const AUDIO_WINDOW_CONCURRENCY = 2;
+
+  let audioWindowCenterMs: number | undefined;
+  let audioWindowRetainStartMs = 0;
+  let audioWindowRetainEndMs = AUDIO_READY_LEAD_MS + AUDIO_RETAIN_HYSTERESIS_MS;
+  let audioWindowRate = 1;
+  let audioWindowPlaying = false;
+
+  function computeLookaheadMs(playing: boolean, playbackRate: number): number {
+    if (!playing) return AUDIO_READY_LEAD_MS;
+    return Math.max(AUDIO_LOOKAHEAD_BASE_MS, Math.round(AUDIO_LOOKAHEAD_BASE_MS * Math.max(1, playbackRate)));
+  }
+
+  function updateRetentionBounds(
+    atMs: number,
+    playing: boolean,
+    playbackRate: number,
+  ): { lookaheadMs: number; retainStartMs: number; retainEndMs: number } {
+    const lookaheadMs = computeLookaheadMs(playing, playbackRate);
+    const retainStartMs = Math.max(0, atMs - AUDIO_RETAIN_BEHIND_MS);
+    const retainEndMs = atMs + lookaheadMs + AUDIO_RETAIN_HYSTERESIS_MS;
+    audioWindowCenterMs = atMs;
+    audioWindowPlaying = playing;
+    audioWindowRate = playbackRate;
+    audioWindowRetainStartMs = retainStartMs;
+    audioWindowRetainEndMs = retainEndMs;
+    return { lookaheadMs, retainStartMs, retainEndMs };
+  }
+
+  function isClipInRange(pc: { startMs: number; endMs: number }, startMs: number, endMs: number): boolean {
+    return pc.startMs < endMs && pc.endMs > startMs;
+  }
 
   function isClipInWindow(pc: { startMs: number; endMs: number }, atMs: number): boolean {
-    return pc.startMs < atMs + AUDIO_READY_LEAD_MS && pc.endMs > atMs;
+    return isClipInRange(pc, atMs, atMs + AUDIO_READY_LEAD_MS);
+  }
+
+  function isSubVideoInRange(sub: SubVideoEntry, startMs: number, endMs: number): boolean {
+    return sub.visual.start_ms < endMs && sub.visual.end_ms > startMs;
   }
 
   function isSubVideoInWindow(sub: SubVideoEntry, atMs: number): boolean {
-    return sub.visual.start_ms < atMs + AUDIO_READY_LEAD_MS && sub.visual.end_ms > atMs;
+    return isSubVideoInRange(sub, atMs, atMs + AUDIO_READY_LEAD_MS);
   }
 
   function getSubVideoAtMs(sub: SubVideoEntry, atMs: number): number {
@@ -2220,17 +2273,71 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     ).timeMs;
   }
 
-  function partitionAudioUrls(atMs: number): {
+  function isUrlInRetentionWindow(url: string): boolean {
+    if (audioWindowCenterMs === undefined) return true;
+    for (const active of activeAudioSources.values()) {
+      if (withCacheBust(active.prepared.url) === url) return true;
+    }
+    for (const pc of timeline.audioClips) {
+      if (pc.isMusic && !playMusic) continue;
+      if (withCacheBust(pc.url) === url && isClipInRange(pc, audioWindowRetainStartMs, audioWindowRetainEndMs)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function evictUnusedAudioBuffers(extraKeep?: ReadonlySet<string>): void {
+    if (audioBufferCache.size === 0 && rawAudioCache.size === 0) return;
+    const keep = new Set<string>(extraKeep);
+    for (const active of activeAudioSources.values()) {
+      keep.add(withCacheBust(active.prepared.url));
+    }
+    for (const pc of timeline.audioClips) {
+      if (pc.isMusic && !playMusic) continue;
+      if (isClipInRange(pc, audioWindowRetainStartMs, audioWindowRetainEndMs)) {
+        keep.add(withCacheBust(pc.url));
+      }
+    }
+    for (const url of audioBufferCache.keys()) {
+      if (!keep.has(url)) audioBufferCache.delete(url);
+    }
+    for (const url of rawAudioCache.keys()) {
+      if (!keep.has(url) && !pendingAudioDecodes.has(url)) rawAudioCache.delete(url);
+    }
+  }
+
+  function evictAllUnusedAudio(): void {
+    deferredQueue = [];
+    flushDeferredWaiters(true);
+    const keep = new Set<string>();
+    for (const active of activeAudioSources.values()) {
+      keep.add(withCacheBust(active.prepared.url));
+    }
+    for (const url of audioBufferCache.keys()) {
+      if (!keep.has(url)) audioBufferCache.delete(url);
+    }
+    for (const url of rawAudioCache.keys()) {
+      if (!keep.has(url) && !pendingAudioDecodes.has(url)) rawAudioCache.delete(url);
+    }
+    for (const sub of subVideos.values()) {
+      sub.stage?.evictAllUnusedAudio();
+    }
+  }
+
+  function partitionWindowAudioUrls(atMs: number, lookaheadMs: number): {
     immediateForeground: Set<string>;
     immediateMusic: Set<string>;
-    deferred: string[];
+    lookahead: string[];
   } {
     const immediateForeground = new Set<string>();
     const immediateMusic = new Set<string>();
-    const deferredOrder = new Map<string, number>();
+    const lookaheadOrder = new Map<string, number>();
+    const windowEndMs = atMs + lookaheadMs;
 
     for (const pc of timeline.audioClips) {
       if (pc.isMusic && !playMusic) continue;
+      if (!isClipInRange(pc, atMs, windowEndMs)) continue;
       const url = withCacheBust(pc.url);
       if (isClipInWindow(pc, atMs)) {
         if (pc.isMusic) {
@@ -2239,22 +2346,19 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           immediateForeground.add(url);
           immediateMusic.delete(url);
         }
-        deferredOrder.delete(url);
+        lookaheadOrder.delete(url);
       } else if (!immediateForeground.has(url) && !immediateMusic.has(url)) {
-        // Order clips at/after atMs ahead of earlier clips so seeks prioritize upcoming audio.
-        const distance = pc.startMs >= atMs
-          ? pc.startMs - atMs
-          : manifest.duration_ms + pc.startMs;
-        const prev = deferredOrder.get(url);
-        if (prev === undefined || distance < prev) deferredOrder.set(url, distance);
+        const distance = Math.max(0, pc.startMs - atMs);
+        const prev = lookaheadOrder.get(url);
+        if (prev === undefined || distance < prev) lookaheadOrder.set(url, distance);
       }
     }
 
-    const deferred = [...deferredOrder.entries()]
+    const lookahead = [...lookaheadOrder.entries()]
       .sort((a, b) => a[1] - b[1])
       .map(([url]) => url);
 
-    return { immediateForeground, immediateMusic, deferred };
+    return { immediateForeground, immediateMusic, lookahead };
   }
 
   async function fetchAndDecodeUrl(url: string, ctx: BaseAudioContext | undefined): Promise<void> {
@@ -2269,9 +2373,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     if (!decodePromise) {
       decodePromise = ctx.decodeAudioData(arr.slice(0))
         .then(decoded => {
-          if (!destroyed) {
+          rawAudioCache.delete(url);
+          if (!destroyed && isUrlInRetentionWindow(url)) {
             audioBufferCache.set(url, decoded);
-            rawAudioCache.delete(url);
             host.onAudioDecoded?.();
           }
         })
@@ -2310,7 +2414,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       return Promise.resolve();
     }
     const waiter = new Promise<void>(resolve => { deferredWaiters.push(resolve); });
-    const targetWorkers = Math.min(AUDIO_DEFERRED_CONCURRENCY, deferredQueue.length);
+    const targetWorkers = Math.min(AUDIO_WINDOW_CONCURRENCY, deferredQueue.length);
     while (activeDeferredWorkers < targetWorkers) {
       activeDeferredWorkers++;
       void (async () => {
@@ -2347,60 +2451,117 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     return true;
   }
 
-  async function preloadAudio(decode = false, priorityMs = 0): Promise<void> {
+  function maintainAudioWindow(atMs: number, playing: boolean, playbackRate = 1, force = false): void {
+    if (destroyed) return;
+    if (
+      !force
+      && audioWindowCenterMs !== undefined
+      && audioWindowPlaying === playing
+      && audioWindowRate === playbackRate
+      && Math.abs(atMs - audioWindowCenterMs) < AUDIO_WINDOW_STEP_MS
+    ) {
+      return;
+    }
+    const { lookaheadMs, retainStartMs, retainEndMs } = updateRetentionBounds(atMs, playing, playbackRate);
+    const { immediateForeground, immediateMusic, lookahead } = partitionWindowAudioUrls(atMs, lookaheadMs);
+    const ctx = playing
+      ? host.ensureAudioContext()
+      : (host.getAudioDecodeContext?.() ?? host.getAudioContext?.());
+    const immediateUrls = playing
+      ? [...immediateForeground, ...immediateMusic]
+      : [...immediateForeground];
+    const keepSet = new Set<string>([...immediateUrls, ...lookahead]);
+    evictUnusedAudioBuffers(keepSet);
+
+    if (force && playing) {
+      for (const url of immediateUrls) {
+        if (!audioBufferCache.has(url) && !failedAudioUrls.has(url)) {
+          void fetchAndDecodeUrl(url, ctx);
+        }
+      }
+      void enqueueDeferredAudio(lookahead, ctx);
+    } else {
+      void enqueueDeferredAudio([...immediateUrls, ...lookahead], ctx);
+    }
+
+    for (const sub of subVideos.values()) {
+      if (!sub.stage) continue;
+      if (isSubVideoInRange(sub, atMs, atMs + lookaheadMs)) {
+        sub.stage.maintainAudioWindow(getSubVideoAtMs(sub, atMs), playing, playbackRate, force);
+      } else if (!isSubVideoInRange(sub, retainStartMs, retainEndMs)) {
+        sub.stage.evictAllUnusedAudio();
+      }
+    }
+  }
+
+  async function preloadAudio(decode = false, priorityMs = 0, playbackRate = 1): Promise<void> {
+    const { lookaheadMs, retainStartMs, retainEndMs } = updateRetentionBounds(priorityMs, decode, playbackRate);
     const ctx = decode
       ? host.ensureAudioContext()
       : (host.getAudioDecodeContext?.() ?? host.getAudioContext?.());
-    const { immediateForeground, immediateMusic, deferred } = partitionAudioUrls(priorityMs);
-    const immediateUrls = [...immediateForeground, ...immediateMusic];
+    const { immediateForeground, immediateMusic, lookahead } = partitionWindowAudioUrls(priorityMs, lookaheadMs);
+    const immediateUrls = decode
+      ? [...immediateForeground, ...immediateMusic]
+      : [...immediateForeground];
+    evictUnusedAudioBuffers(new Set([...immediateUrls, ...lookahead]));
+
     const activeSubs: Array<{ stage: WebVideoStage; childAtMs: number }> = [];
-    const deferredSubs: WebVideoStage[] = [];
+    const lookaheadSubs: Array<{ stage: WebVideoStage; childAtMs: number }> = [];
     for (const sub of subVideos.values()) {
       if (!sub.stage) continue;
       if (isSubVideoInWindow(sub, priorityMs)) {
         activeSubs.push({ stage: sub.stage, childAtMs: getSubVideoAtMs(sub, priorityMs) });
-      } else {
-        deferredSubs.push(sub.stage);
+      } else if (isSubVideoInRange(sub, priorityMs, priorityMs + lookaheadMs)) {
+        lookaheadSubs.push({ stage: sub.stage, childAtMs: getSubVideoAtMs(sub, priorityMs) });
+      } else if (!isSubVideoInRange(sub, retainStartMs, retainEndMs)) {
+        sub.stage.evictAllUnusedAudio();
       }
     }
 
     await Promise.all([
       ...immediateUrls.map(url => fetchAndDecodeUrl(url, ctx)),
-      ...activeSubs.map(item => item.stage.preloadAudio(decode, item.childAtMs)),
+      ...activeSubs.map(item => item.stage.preloadAudio(decode, item.childAtMs, playbackRate)),
     ]);
 
     if (destroyed) return;
     await Promise.all([
-      enqueueDeferredAudio(deferred, ctx),
-      ...deferredSubs.map(stage => stage.preloadAudio(decode)),
+      enqueueDeferredAudio(lookahead, ctx),
+      ...lookaheadSubs.map(item => item.stage.preloadAudio(decode, item.childAtMs, playbackRate)),
     ]);
   }
 
-  async function prepareAudioForPlay(atMs: number): Promise<void> {
+  async function prepareAudioForPlay(atMs: number, playbackRate = 1): Promise<void> {
+    const { lookaheadMs, retainStartMs, retainEndMs } = updateRetentionBounds(atMs, true, playbackRate);
     const ctx = host.ensureAudioContext();
-    const { immediateForeground, immediateMusic, deferred } = partitionAudioUrls(atMs);
+    const { immediateForeground, immediateMusic, lookahead } = partitionWindowAudioUrls(atMs, lookaheadMs);
+    evictUnusedAudioBuffers(new Set([...immediateForeground, ...immediateMusic, ...lookahead]));
+
     const activeSubs: Array<{ stage: WebVideoStage; childAtMs: number }> = [];
-    const deferredSubs: WebVideoStage[] = [];
+    const lookaheadSubs: Array<{ stage: WebVideoStage; childAtMs: number }> = [];
     for (const sub of subVideos.values()) {
       if (!sub.stage) continue;
       if (isSubVideoInWindow(sub, atMs)) {
         activeSubs.push({ stage: sub.stage, childAtMs: getSubVideoAtMs(sub, atMs) });
-      } else {
-        deferredSubs.push(sub.stage);
+      } else if (isSubVideoInRange(sub, atMs, atMs + lookaheadMs)) {
+        lookaheadSubs.push({ stage: sub.stage, childAtMs: getSubVideoAtMs(sub, atMs) });
+      } else if (!isSubVideoInRange(sub, retainStartMs, retainEndMs)) {
+        sub.stage.evictAllUnusedAudio();
       }
     }
 
     const foregroundDone = Promise.all([
       ...[...immediateForeground].map(url => fetchAndDecodeUrl(url, ctx)),
-      ...activeSubs.map(item => item.stage.prepareAudioForPlay(item.childAtMs)),
+      ...activeSubs.map(item => item.stage.prepareAudioForPlay(item.childAtMs, playbackRate)),
     ]);
     const musicDone = Promise.all([...immediateMusic].map(url => fetchAndDecodeUrl(url, ctx)));
 
-    // Start deferred preloading once immediate foreground clips are ready so opening clips get priority.
+    // Start rolling look-ahead decoding once immediate foreground clips are ready so opening clips get priority.
     void foregroundDone.then(() => {
       if (destroyed) return;
-      void enqueueDeferredAudio(deferred, ctx);
-      for (const stage of deferredSubs) void stage.preloadAudio(true);
+      void enqueueDeferredAudio(lookahead, ctx);
+      for (const item of lookaheadSubs) {
+        item.stage.maintainAudioWindow(item.childAtMs, true, playbackRate, true);
+      }
     });
 
     await foregroundDone;
@@ -2663,6 +2824,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     const dest = host.getDestinationNode();
     if (!ctx || !dest) return;
 
+    maintainAudioWindow(nowMs, true, playbackRate, forceRestart);
     if (forceRestart) stopNonContinuingAudio();
 
     const extraSpeech = timeline.hasMusic && playMusic ? getMusicSpeech(externalSpeechWindows) : undefined;
@@ -3044,6 +3206,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     suspendMedia,
     preloadAudio,
     prepareAudioForPlay,
+    maintainAudioWindow,
+    evictAllUnusedAudio,
     isAudioReady,
     hasAudibleMusic,
     handleWindowMessage,

@@ -1065,6 +1065,76 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.ok(result.joinedOffset >= 0.19 && result.joinedOffset <= 0.25, `unexpected offset ${result.joinedOffset}`);
   });
 
+  test('rolling audio window defers distant clips and paused music, reprioritizes on seek, and evicts out-of-window buffers', async t => {
+    const locales = [
+      { lang: 'en', label: 'English', src: 'webvideo.json' },
+      { lang: 'de', label: 'Deutsch', src: 'webvideo.json?locale=de' },
+    ];
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 120000,
+        lang: 'en',
+        locales,
+        audio: [
+          { id: 'c0', kind: 'speech', src: 'bed.wav?part=c0', start_ms: 0, end_ms: 4000, duration_ms: 4000 },
+          music({ src: 'bed.wav?part=score' }),
+          { id: 'c1', kind: 'speech', src: 'bed.wav?part=c1', start_ms: 10000, end_ms: 14000, duration_ms: 4000 },
+          { id: 'c2', kind: 'speech', src: 'bed.wav?part=c2', start_ms: 90000, end_ms: 94000, duration_ms: 4000 },
+        ],
+      }),
+    });
+
+    const result = await run(async ({ get, until, play, audio }) => {
+      const realFetch = window.fetch.bind(window);
+      const fetched = [];
+      window.fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        const m = url.match(/part=(c\d|score)/);
+        if (m) fetched.push(m[1]);
+        return realFetch(input, init);
+      };
+
+      const langSelect = get('#wv-lang-select');
+      langSelect.value = 'de';
+      langSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      await until(() => fetched.includes('c0'));
+      await new Promise(r => setTimeout(r, 80));
+      const pausedFetched = [...fetched];
+
+      await play();
+      await until(() => fetched.includes('c1') && fetched.includes('score'));
+      await new Promise(r => setTimeout(r, 80));
+      const playingEarlyFetched = [...fetched];
+
+      // Seek to 90s: c2 is prioritized immediately and c0/c1 are evicted outside the retention window.
+      const scrub = get('.wv-scrub');
+      const rect = scrub.getBoundingClientRect();
+      const x90 = rect.left + (90000 / 120000) * rect.width;
+      scrub.dispatchEvent(new PointerEvent('pointerdown', { clientX: x90, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
+      scrub.dispatchEvent(new PointerEvent('pointerup', { clientX: x90, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
+      await until(() => fetched.includes('c2') && audio.starts.length >= 3);
+      const afterSeek90CountC0 = fetched.filter(x => x === 'c0').length;
+
+      // Seek back to 0s: evicted c0 must be re-fetched and played cleanly.
+      const x0 = rect.left + 1;
+      scrub.dispatchEvent(new PointerEvent('pointerdown', { clientX: x0, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
+      scrub.dispatchEvent(new PointerEvent('pointerup', { clientX: x0, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
+      await until(() => fetched.filter(x => x === 'c0').length > afterSeek90CountC0);
+
+      return {
+        pausedFetched,
+        playingEarlyFetched,
+        fetchedC2: fetched.includes('c2'),
+        refetchedC0AfterEviction: fetched.filter(x => x === 'c0').length > afterSeek90CountC0,
+      };
+    });
+
+    assert.deepEqual(result.pausedFetched, ['c0']);
+    assert.deepEqual([...new Set(result.playingEarlyFetched)].sort(), ['c0', 'c1', 'score']);
+    assert.equal(result.fetchedC2, true);
+    assert.equal(result.refetchedC0AfterEviction, true);
+  });
+
   test('built-in stage interactions inherit Companion theme tokens and allow independent overrides', async t => {
     const run = await openPlayer(t, browser, {
       query: 't=0.5&panel=1',

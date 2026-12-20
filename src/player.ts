@@ -1551,9 +1551,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     if (rootStage && !rootStage.isAudioReady(elapsedMs)) {
       waitingForAudio = true;
       if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
-      void rootStage.prepareAudioForPlay(elapsedMs).then(startPlaybackLoop);
+      void rootStage.prepareAudioForPlay(elapsedMs, playbackRate).then(startPlaybackLoop);
     } else {
-      if (rootStage) void rootStage.preloadAudio(true, elapsedMs);
+      rootStage?.maintainAudioWindow(elapsedMs, true, playbackRate, true);
       startPlaybackLoop();
     }
   }
@@ -1598,9 +1598,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     triggeredCompanionCues.clear();
     lastCompanionPlayMs = undefined;
     includeCompanionStartNext = false;
-    if (rootStage && !rootStage.isAudioReady(elapsedMs)) {
-      void rootStage.preloadAudio(playing, elapsedMs);
-    }
+    rootStage?.maintainAudioWindow(elapsedMs, playing, playbackRate, true);
     if (playing) {
       syncAudio(elapsedMs, true);
     } else {
