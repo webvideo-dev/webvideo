@@ -632,7 +632,7 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
     const allPageErrors: string[][] = [errors];
     const warmupMs = frames[0]?.sourceMs ?? 0;
     if (workerCount > 1) {
-      const spawned = await Promise.all(
+      const settled = await Promise.allSettled(
         Array.from({ length: workerCount - 1 }, async () => {
           const workerClient = await launchCdpBrowser(browserPath, { softwareGpu: parsed.softwareGpu });
           extraCdps.push(workerClient);
@@ -670,9 +670,17 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
           return { client: workerClient, sessionId: tab.sessionId, errors: tab.errors };
         }),
       );
-      for (const w of spawned) {
-        workers.push({ client: w.client, sessionId: w.sessionId });
-        allPageErrors.push(w.errors);
+      const firstRejected = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      if (firstRejected) {
+        throw firstRejected.reason instanceof Error
+          ? firstRejected.reason
+          : new Error(String(firstRejected.reason));
+      }
+      for (const r of settled) {
+        if (r.status === 'fulfilled') {
+          workers.push({ client: r.value.client, sessionId: r.value.sessionId });
+          allPageErrors.push(r.value.errors);
+        }
       }
     }
 
