@@ -91,7 +91,7 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 .wv-layer > iframe, .wv-layer-crop > img, .wv-layer-crop > video { display:block; width:100%; height:100%; border:0 }
 .wv-layer > iframe { color-scheme:normal }
 .wv-layer-crop { position:absolute; inset:0; overflow:hidden }
-.wv-effect-canvas { position:absolute; pointer-events:none; top:0; left:0; width:100%; height:100% }
+.wv-effect-canvas { position:absolute; pointer-events:none; top:0; left:0; width:100%; height:100%; transform-origin:center center }
 #wv-stage-effects, .wv-stage-effects { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 #wv-captions { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); max-width:88%; padding:6px 14px; border-radius:8px; background:rgba(11,15,25,0.82); color:#f8fafc; font:500 clamp(13px,1.8vw,19px)/1.4 system-ui,sans-serif; text-align:center; pointer-events:none; z-index:50; backdrop-filter:blur(4px) }
 #wv-captions[hidden] { display:none }
