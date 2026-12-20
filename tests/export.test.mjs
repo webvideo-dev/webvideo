@@ -25,6 +25,7 @@ import {
   createMp4Encoder,
   findFfmpegBinary,
   formatSrt,
+  isAnimatedVisualAsset,
   remapCaptionCuesForCut,
   resolveExportDimensions,
   resolveExportIntervals,
@@ -419,6 +420,52 @@ test('static frame key reuses unchanged svg/image frames and invalidates on anim
   assert.equal(shouldUseSwiftShader({ hasHardwareGpu: false, env: {} }), true);
   assert.equal(shouldUseSwiftShader({ hasHardwareGpu: true, softwareGpu: true, env: {} }), true);
   assert.equal(shouldUseSwiftShader({ hasHardwareGpu: true, env: { WEBVIDEO_SOFTWARE_GPU: '1' } }), true);
+
+  // Visual-local camera target resolution: camera targeting visual's local full box must change key during zoom
+  const camManifest = {
+    version: 1,
+    duration_ms: 2000,
+    viewport: { width: 1280, height: 720 },
+    visuals: [
+      { id: 'card', kind: 'svg', src: './card.svg', start_ms: 0, end_ms: 2000, box: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 } },
+    ],
+    camera: [
+      {
+        id: 'zoom-card',
+        start_ms: 0,
+        end_ms: 2000,
+        visual: 'card',
+        target: { box: { x: 0, y: 0, width: 1, height: 1 } },
+        transition_ms: 1000,
+      },
+    ],
+  };
+  const camBase = new URL('http://127.0.0.1/webvideo.json');
+  const camTimeline = prepareTimeline(camManifest, camBase);
+  const camStatic = new Set([new URL('./card.svg', camBase).href]);
+  const camK0 = computeStaticFrameKey(camManifest, camTimeline, 0, '', camStatic, camBase);
+  const camK500 = computeStaticFrameKey(camManifest, camTimeline, 500, '', camStatic, camBase);
+  assert.ok(camK0 !== null && camK500 !== null);
+  assert.notEqual(camK0, camK500, 'Visual-local camera zoom must invalidate static frame key');
+
+  // Unverified/animated image assets are excluded from static-frame reuse
+  assert.equal(computeStaticFrameKey(camManifest, camTimeline, 0, '', new Set(), camBase), null);
+
+  // Asset animation classifier covers JPEG, PNG/APNG, GIF, WebP, AVIF, and SVG
+  assert.equal(isAnimatedVisualAsset(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), 'photo.jpg'), false);
+  assert.equal(isAnimatedVisualAsset(Buffer.from('GIF89a\x01\x00\x01\x00'), 'anim.gif'), true);
+  const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const idatChunk = Buffer.from([0, 0, 0, 0, 0x49, 0x44, 0x41, 0x54, 0, 0, 0, 0]);
+  const actlChunk = Buffer.from([0, 0, 0, 0, 0x61, 0x63, 0x54, 0x4c, 0, 0, 0, 0]);
+  assert.equal(isAnimatedVisualAsset(Buffer.concat([pngSig, idatChunk]), 'still.png'), false);
+  assert.equal(isAnimatedVisualAsset(Buffer.concat([pngSig, actlChunk, idatChunk]), 'anim.png'), true);
+  const webpStatic = Buffer.from('RIFF\x18\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x00\x00\x00\x00');
+  const webpAnim = Buffer.from('RIFF\x18\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x02\x00\x00\x00');
+  assert.equal(isAnimatedVisualAsset(webpStatic, 'still.webp'), false);
+  assert.equal(isAnimatedVisualAsset(webpAnim, 'anim.webp'), true);
+  assert.equal(isAnimatedVisualAsset(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'), 'still.svg'), false);
+  assert.equal(isAnimatedVisualAsset(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect><animate attributeName="x" dur="1s"/></rect></svg>'), 'anim.svg'), true);
+  assert.equal(isAnimatedVisualAsset(Buffer.from('<svg><style>@keyframes spin{to{transform:rotate(360deg)}}</style></svg>'), 'css.svg'), true);
 });
 
 test('end-to-end MP4 export produces accurate frames, audio, soft/burned captions, and remapped chapters', async t => {

@@ -13,6 +13,7 @@ import {
   DEFAULT_EXPORT_FPS,
   findFfmpegBinary,
   formatSrt,
+  isAnimatedVisualAsset,
   MAX_EXPORT_FPS,
   MAX_EXPORT_HEIGHT,
   MAX_EXPORT_WIDTH,
@@ -383,13 +384,42 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
       subtitles: subtitleInputs,
     });
 
-    const timeline = prepareTimeline(manifest, new URL('http://127.0.0.1/webvideo.json'));
+    const manifestBaseUrl = new URL(boundUrl);
+    const timeline = prepareTimeline(manifest, manifestBaseUrl);
+
+    // Inspect image/svg assets once so only proven-static assets participate in frame reuse
+    const staticAssetUrls = new Set<string>();
+    const candidateAssetUrls = new Set<string>();
+    for (const v of manifest.visuals) {
+      if (v.kind !== 'image' && v.kind !== 'svg') continue;
+      if (v.src) {
+        try { candidateAssetUrls.add(new URL(v.src, manifestBaseUrl).href); } catch { /* ignore */ }
+      }
+      if (v.kind === 'image' && Array.isArray(v.frames)) {
+        for (const f of v.frames) {
+          if (f.src) {
+            try { candidateAssetUrls.add(new URL(f.src, manifestBaseUrl).href); } catch { /* ignore */ }
+          }
+        }
+      }
+    }
+    await Promise.all([...candidateAssetUrls].map(async assetHref => {
+      try {
+        const res = await fetch(assetHref);
+        if (!res.ok) return;
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        if (!isAnimatedVisualAsset(bytes, assetHref)) {
+          staticAssetUrls.add(assetHref);
+        }
+      } catch {
+        // Conservatively omit unfetchable assets from static reuse
+      }
+    }));
+
     const resolveBurnedCaptionAt = (sourceMs: number): string | undefined => {
       if (!parsed.burnCaptions || !burnedCaptionCues || burnedCaptionCues.length === 0) return undefined;
-      const visualNowMs = manifest.duration_ms > 0 && sourceMs >= manifest.duration_ms
-        ? Math.max(0, manifest.duration_ms - 1)
-        : Math.max(0, sourceMs);
-      const cue = burnedCaptionCues.find(c => visualNowMs >= c.start_ms && visualNowMs < c.end_ms);
+      const clampedMs = Math.min(Math.max(0, sourceMs), manifest.duration_ms);
+      const cue = burnedCaptionCues.find(c => clampedMs >= c.start_ms && clampedMs < c.end_ms);
       return cue ? (cue.speaker ? `${cue.speaker}: ${cue.text}` : cue.text) : '';
     };
 
@@ -420,6 +450,8 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
           timeline,
           frame.sourceMs,
           resolveBurnedCaptionAt(frame.sourceMs),
+          staticAssetUrls,
+          manifestBaseUrl,
         );
         if (staticKey !== null && staticKey === lastStaticKey && lastPng !== undefined) {
           reusedFrames++;

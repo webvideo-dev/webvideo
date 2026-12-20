@@ -170,18 +170,90 @@ function roundKey(n: number): number {
   return Math.round(n * 1e5);
 }
 
+function hasAscii(bytes: Uint8Array, offset: number, text: string): boolean {
+  if (offset < 0 || offset + text.length > bytes.length) return false;
+  for (let i = 0; i < text.length; i++) {
+    if (bytes[offset + i] !== text.charCodeAt(i)) return false;
+  }
+  return true;
+}
+
+/**
+ * Inspects image or SVG asset bytes to detect native animations (GIF, APNG,
+ * animated WebP, animated AVIF, or SVG with SMIL / CSS keyframes / script).
+ * Unknown formats conservatively return `true` so only proven-static assets
+ * participate in static-frame reuse.
+ */
+export function isAnimatedVisualAsset(bytes: Uint8Array, urlOrPath = ''): boolean {
+  if (bytes.length < 4) return true;
+
+  // JPEG (FF D8): never animated
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return false;
+
+  // GIF (GIF87a / GIF89a): conservatively treat as potentially animated
+  if (hasAscii(bytes, 0, 'GIF87a') || hasAscii(bytes, 0, 'GIF89a')) return true;
+
+  // PNG: static unless an acTL chunk appears before IDAT (APNG)
+  if (
+    bytes.length >= 8
+    && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+    && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+  ) {
+    let offset = 8;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    while (offset + 8 <= bytes.length) {
+      const len = view.getUint32(offset, false);
+      if (hasAscii(bytes, offset + 4, 'acTL')) return true;
+      if (hasAscii(bytes, offset + 4, 'IDAT')) return false;
+      offset += 12 + len;
+    }
+    return false;
+  }
+
+  // WebP (RIFF....WEBP): animated when VP8X animation flag (0x02) is set
+  if (bytes.length >= 12 && hasAscii(bytes, 0, 'RIFF') && hasAscii(bytes, 8, 'WEBP')) {
+    if (bytes.length >= 21 && hasAscii(bytes, 12, 'VP8X')) {
+      return (bytes[20] & 0x02) !== 0;
+    }
+    return false;
+  }
+
+  // AVIF (ISO BMFF ftyp box): animated if compatible brands include "avis"
+  if (bytes.length >= 16 && hasAscii(bytes, 4, 'ftyp')) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const boxSize = Math.min(bytes.length, view.getUint32(0, false));
+    for (let offset = 8; offset + 4 <= boxSize; offset += 4) {
+      if (hasAscii(bytes, offset, 'avis')) return true;
+    }
+    return false;
+  }
+
+  // SVG: check for SMIL animations, CSS animations/keyframes, or inline scripts
+  const ext = urlOrPath.split(/[?#]/)[0]?.toLowerCase() ?? '';
+  const headText = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 512))).trimStart();
+  if (ext.endsWith('.svg') || headText.startsWith('<svg') || (headText.startsWith('<?xml') && headText.includes('<svg'))) {
+    const svgText = new TextDecoder().decode(bytes);
+    return /<(?:animate|animateTransform|animateMotion|animateColor|set|script)\b|@keyframes\b|animation(?:-name)?\s*:/i.test(svgText);
+  }
+
+  // Unknown asset type: conservatively assume potentially animated
+  return true;
+}
+
 /**
  * Computes a deterministic cache key for a frame whose rendered pixels depend
  * strictly on declarative static `image`/`svg` layers, camera transform, and
  * optional burned caption text. Returns `null` whenever any `html`, `video`,
- * `webvideo`, `effect`, or `interaction` is active at `sourceMs`, ensuring
- * animated or interactive frames are always freshly captured.
+ * `webvideo`, `effect`, `interaction`, or unverified/animated image asset is
+ * active at `sourceMs`, ensuring dynamic frames are always freshly captured.
  */
 export function computeStaticFrameKey(
   manifest: WebVideoManifest,
   timeline: PreparedTimeline,
   sourceMs: number,
   burnedCaptionText?: string,
+  staticAssetUrls?: ReadonlySet<string>,
+  manifestUrl?: URL,
 ): string | null {
   const visualNowMs = manifest.duration_ms > 0 && sourceMs >= manifest.duration_ms
     ? Math.max(0, manifest.duration_ms - 1)
@@ -200,8 +272,20 @@ export function computeStaticFrameKey(
     if (visualNowMs < v.start_ms || visualNowMs >= v.end_ms) continue;
     if (v.kind === 'html' || v.kind === 'video' || v.kind === 'webvideo') return null;
 
-    const st = evaluatePreparedVisualState(timeline, pv, visualNowMs);
     const frameUrl = v.kind === 'image' ? evaluatePreparedImageFrameUrl(pv, visualNowMs) : undefined;
+    if (staticAssetUrls) {
+      let activeUrl = frameUrl;
+      if (!activeUrl && v.src) {
+        try {
+          activeUrl = manifestUrl ? new URL(v.src, manifestUrl).href : v.src;
+        } catch {
+          activeUrl = undefined;
+        }
+      }
+      if (!activeUrl || !staticAssetUrls.has(activeUrl)) return null;
+    }
+
+    const st = evaluatePreparedVisualState(timeline, pv, visualNowMs);
     layers.push([
       v.id,
       v.kind,
@@ -238,10 +322,23 @@ export function computeStaticFrameKey(
     ]);
   }
 
+  // Mirror src/stage.ts camera target resolution (visual-local target.box mapping)
   const cam = evaluatePreparedCamera(timeline, visualNowMs, (move, atMs) => {
-    if (move.target?.box) return move.target.box;
-    const targetPv = move.visual ? timeline.visualsById.get(move.visual) : undefined;
-    if (targetPv) return evaluatePreparedVisualState(timeline, targetPv, atMs).box;
+    if (move.target?.box) {
+      if (move.visual) {
+        const pv = timeline.visualsById.get(move.visual);
+        if (pv) {
+          const vs = evaluatePreparedVisualState(timeline, pv, atMs);
+          return {
+            x: vs.box.x + vs.offsetX + move.target.box.x * vs.box.width,
+            y: vs.box.y + vs.offsetY + move.target.box.y * vs.box.height,
+            width: move.target.box.width * vs.box.width,
+            height: move.target.box.height * vs.box.height,
+          };
+        }
+      }
+      return move.target.box;
+    }
     return FULL_STAGE_BOX;
   });
 
