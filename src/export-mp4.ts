@@ -25,6 +25,40 @@ export const MAX_EXPORT_WIDTH = 3840;
 export const MAX_EXPORT_HEIGHT = 2160;
 export const DEFAULT_EXPORT_FPS = 30;
 export const MAX_EXPORT_FPS = 60;
+export const DEFAULT_EXPORT_CRF = 18;
+export const MIN_EXPORT_CRF = 0;
+export const MAX_EXPORT_CRF = 51;
+export const EXPORT_PRESETS = [
+  'ultrafast',
+  'superfast',
+  'veryfast',
+  'faster',
+  'fast',
+  'medium',
+  'slow',
+  'slower',
+  'veryslow',
+] as const;
+export type ExportPreset = typeof EXPORT_PRESETS[number];
+export const DEFAULT_EXPORT_PRESET: ExportPreset = 'medium';
+export const EXPORT_PIX_FMTS = ['yuv420p', 'yuv444p'] as const;
+export type ExportPixFmt = typeof EXPORT_PIX_FMTS[number];
+export const DEFAULT_EXPORT_PIX_FMT: ExportPixFmt = 'yuv420p';
+
+export function readPngDimensions(png: Uint8Array): { width: number; height: number } | undefined {
+  if (
+    png.length < 24
+    || png[0] !== 0x89 || png[1] !== 0x50 || png[2] !== 0x4e || png[3] !== 0x47
+    || png[4] !== 0x0d || png[5] !== 0x0a || png[6] !== 0x1a || png[7] !== 0x0a
+    || png[12] !== 0x49 || png[13] !== 0x48 || png[14] !== 0x44 || png[15] !== 0x52
+  ) {
+    return undefined;
+  }
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const width = view.getUint32(16, false);
+  const height = view.getUint32(20, false);
+  return width > 0 && height > 0 ? { width, height } : undefined;
+}
 
 export interface ExportDimensions {
   outputWidth: number;
@@ -495,6 +529,11 @@ export interface Mp4EncoderOptions {
   fps: number;
   width: number;
   height: number;
+  inputWidth?: number;
+  inputHeight?: number;
+  crf?: number;
+  preset?: ExportPreset;
+  pixFmt?: ExportPixFmt;
   audioWavPath?: string;
   metadataPath?: string;
   subtitles?: readonly Mp4SubtitleInput[];
@@ -544,12 +583,25 @@ export function buildFfmpegArgs(options: Mp4EncoderOptions): string[] {
     args.push('-map_chapters', String(metaIdx));
   }
 
+  const crf = options.crf ?? DEFAULT_EXPORT_CRF;
+  const preset = options.preset ?? DEFAULT_EXPORT_PRESET;
+  const pixFmt = options.pixFmt ?? DEFAULT_EXPORT_PIX_FMT;
+  const needsScale = options.inputWidth !== options.width || options.inputHeight !== options.height;
+  const scaleFilter = needsScale
+    ? `scale=${options.width}:${options.height}:flags=lanczos:out_color_matrix=bt709:out_range=tv`
+    : 'scale=out_color_matrix=bt709:out_range=tv';
+  const vf = `${scaleFilter},format=${pixFmt},setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`;
+
   args.push(
     '-c:v', 'libx264',
-    '-pix_fmt', 'yuv420p',
-    '-preset', 'medium',
-    '-crf', '18',
-    '-vf', `scale=${options.width}:${options.height}:flags=lanczos`,
+    '-pix_fmt', pixFmt,
+    '-preset', preset,
+    '-crf', String(crf),
+    '-vf', vf,
+    '-colorspace', 'bt709',
+    '-color_primaries', 'bt709',
+    '-color_trc', 'bt709',
+    '-color_range', 'tv',
   );
 
   if (audioIdx !== undefined) {

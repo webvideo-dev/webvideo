@@ -136,19 +136,24 @@ export function shouldUseSwiftShader(options: {
   return !hasGpu;
 }
 
-export async function launchCdpBrowser(
-  browserPath: string,
-  options: { softwareGpu?: boolean } = {},
-): Promise<CdpClient> {
-  const userDataDir = mkdtempSync(join(tmpdir(), 'webvideo-export-chrome-'));
-  const env = { ...process.env };
-  delete env.DBUS_SESSION_BUS_ADDRESS;
-  const usePipe = process.platform !== 'win32';
-  const gpuArgs = shouldUseSwiftShader({ softwareGpu: options.softwareGpu })
+export function buildBrowserLaunchArgs(options: {
+  userDataDir: string;
+  usePipe: boolean;
+  softwareGpu?: boolean;
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  hasHardwareGpu?: boolean;
+}): string[] {
+  const gpuArgs = shouldUseSwiftShader({
+    softwareGpu: options.softwareGpu,
+    env: options.env,
+    platform: options.platform,
+    hasHardwareGpu: options.hasHardwareGpu,
+  })
     ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
     : [];
 
-  const args = [
+  return [
     '--headless=new',
     '--no-sandbox',
     '--no-first-run',
@@ -163,13 +168,30 @@ export async function launchCdpBrowser(
     '--disable-sync',
     '--disable-dev-shm-usage',
     ...gpuArgs,
+    '--force-color-profile=srgb',
+    '--font-render-hinting=none',
     '--autoplay-policy=no-user-gesture-required',
     '--mute-audio',
     '--hide-scrollbars',
-    usePipe ? '--remote-debugging-pipe' : '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
+    options.usePipe ? '--remote-debugging-pipe' : '--remote-debugging-port=0',
+    `--user-data-dir=${options.userDataDir}`,
     'about:blank',
   ];
+}
+
+export async function launchCdpBrowser(
+  browserPath: string,
+  options: { softwareGpu?: boolean } = {},
+): Promise<CdpClient> {
+  const userDataDir = mkdtempSync(join(tmpdir(), 'webvideo-export-chrome-'));
+  const env = { ...process.env };
+  delete env.DBUS_SESSION_BUS_ADDRESS;
+  const usePipe = process.platform !== 'win32';
+  const args = buildBrowserLaunchArgs({
+    userDataDir,
+    usePipe,
+    softwareGpu: options.softwareGpu,
+  });
 
   const proc: ChildProcess = spawn(browserPath, args, {
     stdio: usePipe

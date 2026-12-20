@@ -26,12 +26,13 @@ import {
   findFfmpegBinary,
   formatSrt,
   isAnimatedVisualAsset,
+  readPngDimensions,
   remapCaptionCuesForCut,
   resolveExportDimensions,
   resolveExportIntervals,
   toIso639_2,
 } from '../dist/export-mp4.js';
-import { findBrowserBinary, shouldUseSwiftShader } from '../dist/export-cdp.js';
+import { buildBrowserLaunchArgs, findBrowserBinary, shouldUseSwiftShader } from '../dist/export-cdp.js';
 import { prepareTimeline } from '../dist/timeline.js';
 
 const root = resolve(import.meta.dirname, '..');
@@ -86,6 +87,9 @@ test('export CLI argument parsing, format inference, and dimension calculation',
     '--lang', 'de',
     '--fps', '60',
     '--width', '3840',
+    '--crf', '14',
+    '--preset', 'slow',
+    '--pix-fmt', 'yuv444p',
     '--burn-captions',
     '--out', 'out.mp4',
   ]);
@@ -94,8 +98,18 @@ test('export CLI argument parsing, format inference, and dimension calculation',
   assert.equal(parsed.lang, 'de');
   assert.equal(parsed.fps, 60);
   assert.equal(parsed.width, 3840);
+  assert.equal(parsed.crf, 14);
+  assert.equal(parsed.preset, 'slow');
+  assert.equal(parsed.pixFmt, 'yuv444p');
   assert.equal(parsed.burnCaptions, true);
   assert.equal(parsed.format, 'mp4');
+
+  const defaults = parseExportArgs(['./examples/basic', '--out', 'out.mp4']);
+  assert.equal(defaults.crf, 18);
+  assert.equal(defaults.preset, 'medium');
+  assert.equal(defaults.pixFmt, 'yuv420p');
+  assert.equal(parseExportArgs(['./examples/basic', '--out', 'out.mp4', '--crf', '0']).crf, 0);
+  assert.equal(parseExportArgs(['./examples/basic', '--out', 'out.mp4', '--crf', '51']).crf, 51);
 
   assert.throws(() => parseExportArgs(['./examples/basic']), /--out <path> is required/);
   assert.throws(
@@ -123,16 +137,81 @@ test('export CLI argument parsing, format inference, and dimension calculation',
     () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--height', '0.5']),
     /--height must be an integer between 1 and 2160/,
   );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--crf=-1']),
+    /--crf must be an integer between 0 and 51/,
+  );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--crf', '52']),
+    /--crf must be an integer between 0 and 51/,
+  );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--crf', '18.5']),
+    /--crf must be an integer between 0 and 51/,
+  );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--preset', 'turbo']),
+    /--preset must be one of:/,
+  );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--pix-fmt', 'yuv422p']),
+    /--pix-fmt must be one of: yuv420p, yuv444p/,
+  );
 
-  // Explicit -f mp4 muxer is always passed before output path (supports extensionless outputs)
-  const ffmpegArgs = buildFfmpegArgs({
+  // Explicit -f mp4 muxer, BT.709 VUI tags, quality options, and scale skip when PNG matches output size
+  const ffmpegArgsScaled = buildFfmpegArgs({
     ffmpegPath: 'ffmpeg',
     outPath: '/tmp/render',
     fps: 30,
     width: 1280,
     height: 720,
   });
-  assert.deepEqual(ffmpegArgs.slice(-5), ['-movflags', '+faststart', '-f', 'mp4', '/tmp/render']);
+  assert.deepEqual(ffmpegArgsScaled.slice(-5), ['-movflags', '+faststart', '-f', 'mp4', '/tmp/render']);
+  const vfScaled = ffmpegArgsScaled[ffmpegArgsScaled.indexOf('-vf') + 1];
+  assert.match(vfScaled, /^scale=1280:720:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=/);
+  assert.equal(ffmpegArgsScaled[ffmpegArgsScaled.indexOf('-colorspace') + 1], 'bt709');
+  assert.equal(ffmpegArgsScaled[ffmpegArgsScaled.indexOf('-color_primaries') + 1], 'bt709');
+  assert.equal(ffmpegArgsScaled[ffmpegArgsScaled.indexOf('-color_trc') + 1], 'bt709');
+  assert.equal(ffmpegArgsScaled[ffmpegArgsScaled.indexOf('-color_range') + 1], 'tv');
+
+  const ffmpegArgsDirect = buildFfmpegArgs({
+    ffmpegPath: 'ffmpeg',
+    outPath: '/tmp/render.mp4',
+    fps: 60,
+    width: 1920,
+    height: 1080,
+    inputWidth: 1920,
+    inputHeight: 1080,
+    crf: 14,
+    preset: 'slow',
+    pixFmt: 'yuv444p',
+  });
+  const vfDirect = ffmpegArgsDirect[ffmpegArgsDirect.indexOf('-vf') + 1];
+  assert.match(vfDirect, /^scale=out_color_matrix=bt709:out_range=tv,format=yuv444p,setparams=/);
+  assert.doesNotMatch(vfDirect, /flags=lanczos/);
+  assert.equal(ffmpegArgsDirect[ffmpegArgsDirect.indexOf('-crf') + 1], '14');
+  assert.equal(ffmpegArgsDirect[ffmpegArgsDirect.indexOf('-preset') + 1], 'slow');
+  assert.equal(ffmpegArgsDirect[ffmpegArgsDirect.indexOf('-pix_fmt') + 1], 'yuv444p');
+
+  // PNG IHDR dimension parser
+  const fakePng = Buffer.alloc(24);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(fakePng, 0);
+  fakePng.write('IHDR', 12, 'ascii');
+  fakePng.writeUInt32BE(3840, 16);
+  fakePng.writeUInt32BE(2160, 20);
+  assert.deepEqual(readPngDimensions(fakePng), { width: 3840, height: 2160 });
+  assert.equal(readPngDimensions(Buffer.from('not-a-png')), undefined);
+
+  // Browser launch flags enforce sRGB color profile and disable subpixel font hinting
+  const launchArgs = buildBrowserLaunchArgs({
+    userDataDir: '/tmp/chrome-test',
+    usePipe: true,
+    hasHardwareGpu: true,
+    env: {},
+  });
+  assert.ok(launchArgs.includes('--force-color-profile=srgb'));
+  assert.ok(launchArgs.includes('--font-render-hinting=none'));
+  assert.ok(!launchArgs.includes('--use-angle=swiftshader'));
 
   // 4K scaling on 1920x1080 uses logical 1920x1080 @ 2x DPR
   const uhd = resolveExportDimensions({ width: 1920, height: 1080 }, 3840);
@@ -649,6 +728,10 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
     assert.ok(vStream, 'Expected video stream');
     assert.equal(vStream.codec_name, 'h264');
     assert.equal(vStream.pix_fmt, 'yuv420p');
+    assert.equal(vStream.color_space, 'bt709');
+    assert.equal(vStream.color_primaries, 'bt709');
+    assert.equal(vStream.color_transfer, 'bt709');
+    assert.equal(vStream.color_range, 'tv');
     assert.equal(vStream.width, 640);
     assert.equal(vStream.height, 360);
     assert.equal(Number(vStream.nb_read_frames), 20);
@@ -696,6 +779,9 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
       '--chapter', 'open',
       '--fps', '10',
       '--width', '320',
+      '--crf', '20',
+      '--preset', 'veryfast',
+      '--pix-fmt', 'yuv444p',
       '--burn-captions',
       '--out', burnedMp4,
       '--quiet',
@@ -706,6 +792,11 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
     const s2 = probe2.streams.find(s => s.codec_type === 'subtitle');
     assert.equal(v2.width, 320);
     assert.equal(v2.height, 180);
+    assert.equal(v2.pix_fmt, 'yuv444p');
+    assert.equal(v2.color_space, 'bt709');
+    assert.equal(v2.color_primaries, 'bt709');
+    assert.equal(v2.color_transfer, 'bt709');
+    assert.equal(v2.color_range, 'tv');
     assert.equal(Number(v2.nb_read_frames), 10);
     assert.equal(s2, undefined, 'Soft subtitle stream should be omitted when --burn-captions is set');
     assert.equal(probe2.chapters.length, 1);
