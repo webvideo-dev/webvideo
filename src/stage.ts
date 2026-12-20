@@ -3996,8 +3996,24 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
     if (subLoads.length > 0) await Promise.all(subLoads);
 
-    const beforeApplied = new Map<HtmlPoolEntry, number>();
-    for (const entry of htmlPool) beforeApplied.set(entry, entry.appliedCount);
+    const beforeHtml = new Map<HtmlPoolEntry, {
+      appliedCount: number;
+      assignedVisualId?: string;
+      lastView?: string | number;
+      lastStep?: number | string;
+      loaded: boolean;
+      ready: boolean;
+    }>();
+    for (const entry of htmlPool) {
+      beforeHtml.set(entry, {
+        appliedCount: entry.appliedCount,
+        assignedVisualId: entry.assignedVisualId,
+        lastView: entry.lastView,
+        lastStep: entry.lastStep,
+        loaded: entry.loaded,
+        ready: entry.ready,
+      });
+    }
 
     renderFrame(nowMs, true, false, 1, true, 1);
 
@@ -4006,6 +4022,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     for (const entry of htmlPool) {
       if (!entry.assignedVisualId) continue;
       htmlPromises.push((async () => {
+        const prev = beforeHtml.get(entry);
+        const prevCount = prev?.appliedCount ?? 0;
         if (!entry.loaded && !entry.ready) {
           await waitWithTimeout(done => {
             entry.loadWaiters.push(done);
@@ -4014,12 +4032,17 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
               if (idx >= 0) entry.loadWaiters.splice(idx, 1);
             };
           }, timeoutMs);
-          if (entry.appliedCount === (beforeApplied.get(entry) ?? 0)) {
+          if (entry.appliedCount === prevCount) {
             renderFrame(nowMs, true, false, 1, true, 1);
           }
         }
-        const prevCount = beforeApplied.get(entry) ?? 0;
-        if (entry.appliedCount <= prevCount) {
+        const needsApplied = !prev
+          || !prev.loaded
+          || !prev.ready
+          || prev.assignedVisualId !== entry.assignedVisualId
+          || prev.lastView !== entry.lastView
+          || prev.lastStep !== entry.lastStep;
+        if (needsApplied && entry.appliedCount <= prevCount) {
           const appliedBudget = entry.everApplied ? timeoutMs : 250;
           await waitWithTimeout(done => {
             entry.appliedWaiters.push(done);
@@ -4028,6 +4051,18 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
               if (idx >= 0) entry.appliedWaiters.splice(idx, 1);
             };
           }, appliedBudget);
+        } else if (!needsApplied) {
+          // Steady frame: allow the iframe's webvideo:step handler to run and paint
+          // without waiting for a new webvideo:applied mount acknowledgement.
+          await new Promise<void>(r => setTimeout(r, 0));
+          try {
+            const win = entry.iframe.contentWindow;
+            if (win && typeof win.requestAnimationFrame === 'function') {
+              await new Promise<void>(r => win.requestAnimationFrame(() => r()));
+            }
+          } catch {
+            // Cross-origin iframe
+          }
         }
         entry.ready = true;
         entry.iframe.style.opacity = '1';

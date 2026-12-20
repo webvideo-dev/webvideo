@@ -11,7 +11,13 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 import { parseExportArgs, inferExportFormat } from '../dist/export.js';
 import {
+  collectSpeechWindows,
+  splitChildIntoContiguousRuns,
+  timeStretchChannelsWsola,
+} from '../dist/audio-bounce.js';
+import {
   buildFfmetadataChapters,
+  buildFfmpegArgs,
   computeFrameSchedule,
   findFfmpegBinary,
   formatSrt,
@@ -94,6 +100,33 @@ test('export CLI argument parsing, format inference, and dimension calculation',
     () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--fps', '120']),
     /--fps must be a number between 1 and 60/,
   );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--fps', '0.5']),
+    /--fps must be a number between 1 and 60/,
+  );
+  assert.equal(parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--fps', '29.97']).fps, 29.97);
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--width', '0.5']),
+    /--width must be an integer between 1 and 3840/,
+  );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--width', '640.5']),
+    /--width must be an integer between 1 and 3840/,
+  );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--height', '0.5']),
+    /--height must be an integer between 1 and 2160/,
+  );
+
+  // Explicit -f mp4 muxer is always passed before output path (supports extensionless outputs)
+  const ffmpegArgs = buildFfmpegArgs({
+    ffmpegPath: 'ffmpeg',
+    outPath: '/tmp/render',
+    fps: 30,
+    width: 1280,
+    height: 720,
+  });
+  assert.deepEqual(ffmpegArgs.slice(-5), ['-movflags', '+faststart', '-f', 'mp4', '/tmp/render']);
 
   // 4K scaling on 1920x1080 uses logical 1920x1080 @ 2x DPR
   const uhd = resolveExportDimensions({ width: 1920, height: 1080 }, 3840);
@@ -176,6 +209,91 @@ test('cut interval resolution, frame schedule, caption remapping, and FFMETADATA
   assert.throws(() => resolveExportIntervals(manifest, { chapter: 'missing' }), /Available chapters: c1, c2, c3/);
 });
 
+test('nested audio segment overrides and WSOLA pitch preservation at non-unit video rates', () => {
+  const childVisual = {
+    id: 'nested-1',
+    kind: 'webvideo',
+    src: './child/webvideo.json',
+    start_ms: 0,
+    end_ms: 2000,
+    muted: true,
+    volume: 0,
+    segments: [
+      { start_ms: 0, end_ms: 500, muted: true, volume: 0 },
+      { start_ms: 500, end_ms: 1500, trim_start_ms: 0, rate: 1, muted: false, volume: 0.8 },
+    ],
+  };
+  const childManifest = {
+    version: 1,
+    duration_ms: 2000,
+    viewport: { width: 1280, height: 720 },
+    visuals: [],
+    audio: [
+      { id: 'c-speech', kind: 'speech', src: './s.wav', start_ms: 100, end_ms: 900, duration_ms: 1000 },
+    ],
+  };
+  const rootNode = {
+    manifest: {
+      version: 1,
+      duration_ms: 2000,
+      viewport: { width: 1280, height: 720 },
+      visuals: [childVisual],
+      audio: [],
+    },
+    manifestUrl: new URL('http://127.0.0.1/webvideo.json'),
+    playMusic: true,
+    children: new Map([
+      ['nested-1', {
+        visual: childVisual,
+        node: {
+          manifest: childManifest,
+          manifestUrl: new URL('http://127.0.0.1/child/webvideo.json'),
+          playMusic: false,
+          children: new Map(),
+        },
+      }],
+    ]),
+  };
+
+  // Layer defaults muted:true / volume:0 must not suppress segment overrides
+  const speech = collectSpeechWindows(rootNode);
+  assert.deepEqual(speech, [{ start_ms: 600, end_ms: 1400 }]);
+
+  const runs = splitChildIntoContiguousRuns(childVisual, 2000, undefined, 0, 2000, 0, 1, 1, []);
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].sourceStartMs, 0);
+  assert.equal(runs[0].sourceEndMs, 1000);
+  assert.equal(runs[0].outputStartMs, 500);
+  assert.equal(runs[0].volumeScale, 0.8);
+
+  // WSOLA preserves 440Hz pitch while scaling duration by 1/rate
+  const sampleRate = 48000;
+  const freqHz = 440;
+  const tone = new Float32Array(sampleRate);
+  for (let i = 0; i < sampleRate; i++) {
+    tone[i] = Math.sin((2 * Math.PI * freqHz * i) / sampleRate);
+  }
+  const measureFreqHz = samples => {
+    const start = Math.floor(samples.length * 0.15);
+    const end = Math.floor(samples.length * 0.85);
+    let crossings = 0;
+    for (let i = start + 1; i < end; i++) {
+      if (samples[i - 1] <= 0 && samples[i] > 0) crossings++;
+    }
+    return crossings / ((end - start) / sampleRate);
+  };
+
+  const fast = timeStretchChannelsWsola([tone], sampleRate, 2.0)[0];
+  assert.equal(fast.length, sampleRate / 2);
+  const fastFreq = measureFreqHz(fast);
+  assert.ok(Math.abs(fastFreq - freqHz) < 15, `Expected ~440Hz at 2x rate, got ${fastFreq.toFixed(1)}Hz`);
+
+  const slow = timeStretchChannelsWsola([tone], sampleRate, 0.5)[0];
+  assert.equal(slow.length, sampleRate * 2);
+  const slowFreq = measureFreqHz(slow);
+  assert.ok(Math.abs(slowFreq - freqHz) < 15, `Expected ~440Hz at 0.5x rate, got ${slowFreq.toFixed(1)}Hz`);
+});
+
 test('end-to-end MP4 export produces accurate frames, audio, soft/burned captions, and remapped chapters', async t => {
   const browser = findBrowserBinary();
   const ffmpeg = findFfmpegBinary();
@@ -203,10 +321,16 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
 <body>
   <div id="label">init</div>
   <script>
+    let lastView, lastStep;
     window.addEventListener('message', e => {
       if (e.data && e.data.type === 'webvideo:step') {
         document.getElementById('label').textContent = 'step ' + e.data.step + ' @ ' + Math.round(e.data.elapsedMs);
-        parent.postMessage({ type: 'webvideo:applied', view: e.data.view, step: e.data.step }, '*');
+        // Emit webvideo:applied only on view/step mount changes per SPEC.md (not on steady elapsedMs frames)
+        if (e.data.view !== lastView || e.data.step !== lastStep) {
+          lastView = e.data.view;
+          lastStep = e.data.step;
+          parent.postMessage({ type: 'webvideo:applied', view: e.data.view, step: e.data.step }, '*');
+        }
       }
     });
   </script>

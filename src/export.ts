@@ -74,12 +74,22 @@ export function inferExportFormat(outPath: string, explicitFormat?: string): Exp
   throw new Error(`Unsupported export format "${raw}". Supported formats: mp4`);
 }
 
-function parsePositiveNumber(raw: string | undefined, name: string, max: number): number | undefined {
+function parseFps(raw: string | undefined): number | undefined {
   if (raw === undefined) return undefined;
   const trimmed = raw.trim();
   const num = Number(trimmed);
-  if (!trimmed || !Number.isFinite(num) || num <= 0 || num > max) {
-    throw new Error(`${name} must be a number between 1 and ${max}`);
+  if (!trimmed || !Number.isFinite(num) || num < 1 || num > MAX_EXPORT_FPS) {
+    throw new Error(`--fps must be a number between 1 and ${MAX_EXPORT_FPS}`);
+  }
+  return num;
+}
+
+function parsePositiveInt(raw: string | undefined, name: string, max: number): number | undefined {
+  if (raw === undefined) return undefined;
+  const trimmed = raw.trim();
+  const num = Number(trimmed);
+  if (!trimmed || !Number.isInteger(num) || num < 1 || num > max) {
+    throw new Error(`${name} must be an integer between 1 and ${max}`);
   }
   return num;
 }
@@ -131,9 +141,9 @@ export function parseExportArgs(argv: string[]): ParsedExportArgs {
     throw new Error('--cut and --chapter cannot be used together');
   }
 
-  const fps = parsePositiveNumber(values.fps, '--fps', MAX_EXPORT_FPS) ?? DEFAULT_EXPORT_FPS;
-  const width = parsePositiveNumber(values.width, '--width', MAX_EXPORT_WIDTH);
-  const height = parsePositiveNumber(values.height, '--height', MAX_EXPORT_HEIGHT);
+  const fps = parseFps(values.fps) ?? DEFAULT_EXPORT_FPS;
+  const width = parsePositiveInt(values.width, '--width', MAX_EXPORT_WIDTH);
+  const height = parsePositiveInt(values.height, '--height', MAX_EXPORT_HEIGHT);
   const format = inferExportFormat(outRaw, values.format);
 
   return {

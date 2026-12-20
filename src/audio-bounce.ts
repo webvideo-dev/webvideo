@@ -44,7 +44,7 @@ interface ScheduledInterval {
 
 const GAIN_SAMPLE_STEP_MS = 10;
 
-function collectSpeechWindows(node: BounceStageNode): SpeechWindow[] {
+export function collectSpeechWindows(node: BounceStageNode): SpeechWindow[] {
   const own: SpeechWindow[] = [];
   for (const clip of node.manifest.audio ?? []) {
     if (clip.kind !== 'music' && isAudibleSpeechClip(clip)) {
@@ -52,7 +52,6 @@ function collectSpeechWindows(node: BounceStageNode): SpeechWindow[] {
     }
   }
   for (const child of node.children.values()) {
-    if (child.visual.muted || (child.visual.volume ?? 1) <= 0) continue;
     const childSpeech = collectSpeechWindows(child.node);
     if (childSpeech.length === 0) continue;
     const projected = projectChildSpeechWindows(
@@ -129,7 +128,7 @@ function resolveLayerSegments(
   return out;
 }
 
-function splitChildIntoContiguousRuns(
+export function splitChildIntoContiguousRuns(
   visual: WebVideoSubVisual,
   childDurationMs: number,
   childCutIntervals: readonly CutInterval[] | undefined,
@@ -208,6 +207,96 @@ function splitChildIntoContiguousRuns(
     }
   }
   return results;
+}
+
+/**
+ * Pitch-preserving WSOLA (Waveform Similarity Overlap-Add) time-stretch for
+ * unmuted native `<video>` audio segments played at non-unit rates, matching
+ * HTMLMediaElement's default `preservesPitch = true` behavior in live playback.
+ */
+export function timeStretchChannelsWsola(
+  channels: readonly Float32Array[],
+  sampleRate: number,
+  rate: number,
+): Float32Array[] {
+  const numCh = channels.length;
+  if (numCh === 0) return [];
+  const inLen = channels[0].length;
+  const safeRate = clamp(rate, 0.1, 16);
+  const outLen = Math.max(1, Math.round(inLen / safeRate));
+  if (inLen === 0 || Math.abs(safeRate - 1) <= 0.001) {
+    return channels.map(ch => ch.slice());
+  }
+
+  let winLen = Math.max(64, Math.round(sampleRate * 0.04));
+  if (winLen % 2 !== 0) winLen++;
+  if (winLen > inLen) {
+    winLen = Math.max(4, inLen - (inLen % 2));
+  }
+  const synHop = Math.max(2, winLen >> 1);
+  const searchRadius = Math.max(8, Math.min(Math.round(sampleRate * 0.01), Math.max(8, inLen - winLen)));
+
+  const hann = new Float32Array(winLen);
+  for (let i = 0; i < winLen; i++) {
+    hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / winLen));
+  }
+
+  const out = channels.map(() => new Float32Array(outLen));
+  const norm = new Float32Array(outLen);
+  const ref = channels[0];
+  const corrStride = Math.max(1, Math.floor(synHop / 256));
+  const maxInStart = Math.max(0, inLen - winLen);
+
+  let prevBestIn = 0;
+  for (let outPos = 0, frameIdx = 0; outPos < outLen; outPos += synHop, frameIdx++) {
+    const targetIn = Math.min(maxInStart, Math.round(outPos * safeRate));
+    let bestIn = targetIn;
+
+    if (frameIdx > 0 && maxInStart > 0) {
+      const naturalContinuation = prevBestIn + synHop;
+      if (naturalContinuation + synHop <= inLen) {
+        const minCand = Math.max(0, targetIn - searchRadius);
+        const maxCand = Math.min(maxInStart, targetIn + searchRadius);
+        let bestScore = -Infinity;
+        for (let cand = minCand; cand <= maxCand; cand += 2) {
+          let dot = 0;
+          let energy = 1e-12;
+          for (let i = 0; i < synHop; i += corrStride) {
+            const a = ref[naturalContinuation + i];
+            const b = ref[cand + i];
+            dot += a * b;
+            energy += b * b;
+          }
+          const score = dot / Math.sqrt(energy);
+          if (score > bestScore) {
+            bestScore = score;
+            bestIn = cand;
+          }
+        }
+      }
+    }
+
+    const copyLen = Math.min(winLen, outLen - outPos, inLen - bestIn);
+    for (let i = 0; i < copyLen; i++) {
+      const w = hann[i];
+      norm[outPos + i] += w;
+      for (let ch = 0; ch < numCh; ch++) {
+        out[ch][outPos + i] += channels[ch][bestIn + i] * w;
+      }
+    }
+    prevBestIn = bestIn;
+  }
+
+  for (let i = 0; i < outLen; i++) {
+    const n = norm[i];
+    if (n > 1e-6) {
+      const inv = 1 / n;
+      for (let ch = 0; ch < numCh; ch++) {
+        out[ch][i] *= inv;
+      }
+    }
+  }
+  return out;
 }
 
 export function encodeWavPcm16(buffer: AudioBuffer): Uint8Array {
@@ -417,20 +506,44 @@ export async function renderOfflineAudioMix(
         if (playDurSec <= 0.0005) continue;
 
         const srcNode = offlineCtx.createBufferSource();
-        srcNode.buffer = buffer;
-        srcNode.playbackRate.value = effRate;
         const gainNode = offlineCtx.createGain();
         gainNode.gain.value = clamp(seg.volume * run.volumeScale, 0, 2);
         srcNode.connect(gainNode);
         gainNode.connect(offlineCtx.destination);
-        srcNode.start(Math.max(0, outStartSec), offsetSec, playDurSec * effRate);
+
+        if (Math.abs(effRate - 1) > 0.001) {
+          const startSample = Math.max(0, Math.floor(offsetSec * buffer.sampleRate));
+          const sliceSamples = Math.min(
+            buffer.length - startSample,
+            Math.max(1, Math.ceil(playDurSec * effRate * buffer.sampleRate)),
+          );
+          const rawChannels: Float32Array[] = [];
+          for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+            rawChannels.push(buffer.getChannelData(ch).subarray(startSample, startSample + sliceSamples));
+          }
+          const stretched = timeStretchChannelsWsola(rawChannels, buffer.sampleRate, effRate);
+          const stretchedBuf = offlineCtx.createBuffer(
+            stretched.length,
+            stretched[0].length,
+            buffer.sampleRate,
+          );
+          for (let ch = 0; ch < stretched.length; ch++) {
+            stretchedBuf.copyToChannel(stretched[ch] as Float32Array<ArrayBuffer>, ch);
+          }
+          srcNode.buffer = stretchedBuf;
+          srcNode.playbackRate.value = 1;
+          srcNode.start(Math.max(0, outStartSec), 0, playDurSec);
+        } else {
+          srcNode.buffer = buffer;
+          srcNode.playbackRate.value = 1;
+          srcNode.start(Math.max(0, outStartSec), offsetSec, playDurSec);
+        }
         scheduledCount++;
       }
     }
 
     // Nested kind: "webvideo" layers
     for (const child of node.children.values()) {
-      if (child.visual.muted || (child.visual.volume ?? 1) <= 0) continue;
       const childRuns: ScheduledInterval[] = [];
       for (const run of runs) {
         const lo = Math.max(child.visual.start_ms, run.sourceStartMs);

@@ -370,7 +370,7 @@ export function buildFfmpegArgs(options: Mp4EncoderOptions): string[] {
     }
   }
 
-  args.push('-movflags', '+faststart', options.outPath);
+  args.push('-movflags', '+faststart', '-f', 'mp4', options.outPath);
   return args;
 }
 
