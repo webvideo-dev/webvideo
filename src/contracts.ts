@@ -618,6 +618,22 @@ export interface WebVideoStepMessage {
   media?: WebVideoStepMediaSync[];
 }
 
+export interface WebVideoContextMessage {
+  type: 'webvideo:context';
+  lang?: string;
+  durationMs: number;
+  chapterId?: string;
+  cutId?: string;
+  theme: 'dark' | 'light';
+  accent?: string;
+  captionsEnabled: boolean;
+  reducedMotion: boolean;
+  interactive: boolean;
+  nested: boolean;
+  manifestUrl?: string;
+  shareUrl?: string;
+}
+
 export interface WebVideoAppliedMessage {
   type: 'webvideo:applied';
   view?: string | number;

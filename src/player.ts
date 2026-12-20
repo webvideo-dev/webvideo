@@ -269,6 +269,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const initialBundleRaw = query.url || root.dataset.bundle || './webvideo.json';
   const sameOriginOnly = root.dataset.sameOrigin === 'true';
   const lockBundle = root.dataset.lockBundle === 'true';
+  const shareUrlDisabled = root.dataset.shareUrl === 'false';
+  const runtimeOrigin = typeof window !== 'undefined' ? window.origin : undefined;
+  const defaultBundleUrl = runtimeOrigin !== 'null' && typeof location !== 'undefined'
+    ? resolveHttpUrl(root.dataset.bundle || './webvideo.json', new URL(location.href))?.href
+    : undefined;
   const allowedOrigin = sameOriginOnly ? location.origin : undefined;
   const proxyOrigin = sameOriginOnly ? undefined : parseExpectedOrigin(root.dataset.proxyOrigin);
   let manifestUrl!: URL;
@@ -646,6 +651,16 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let musicVolume = prefs.musicVolume ?? 1;
   let musicMuted = prefs.musicMuted ?? false;
   let customAccent: string | undefined = query.accent ?? prefs.accent;
+  let activeAccent = '#60a5fa';
+  const getActiveTheme = (): 'dark' | 'light' => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+  const reducedMotionMq = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : undefined;
+  let reducedMotion = Boolean(reducedMotionMq?.matches);
+  reducedMotionMq?.addEventListener?.('change', e => {
+    reducedMotion = e.matches;
+    rootStage?.syncHtmlContext();
+  }, { signal: listenerSignal });
   let cinemaMode = false;
   let savedPanelBeforeCinema = false;
   let idleTimer: number | undefined;
@@ -891,6 +906,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   function applyAccent(): void {
     const accent = normalizeHexColor(customAccent) ?? normalizeHexColor(query.accent) ?? normalizeHexColor(manifest.accent);
     const resolved = accent ?? '#60a5fa';
+    activeAccent = resolved.toLowerCase();
     const style = document.documentElement.style;
     style.setProperty('--wv-accent', accent ?? '');
     accentInput.value = resolved;
@@ -972,6 +988,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
             query.accent = customAccent;
             applyAccent();
           }
+          rootStage?.syncHtmlContext();
           break;
         case 'play': play(); break;
         case 'pause': pause(); break;
@@ -1022,6 +1039,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   function buildLayers(cutId: string | undefined): void {
     const buildRev = revisionId;
     rootStage?.destroy();
+    rootStage = undefined;
     savedReturnPauses = undefined;
     resetControlCaches();
     applyAccent();
@@ -1045,7 +1063,20 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         ensureAudioContext,
         getAudioContext: () => audioCtx,
         getAudioDecodeContext,
+        getActiveCutId: () => activeCut?.id,
         getActiveCutIntervals: () => activeCutIntervals,
+        getRuntimeContext: () => ({
+          theme: getActiveTheme(),
+          accent: activeAccent,
+          captionsEnabled: captionsEnabled && (manifest.captions?.length ?? 0) > 0,
+          reducedMotion,
+          pageUrl: runtimeOrigin !== 'null' && typeof location !== 'undefined' ? location.href : undefined,
+          runtimeOrigin,
+          defaultBundleUrl,
+          shareUrlDisabled,
+          rootCutId: activeCut?.id,
+          rootLang: manifest.lang,
+        }),
         getDestinationNode: () => {
           ensureAudioContext();
           return masterGain;
@@ -1857,6 +1888,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     ccBtn.setAttribute('aria-pressed', captionsEnabled ? 'true' : 'false');
     savePrefs({ captions: captionsEnabled });
     renderCaptions(elapsedMs);
+    rootStage?.syncHtmlContext();
   });
   ccSelect.addEventListener('change', () => {
     selectedCaptionLang = ccSelect.value;
@@ -1864,6 +1896,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     ccBtn.setAttribute('aria-pressed', 'true');
     savePrefs({ captions: true });
     renderCaptions(elapsedMs);
+    rootStage?.syncHtmlContext();
   });
   langSelect.addEventListener('change', () => void switchLocale(langSelect.value));
   panelBtn.addEventListener('click', () => setPanelOpen(!workspace.classList.contains('panel-open')));
@@ -2215,12 +2248,14 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const val = themeSelect.value === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.theme = val;
     savePrefs({ theme: val });
+    rootStage?.syncHtmlContext();
   });
   accentInput.addEventListener('input', () => {
     customAccent = normalizeHexColor(accentInput.value);
     if (customAccent) {
       applyAccent();
       savePrefs({ accent: customAccent });
+      rootStage?.syncHtmlContext();
     }
   });
   guideBtn.addEventListener('click', () => {
