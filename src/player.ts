@@ -270,6 +270,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const sameOriginOnly = root.dataset.sameOrigin === 'true';
   const lockBundle = root.dataset.lockBundle === 'true';
   const shareUrlDisabled = root.dataset.shareUrl === 'false';
+  const runtimeOrigin = typeof window !== 'undefined' ? window.origin : undefined;
+  const defaultBundleUrl = runtimeOrigin !== 'null' && typeof location !== 'undefined'
+    ? resolveHttpUrl(root.dataset.bundle || './webvideo.json', new URL(location.href))?.href
+    : undefined;
   const allowedOrigin = sameOriginOnly ? location.origin : undefined;
   const proxyOrigin = sameOriginOnly ? undefined : parseExpectedOrigin(root.dataset.proxyOrigin);
   let manifestUrl!: URL;
@@ -1066,7 +1070,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           accent: activeAccent,
           captionsEnabled: captionsEnabled && (manifest.captions?.length ?? 0) > 0,
           reducedMotion,
-          pageUrl: typeof location !== 'undefined' ? location.href : undefined,
+          pageUrl: runtimeOrigin !== 'null' && typeof location !== 'undefined' ? location.href : undefined,
+          runtimeOrigin,
+          defaultBundleUrl,
           shareUrlDisabled,
           rootCutId: activeCut?.id,
           rootLang: manifest.lang,

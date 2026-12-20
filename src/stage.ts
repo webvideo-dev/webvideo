@@ -343,6 +343,8 @@ export interface WebVideoRuntimeContext {
   captionsEnabled: boolean;
   reducedMotion: boolean;
   pageUrl?: string;
+  runtimeOrigin?: string;
+  defaultBundleUrl?: string;
   shareUrlDisabled?: boolean;
   rootCutId?: string;
   rootLang?: string;
@@ -631,7 +633,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
 
   function resolveChapterIdAt(visualNowMs: number): string | undefined {
     const idx = findChapterIndexAt(timeline.chapters, visualNowMs);
-    return idx >= 0 ? timeline.chapters[idx].id : undefined;
+    if (idx < 0) return undefined;
+    const ch = timeline.chapters[idx];
+    return visualNowMs >= ch.start_ms && visualNowMs < ch.end_ms ? ch.id : undefined;
   }
 
   function currentVisualNowMs(): number {
@@ -667,6 +671,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         cutId: runtimeCtx?.rootCutId,
         lang: runtimeCtx?.rootLang,
         disabled: runtimeCtx?.shareUrlDisabled,
+        runtimeOrigin: runtimeCtx?.runtimeOrigin,
+        defaultBundleUrl: runtimeCtx?.defaultBundleUrl,
       }),
     });
     if (!force && areViewContextMessagesEqual(entry.lastContext, nextContext)) return;

@@ -2136,4 +2136,61 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(afterLocale.ctx.manifestUrl, `${afterLocale.origin}/webvideo.de.json`);
     assert.equal(afterLocale.ctx.shareUrl, `${afterLocale.origin}${afterLocale.pathname}?lang=de`);
   });
+
+  test('webvideo:context omits chapterId outside half-open [start_ms, end_ms) chapter intervals', async t => {
+    const viewHtml = `<!doctype html><meta charset="utf-8"><body><script>
+      window.__contexts = [];
+      window.addEventListener('message', e => {
+        if (e.data && e.data.type === 'webvideo:context') window.__contexts.push(e.data);
+      });
+      window.parent.postMessage({ type: 'webvideo:applied', view: 'gap', step: 0 }, '*');
+    </script></body>`;
+
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 5000,
+        chapters: [
+          chapter('first', 1000, 2000),
+          chapter('second', 3000, 4000),
+        ],
+        visuals: [
+          { id: 'v1', kind: 'html', src: 'views/gap/index.html', view: 'gap', start_ms: 0, end_ms: 5000 },
+        ],
+      }),
+      files: { 'views/gap/index.html': viewHtml },
+      embed: '',
+    });
+
+    const sampled = await run(async ({ host, get, until }) => {
+      await until(() => get('.wv-layer iframe')?.contentWindow?.__contexts?.length > 0);
+      const win = get('.wv-layer iframe').contentWindow;
+      const latest = () => {
+        const c = win.__contexts[win.__contexts.length - 1];
+        return { hasChapterId: 'chapterId' in c, chapterId: c.chapterId };
+      };
+      const results = { at0: latest() };
+
+      const seekAndRead = async (ms, expectChapterId) => {
+        host.seek(ms);
+        await until(() => host.state.elapsedMs === ms && win.__contexts[win.__contexts.length - 1].chapterId === expectChapterId);
+        return latest();
+      };
+
+      results.at1500 = await seekAndRead(1500, 'first');
+      results.at2000 = await seekAndRead(2000, undefined);
+      results.at2500 = await seekAndRead(2500, undefined);
+      results.at3500 = await seekAndRead(3500, 'second');
+      results.at4500 = await seekAndRead(4500, undefined);
+      return results;
+    });
+
+    assert.deepEqual(sampled, {
+      at0: { hasChapterId: false },
+      at1500: { hasChapterId: true, chapterId: 'first' },
+      at2000: { hasChapterId: false },
+      at2500: { hasChapterId: false },
+      at3500: { hasChapterId: true, chapterId: 'second' },
+      at4500: { hasChapterId: false },
+    });
+  });
 });

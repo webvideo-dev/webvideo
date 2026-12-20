@@ -1261,7 +1261,7 @@ test('webvideo:context URL sanitization, origin scoping, and equality checks', a
   // shareUrl keeps origin + pathname + cut/lang only, stripping embed/controls/private params/hash/creds
   assert.equal(
     buildSanitizedShareUrl(
-      'https://user:pass@publisher.example/demo/index.html?embed=1&controls=hidden&token=secret&utm_source=mail&t=12&url=x#top',
+      'https://user:pass@publisher.example/demo/index.html?embed=1&controls=hidden&token=secret&utm_source=mail&t=12#top',
       viewOrigin,
       { cutId: 'short', lang: 'de' },
     ),
@@ -1274,6 +1274,39 @@ test('webvideo:context URL sanitization, origin scoping, and equality checks', a
     ),
     'https://publisher.example/demo/',
   );
+  // Redundant ?url= matching the page's default/bound bundle still produces a clean playable shareUrl
+  assert.equal(
+    buildSanitizedShareUrl(
+      'https://publisher.example/demo/index.html?url=./webvideo.json&token=secret',
+      viewOrigin,
+      { lang: 'en' },
+    ),
+    'https://publisher.example/demo/index.html?lang=en',
+  );
+  assert.equal(
+    buildSanitizedShareUrl(
+      'https://publisher.example/demo/index.html?url=./custom.json&token=secret',
+      viewOrigin,
+      { lang: 'en', defaultBundleUrl: 'https://publisher.example/demo/custom.json' },
+    ),
+    'https://publisher.example/demo/index.html?lang=en',
+  );
+  // Same-origin shared player loading another bundle via ?url= omits shareUrl so stripping ?url= cannot break playback
+  assert.equal(
+    buildSanitizedShareUrl(
+      'https://publisher.example/play/?url=https%3A%2F%2Fpublisher.example%2Fexamples%2Fdemo%2Fwebvideo.json&token=secret',
+      viewOrigin,
+      { lang: 'en' },
+    ),
+    undefined,
+  );
+  assert.equal(
+    buildSanitizedShareUrl(
+      'https://publisher.example/demo/index.html?url=./other.json',
+      viewOrigin,
+    ),
+    undefined,
+  );
   // Protocol-relative pathname never jumps origins
   assert.equal(
     buildSanitizedShareUrl(
@@ -1283,9 +1316,13 @@ test('webvideo:context URL sanitization, origin scoping, and equality checks', a
     ),
     'https://publisher.example//evil.example/path?lang=en',
   );
-  // Omitted cross-origin, opaque/non-HTTP(S), or opted out
+  // Omitted cross-origin, opaque runtimeOrigin (sandboxed HTTP(S) without allow-same-origin), non-HTTP(S), or opted out
   assert.equal(
     buildSanitizedShareUrl('https://player.example/index.html?url=https://publisher.example/webvideo.json', viewOrigin, { lang: 'en' }),
+    undefined,
+  );
+  assert.equal(
+    buildSanitizedShareUrl('https://publisher.example/demo/index.html', viewOrigin, { runtimeOrigin: 'null', lang: 'en' }),
     undefined,
   );
   assert.equal(
@@ -1436,6 +1473,11 @@ test('webvideo:context delivers sanitized same-origin URLs, omits shareUrl cross
       res.end(`<!doctype html><html><body><div id="webvideo-root" data-aspect="16 / 9" data-share-url="false"></div><script type="module" src="./player.js"></script></body></html>`);
       return;
     }
+    if (url.pathname === '/play/' || url.pathname === '/play/index.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html><html><body><div id="webvideo-root" data-aspect="16 / 9"></div><script type="module" src="/player.js"></script></body></html>`);
+      return;
+    }
     if (url.pathname === '/views/ctx/index.html') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(contextViewHtml);
@@ -1548,6 +1590,21 @@ test('webvideo:context delivers sanitized same-origin URLs, omits shareUrl cross
       assert.equal(ctx.manifestUrl, `${pubOrigin}/webvideo.json`);
       assert.equal('shareUrl' in ctx, false, 'data-share-url="false" must omit shareUrl');
       assert.equal(ctx.cutId, 'short');
+      await cdp.send('Target.disposeBrowserContext', { browserContextId: tab.browserContextId });
+    }
+
+    // 4. Same-origin shared player launcher (/play/?url=...) omits non-playable shareUrl while preserving manifestUrl
+    {
+      const tab = await openTab(`${pubOrigin}/play/?url=${encodeURIComponent(`${pubOrigin}/webvideo.json`)}&cut=short&token=PRIVATE_3`);
+      await waitFor(() => evaluate(tab.sessionId, `Boolean(document.querySelector('.wv-layer iframe')?.contentWindow?.__contexts?.length > 0)`));
+      const ctx = await evaluate(tab.sessionId, `(() => {
+        const list = document.querySelector('.wv-layer iframe').contentWindow.__contexts;
+        return list[list.length - 1];
+      })()`);
+      assert.equal(ctx.manifestUrl, `${pubOrigin}/webvideo.json`);
+      assert.equal('shareUrl' in ctx, false, 'same-origin shared player using ?url= must omit broken shareUrl');
+      assert.equal(ctx.cutId, 'short');
+      assert.equal(JSON.stringify(ctx).includes('PRIVATE_3'), false);
       await cdp.send('Target.disposeBrowserContext', { browserContextId: tab.browserContextId });
     }
   } finally {

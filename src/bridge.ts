@@ -337,9 +337,16 @@ export function sanitizeManifestContextUrl(
 export function buildSanitizedShareUrl(
   rawPageUrl: string | undefined,
   expectedViewOrigin: string | undefined,
-  options?: { cutId?: string; lang?: string; disabled?: boolean },
+  options?: {
+    cutId?: string;
+    lang?: string;
+    disabled?: boolean;
+    runtimeOrigin?: string;
+    defaultBundleUrl?: string;
+  },
 ): string | undefined {
   if (options?.disabled || !rawPageUrl || !expectedViewOrigin) return undefined;
+  if (options?.runtimeOrigin === 'null') return undefined;
   try {
     const parsed = new URL(rawPageUrl);
     if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.origin === 'null') {
@@ -352,6 +359,25 @@ export function buildSanitizedShareUrl(
     clean.search = '';
     clean.hash = '';
     if (clean.origin !== expectedViewOrigin) return undefined;
+
+    const rawUrlParam = parsed.searchParams.get('url')?.trim();
+    if (rawUrlParam) {
+      const selected = new URL(rawUrlParam, clean);
+      if ((selected.protocol !== 'http:' && selected.protocol !== 'https:') || selected.origin === 'null') {
+        return undefined;
+      }
+      const defaultBundle = options?.defaultBundleUrl
+        ? new URL(options.defaultBundleUrl, clean)
+        : new URL('./webvideo.json', clean);
+      if (
+        selected.origin !== defaultBundle.origin
+        || selected.pathname !== defaultBundle.pathname
+        || selected.search !== defaultBundle.search
+      ) {
+        return undefined;
+      }
+    }
+
     const cutId = options?.cutId?.trim();
     if (cutId) clean.searchParams.set('cut', cutId);
     const lang = options?.lang?.trim();
