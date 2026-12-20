@@ -54,9 +54,10 @@ import {
 import { computeStaticEffectsKey, createEffectRenderer, type GeometryResolver } from './effects.js';
 import type { StagePerfSnapshot } from './perf-hud.js';
 import {
-  asDomElement,
+  eventPathElements,
+  eventPathMatches,
   isAllowedMessageOrigin,
-  isEditableOrModalElement,
+  isEditableOrModalEvent,
   normalizeShortcutKey,
   parseExpectedOrigin,
   parseViewApplied,
@@ -97,10 +98,10 @@ const INTERACTIVE_HTML_CLICK_SELECTOR = [
   '[role="tab"]',
 ].join(', ');
 
-function isInteractiveHtmlClickTarget(el: HTMLElement | null, win: Window, doc: Document): boolean {
-  if (!el) return false;
-  if (typeof el.closest === 'function' && el.closest(INTERACTIVE_HTML_CLICK_SELECTOR)) return true;
-  if (el !== doc.body && el !== doc.documentElement && typeof win.getComputedStyle === 'function') {
+function isInteractiveHtmlClickEvent(e: Event, win: Window, doc: Document): boolean {
+  if (eventPathMatches(e, INTERACTIVE_HTML_CLICK_SELECTOR)) return true;
+  const el = eventPathElements(e)[0] ?? null;
+  if (el && el !== doc.body && el !== doc.documentElement && typeof win.getComputedStyle === 'function') {
     if (win.getComputedStyle(el).cursor === 'pointer') {
       const bodyCursor = doc.body ? win.getComputedStyle(doc.body).cursor : '';
       if (bodyCursor !== 'pointer') return true;
@@ -3290,14 +3291,13 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     entry.frameListeners = ac;
     const { signal } = ac;
 
-    let downState: { x: number; y: number; moved: boolean } | undefined;
+    let downState: { x: number; y: number; moved: boolean; hadSelection: boolean } | undefined;
 
     win.addEventListener('keydown', (e: KeyboardEvent) => {
       if (destroyed || !entry.assignedVisualId) return;
       if (e.key !== ' ' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.isComposing || e.keyCode === 229) return;
-      const el = asDomElement(e.target);
-      if (isEditableOrModalElement(el, { forSpace: true })) return;
+      if (isEditableOrModalEvent(e, { forSpace: true })) return;
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) {
@@ -3309,8 +3309,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     win.addEventListener('keyup', (e: KeyboardEvent) => {
       if (destroyed || !entry.assignedVisualId) return;
       if (e.key !== ' ' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
-      const el = asDomElement(e.target);
-      if (isEditableOrModalElement(el, { forSpace: true })) return;
+      if (isEditableOrModalEvent(e, { forSpace: true })) return;
       e.preventDefault();
       e.stopPropagation();
     }, { capture: true, signal });
@@ -3321,12 +3320,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const normalized = normalizeShortcutKey(e.key);
       if (!normalized) return;
-      const el = asDomElement(e.target);
-      if (normalized !== 'Escape' && isEditableOrModalElement(el)) return;
-      if (normalized === 'Escape' && el && typeof el.closest === 'function' && el.closest('dialog[open], [role="dialog"], [role="alertdialog"]')) {
+      if (normalized !== 'Escape' && isEditableOrModalEvent(e)) return;
+      if (normalized === 'Escape' && eventPathMatches(e, 'dialog[open], [role="dialog"], [role="alertdialog"]')) {
         return;
       }
-      if ((normalized === 'ArrowLeft' || normalized === 'ArrowRight') && el && typeof el.closest === 'function' && el.closest('[role="slider"], [role="spinbutton"], [role="tablist"]')) {
+      if ((normalized === 'ArrowLeft' || normalized === 'ArrowRight') && eventPathMatches(e, '[role="slider"], [role="spinbutton"], [role="tablist"]')) {
         return;
       }
       if (e.repeat && !['ArrowLeft', 'ArrowRight', '[', ']'].includes(normalized)) return;
@@ -3337,7 +3335,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
 
     doc.addEventListener('pointerdown', (e: PointerEvent) => {
       if (destroyed || !entry.assignedVisualId) return;
-      downState = { x: e.clientX, y: e.clientY, moved: false };
+      const hadSelection = (win?.getSelection?.()?.toString().length ?? 0) > 0;
+      downState = { x: e.clientX, y: e.clientY, moved: false, hadSelection };
       host.onHtmlFramePointerDown?.();
     }, { capture: true, passive: true, signal });
 
@@ -3350,14 +3349,17 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
 
     doc.addEventListener('click', (e: MouseEvent) => {
       const wasDragged = Boolean(downState?.moved) && e.detail > 0;
+      const clearedSelection = Boolean(downState?.hadSelection) && e.detail > 0;
       downState = undefined;
       if (destroyed || !entry.assignedVisualId || !entry.dom.interactive) return;
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       if (wasDragged) return;
       const selectedText = win?.getSelection?.()?.toString() ?? '';
-      if (selectedText.length > 0) return;
-      const el = asDomElement(e.target);
-      if (doc && win && isInteractiveHtmlClickTarget(el, win, doc)) return;
+      if (clearedSelection || selectedText.length > 0) {
+        recordHandledFrameKey(entry, ' ');
+        return;
+      }
+      if (doc && win && isInteractiveHtmlClickEvent(e, win, doc)) return;
       recordHandledFrameKey(entry, ' ');
       host.onHtmlStageClick?.();
     }, { signal });

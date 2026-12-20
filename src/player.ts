@@ -26,7 +26,7 @@ import { parseWebVtt } from './vtt.js';
 import { createWebVideoStage, type StagePauseReason, type TriggeredPausesSnapshot, type WebVideoStage } from './stage.js';
 import { createPerfHud, type PerfHudContext } from './perf-hud.js';
 import { prepareTimeline } from './timeline.js';
-import { asDomElement, isAllowedMessageOrigin, isEditableOrModalElement, parseExpectedOrigin, parseHostCommand } from './bridge.js';
+import { asDomElement, isAllowedMessageOrigin, isEditableOrModalEvent, parseExpectedOrigin, parseHostCommand } from './bridge.js';
 import { companionCss, copyText, formatTimeMs, mountCompanionPanel, mountScrubber, type CompanionController, type CompanionTab, type ScrubberController } from './companion.js';
 import { findDisallowedManifestResource, normalizeHexColor, parsePlaybackQuery, resolveHttpUrl } from './urls.js';
 
@@ -902,6 +902,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     style.setProperty('--wv-accent-ink', luminance < 0.18 ? '#fff' : '#0b0f19');
   }
 
+  let htmlFrameDismissedMenu = false;
+
+  function hasOpenMenu(): boolean {
+    return !shareMenu.hidden || !settingsMenu.hidden || !musicMenu.hidden;
+  }
+
   function closeMenus(): void {
     shareMenu.hidden = true;
     settingsMenu.hidden = true;
@@ -1127,11 +1133,15 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         },
         onHtmlFramePointerDown: () => {
           if (buildRev !== revisionId) return;
-          closeMenus();
+          htmlFrameDismissedMenu = hasOpenMenu();
+          if (htmlFrameDismissedMenu) closeMenus();
         },
         onHtmlStageClick: () => {
           if (buildRev !== revisionId) return;
+          const dismissed = htmlFrameDismissedMenu || hasOpenMenu();
+          htmlFrameDismissedMenu = false;
           closeMenus();
+          if (dismissed) return;
           if (playing) pause();
           else if (pauseReason !== 'interaction') play();
         },
@@ -1796,8 +1806,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     play();
   });
   stageWrap.addEventListener('click', () => {
+    const dismissed = hasOpenMenu();
     closeMenus();
     stageEl.focus({ preventScroll: true });
+    if (dismissed) return;
     if (playing) pause();
     else play();
   });
@@ -2284,10 +2296,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
   }
 
-  function isEditableOrModalTarget(el: HTMLElement | null, forSpace = false): boolean {
-    if (!el) return false;
-    if (guideDialog.open && guideDialog.contains(el)) return true;
-    return isEditableOrModalElement(el, { forSpace });
+  function isEditableOrModalTarget(e: Event, el: HTMLElement | null, forSpace = false): boolean {
+    if (el && guideDialog.open && guideDialog.contains(el)) return true;
+    return isEditableOrModalEvent(e, { forSpace });
   }
 
   function isOutsidePlayerRoot(el: HTMLElement | null): boolean {
@@ -2301,7 +2312,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     if (e.isComposing || e.keyCode === 229) return;
     const el = asDomElement(e.target);
     if (isOutsidePlayerRoot(el)) return;
-    if (isEditableOrModalTarget(el, true)) return;
+    if (isEditableOrModalTarget(e, el, true)) return;
     e.preventDefault();
     e.stopPropagation();
     if (!e.repeat) handleShortcutKey(' ');
@@ -2323,7 +2334,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (isEditableOrModalTarget(el)) return;
+    if (isEditableOrModalTarget(e, el)) return;
     if (e.repeat && !['ArrowLeft', 'ArrowRight', '[', ']'].includes(e.key)) return;
     if (['ArrowLeft', 'ArrowRight', '[', ']', '/', '?'].includes(e.key)) e.preventDefault();
     handleShortcutKey(e.key);
@@ -2333,7 +2344,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     if (e.key !== ' ' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     const el = asDomElement(e.target);
     if (isOutsidePlayerRoot(el)) return;
-    if (isEditableOrModalTarget(el, true)) return;
+    if (isEditableOrModalTarget(e, el, true)) return;
     e.preventDefault();
     e.stopPropagation();
   }, { capture: true, signal: listenerSignal });

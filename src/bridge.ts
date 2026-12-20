@@ -216,6 +216,30 @@ export function asDomElement(target: EventTarget | null): HTMLElement | null {
   return null;
 }
 
+export function eventPathElements(e: Event): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  if (typeof e.composedPath === 'function') {
+    for (const item of e.composedPath()) {
+      const el = asDomElement(item);
+      if (el && (out.length === 0 || out[out.length - 1] !== el)) out.push(el);
+    }
+  }
+  if (out.length === 0) {
+    const fallback = asDomElement(e.target);
+    if (fallback) out.push(fallback);
+  }
+  return out;
+}
+
+export function eventPathMatches(e: Event, selector: string): boolean {
+  const path = eventPathElements(e);
+  for (const el of path) {
+    if (typeof el.matches === 'function' && el.matches(selector)) return true;
+  }
+  const first = path[0];
+  return Boolean(first && typeof first.closest === 'function' && first.closest(selector));
+}
+
 export function isEditableOrModalElement(
   el: HTMLElement | null,
   options?: { forSpace?: boolean },
@@ -229,7 +253,18 @@ export function isEditableOrModalElement(
     const type = ((el as HTMLInputElement).type || 'text').toLowerCase();
     return !NON_SPACE_EDITABLE_INPUT_TYPES.has(type);
   }
+  if (typeof el.matches === 'function' && el.matches(EDITABLE_OR_MODAL_SELECTOR)) return true;
   return typeof el.closest === 'function' && Boolean(el.closest(EDITABLE_OR_MODAL_SELECTOR));
+}
+
+export function isEditableOrModalEvent(
+  e: Event,
+  options?: { forSpace?: boolean },
+): boolean {
+  for (const el of eventPathElements(e)) {
+    if (isEditableOrModalElement(el, options)) return true;
+  }
+  return false;
 }
 
 export function parseViewKey(data: unknown): { key: string; code?: string } | undefined {
