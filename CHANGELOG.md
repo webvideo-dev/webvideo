@@ -1,5 +1,12 @@
 # WebVideo changelog
 
+## 1.9.0
+
+- Improve @webvideo/export color accuracy and video quality options (#143) (#147)
+- Speed up @webvideo/export with static-frame reuse, write pipelining, and GPU auto-selection (#146)
+- Reduce per-frame work for hidden controls and change-driven HTML views (#142) (#145)
+- Add @webvideo/export package with deterministic MP4 video export (#140)
+
 ## 1.8.1
 
 - Support external HTTPS media URLs with buffering sync and error surfacing (#45) (#139)
