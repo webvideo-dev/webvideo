@@ -1,0 +1,582 @@
+import assert from 'node:assert/strict';
+import { execFile, execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
+import { parseExportArgs, inferExportFormat } from '../dist/export.js';
+import {
+  buildGainCurve,
+  collectSpeechWindows,
+  resolveLayerSegments,
+  splitChildIntoContiguousRuns,
+  timeStretchChannelsWsola,
+} from '../dist/audio-bounce.js';
+import {
+  buildFfmetadataChapters,
+  buildFfmpegArgs,
+  computeFrameSchedule,
+  createMp4Encoder,
+  findFfmpegBinary,
+  formatSrt,
+  remapCaptionCuesForCut,
+  resolveExportDimensions,
+  resolveExportIntervals,
+  toIso639_2,
+} from '../dist/export-mp4.js';
+import { findBrowserBinary } from '../dist/export-cdp.js';
+
+const root = resolve(import.meta.dirname, '..');
+const exportBin = join(root, 'packages/export/export.js');
+
+function buildToneWav(durationSec, freqHz = 440, sampleRate = 48000) {
+  const numSamples = Math.floor(durationSec * sampleRate);
+  const dataSize = numSamples * 2;
+  const buf = Buffer.alloc(44 + dataSize);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + dataSize, 4);
+  buf.write('WAVE', 8);
+  buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(dataSize, 40);
+  for (let i = 0; i < numSamples; i++) {
+    const sample = Math.sin((2 * Math.PI * freqHz * i) / sampleRate) * 0.4;
+    buf.writeInt16LE(Math.round(sample * 0x7fff), 44 + i * 2);
+  }
+  return buf;
+}
+
+function ffprobeJson(filePath) {
+  const out = execFileSync('ffprobe', [
+    '-v', 'error',
+    '-print_format', 'json',
+    '-show_format',
+    '-show_streams',
+    '-show_chapters',
+    '-count_frames',
+    filePath,
+  ], { encoding: 'utf8' });
+  return JSON.parse(out);
+}
+
+test('export CLI argument parsing, format inference, and dimension calculation', () => {
+  assert.equal(inferExportFormat('demo.mp4'), 'mp4');
+  assert.equal(inferExportFormat('demo.bin', 'mp4'), 'mp4');
+  assert.throws(() => inferExportFormat('demo.avi'), /Unsupported export format/);
+  assert.throws(() => inferExportFormat('demo'), /Could not infer export format/);
+
+  const parsed = parseExportArgs([
+    './examples/basic',
+    '--cut', 'short',
+    '--lang', 'de',
+    '--fps', '60',
+    '--width', '3840',
+    '--burn-captions',
+    '--out', 'out.mp4',
+  ]);
+  assert.equal(parsed.target, './examples/basic');
+  assert.equal(parsed.cut, 'short');
+  assert.equal(parsed.lang, 'de');
+  assert.equal(parsed.fps, 60);
+  assert.equal(parsed.width, 3840);
+  assert.equal(parsed.burnCaptions, true);
+  assert.equal(parsed.format, 'mp4');
+
+  assert.throws(() => parseExportArgs(['./examples/basic']), /--out <path> is required/);
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--cut', 'c1', '--chapter', 'ch1']),
+    /--cut and --chapter cannot be used together/,
+  );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--fps', '120']),
+    /--fps must be a number between 1 and 60/,
+  );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--fps', '0.5']),
+    /--fps must be a number between 1 and 60/,
+  );
+  assert.equal(parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--fps', '29.97']).fps, 29.97);
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--width', '0.5']),
+    /--width must be an integer between 1 and 3840/,
+  );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--width', '640.5']),
+    /--width must be an integer between 1 and 3840/,
+  );
+  assert.throws(
+    () => parseExportArgs(['./examples/basic', '--out', 'a.mp4', '--height', '0.5']),
+    /--height must be an integer between 1 and 2160/,
+  );
+
+  // Explicit -f mp4 muxer is always passed before output path (supports extensionless outputs)
+  const ffmpegArgs = buildFfmpegArgs({
+    ffmpegPath: 'ffmpeg',
+    outPath: '/tmp/render',
+    fps: 30,
+    width: 1280,
+    height: 720,
+  });
+  assert.deepEqual(ffmpegArgs.slice(-5), ['-movflags', '+faststart', '-f', 'mp4', '/tmp/render']);
+
+  // 4K scaling on 1920x1080 uses logical 1920x1080 @ 2x DPR
+  const uhd = resolveExportDimensions({ width: 1920, height: 1080 }, 3840);
+  assert.deepEqual(uhd, {
+    outputWidth: 3840,
+    outputHeight: 2160,
+    logicalWidth: 1920,
+    logicalHeight: 1080,
+    deviceScaleFactor: 2,
+  });
+
+  // Odd width rounds up to even for yuv420p
+  const scaled = resolveExportDimensions({ width: 1280, height: 720 }, 641);
+  assert.equal(scaled.outputWidth % 2, 0);
+  assert.equal(scaled.outputHeight % 2, 0);
+
+  assert.throws(
+    () => resolveExportDimensions({ width: 1920, height: 1080 }, 4096),
+    /exceed the maximum supported 4K resolution/,
+  );
+});
+
+test('cut interval resolution, frame schedule, caption remapping, and FFMETADATA1 chapters', () => {
+  const manifest = {
+    version: 1,
+    title: 'Cut = Demo; #1',
+    duration_ms: 6000,
+    viewport: { width: 1280, height: 720 },
+    chapters: [
+      { id: 'c1', title: 'Intro', start_ms: 0, end_ms: 2000 },
+      { id: 'c2', title: 'Middle', start_ms: 2000, end_ms: 4000 },
+      { id: 'c3', title: 'Outro', start_ms: 4000, end_ms: 6000 },
+    ],
+    cuts: [
+      { id: 'short', title: 'Short', segments: [{ chapter: 'c1' }, { chapter: 'c3' }] },
+    ],
+    visuals: [],
+  };
+
+  const intervals = resolveExportIntervals(manifest, { cut: 'short' });
+  assert.deepEqual(intervals, [
+    { chapterId: 'c1', startMs: 0, endMs: 2000 },
+    { chapterId: 'c3', startMs: 4000, endMs: 6000 },
+  ]);
+
+  const schedule = computeFrameSchedule(intervals, 10);
+  assert.equal(schedule.totalDurationMs, 4000);
+  assert.equal(schedule.frames.length, 40);
+  assert.equal(schedule.frames[0].sourceMs, 0);
+  assert.equal(schedule.frames[19].sourceMs, 1900);
+  assert.equal(schedule.frames[20].sourceMs, 4000);
+  assert.equal(schedule.frames[39].sourceMs, 5900);
+
+  const remapped = remapCaptionCuesForCut([
+    { index: 1, start_ms: 500, end_ms: 2500, text: 'First', speaker: 'Host' },
+    { index: 2, start_ms: 2500, end_ms: 3500, text: 'Skipped' },
+    { index: 3, start_ms: 4200, end_ms: 5800, text: 'Last' },
+  ], intervals);
+  assert.equal(remapped.length, 2);
+  assert.deepEqual(remapped[0], { index: 1, start_ms: 500, end_ms: 2000, text: 'Host: First' });
+  assert.deepEqual(remapped[1], { index: 2, start_ms: 2200, end_ms: 3800, text: 'Last' });
+
+  const srt = formatSrt(remapped);
+  assert.match(srt, /00:00:00,500 --> 00:00:02,000\nHost: First/);
+  assert.match(srt, /00:00:02,200 --> 00:00:03,800\nLast/);
+
+  const ffmeta = buildFfmetadataChapters(manifest.chapters, intervals, manifest.title);
+  assert.match(ffmeta, /^;FFMETADATA1/m);
+  assert.match(ffmeta, /title=Cut \\= Demo\\; \\#1/);
+  assert.match(ffmeta, /START=0\nEND=2000\ntitle=Intro/);
+  assert.match(ffmeta, /START=2000\nEND=4000\ntitle=Outro/);
+  assert.doesNotMatch(ffmeta, /Middle/);
+
+  assert.equal(toIso639_2('en-US'), 'eng');
+  assert.equal(toIso639_2('de'), 'deu');
+  assert.equal(toIso639_2('jpn'), 'jpn');
+  assert.equal(toIso639_2('xx'), 'und');
+
+  assert.throws(() => resolveExportIntervals(manifest, { cut: 'missing' }), /Available cuts: short/);
+  assert.throws(() => resolveExportIntervals(manifest, { chapter: 'missing' }), /Available chapters: c1, c2, c3/);
+});
+
+test('nested audio segment overrides and WSOLA pitch preservation at non-unit video rates', () => {
+  const childVisual = {
+    id: 'nested-1',
+    kind: 'webvideo',
+    src: './child/webvideo.json',
+    start_ms: 0,
+    end_ms: 2000,
+    muted: true,
+    volume: 0,
+    segments: [
+      { start_ms: 0, end_ms: 500, muted: true, volume: 0 },
+      { start_ms: 500, end_ms: 1500, trim_start_ms: 0, rate: 1, muted: false, volume: 0.8 },
+    ],
+  };
+  const childManifest = {
+    version: 1,
+    duration_ms: 2000,
+    viewport: { width: 1280, height: 720 },
+    visuals: [],
+    audio: [
+      { id: 'c-speech', kind: 'speech', src: './s.wav', start_ms: 100, end_ms: 900, duration_ms: 1000 },
+    ],
+  };
+  const rootNode = {
+    manifest: {
+      version: 1,
+      duration_ms: 2000,
+      viewport: { width: 1280, height: 720 },
+      visuals: [childVisual],
+      audio: [],
+    },
+    manifestUrl: new URL('http://127.0.0.1/webvideo.json'),
+    playMusic: true,
+    children: new Map([
+      ['nested-1', {
+        visual: childVisual,
+        node: {
+          manifest: childManifest,
+          manifestUrl: new URL('http://127.0.0.1/child/webvideo.json'),
+          playMusic: false,
+          children: new Map(),
+        },
+      }],
+    ]),
+  };
+
+  // Layer defaults muted:true / volume:0 must not suppress segment overrides
+  const speech = collectSpeechWindows(rootNode);
+  assert.deepEqual(speech, [{ start_ms: 600, end_ms: 1400 }]);
+
+  const runs = splitChildIntoContiguousRuns(childVisual, 2000, undefined, 0, 2000, 0, 1, 1, []);
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].sourceStartMs, 0);
+  assert.equal(runs[0].sourceEndMs, 1000);
+  assert.equal(runs[0].outputStartMs, 500);
+  assert.equal(runs[0].volumeScale, 0.8);
+
+  // WSOLA preserves 440Hz pitch while scaling duration by 1/rate
+  const sampleRate = 48000;
+  const freqHz = 440;
+  const tone = new Float32Array(sampleRate);
+  for (let i = 0; i < sampleRate; i++) {
+    tone[i] = Math.sin((2 * Math.PI * freqHz * i) / sampleRate);
+  }
+  const measureFreqHz = samples => {
+    const start = Math.floor(samples.length * 0.15);
+    const end = Math.floor(samples.length * 0.85);
+    let crossings = 0;
+    for (let i = start + 1; i < end; i++) {
+      if (samples[i - 1] <= 0 && samples[i] > 0) crossings++;
+    }
+    return crossings / ((end - start) / sampleRate);
+  };
+
+  const fast = timeStretchChannelsWsola([tone], sampleRate, 2.0)[0];
+  assert.equal(fast.length, sampleRate / 2);
+  const fastFreq = measureFreqHz(fast);
+  assert.ok(Math.abs(fastFreq - freqHz) < 15, `Expected ~440Hz at 2x rate, got ${fastFreq.toFixed(1)}Hz`);
+
+  const slow = timeStretchChannelsWsola([tone], sampleRate, 0.5)[0];
+  assert.equal(slow.length, sampleRate * 2);
+  const slowFreq = measureFreqHz(slow);
+  assert.ok(Math.abs(slowFreq - freqHz) < 15, `Expected ~440Hz at 0.5x rate, got ${slowFreq.toFixed(1)}Hz`);
+
+  // Overlapping playback segments partition with first-match precedence (no double scheduling)
+  const partitioned = resolveLayerSegments(
+    0,
+    1500,
+    [
+      { start_ms: 0, end_ms: 1000, muted: true, volume: 1 },
+      { start_ms: 400, end_ms: 1500, muted: false, volume: 0.5 },
+    ],
+    false,
+    1,
+  );
+  assert.deepEqual(partitioned, [
+    { startMs: 0, endMs: 1000, rate: 1, muted: true, volume: 1 },
+    { startMs: 1000, endMs: 1500, rate: 1, muted: false, volume: 0.5 },
+  ]);
+
+  // Compounded gain across nested audio buses preserves product > 2 (e.g. 2 * 2 = 4)
+  const compounded = buildGainCurve(() => 2, 0, 100, 2);
+  assert.ok(compounded.length >= 2);
+  assert.equal(compounded[0], 4);
+  assert.equal(compounded[compounded.length - 1], 4);
+
+  // Inherited root speech windows propagate through depth-1 child to depth-2 grandchild
+  const midVisual = { id: 'mid', kind: 'webvideo', src: './m.json', start_ms: 0, end_ms: 2000 };
+  const grandVisual = { id: 'grand', kind: 'webvideo', src: './g.json', start_ms: 200, end_ms: 1800, music: true };
+  const rootSpeech = [{ start_ms: 400, end_ms: 900 }];
+  const midRuns = splitChildIntoContiguousRuns(midVisual, 2000, undefined, 0, 2000, 0, 1, 1, rootSpeech);
+  assert.equal(midRuns.length, 1);
+  assert.deepEqual(midRuns[0].extraSpeechWindows, rootSpeech);
+  const grandRuns = splitChildIntoContiguousRuns(
+    grandVisual,
+    1600,
+    undefined,
+    200,
+    1800,
+    200,
+    1,
+    1,
+    midRuns[0].extraSpeechWindows ?? [],
+  );
+  assert.equal(grandRuns.length, 1);
+  assert.deepEqual(grandRuns[0].extraSpeechWindows, [{ start_ms: 200, end_ms: 700 }]);
+});
+
+test('early MP4 encoder exit does not trigger unhandledRejection and surfaces error on write/finish', async () => {
+  const unhandled = [];
+  const onUnhandled = err => unhandled.push(err);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const failingBin = existsSync('/bin/false') ? '/bin/false' : '/nonexistent-ffmpeg-binary-for-test';
+    const encoder = createMp4Encoder({
+      ffmpegPath: failingBin,
+      outPath: '/tmp/unused.mp4',
+      fps: 30,
+      width: 320,
+      height: 180,
+    });
+    // Wait long enough for the subprocess to exit/error before writeFrame/finish is called
+    await new Promise(r => setTimeout(r, 150));
+    assert.equal(unhandled.length, 0, `Unexpected unhandledRejection: ${unhandled[0]}`);
+    await assert.rejects(() => encoder.writeFrame(Buffer.from([0x89, 0x50, 0x4e, 0x47])), /ffmpeg/i);
+    await assert.rejects(() => encoder.finish(), /ffmpeg/i);
+    encoder.abort();
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
+});
+
+test('end-to-end MP4 export produces accurate frames, audio, soft/burned captions, and remapped chapters', async t => {
+  const browser = findBrowserBinary();
+  const ffmpeg = findFfmpegBinary();
+  if (!browser || !ffmpeg) {
+    t.skip('Chromium or ffmpeg not available in this environment');
+    return;
+  }
+
+  const workDir = await mkdtemp(join(tmpdir(), 'wv-export-e2e-'));
+  let remoteServer;
+  try {
+    // Build a deterministic 3-chapter fixture with HTML view, audio + music ducking, captions, cut, and pause interaction
+    const bundleDir = join(workDir, 'bundle');
+    await rm(bundleDir, { recursive: true, force: true });
+    const { mkdir } = await import('node:fs/promises');
+    await mkdir(bundleDir, { recursive: true });
+
+    await writeFile(join(bundleDir, 'speech.wav'), buildToneWav(1.5, 440));
+    await writeFile(join(bundleDir, 'music.wav'), buildToneWav(3.0, 220));
+    await writeFile(join(bundleDir, 'view.html'), `<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>
+  html,body{margin:0;width:100%;height:100%;display:grid;place-items:center;background:#102033;color:#f8fafc;font:700 48px system-ui,sans-serif}
+</style></head>
+<body>
+  <div id="label">init</div>
+  <script>
+    let lastView, lastStep;
+    window.addEventListener('message', e => {
+      if (e.data && e.data.type === 'webvideo:step') {
+        document.getElementById('label').textContent = 'step ' + e.data.step + ' @ ' + Math.round(e.data.elapsedMs);
+        // Emit webvideo:applied only on view/step mount changes per SPEC.md (not on steady elapsedMs frames)
+        if (e.data.view !== lastView || e.data.step !== lastStep) {
+          lastView = e.data.view;
+          lastStep = e.data.step;
+          parent.postMessage({ type: 'webvideo:applied', view: e.data.view, step: e.data.step }, '*');
+        }
+      }
+    });
+  </script>
+</body>
+</html>`);
+    await writeFile(join(bundleDir, 'captions.vtt'), [
+      'WEBVTT',
+      '',
+      '00:00:00.100 --> 00:00:00.900',
+      'Opening chapter cue',
+      '',
+      '00:00:01.100 --> 00:00:01.900',
+      'Excluded middle cue',
+      '',
+      '00:00:02.100 --> 00:00:02.900',
+      'Final chapter cue',
+      '',
+    ].join('\n'));
+
+    const manifest = {
+      version: 1,
+      title: 'Export Fixture',
+      lang: 'en',
+      duration_ms: 3000,
+      viewport: { width: 640, height: 360 },
+      chapters: [
+        { id: 'open', title: 'Opening', start_ms: 0, end_ms: 1000, transcript: [], snippets: [], links: [] },
+        { id: 'skip', title: 'Skipped', start_ms: 1000, end_ms: 2000, transcript: [], snippets: [], links: [] },
+        { id: 'close', title: 'Closing', start_ms: 2000, end_ms: 3000, transcript: [], snippets: [], links: [] },
+      ],
+      cuts: [
+        { id: 'brief', title: 'Brief Cut', segments: [{ chapter: 'open' }, { chapter: 'close' }] },
+      ],
+      visuals: [
+        {
+          id: 'v1',
+          kind: 'html',
+          src: './view.html',
+          view: 'main',
+          start_ms: 0,
+          end_ms: 3000,
+          steps: [
+            { at_ms: 0, step: 1 },
+            { at_ms: 2000, step: 2 },
+          ],
+        },
+      ],
+      audio: [
+        {
+          id: 'speech-1',
+          kind: 'speech',
+          src: './speech.wav',
+          start_ms: 100,
+          end_ms: 900,
+          duration_ms: 1500,
+          fade_in_ms: 50,
+          fade_out_ms: 50,
+          pan: -0.25,
+        },
+        {
+          id: 'bgm',
+          kind: 'music',
+          src: './music.wav',
+          start_ms: 0,
+          end_ms: 3000,
+          duration_ms: 3000,
+          volume: 0.4,
+          ducking: { gain: 0.25, attack_ms: 100, release_ms: 200 },
+        },
+      ],
+      captions: [
+        { lang: 'en', label: 'English', default: true, vtt: './captions.vtt' },
+      ],
+      interactions: [
+        {
+          id: 'branch-pause',
+          kind: 'choice',
+          start_ms: 200,
+          end_ms: 900,
+          pause: 'start',
+          prompt: 'Pick one',
+          choices: [
+            { id: 'go', label: 'Continue', action: { kind: 'seek', chapter: 'close' } },
+          ],
+        },
+      ],
+    };
+    await writeFile(join(bundleDir, 'webvideo.json'), JSON.stringify(manifest, null, 2));
+
+    // 1. Export cut with soft captions
+    const cutMp4 = join(workDir, 'brief.mp4');
+    await execFileAsync(process.execPath, [
+      exportBin,
+      bundleDir,
+      '--cut', 'brief',
+      '--fps', '10',
+      '--width', '640',
+      '--out', cutMp4,
+      '--quiet',
+    ], { encoding: 'utf8', timeout: 60000 });
+    assert.ok(existsSync(cutMp4));
+
+    const probe1 = ffprobeJson(cutMp4);
+    const vStream = probe1.streams.find(s => s.codec_type === 'video');
+    const aStream = probe1.streams.find(s => s.codec_type === 'audio');
+    const sStream = probe1.streams.find(s => s.codec_type === 'subtitle');
+
+    assert.ok(vStream, 'Expected video stream');
+    assert.equal(vStream.codec_name, 'h264');
+    assert.equal(vStream.pix_fmt, 'yuv420p');
+    assert.equal(vStream.width, 640);
+    assert.equal(vStream.height, 360);
+    assert.equal(Number(vStream.nb_read_frames), 20);
+
+    assert.ok(aStream, 'Expected audio stream');
+    assert.equal(aStream.codec_name, 'aac');
+    assert.equal(Number(aStream.sample_rate), 48000);
+
+    assert.ok(sStream, 'Expected soft mov_text subtitle stream');
+    assert.equal(sStream.codec_name, 'mov_text');
+    assert.equal(sStream.tags?.language, 'eng');
+
+    const durSec = Number(probe1.format.duration);
+    assert.ok(durSec >= 1.9 && durSec <= 2.15, `Expected ~2.0s duration, got ${durSec}s`);
+
+    assert.equal(probe1.chapters.length, 2);
+    assert.equal(probe1.chapters[0].tags.title, 'Opening');
+    assert.equal(Number(probe1.chapters[0].start_time), 0);
+    assert.equal(Number(probe1.chapters[0].end_time), 1);
+    assert.equal(probe1.chapters[1].tags.title, 'Closing');
+    assert.equal(Number(probe1.chapters[1].start_time), 1);
+    assert.equal(Number(probe1.chapters[1].end_time), 2);
+
+    // 2. Export with --burn-captions and --chapter from a remote HTTP URL
+    const { readFile } = await import('node:fs/promises');
+    remoteServer = createServer(async (req, res) => {
+      const rel = (req.url || '/').replace(/^\/+/, '').split('?')[0] || 'webvideo.json';
+      const target = join(bundleDir, rel);
+      try {
+        const data = await readFile(target);
+        res.writeHead(200);
+        res.end(data);
+      } catch {
+        res.writeHead(404);
+        res.end('Not found');
+      }
+    });
+    await new Promise(resolveListen => remoteServer.listen(0, '127.0.0.1', resolveListen));
+    const port = remoteServer.address().port;
+
+    const burnedMp4 = join(workDir, 'burned.mp4');
+    await execFileAsync(process.execPath, [
+      exportBin,
+      `http://127.0.0.1:${port}/webvideo.json`,
+      '--chapter', 'open',
+      '--fps', '10',
+      '--width', '320',
+      '--burn-captions',
+      '--out', burnedMp4,
+      '--quiet',
+    ], { encoding: 'utf8', timeout: 60000 });
+
+    const probe2 = ffprobeJson(burnedMp4);
+    const v2 = probe2.streams.find(s => s.codec_type === 'video');
+    const s2 = probe2.streams.find(s => s.codec_type === 'subtitle');
+    assert.equal(v2.width, 320);
+    assert.equal(v2.height, 180);
+    assert.equal(Number(v2.nb_read_frames), 10);
+    assert.equal(s2, undefined, 'Soft subtitle stream should be omitted when --burn-captions is set');
+    assert.equal(probe2.chapters.length, 1);
+    assert.equal(probe2.chapters[0].tags.title, 'Opening');
+  } finally {
+    if (remoteServer) {
+      remoteServer.closeAllConnections?.();
+      await new Promise(r => remoteServer.close(r));
+    }
+    await rm(workDir, { recursive: true, force: true });
+  }
+});

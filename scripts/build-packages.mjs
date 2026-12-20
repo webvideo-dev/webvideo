@@ -85,7 +85,11 @@ async function writePackage(name, files, options) {
     await mkdir(resolve(target, '..'), { recursive: true });
     await writeFile(target, text);
   }
-  if (manifest.bin) await chmod(join(dir, 'play.js'), 0o755);
+  if (manifest.bin) {
+    for (const binFile of Object.values(manifest.bin)) {
+      await chmod(join(dir, binFile), 0o755);
+    }
+  }
 
   const report = JSON.parse(execFileSync(process.execPath,
     [process.env.npm_execpath, 'pack', '--json', '--ignore-scripts', '--pack-destination', work], { cwd: dir }));
@@ -95,8 +99,10 @@ async function writePackage(name, files, options) {
   assert.deepEqual(result.bundled, []);
   console.log(`${result.id} packed ${result.size} bytes`);
   if (manifest.bin) {
-    assert(result.size <= 120 * 1024, 'Launcher exceeds 120 KiB packed');
-    execFileSync('tar', ['-xzf', join(work, result.filename), '-C', work]);
+    assert(result.size <= 140 * 1024, `${manifest.name} exceeds 140 KiB packed (${result.size} bytes)`);
+    const unpackDir = join(work, `unpack-${name}`);
+    await mkdir(unpackDir, { recursive: true });
+    execFileSync('tar', ['-xzf', join(work, result.filename), '-C', unpackDir]);
   }
 }
 
@@ -163,7 +169,7 @@ try {
     engines: { node: '>=22' },
   });
 
-  const entry = join(work, 'package/play.js');
+  const entry = join(work, 'unpack-play/package/play.js');
   for (const value of ['-1', '65536', '1.5']) {
     const invalid = spawnSync(process.execPath, [entry, basicDir, '--port=' + value], { encoding: 'utf8', timeout: 2000 });
     assert.equal(invalid.status, 1);
@@ -178,6 +184,23 @@ try {
       }
     });
   });
+
+  const exporter = await bundle(join(root, 'dist/export-cli.js'), 'node');
+  await writePackage('export', { ...scripts, 'export.js': exporter }, {
+    bin: { 'webvideo-export': 'export.js' },
+    engines: { node: '>=22' },
+  });
+
+  const exportEntry = join(work, 'unpack-export/package/export.js');
+  const exportHelp = spawnSync(process.execPath, [exportEntry, '--help'], { encoding: 'utf8', timeout: 2000 });
+  assert.equal(exportHelp.status, 0);
+  assert.match(exportHelp.stdout, /Usage: webvideo-export/);
+  const exportNoOut = spawnSync(process.execPath, [exportEntry, basicDir], { encoding: 'utf8', timeout: 2000 });
+  assert.equal(exportNoOut.status, 1);
+  assert.match(exportNoOut.stderr, /--out <path> is required/);
+  const exportBadFps = spawnSync(process.execPath, [exportEntry, basicDir, '--out', 'out.mp4', '--fps', '120'], { encoding: 'utf8', timeout: 2000 });
+  assert.equal(exportBadFps.status, 1);
+  assert.match(exportBadFps.stderr, /--fps must be a number between 1 and 60/);
 } finally {
   await rm(work, { recursive: true, force: true });
 }

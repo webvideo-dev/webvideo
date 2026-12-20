@@ -1,3 +1,4 @@
+import type { BounceStageNode } from './audio-bounce.js';
 import type {
   HtmlVisual,
   ImageVisual,
@@ -203,6 +204,10 @@ interface HtmlPoolEntry {
   effectStaticKey: string;
   loaded: boolean;
   ready: boolean;
+  everApplied: boolean;
+  appliedCount: number;
+  loadWaiters: Array<() => void>;
+  appliedWaiters: Array<() => void>;
   assignedVisualId?: string;
   lastView?: string | number;
   lastStep?: number | string;
@@ -262,6 +267,7 @@ interface SubVideoEntry {
   lastAudioParentMs?: number;
   lastAudioChildMs?: number;
   error?: string;
+  loadPromise?: Promise<void>;
 }
 
 interface ActiveAudioSource {
@@ -527,6 +533,8 @@ export interface WebVideoStage {
   resetInteractionPauses: () => void;
   resetInteractionClock: () => void;
   getPerfStats: () => StagePerfSnapshot;
+  settleFrame: (nowMs: number, timeoutMs?: number) => Promise<void>;
+  getBounceStageNode: () => Promise<BounceStageNode>;
   destroy: () => void;
 }
 
@@ -1082,6 +1090,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         effectStaticKey: '',
         loaded: false,
         ready: false,
+        everApplied: false,
+        appliedCount: 0,
+        loadWaiters: [],
+        appliedWaiters: [],
         measured: new Map(),
         suppressedBridgeKeys: [],
       };
@@ -1089,6 +1101,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         if (destroyed) return;
         const wasLoaded = entry.loaded;
         entry.loaded = true;
+        if (entry.loadWaiters.length > 0) {
+          for (const resolveLoad of entry.loadWaiters.splice(0)) resolveLoad();
+        }
         if (wasLoaded) entry.lastContext = undefined;
         entry.suppressedBridgeKeys.length = 0;
         retirePendingMeasurements(entry);
@@ -1150,7 +1165,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         effectStaticKey: '',
       };
       subVideos.set(v.id, sub);
-      void loadSubVideo(sub);
+      sub.loadPromise = loadSubVideo(sub);
       continue;
     }
 
@@ -3507,7 +3522,12 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         case 'webvideo:applied': {
           if (!parseViewApplied(msg)) break;
           entry.ready = true;
+          entry.everApplied = true;
+          entry.appliedCount++;
           entry.iframe.style.opacity = '1';
+          if (entry.appliedWaiters.length > 0) {
+            for (const resolveApplied of entry.appliedWaiters.splice(0)) resolveApplied();
+          }
           if (entry.assignedVisualId) {
             syncHtmlEntryContext(entry, resolveChapterIdAt(currentVisualNowMs()), false);
             requestHtmlMeasurements(entry, entry.assignedVisualId);
@@ -3538,6 +3558,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             geomVersion++;
             renderEffectsOnly(lastRenderedNowMs);
             renderInteractions(lastRenderedNowMs, lastCam);
+          }
+          if (pendingMeasureVisual.size === 0 && geometryWaiters.length > 0) {
+            for (const resolveGeom of geometryWaiters.splice(0)) resolveGeom();
           }
           break;
         }
@@ -3876,6 +3899,274 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     };
   }
 
+  const geometryWaiters: Array<() => void> = [];
+
+  function waitWithTimeout(register: (done: () => void) => () => void, ms: number): Promise<void> {
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        cleanup();
+        resolve();
+      };
+      const timer = setTimeout(finish, ms);
+      const cleanup = register(finish);
+    });
+  }
+
+  async function waitImageDecoded(img: HTMLImageElement, timeoutMs: number): Promise<void> {
+    if (!img.getAttribute('src')) return;
+    if (!img.complete) {
+      await waitWithTimeout(done => {
+        img.addEventListener('load', done, { once: true });
+        img.addEventListener('error', done, { once: true });
+        return () => {
+          img.removeEventListener('load', done);
+          img.removeEventListener('error', done);
+        };
+      }, timeoutMs);
+    }
+    if (typeof img.decode === 'function') {
+      await Promise.race([
+        img.decode().catch(() => {}),
+        new Promise<void>(r => setTimeout(r, Math.min(timeoutMs, 1000))),
+      ]);
+    }
+  }
+
+  async function waitVideoSettled(vid: HTMLVideoElement, targetSec: number, timeoutMs: number): Promise<void> {
+    if (vid.error) return;
+    if (vid.readyState < 1) {
+      await waitWithTimeout(done => {
+        vid.addEventListener('loadedmetadata', done, { once: true });
+        vid.addEventListener('error', done, { once: true });
+        return () => {
+          vid.removeEventListener('loadedmetadata', done);
+          vid.removeEventListener('error', done);
+        };
+      }, timeoutMs);
+      if (vid.error) return;
+    }
+    const clampedTarget = Math.min(targetSec, Math.max(0, (Number.isFinite(vid.duration) ? vid.duration : targetSec) - 0.01));
+    if (Math.abs(vid.currentTime - clampedTarget) > 0.005 || vid.seeking) {
+      await waitWithTimeout(done => {
+        vid.addEventListener('seeked', done, { once: true });
+        vid.addEventListener('error', done, { once: true });
+        try {
+          if (Math.abs(vid.currentTime - clampedTarget) > 0.005) {
+            vid.currentTime = clampedTarget;
+          }
+        } catch {
+          done();
+        }
+        return () => {
+          vid.removeEventListener('seeked', done);
+          vid.removeEventListener('error', done);
+        };
+      }, timeoutMs);
+    }
+    if (!vid.error && vid.readyState < 2) {
+      await waitWithTimeout(done => {
+        vid.addEventListener('loadeddata', done, { once: true });
+        vid.addEventListener('canplay', done, { once: true });
+        vid.addEventListener('error', done, { once: true });
+        return () => {
+          vid.removeEventListener('loadeddata', done);
+          vid.removeEventListener('canplay', done);
+          vid.removeEventListener('error', done);
+        };
+      }, timeoutMs);
+    }
+  }
+
+  async function settleFrame(nowMs: number, timeoutMs = 4000): Promise<void> {
+    if (destroyed) return;
+    const visualNowMs = manifest.duration_ms > 0 && nowMs >= manifest.duration_ms
+      ? Math.max(0, manifest.duration_ms - 1)
+      : Math.max(0, nowMs);
+
+    // Ensure active nested stages have finished loading
+    const subLoads: Promise<void>[] = [];
+    for (const sub of subVideos.values()) {
+      if (visualNowMs >= sub.visual.start_ms && visualNowMs < sub.visual.end_ms && !sub.stage && sub.loadPromise) {
+        subLoads.push(sub.loadPromise.catch(() => {}));
+      }
+    }
+    if (subLoads.length > 0) await Promise.all(subLoads);
+
+    const beforeHtml = new Map<HtmlPoolEntry, {
+      appliedCount: number;
+      assignedVisualId?: string;
+      lastView?: string | number;
+      lastStep?: number | string;
+      loaded: boolean;
+      ready: boolean;
+    }>();
+    for (const entry of htmlPool) {
+      beforeHtml.set(entry, {
+        appliedCount: entry.appliedCount,
+        assignedVisualId: entry.assignedVisualId,
+        lastView: entry.lastView,
+        lastStep: entry.lastStep,
+        loaded: entry.loaded,
+        ready: entry.ready,
+      });
+    }
+
+    renderFrame(nowMs, true, false, 1, true, 1);
+
+    // Settle active HTML views
+    const htmlPromises: Promise<void>[] = [];
+    for (const entry of htmlPool) {
+      if (!entry.assignedVisualId) continue;
+      htmlPromises.push((async () => {
+        const prev = beforeHtml.get(entry);
+        const prevCount = prev?.appliedCount ?? 0;
+        if (!entry.loaded && !entry.ready) {
+          await waitWithTimeout(done => {
+            entry.loadWaiters.push(done);
+            return () => {
+              const idx = entry.loadWaiters.indexOf(done);
+              if (idx >= 0) entry.loadWaiters.splice(idx, 1);
+            };
+          }, timeoutMs);
+          if (entry.appliedCount === prevCount) {
+            renderFrame(nowMs, true, false, 1, true, 1);
+          }
+        }
+        const needsApplied = !prev
+          || !prev.loaded
+          || !prev.ready
+          || prev.assignedVisualId !== entry.assignedVisualId
+          || prev.lastView !== entry.lastView
+          || prev.lastStep !== entry.lastStep;
+        if (needsApplied && entry.appliedCount <= prevCount) {
+          const appliedBudget = entry.everApplied ? timeoutMs : 250;
+          await waitWithTimeout(done => {
+            entry.appliedWaiters.push(done);
+            return () => {
+              const idx = entry.appliedWaiters.indexOf(done);
+              if (idx >= 0) entry.appliedWaiters.splice(idx, 1);
+            };
+          }, appliedBudget);
+        } else if (!needsApplied) {
+          // Steady frame: allow the iframe's webvideo:step handler to run and paint
+          // without waiting for a new webvideo:applied mount acknowledgement.
+          await new Promise<void>(r => setTimeout(r, 0));
+          try {
+            const win = entry.iframe.contentWindow;
+            if (win && typeof win.requestAnimationFrame === 'function') {
+              await new Promise<void>(r => win.requestAnimationFrame(() => r()));
+            }
+          } catch {
+            // Cross-origin iframe
+          }
+        }
+        entry.ready = true;
+        entry.iframe.style.opacity = '1';
+        try {
+          const doc = entry.iframe.contentDocument;
+          if (doc) {
+            if (doc.fonts && typeof doc.fonts.ready?.then === 'function') {
+              await Promise.race([
+                doc.fonts.ready.catch(() => {}),
+                new Promise<void>(r => setTimeout(r, Math.min(timeoutMs, 1500))),
+              ]);
+            }
+            const imgs = Array.from(doc.querySelectorAll('img'));
+            if (imgs.length > 0) {
+              await Promise.all(imgs.map(img => waitImageDecoded(img, timeoutMs)));
+            }
+          }
+        } catch {
+          // Cross-origin iframe
+        }
+      })());
+    }
+    if (htmlPromises.length > 0) await Promise.all(htmlPromises);
+
+    // Wait for any pending webvideo:geometry responses triggered by view/step changes
+    if (pendingMeasureVisual.size > 0) {
+      await waitWithTimeout(done => {
+        geometryWaiters.push(done);
+        return () => {
+          const idx = geometryWaiters.indexOf(done);
+          if (idx >= 0) geometryWaiters.splice(idx, 1);
+        };
+      }, Math.min(timeoutMs, 1000));
+    }
+
+    // Settle active SVG, image, and video layers
+    const mediaPromises: Promise<void>[] = [];
+    for (const item of mediaLayers.values()) {
+      const v = item.visual;
+      if (visualNowMs < v.start_ms || visualNowMs >= v.end_ms) continue;
+      if (v.kind === 'image' || v.kind === 'svg') {
+        mediaPromises.push(waitImageDecoded(item.el as HTMLImageElement, timeoutMs));
+      } else if (v.kind === 'video') {
+        const segState = evaluatePreparedVideoSegment(item.prepared, visualNowMs, false, 1, true, 1);
+        mediaPromises.push(waitVideoSettled(item.el as HTMLVideoElement, segState.timeSec, timeoutMs));
+      }
+    }
+    if (mediaPromises.length > 0) await Promise.all(mediaPromises);
+
+    // Settle active nested webvideo stages
+    const subPromises: Promise<void>[] = [];
+    for (const sub of subVideos.values()) {
+      const v = sub.visual;
+      if (visualNowMs < v.start_ms || visualNowMs >= v.end_ms || !sub.stage) continue;
+      const childClock = evaluatePreparedSubVideoClock(
+        sub.prepared,
+        visualNowMs,
+        false,
+        1,
+        sub.stage.manifest.duration_ms,
+        sub.cutIntervals,
+      );
+      subPromises.push(sub.stage.settleFrame(childClock.timeMs, timeoutMs));
+    }
+    if (subPromises.length > 0) await Promise.all(subPromises);
+
+    // Wait for host document fonts and commit paint
+    if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.ready?.then === 'function') {
+      await Promise.race([
+        document.fonts.ready.catch(() => {}),
+        new Promise<void>(r => setTimeout(r, Math.min(timeoutMs, 1500))),
+      ]);
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    }
+  }
+
+  async function getBounceStageNode(): Promise<BounceStageNode> {
+    const loads: Promise<void>[] = [];
+    for (const sub of subVideos.values()) {
+      if (!sub.stage && sub.loadPromise) {
+        loads.push(sub.loadPromise.catch(() => {}));
+      }
+    }
+    if (loads.length > 0) await Promise.all(loads);
+
+    const children: BounceStageNode['children'] = new Map();
+    for (const [id, sub] of subVideos.entries()) {
+      if (!sub.stage) continue;
+      children.set(id, {
+        visual: sub.visual,
+        cutIntervals: sub.cutIntervals,
+        node: await sub.stage.getBounceStageNode(),
+      });
+    }
+    return {
+      manifest,
+      manifestUrl,
+      playMusic,
+      children,
+    };
+  }
+
   return {
     manifest,
     manifestUrl,
@@ -3907,6 +4198,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     resetInteractionPauses,
     resetInteractionClock,
     getPerfStats,
+    settleFrame,
+    getBounceStageNode,
     destroy,
   };
 }

@@ -8,6 +8,7 @@ packages/player/index.html
 packages/player/schema.json
 packages/player/lib/
 packages/play/play.js
+packages/export/export.js
 site/public/
 site/spec.md
 site/changelog.md

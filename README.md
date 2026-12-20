@@ -98,10 +98,11 @@ See **[`examples/README.md`](examples/README.md)** for the full breakdown and lo
 
 ### C. Reference Player & Launcher Implementation (`src/`, `packages/`)
 
-TypeScript reference implementation of the WebVideo 1.0 runtime (`src/`), packaged as two zero-dependency distributions under `packages/`:
+TypeScript reference implementation of the WebVideo 1.0 runtime (`src/`), packaged as three zero-dependency distributions under `packages/`:
 
 - **[`@webvideo/player`](packages/player/README.md)** (`packages/player/`) — Standalone browser player runtime (`player.js`), `<webvideo-player>` Custom Element (`embed.js`), embeddable HTML shell, bundled JSON Schema, and TypeScript contract/URL helpers. Covers the reference UI (segmented scrubber, Companion panel, music mixer, Cinema mode, keyboard shortcuts), embedding API, and self-hosting.
 - **[`@webvideo/play`](packages/play/README.md)** (`packages/play/`) — Zero-config Node.js CLI launcher that serves a local WebVideo folder or proxies a remote `webvideo.json` URL in the reference player.
+- **[`@webvideo/export`](packages/export/README.md)** (`packages/export/`) — Zero-dependency Node.js CLI that deterministically exports a local or remote WebVideo bundle (or a named `--cut`, `--chapter`, or `--lang`) to frame-accurate MP4 video (up to 4K 60fps) with sample-accurate audio, captions, and chapter markers.
 
 The [CLI guide](https://webvideo.dev/cli.html) and [player guide](https://webvideo.dev/player-api.html) cover npm and local installation. Run the checked-in launcher from the repository root with Node.js 22 or later, or embed a hosted example in a page. See the [quick start](https://webvideo.dev/start.html) to author your own video.
 
@@ -144,7 +145,7 @@ Opening a WebVideo gives its publisher no more access than visiting the publishe
 
 ## Versioning
 
-`@webvideo/player` and `@webvideo/play` are released in lockstep using `MAJOR.MINOR.PATCH` versions:
+`@webvideo/player`, `@webvideo/play`, and `@webvideo/export` are released in lockstep using `MAJOR.MINOR.PATCH` versions:
 
 - **Major (`1.x.y`)** tracks the integer `"version"` field in `webvideo.json` (`1` → `schemas/webvideo.v1.json`). A major bump (`2.0.0`) corresponds to a new format version (`"version": 2`).
 - **Minor (`1.x.0`)** covers regular feature releases and schema updates. While WebVideo 1.0 is in pre-launch refinement, minor releases may still include breaking adjustments; once 1.0 is frozen at public launch, minor releases will remain strictly backwards-compatible.
@@ -161,7 +162,7 @@ Requires Node.js 22+:
 ```sh
 npm ci --ignore-scripts
 npm --prefix site ci --ignore-scripts
-npm run build        # Compile TypeScript (src/) and pack packages/player & packages/play
+npm run build        # Compile TypeScript (src/) and pack packages/player, packages/play & packages/export
 npm test             # Run manifest, timeline, player, isolation and CLI tests
 npm run site:build   # Generate showcase examples, validate manifests, and build site/
 ```

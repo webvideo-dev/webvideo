@@ -23,7 +23,7 @@ else {
   process.exit(1);
 }
 
-for (const rel of ['package.json', 'packages/player/package.json', 'packages/play/package.json']) {
+for (const rel of ['package.json', 'packages/player/package.json', 'packages/play/package.json', 'packages/export/package.json']) {
   const file = join(root, rel);
   const data = JSON.parse(await readFile(file, 'utf8'));
   data.version = nextVersion;

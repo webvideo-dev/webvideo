@@ -22,6 +22,7 @@ import {
   validateVisualParentGraph,
   type CutInterval,
 } from './motion.js';
+import { renderOfflineAudioMix } from './audio-bounce.js';
 import { parseWebVtt } from './vtt.js';
 import { createWebVideoStage, type StagePauseReason, type TriggeredPausesSnapshot, type WebVideoStage } from './stage.js';
 import { createPerfHud, type PerfHudContext } from './perf-hud.js';
@@ -269,6 +270,10 @@ export interface WebVideoPlayerController {
   getRevisionId(): number;
   getElapsedMs(): number;
   isPlaying(): boolean;
+  getManifest(): WebVideoManifest;
+  settleFrame(ms: number, timeoutMs?: number): Promise<void>;
+  renderOfflineAudio(intervals: readonly CutInterval[], options?: { sampleRate?: number }): Promise<Uint8Array | null>;
+  loadCaptionTracks(): Promise<Array<{ lang: string; label?: string; default?: boolean; cues: WebVideoCaptionCue[] }>>;
   seek(ms: number): void;
   play(): void;
   pause(): void;
@@ -2608,12 +2613,72 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     pendingVttLoads.clear();
   }
 
+  async function loadCaptionTracks(): Promise<Array<{ lang: string; label?: string; default?: boolean; cues: WebVideoCaptionCue[] }>> {
+    const tracks = manifest.captions ?? [];
+    const results: Array<{ lang: string; label?: string; default?: boolean; cues: WebVideoCaptionCue[] }> = [];
+    for (const track of tracks) {
+      if (track.cues && track.cues.length > 0) {
+        results.push({ lang: track.lang, label: track.label, default: track.default, cues: track.cues });
+        continue;
+      }
+      if (!track.vtt) continue;
+      const vttUrl = assetUrl(track.vtt);
+      if (!vttUrl) continue;
+      if (loadedVttCues.has(vttUrl)) {
+        const cached = loadedVttCues.get(vttUrl);
+        if (cached && cached.length > 0) {
+          results.push({ lang: track.lang, label: track.label, default: track.default, cues: cached });
+        }
+        continue;
+      }
+      try {
+        const res = await fetch(vttUrl);
+        if (!res.ok) continue;
+        const parsed = parseWebVtt(await res.text());
+        loadedVttCues.set(vttUrl, parsed);
+        if (parsed.length > 0) {
+          results.push({ lang: track.lang, label: track.label, default: track.default, cues: parsed });
+        }
+      } catch {
+        // Skip unreadable VTT tracks
+      }
+    }
+    return results;
+  }
+
+  async function settleFrame(ms: number, timeoutMs = 4000): Promise<void> {
+    if (destroyed || !rootStage) return;
+    posterImg.hidden = true;
+    heroBtn.hidden = true;
+    bufferingEl.hidden = true;
+    if (workspace.classList.contains('panel-open')) setPanelOpen(false);
+    if (captionsEnabled && (manifest.captions?.length ?? 0) > 0) {
+      await loadCaptionTracks();
+    }
+    elapsedMs = clamp(ms, 0, manifest.duration_ms);
+    renderCaptions(elapsedMs);
+    await rootStage.settleFrame(elapsedMs, timeoutMs);
+  }
+
+  async function renderOfflineAudio(
+    intervals: readonly CutInterval[],
+    options?: { sampleRate?: number },
+  ): Promise<Uint8Array | null> {
+    if (destroyed || !rootStage) return null;
+    const rootNode = await rootStage.getBounceStageNode();
+    return renderOfflineAudioMix(rootNode, intervals, options);
+  }
+
   return {
     replaceManifest,
     reload,
     getRevisionId: () => revisionId,
     getElapsedMs: () => elapsedMs,
     isPlaying: () => playing,
+    getManifest: () => manifest,
+    settleFrame,
+    renderOfflineAudio,
+    loadCaptionTracks,
     seek,
     play,
     pause,
@@ -2624,6 +2689,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
 if (typeof document !== 'undefined') {
   const root = document.getElementById('webvideo-root');
   if (root && !root.dataset.manualMount) {
-    void mountWebVideoPlayer(root);
+    const readyPromise = mountWebVideoPlayer(root);
+    (window as unknown as { __webvideoReady?: Promise<WebVideoPlayerController | undefined> }).__webvideoReady = readyPromise;
   }
 }
