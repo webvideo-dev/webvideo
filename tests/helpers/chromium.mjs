@@ -34,6 +34,7 @@ export async function launchCdp(browserPath, options = {}) {
     ...gpuFlags,
     '--disable-dev-shm-usage',
     '--autoplay-policy=no-user-gesture-required',
+    '--mute-audio',
     '--remote-debugging-port=0',
     `--user-data-dir=${userDataDir}`,
     'about:blank',
