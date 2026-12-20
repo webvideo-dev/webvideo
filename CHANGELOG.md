@@ -1,5 +1,12 @@
 # WebVideo changelog
 
+## 1.8.1
+
+- Support external HTTPS media URLs with buffering sync and error surfacing (#45) (#139)
+- Add live QR code to the Share menu for desktop-to-mobile handoff (#138)
+- Expose read-only webvideo:context bridge message to HTML views (#136)
+- Mute OS audio output during headless Chromium tests (#130) (#137)
+
 ## 1.8.0
 
 - Recommend version-matched hosted player URL by default in bundle index.html (#133)
