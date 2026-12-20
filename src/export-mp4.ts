@@ -1,0 +1,433 @@
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import type {
+  Viewport,
+  WebVideoCaptionCue,
+  WebVideoChapter,
+  WebVideoManifest,
+} from './contracts.js';
+import {
+  cutToSourceTime,
+  getCutTotalDuration,
+  projectChapterSlicesForCut,
+  resolveCutIntervals,
+  type CutInterval,
+} from './motion.js';
+
+export const MAX_EXPORT_WIDTH = 3840;
+export const MAX_EXPORT_HEIGHT = 2160;
+export const DEFAULT_EXPORT_FPS = 30;
+export const MAX_EXPORT_FPS = 60;
+
+export interface ExportDimensions {
+  outputWidth: number;
+  outputHeight: number;
+  logicalWidth: number;
+  logicalHeight: number;
+  deviceScaleFactor: number;
+}
+
+function toEven(value: number): number {
+  const rounded = Math.max(2, Math.round(value));
+  return rounded % 2 === 0 ? rounded : rounded + 1;
+}
+
+export function resolveExportDimensions(
+  manifestViewport: Viewport,
+  widthOpt?: number,
+  heightOpt?: number,
+): ExportDimensions {
+  const baseW = Math.max(2, Math.round(manifestViewport.width || 1920));
+  const baseH = Math.max(2, Math.round(manifestViewport.height || 1080));
+  const aspect = baseW / baseH;
+
+  let outW: number;
+  let outH: number;
+  if (widthOpt !== undefined && heightOpt !== undefined) {
+    outW = toEven(widthOpt);
+    outH = toEven(heightOpt);
+  } else if (widthOpt !== undefined) {
+    outW = toEven(widthOpt);
+    outH = toEven(outW / aspect);
+  } else if (heightOpt !== undefined) {
+    outH = toEven(heightOpt);
+    outW = toEven(outH * aspect);
+  } else {
+    outW = toEven(baseW);
+    outH = toEven(baseH);
+  }
+
+  if (outW > MAX_EXPORT_WIDTH || outH > MAX_EXPORT_HEIGHT) {
+    throw new Error(
+      `Export dimensions ${outW}x${outH} exceed the maximum supported 4K resolution (${MAX_EXPORT_WIDTH}x${MAX_EXPORT_HEIGHT})`,
+    );
+  }
+
+  // Use integer deviceScaleFactor when output is an exact integer multiple of logical viewport
+  // so responsive CSS and captions scale crisply (e.g. 1920x1080 @ 2x -> 3840x2160).
+  const scaleX = outW / baseW;
+  const scaleY = outH / baseH;
+  if (
+    Number.isInteger(scaleX)
+    && scaleX >= 1
+    && scaleX <= 4
+    && scaleX === scaleY
+  ) {
+    return {
+      outputWidth: outW,
+      outputHeight: outH,
+      logicalWidth: baseW,
+      logicalHeight: baseH,
+      deviceScaleFactor: scaleX,
+    };
+  }
+
+  return {
+    outputWidth: outW,
+    outputHeight: outH,
+    logicalWidth: outW,
+    logicalHeight: outH,
+    deviceScaleFactor: 1,
+  };
+}
+
+export function resolveExportIntervals(
+  manifest: WebVideoManifest,
+  options: { cut?: string; chapter?: string },
+): CutInterval[] {
+  if (options.cut && options.chapter) {
+    throw new Error('--cut and --chapter cannot be used together');
+  }
+  if (options.cut) {
+    const cuts = manifest.cuts ?? [];
+    const cut = cuts.find(c => c.id === options.cut);
+    if (!cut) {
+      const available = cuts.map(c => c.id).join(', ');
+      throw new Error(
+        available
+          ? `Cut "${options.cut}" not found. Available cuts: ${available}`
+          : `Cut "${options.cut}" not found (manifest defines no cuts)`,
+      );
+    }
+    const intervals = resolveCutIntervals(manifest.chapters, cut);
+    if (intervals.length === 0) {
+      throw new Error(`Cut "${options.cut}" resolves to an empty timeline`);
+    }
+    return intervals;
+  }
+  if (options.chapter) {
+    const chapters = manifest.chapters ?? [];
+    const ch = chapters.find(c => c.id === options.chapter);
+    if (!ch) {
+      const available = chapters.map(c => c.id).join(', ');
+      throw new Error(
+        available
+          ? `Chapter "${options.chapter}" not found. Available chapters: ${available}`
+          : `Chapter "${options.chapter}" not found (manifest defines no chapters)`,
+      );
+    }
+    if (ch.end_ms <= ch.start_ms) {
+      throw new Error(`Chapter "${options.chapter}" has zero duration`);
+    }
+    return [{ chapterId: ch.id, startMs: ch.start_ms, endMs: ch.end_ms }];
+  }
+  if (manifest.duration_ms <= 0) {
+    throw new Error('Manifest duration_ms must be greater than 0');
+  }
+  return [{ startMs: 0, endMs: manifest.duration_ms }];
+}
+
+export interface ScheduledFrame {
+  frameIndex: number;
+  outMs: number;
+  sourceMs: number;
+}
+
+export function computeFrameSchedule(
+  intervals: readonly CutInterval[],
+  fps: number,
+): { totalDurationMs: number; frames: ScheduledFrame[] } {
+  const totalDurationMs = getCutTotalDuration(intervals);
+  if (totalDurationMs <= 0) return { totalDurationMs: 0, frames: [] };
+  const frameCount = Math.max(1, Math.round((totalDurationMs / 1000) * fps));
+  const frames: ScheduledFrame[] = [];
+  for (let i = 0; i < frameCount; i++) {
+    const outMs = Math.min(totalDurationMs, Math.round((i * 1000) / fps));
+    const sourceMs = cutToSourceTime(intervals, outMs);
+    frames.push({ frameIndex: i, outMs, sourceMs });
+  }
+  return { totalDurationMs, frames };
+}
+
+export interface ExportCaptionTrack {
+  lang: string;
+  label?: string;
+  default?: boolean;
+  cues: WebVideoCaptionCue[];
+}
+
+export function remapCaptionCuesForCut(
+  cues: readonly WebVideoCaptionCue[],
+  intervals: readonly CutInterval[],
+): WebVideoCaptionCue[] {
+  const out: WebVideoCaptionCue[] = [];
+  let cursorMs = 0;
+  for (const seg of intervals) {
+    const span = Math.max(0, seg.endMs - seg.startMs);
+    for (const cue of cues) {
+      const lo = Math.max(cue.start_ms, seg.startMs);
+      const hi = Math.min(cue.end_ms, seg.endMs);
+      if (hi <= lo) continue;
+      out.push({
+        index: out.length + 1,
+        start_ms: cursorMs + (lo - seg.startMs),
+        end_ms: cursorMs + (hi - seg.startMs),
+        text: cue.speaker ? `${cue.speaker}: ${cue.text}` : cue.text,
+      });
+    }
+    cursorMs += span;
+  }
+  return out;
+}
+
+function formatSrtTimestamp(ms: number): string {
+  const clamped = Math.max(0, Math.round(ms));
+  const hours = Math.floor(clamped / 3600000);
+  const minutes = Math.floor((clamped % 3600000) / 60000);
+  const seconds = Math.floor((clamped % 60000) / 1000);
+  const millis = clamped % 1000;
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const pad3 = (n: number) => String(n).padStart(3, '0');
+  return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)},${pad3(millis)}`;
+}
+
+export function formatSrt(cues: readonly WebVideoCaptionCue[]): string {
+  return cues
+    .map((cue, idx) => [
+      String(idx + 1),
+      `${formatSrtTimestamp(cue.start_ms)} --> ${formatSrtTimestamp(cue.end_ms)}`,
+      cue.text,
+      '',
+    ].join('\n'))
+    .join('\n');
+}
+
+function escapeFfmetadata(value: string): string {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/=/g, '\\=')
+    .replace(/;/g, '\\;')
+    .replace(/#/g, '\\#')
+    .replace(/\r?\n/g, '\\\n');
+}
+
+export function buildFfmetadataChapters(
+  chapters: readonly WebVideoChapter[] | undefined,
+  intervals: readonly CutInterval[],
+  title?: string,
+): string {
+  const lines: string[] = [';FFMETADATA1'];
+  if (title?.trim()) {
+    lines.push(`title=${escapeFfmetadata(title.trim())}`);
+  }
+  const slices = chapters && chapters.length > 0
+    ? projectChapterSlicesForCut(chapters, intervals)
+    : [];
+  for (const slice of slices) {
+    const start = Math.max(0, Math.round(slice.startMs));
+    const end = Math.max(start + 1, Math.round(slice.endMs));
+    lines.push('');
+    lines.push('[CHAPTER]');
+    lines.push('TIMEBASE=1/1000');
+    lines.push(`START=${start}`);
+    lines.push(`END=${end}`);
+    lines.push(`title=${escapeFfmetadata(slice.chapter.title || slice.chapter.id)}`);
+  }
+  return lines.join('\n') + '\n';
+}
+
+const ISO639_2_MAP: Record<string, string> = {
+  ar: 'ara', de: 'deu', en: 'eng', es: 'spa', fr: 'fra', hi: 'hin',
+  it: 'ita', ja: 'jpn', ko: 'kor', nl: 'nld', pl: 'pol', pt: 'por',
+  ru: 'rus', sv: 'swe', tr: 'tur', uk: 'ukr', zh: 'zho',
+};
+
+export function toIso639_2(bcp47: string): string {
+  const primary = bcp47.trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  if (primary.length === 3 && /^[a-z]{3}$/.test(primary)) return primary;
+  return ISO639_2_MAP[primary] ?? 'und';
+}
+
+export function findFfmpegBinary(
+  explicitPath?: string,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  if (explicitPath) {
+    if (!existsSync(explicitPath)) {
+      throw new Error(`ffmpeg binary not found at "${explicitPath}"`);
+    }
+    return explicitPath;
+  }
+  const fromEnv = env.FFMPEG_PATH?.trim();
+  if (fromEnv && existsSync(fromEnv)) return fromEnv;
+  try {
+    const cmd = platform === 'win32' ? 'where' : 'which';
+    const out = execFileSync(cmd, ['ffmpeg'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const first = out.split(/\r?\n/)[0]?.trim();
+    return first && existsSync(first) ? first : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export interface Mp4SubtitleInput {
+  path: string;
+  lang: string;
+  label?: string;
+  default?: boolean;
+}
+
+export interface Mp4EncoderOptions {
+  ffmpegPath: string;
+  outPath: string;
+  fps: number;
+  width: number;
+  height: number;
+  audioWavPath?: string;
+  metadataPath?: string;
+  subtitles?: readonly Mp4SubtitleInput[];
+}
+
+export interface Mp4Encoder {
+  writeFrame(png: Buffer): Promise<void>;
+  finish(): Promise<void>;
+  abort(): void;
+}
+
+export function buildFfmpegArgs(options: Mp4EncoderOptions): string[] {
+  const args: string[] = [
+    '-y',
+    '-loglevel', 'error',
+    '-f', 'image2pipe',
+    '-vcodec', 'png',
+    '-framerate', String(options.fps),
+    '-i', 'pipe:0',
+  ];
+
+  let nextInputIdx = 1;
+  let audioIdx: number | undefined;
+  let metaIdx: number | undefined;
+  const subIndices: number[] = [];
+
+  if (options.audioWavPath) {
+    audioIdx = nextInputIdx++;
+    args.push('-i', options.audioWavPath);
+  }
+
+  if (options.metadataPath) {
+    metaIdx = nextInputIdx++;
+    args.push('-i', options.metadataPath);
+  }
+
+  for (const sub of options.subtitles ?? []) {
+    subIndices.push(nextInputIdx++);
+    args.push('-i', sub.path);
+  }
+
+  args.push('-map', '0:v:0');
+  if (audioIdx !== undefined) args.push('-map', `${audioIdx}:a:0`);
+  for (const sIdx of subIndices) args.push('-map', `${sIdx}:0`);
+  if (metaIdx !== undefined) {
+    args.push('-map_metadata', String(metaIdx));
+    args.push('-map_chapters', String(metaIdx));
+  }
+
+  args.push(
+    '-c:v', 'libx264',
+    '-pix_fmt', 'yuv420p',
+    '-preset', 'medium',
+    '-crf', '18',
+    '-vf', `scale=${options.width}:${options.height}:flags=lanczos`,
+  );
+
+  if (audioIdx !== undefined) {
+    args.push('-c:a', 'aac', '-b:a', '192k', '-ar', '48000');
+  }
+
+  if (subIndices.length > 0) {
+    args.push('-c:s', 'mov_text');
+    const subs = options.subtitles ?? [];
+    for (let i = 0; i < subs.length; i++) {
+      const sub = subs[i];
+      args.push(`-metadata:s:s:${i}`, `language=${toIso639_2(sub.lang)}`);
+      if (sub.label) {
+        args.push(`-metadata:s:s:${i}`, `title=${sub.label}`);
+      }
+      if (sub.default) {
+        args.push(`-disposition:s:${i}`, 'default');
+      }
+    }
+  }
+
+  args.push('-movflags', '+faststart', options.outPath);
+  return args;
+}
+
+export function createMp4Encoder(options: Mp4EncoderOptions): Mp4Encoder {
+  const args = buildFfmpegArgs(options);
+  const proc: ChildProcess = spawn(options.ffmpegPath, args, {
+    stdio: ['pipe', 'ignore', 'pipe'],
+  });
+
+  let stderr = '';
+  proc.stderr?.on('data', (chunk: Buffer) => {
+    stderr += chunk.toString('utf8');
+  });
+
+  const exitPromise = new Promise<void>((resolve, reject) => {
+    proc.once('error', err => reject(new Error(`Failed to run ffmpeg: ${err.message}`)));
+    proc.once('close', (code, signal) => {
+      if (code === 0) resolve();
+      else reject(new Error(`ffmpeg exited with ${signal ? `signal ${signal}` : `code ${code}`}${stderr.trim() ? `: ${stderr.trim()}` : ''}`));
+    });
+  });
+
+  const stdin = proc.stdin!;
+  let stdinError: Error | undefined;
+  stdin.on('error', err => {
+    stdinError = err;
+  });
+
+  async function writeFrame(png: Buffer): Promise<void> {
+    if (stdinError) throw stdinError;
+    if (!stdin.write(png)) {
+      await new Promise<void>((resolve, reject) => {
+        const onDrain = () => {
+          stdin.off('error', onErr);
+          resolve();
+        };
+        const onErr = (err: Error) => {
+          stdin.off('drain', onDrain);
+          reject(err);
+        };
+        stdin.once('drain', onDrain);
+        stdin.once('error', onErr);
+      });
+    }
+  }
+
+  async function finish(): Promise<void> {
+    stdin.end();
+    await exitPromise;
+  }
+
+  function abort(): void {
+    try { stdin.destroy(); } catch { /* ignore */ }
+    if (proc.exitCode === null && proc.signalCode === null) {
+      try { proc.kill('SIGKILL'); } catch { /* ignore */ }
+    }
+  }
+
+  return { writeFrame, finish, abort };
+}

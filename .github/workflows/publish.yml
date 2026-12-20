@@ -21,9 +21,9 @@ jobs:
           node-version: '24'
           registry-url: https://registry.npmjs.org/
           package-manager-cache: false
-      - name: Check both packages against the release tag
+      - name: Check packages against the release tag
         run: |
-          for name in player play; do
+          for name in player play export; do
             version=$(node -p "require('./packages/$name/package.json').version")
             test "$GITHUB_REF_NAME" = "v$version"
           done
@@ -33,7 +33,7 @@ jobs:
           npm run build
       - name: Publish with npm Trusted Publishing
         run: |
-          for name in player play; do
+          for name in player play export; do
             cd "packages/$name"
             tarball=$(npm pack --ignore-scripts --json | jq -er 'to_entries[0].value.filename')
             version=${GITHUB_REF_NAME#v}

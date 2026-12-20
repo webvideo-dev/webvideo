@@ -103,7 +103,7 @@ export default defineConfig({
       {
         text: 'Guide',
         link: '/start',
-        activeMatch: '^/(start|open|format|layers|audio|navigation|effects|html-views|publishing|embed|player|player-api|cli)(?:\\.html)?$',
+        activeMatch: '^/(start|open|format|layers|audio|navigation|effects|html-views|publishing|embed|player|player-api|cli|export)(?:\\.html)?$',
       },
       { text: 'Examples', link: '/examples' },
       { text: 'Reference', link: '/spec' },
@@ -133,6 +133,7 @@ export default defineConfig({
         items: [
           { text: 'Overview & reference player', link: '/player' },
           { text: 'CLI launcher', link: '/cli' },
+          { text: 'MP4 export CLI', link: '/export' },
           { text: 'Player API', link: '/player-api' },
         ],
       },
