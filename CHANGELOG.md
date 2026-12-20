@@ -1,5 +1,11 @@
 # WebVideo changelog
 
+## 1.8.0
+
+- Recommend version-matched hosted player URL by default in bundle index.html (#133)
+- Resume paused HTML scenes on background clicks and forward player shortcuts (#132)
+- Add Studio in a Bottle walkthrough example, cycle leaf-cutoff self-nesting, and companion snippet/link cues (#131)
+
 ## 1.7.0
 
 - Decode audio lazily with a rolling look-ahead window and buffer eviction (#129)
