@@ -127,13 +127,13 @@ export default defineConfig({
       group('Package & publish', {
         publishing: 'Packaging & static hosting',
         embed: 'Embedding & docs frameworks',
+        export: 'Exporting to MP4',
       }),
       {
         text: 'Play',
         items: [
           { text: 'Overview & reference player', link: '/player' },
           { text: 'CLI launcher', link: '/cli' },
-          { text: 'MP4 export CLI', link: '/export' },
           { text: 'Player API', link: '/player-api' },
         ],
       },

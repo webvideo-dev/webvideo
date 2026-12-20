@@ -2659,6 +2659,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     posterImg.hidden = true;
     heroBtn.hidden = true;
     bufferingEl.hidden = true;
+    interactionsHost.hidden = true;
     if (workspace.classList.contains('panel-open')) setPanelOpen(false);
     if (captionsEnabled && (manifest.captions?.length ?? 0) > 0) {
       await loadCaptionTracks();

@@ -2127,6 +2127,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     playbackRate: number,
     muted: boolean,
     volume: number,
+    settling = false,
   ): void {
     const prevRenderedNowMs = lastRenderedNowMs;
     lastRenderedNowMs = nowMs;
@@ -2189,7 +2190,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       if (visualChanged) entry.lastContext = undefined;
       entry.assignedVisualId = hv.id;
       applyLayerTransform(entry.wrapper, entry.effectCanvas, entry.dom, pv, visualNowMs);
-      const allowInteractive = !playing && hv.interactive_on_pause !== false;
+      const htmlPlaying = settling ? true : playing;
+      const allowInteractive = !htmlPlaying && hv.interactive_on_pause !== false;
       if (entry.dom.interactive !== allowInteractive) {
         entry.dom.interactive = allowInteractive;
         entry.wrapper.classList.toggle('wv-interactive', allowInteractive);
@@ -2231,7 +2233,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           step: stepVal,
           seek: isSeek,
           elapsedMs: visualNowMs,
-          playing,
+          playing: htmlPlaying,
           rate: playbackRate,
           muted,
           media: mediaSync,
@@ -2467,7 +2469,12 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
 
     // 5. Vector effects & stage interactions
     renderEffectsOnly(visualNowMs);
-    syncInteractions(visualNowMs, playing, cam);
+    if (settling) {
+      interactionsHost.hidden = true;
+      interactionsHost.innerHTML = '';
+    } else {
+      syncInteractions(visualNowMs, playing, cam);
+    }
     syncVideoBufferingState();
   }
 
@@ -4005,8 +4012,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
   }
 
+  let settleSyncSeq = 0;
+
   async function settleFrame(nowMs: number, timeoutMs = 4000): Promise<void> {
     if (destroyed) return;
+    interactionsHost.hidden = true;
     const visualNowMs = manifest.duration_ms > 0 && nowMs >= manifest.duration_ms
       ? Math.max(0, manifest.duration_ms - 1)
       : Math.max(0, nowMs);
@@ -4039,7 +4049,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       });
     }
 
-    renderFrame(nowMs, true, false, 1, true, 1);
+    renderFrame(nowMs, true, false, 1, true, 1, true);
 
     // Settle active HTML views
     const htmlPromises: Promise<void>[] = [];
@@ -4057,7 +4067,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             };
           }, timeoutMs);
           if (entry.appliedCount === prevCount) {
-            renderFrame(nowMs, true, false, 1, true, 1);
+            renderFrame(nowMs, true, false, 1, true, 1, true);
           }
         }
         const needsApplied = !prev
@@ -4067,7 +4077,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           || prev.lastView !== entry.lastView
           || prev.lastStep !== entry.lastStep;
         if (needsApplied && entry.appliedCount <= prevCount) {
-          const appliedBudget = entry.everApplied ? timeoutMs : 250;
+          const appliedBudget = entry.everApplied ? timeoutMs : Math.min(timeoutMs, 1500);
           await waitWithTimeout(done => {
             entry.appliedWaiters.push(done);
             return () => {
@@ -4076,17 +4086,50 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             };
           }, appliedBudget);
         } else if (!needsApplied) {
-          // Steady frame: allow the iframe's webvideo:step handler to run and paint
-          // without waiting for a new webvideo:applied mount acknowledgement.
-          await new Promise<void>(r => setTimeout(r, 0));
+          // Steady frame: flush the iframe's postMessage queue in strict FIFO order so its
+          // webvideo:step listener is guaranteed to have run before awaiting its paint rAF.
+          let flushedViaPostMessage = false;
           try {
             const win = entry.iframe.contentWindow;
-            if (win && typeof win.requestAnimationFrame === 'function') {
-              await new Promise<void>(r => win.requestAnimationFrame(() => r()));
+            if (win && typeof win.addEventListener === 'function') {
+              flushedViaPostMessage = true;
+              const token = ++settleSyncSeq;
+              await new Promise<void>(resolveSync => {
+                const timer = setTimeout(() => {
+                  try { win.removeEventListener('message', onSync); } catch { /* ignore */ }
+                  resolveSync();
+                }, Math.min(timeoutMs, 250));
+                const onSync = (ev: MessageEvent) => {
+                  const data = ev.data as { type?: string; token?: number } | null;
+                  if (data && typeof data === 'object' && data.type === '__webvideo_settle_sync' && data.token === token) {
+                    clearTimeout(timer);
+                    try { win.removeEventListener('message', onSync); } catch { /* ignore */ }
+                    resolveSync();
+                  }
+                };
+                win.addEventListener('message', onSync);
+                win.postMessage({ type: '__webvideo_settle_sync', token }, '*');
+              });
             }
           } catch {
             // Cross-origin iframe
           }
+          if (!flushedViaPostMessage) {
+            await new Promise<void>(r => setTimeout(r, 0));
+          }
+        }
+        try {
+          const win = entry.iframe.contentWindow as (Window & { __webvideoFlushWebGL?: () => void }) | null;
+          if (win) {
+            if (typeof win.__webvideoFlushWebGL === 'function') {
+              win.__webvideoFlushWebGL();
+            }
+            if (typeof win.requestAnimationFrame === 'function') {
+              await new Promise<void>(r => win.requestAnimationFrame(() => win.requestAnimationFrame(() => r())));
+            }
+          }
+        } catch {
+          // Cross-origin iframe
         }
         entry.ready = true;
         entry.iframe.style.opacity = '1';
