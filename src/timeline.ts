@@ -600,3 +600,13 @@ export function findChapterIndexAt(chapters: readonly WebVideoChapter[], elapsed
   }
   return chapters.length - 1;
 }
+
+export function findContainingChapterAt(
+  chapters: readonly WebVideoChapter[],
+  elapsedMs: number,
+): WebVideoChapter | undefined {
+  const idx = findChapterIndexAt(chapters, elapsedMs);
+  if (idx < 0) return undefined;
+  const ch = chapters[idx];
+  return elapsedMs >= ch.start_ms && elapsedMs < ch.end_ms ? ch : undefined;
+}

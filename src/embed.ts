@@ -284,6 +284,9 @@ class WebVideoPlayerElement extends HTMLElement {
     if (this.#ready && (changed === 'theme' || changed === 'accent')) {
       const value = new URL(srcUrl).searchParams.get(changed);
       this.#send('setAppearance', { [changed]: changed === 'theme' ? (value === 'light' ? 'light' : 'dark') : value });
+    } else if (this.#ready && changed === 'controls') {
+      const controls = this.getAttribute('controls')?.trim().toLowerCase();
+      this.#send('setControls', { visible: controls !== 'hidden' && controls !== '0' });
     } else {
       setHostFullscreenLock(this, false);
       this.#ready = false;

@@ -11,7 +11,7 @@ Every visual in `visuals[]` renders natively in the browser and shares one spati
 
 | `kind` | Best for | Key fields |
 | --- | --- | --- |
-| `html` | Live interactive pages, animated Canvas/CSS views, selectable text | `src`, `view`, `steps[]`, `media[]`, `interactive_on_pause` |
+| `html` | Live interactive pages, animated Canvas/CSS views, selectable text | `src`, `view`, `steps[]`, `media[]`, `interactive_on_pause`, `updates` |
 | `svg` | Crisp titles, diagrams, HUD badges, vector overlays | `src` |
 | `image` | Still photography or timed frame sequences | `src` or `frames: [{ at_ms, src }]` |
 | `video` | Background loops, screen captures, picture-in-picture clips | `src`, `segments[]`, `muted`, `volume` |

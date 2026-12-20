@@ -140,6 +140,8 @@ export interface HtmlVisualMediaTrack {
   segments: VideoPlaybackSegment[];
 }
 
+export type HtmlVisualUpdates = 'frame' | 'change';
+
 export interface HtmlVisual extends VisualLayerBase {
   kind: 'html';
   src: string;
@@ -150,6 +152,7 @@ export interface HtmlVisual extends VisualLayerBase {
   }>;
   media?: HtmlVisualMediaTrack[];
   interactive_on_pause?: boolean;
+  updates?: HtmlVisualUpdates;
 }
 
 export interface SvgVisual extends VisualLayerBase {
@@ -985,6 +988,9 @@ export function validateWebVideoManifest(value: unknown): string | null {
     if (v.kind === 'video' || v.kind === 'webvideo') {
       const segErr = validateSegments(`Visual "${v.id}"`, v.segments);
       if (segErr) return segErr;
+    }
+    if (v.kind === 'html' && v.updates !== undefined && v.updates !== 'frame' && v.updates !== 'change') {
+      return `Visual "${v.id}" updates must be "frame" or "change"`;
     }
     if (v.kind === 'html' && v.media !== undefined) {
       if (!Array.isArray(v.media)) return `Visual "${v.id}" media must be an array`;
