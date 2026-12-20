@@ -9,7 +9,7 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
-import { parseExportArgs, inferExportFormat } from '../dist/export.js';
+import { parseExportArgs, inferExportFormat, selectBurnedCaptionTrack } from '../dist/export.js';
 import {
   buildGainCurve,
   collectSpeechWindows,
@@ -466,6 +466,40 @@ test('static frame key reuses unchanged svg/image frames and invalidates on anim
   assert.equal(isAnimatedVisualAsset(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'), 'still.svg'), false);
   assert.equal(isAnimatedVisualAsset(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect><animate attributeName="x" dur="1s"/></rect></svg>'), 'anim.svg'), true);
   assert.equal(isAnimatedVisualAsset(Buffer.from('<svg><style>@keyframes spin{to{transform:rotate(360deg)}}</style></svg>'), 'css.svg'), true);
+
+  // SVG mask assets must also be proven static before static-frame reuse is allowed
+  const maskManifest = {
+    version: 1,
+    duration_ms: 1000,
+    viewport: { width: 1280, height: 720 },
+    visuals: [
+      {
+        id: 'masked',
+        kind: 'image',
+        src: './still.png',
+        start_ms: 0,
+        end_ms: 1000,
+        mask: { kind: 'svg', src: './mask.svg' },
+      },
+    ],
+  };
+  const maskBase = new URL('http://127.0.0.1/webvideo.json');
+  const maskTimeline = prepareTimeline(maskManifest, maskBase);
+  const onlyImgStatic = new Set([new URL('./still.png', maskBase).href]);
+  assert.equal(computeStaticFrameKey(maskManifest, maskTimeline, 100, '', onlyImgStatic, maskBase), null);
+  const bothStatic = new Set([new URL('./still.png', maskBase).href, new URL('./mask.svg', maskBase).href]);
+  assert.ok(computeStaticFrameKey(maskManifest, maskTimeline, 100, '', bothStatic, maskBase) !== null);
+
+  // Burned-caption track selection mirrors src/player.ts (first track matching default track's lang)
+  const dupTracks = [
+    { lang: 'en', label: 'English (first)', cues: [{ index: 1, start_ms: 0, end_ms: 500, text: 'First track' }] },
+    { lang: 'en', label: 'English (default)', default: true, cues: [{ index: 1, start_ms: 0, end_ms: 1000, text: 'Second track' }] },
+  ];
+  const picked = selectBurnedCaptionTrack(
+    [{ lang: 'en' }, { lang: 'en', default: true }],
+    dupTracks,
+  );
+  assert.equal(picked?.label, 'English (first)');
 });
 
 test('end-to-end MP4 export produces accurate frames, audio, soft/burned captions, and remapped chapters', async t => {

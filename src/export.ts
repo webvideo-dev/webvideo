@@ -191,6 +191,16 @@ export interface ExportResult {
   chapters: number;
 }
 
+export function selectBurnedCaptionTrack(
+  manifestTracks: readonly { lang: string; default?: boolean }[] | undefined,
+  loadedTracks: readonly ExportCaptionTrack[],
+): ExportCaptionTrack | undefined {
+  if (loadedTracks.length === 0) return undefined;
+  const tracks = manifestTracks && manifestTracks.length > 0 ? manifestTracks : loadedTracks;
+  const selectedLang = (tracks.find(t => t.default) ?? tracks[0])?.lang;
+  return (selectedLang !== undefined ? loadedTracks.find(t => t.lang === selectedLang) : undefined) ?? loadedTracks[0];
+}
+
 export async function resolveActiveManifestUrl(
   pageUrl: string,
   initialBundle: string,
@@ -376,8 +386,7 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
         30000,
       );
       if (parsed.burnCaptions) {
-        const activeTrack = loadedTracks.find(t => t.default) ?? loadedTracks[0];
-        burnedCaptionCues = activeTrack?.cues;
+        burnedCaptionCues = selectBurnedCaptionTrack(manifest.captions, loadedTracks)?.cues;
       } else {
         for (let i = 0; i < loadedTracks.length; i++) {
           const track = loadedTracks[i];
@@ -430,6 +439,9 @@ export async function runExportCli(argv: string[], deps: ExportCliDeps = {}): Pr
             try { candidateAssetUrls.add(new URL(f.src, manifestBaseUrl).href); } catch { /* ignore */ }
           }
         }
+      }
+      if (v.mask?.kind === 'svg' && v.mask.src) {
+        try { candidateAssetUrls.add(new URL(v.mask.src, manifestBaseUrl).href); } catch { /* ignore */ }
       }
     }
     await Promise.all([...candidateAssetUrls].map(async assetHref => {

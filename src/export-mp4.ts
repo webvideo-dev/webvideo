@@ -283,6 +283,15 @@ export function computeStaticFrameKey(
         }
       }
       if (!activeUrl || !staticAssetUrls.has(activeUrl)) return null;
+      if (v.mask?.kind === 'svg') {
+        let maskUrl: string | undefined;
+        try {
+          maskUrl = v.mask.src ? (manifestUrl ? new URL(v.mask.src, manifestUrl).href : v.mask.src) : undefined;
+        } catch {
+          maskUrl = undefined;
+        }
+        if (!maskUrl || !staticAssetUrls.has(maskUrl)) return null;
+      }
     }
 
     const st = evaluatePreparedVisualState(timeline, pv, visualNowMs);
