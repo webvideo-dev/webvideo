@@ -2194,4 +2194,122 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       at4500: { hasChapterId: false },
     });
   });
+
+  test('share menu renders a live local SVG QR code, strips embed params, shows loopback hint, and hides on compact viewports', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 30000,
+        chapters: [chapter('intro', 0, 15000), chapter('deep-dive', 15000, 30000)],
+        cuts: [cut('intro'), { ...cut('intro', 'deep-dive'), id: 'full' }],
+        captions: [{
+          lang: 'en',
+          label: 'English',
+          cues: [{ start_ms: 0, end_ms: 5000, text: 'Hello' }],
+        }],
+      }),
+      embed: 'background="transparent"',
+    });
+
+    const result = await run(async ({ host, get, until }) => {
+      host.seek(5300);
+      await until(() => host.state.elapsedMs === 5300);
+
+      const perfBefore = performance.getEntriesByType('resource').length;
+      get('#wv-share-btn').click();
+      await until(() => !get('#wv-share-menu').hidden);
+
+      const readState = () => {
+        const svg = get('#wv-share-qr-svg');
+        const path = svg.querySelector('path')?.getAttribute('d') ?? '';
+        const block = get('#wv-share-qr-block');
+        return {
+          url: get('#wv-share-url').value,
+          viewBox: svg.getAttribute('viewBox'),
+          path,
+          qrVisible: getComputedStyle(block).display !== 'none' && !block.hidden,
+          hintVisible: !get('#wv-share-qr-hint').hidden,
+        };
+      };
+
+      const initial = readState();
+
+      const timeCheck = get('#wv-share-time');
+      timeCheck.checked = false;
+      timeCheck.dispatchEvent(new Event('change'));
+      const withoutTime = readState();
+
+      const chapterSelect = get('#wv-share-chapter');
+      chapterSelect.value = 'deep-dive';
+      chapterSelect.dispatchEvent(new Event('change'));
+      const withChapter = readState();
+
+      const panelCheck = get('#wv-share-panel');
+      panelCheck.checked = true;
+      panelCheck.dispatchEvent(new Event('change'));
+      const withPanel = readState();
+
+      const captionsCheck = get('#wv-share-captions');
+      captionsCheck.checked = true;
+      captionsCheck.dispatchEvent(new Event('change'));
+      const withCaptions = readState();
+
+      const cutSelect = get('#wv-share-cut');
+      cutSelect.value = 'cut';
+      cutSelect.dispatchEvent(new Event('change'));
+      const withCut = readState();
+
+      const perfAfter = performance.getEntriesByType('resource').length;
+
+      // Verify short desktop embed (640x360) keeps controls un-squashed with flex-shrink: 0 while scrolling
+      const iframe = host.shadowRoot.querySelector('iframe');
+      iframe.style.width = '640px';
+      iframe.style.height = '360px';
+      await until(() => get('#wv-share-menu').scrollHeight > get('#wv-share-menu').clientHeight);
+      const shortDesktop = {
+        urlHeight: get('#wv-share-url').getBoundingClientRect().height,
+        urlShrink: getComputedStyle(get('#wv-share-url')).flexShrink,
+        copyHeight: get('#wv-share-copy').getBoundingClientRect().height,
+        qrVisible: getComputedStyle(get('#wv-share-qr-block')).display !== 'none',
+      };
+
+      // Verify compact viewport hides the QR block via CSS media query
+      iframe.style.width = '480px';
+      await until(() => getComputedStyle(get('#wv-share-qr-block')).display === 'none');
+      const compactHidden = getComputedStyle(get('#wv-share-qr-block')).display === 'none';
+
+      return { initial, withoutTime, withChapter, withPanel, withCaptions, withCut, perfDelta: perfAfter - perfBefore, shortDesktop, compactHidden };
+    });
+
+    assert.equal(result.initial.qrVisible, true);
+    assert.equal(result.initial.hintVisible, true, 'loopback host shows phone handoff hint');
+    assert.match(result.initial.viewBox, /^0 0 \d+ \d+$/);
+    assert.ok(result.initial.path.startsWith('M'));
+    const initialUrl = new URL(result.initial.url);
+    assert.equal(initialUrl.searchParams.has('embed'), false, 'embed param stripped from share URL');
+    assert.equal(initialUrl.searchParams.has('controls'), false, 'controls param stripped from share URL');
+    assert.equal(initialUrl.searchParams.has('background'), false, 'background param stripped from share URL');
+    assert.equal(initialUrl.searchParams.get('t'), '5.3');
+
+    assert.equal(new URL(result.withoutTime.url).searchParams.has('t'), false);
+    assert.notEqual(result.withoutTime.path, result.initial.path, 'toggling time updates QR path');
+
+    assert.equal(new URL(result.withChapter.url).searchParams.get('chapter'), 'deep-dive');
+    assert.notEqual(result.withChapter.path, result.withoutTime.path, 'changing chapter updates QR path');
+
+    assert.equal(new URL(result.withPanel.url).searchParams.get('panel'), '1');
+    assert.notEqual(result.withPanel.path, result.withChapter.path, 'toggling companion updates QR path');
+
+    assert.equal(new URL(result.withCaptions.url).searchParams.get('captions'), '1');
+    assert.notEqual(result.withCaptions.path, result.withPanel.path, 'toggling captions updates QR path');
+
+    assert.equal(new URL(result.withCut.url).searchParams.get('cut'), 'cut');
+    assert.notEqual(result.withCut.path, result.withCaptions.path, 'changing cut updates QR path');
+
+    assert.equal(result.perfDelta, 0, 'QR generation makes zero network requests');
+    assert.equal(result.shortDesktop.urlShrink, '0', 'share menu children do not flex-shrink on vertical overflow');
+    assert.ok(result.shortDesktop.urlHeight >= 24, 'share URL input keeps full height at 640x360');
+    assert.ok(result.shortDesktop.copyHeight >= 24, 'copy button keeps full height at 640x360');
+    assert.equal(result.shortDesktop.qrVisible, true, 'QR block stays available in scrollable 640x360 desktop embed');
+    assert.equal(result.compactHidden, true, 'compact viewport hides QR block');
+  });
 });

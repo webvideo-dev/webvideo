@@ -25,7 +25,7 @@ async function bundle(input, platform, cwd = root) {
     onwarn(warning) { throw new Error(warning.message); },
   });
   try {
-    const { output: chunks } = await build.generate({ format: 'esm' });
+    const { output: chunks } = await build.generate({ format: 'esm', minify: true });
     assert.equal(chunks.length, 1);
     const [chunk] = chunks;
     assert.equal(chunk.type, 'chunk');

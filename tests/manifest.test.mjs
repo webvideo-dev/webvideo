@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import Ajv from 'ajv';
 import { validateWebVideoManifest } from '../dist/contracts.js';
 import { parsePlaybackQuery, webVideoUrls } from '../dist/urls.js';
+import { buildShareUrl, isLoopbackUrl, renderQrSvg } from '../dist/share.js';
 import { getChapterIndex } from '../dist/motion.js';
 import { button, chapter, cut, manifest, music } from './helpers/fixtures.mjs';
 
@@ -291,4 +292,36 @@ test('malformed geometry, invalid intervals and dangling visual references are r
     chapters: [chapter('c1', 0, 1000, { snippets: [{ id: 's1', kind: 'code', code: '{}' }] })],
     companion: { cues: [{ at_ms: 200, open: true, tab: 'all' }, { at_ms: 600, open: true, snippet: 's1' }] },
   }), 'companion.cues snippet reveal');
+});
+
+test('share URLs strip embed-only params, detect loopback hosts, and render deterministic vector QR SVGs', () => {
+  const clean = buildShareUrl(
+    'https://example.org/demo/index.html?embed=1&controls=hidden&background=transparent&_wv_rev=42&theme=light',
+    { chapter: 'intro', startSec: '12.5', panel: true, tab: 'code', captions: true, cut: 'short', lang: 'en' },
+  );
+  assert.equal(clean.searchParams.has('embed'), false);
+  assert.equal(clean.searchParams.has('controls'), false);
+  assert.equal(clean.searchParams.has('background'), false);
+  assert.equal(clean.searchParams.has('_wv_rev'), false);
+  assert.equal(clean.searchParams.get('theme'), 'light');
+  assert.equal(clean.searchParams.get('chapter'), 'intro');
+  assert.equal(clean.searchParams.get('t'), '12.5');
+  assert.equal(clean.searchParams.get('panel'), '1');
+  assert.equal(clean.searchParams.get('tab'), 'code');
+  assert.equal(clean.searchParams.get('captions'), '1');
+  assert.equal(clean.searchParams.get('cut'), 'short');
+  assert.equal(clean.searchParams.get('lang'), 'en');
+
+  for (const local of ['http://localhost:8080/', 'http://app.localhost:3000/', 'http://127.0.0.1:4173/', 'http://[::1]:8080/', 'http://0.0.0.0:8080/']) {
+    assert.equal(isLoopbackUrl(local), true, local);
+  }
+  for (const remote of ['https://webvideo.dev/examples/totality/', 'http://192.168.1.42:8080/', 'http://10.0.0.5:8080/']) {
+    assert.equal(isLoopbackUrl(remote), false, remote);
+  }
+
+  const qr1 = renderQrSvg(clean.href);
+  const qr2 = renderQrSvg(buildShareUrl(clean.href, { chapter: 'intro', startSec: '20' }).href);
+  assert.ok(qr1.size >= 25);
+  assert.match(qr1.path, /^M\d+ \d+h\d+v1h-\d+z/);
+  assert.notEqual(qr1.path, qr2.path);
 });
