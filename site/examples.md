@@ -10,6 +10,14 @@ import Example from './.vitepress/theme/Example.vue'
 
 Every example below is a live, schema-validated WebVideo 1.0 bundle running directly in `<webvideo-player>` with its own `webvideo.json` manifest.
 
+## Studio in a Bottle
+
+A five-minute narrated graphic-novel walkthrough built from sequential comic spreads and decomposed RGBA WebP layers. Watch flat comic artwork peel apart in 2.5D parallax with parent-bound SVG callouts, inspect word-level timestamps and automatic music ducking in a deterministic HTML view, watch the manifest compose itself live inside laptop and mobile screens via cycle leaf-cutoff self-nesting, and finish with a 2,400-drone WebGL finale.
+
+<Example src="/examples/studio-genie/webvideo.json" title="Studio in a Bottle" featured />
+
+[Open the full player](/examples/studio-genie/) · [Watch the highlights](/examples/studio-genie/?cut=highlights) · [Jump to the 4-layer peel](/examples/studio-genie/?chapter=ch4) · [Inspect the manifest](/examples/studio-genie/webvideo.json)
+
 ## 2,400 Drone Show
 
 A single-scene Three.js WebGL HTML view synchronized deterministically to `webvideo:step`'s `elapsedMs`. 2,400 luminous drones launch into a vortex, auto-pause at `0:07` so you can type up to 8 characters or choose the `webvideo.dev` logo for the swarm to draw live in 3D, and pause again at `0:20` with a branching `choice` finale.
@@ -17,14 +25,6 @@ A single-scene Three.js WebGL HTML view synchronized deterministically to `webvi
 <Example src="/examples/drones/webvideo.json" title="2,400 Drone Show" featured />
 
 [Open the full player](/examples/drones/) · [Jump to the formation lock](/examples/drones/?t=14) · [Inspect the manifest](/examples/drones/webvideo.json)
-
-## Studio in a Bottle
-
-A five-minute narrated graphic-novel walkthrough built from sequential comic spreads and decomposed RGBA WebP layers. Watch flat comic artwork peel apart in 2.5D parallax with parent-bound SVG callouts, inspect word-level timestamps and automatic music ducking in a deterministic HTML view, and watch the manifest compose itself live inside laptop and mobile screens via cycle leaf-cutoff self-nesting.
-
-<Example src="/examples/studio-genie/webvideo.json" title="Studio in a Bottle" featured />
-
-[Open the full player](/examples/studio-genie/) · [Watch the highlights](/examples/studio-genie/?cut=highlights) · [Jump to the 4-layer peel](/examples/studio-genie/?chapter=ch4) · [Inspect the manifest](/examples/studio-genie/webvideo.json)
 
 ## Beneath the Surface
 

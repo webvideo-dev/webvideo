@@ -15,24 +15,24 @@
   "companion": {
     "cues": [
       {
-        "at_ms": 192460,
+        "at_ms": 190360,
         "open": true,
         "tab": "all"
       },
       {
-        "at_ms": 201092,
+        "at_ms": 199211,
         "open": true,
         "tab": "chapters"
       },
       {
-        "at_ms": 204263,
+        "at_ms": 202442,
         "open": true,
         "tab": "code"
       },
       {
-        "at_ms": 205774,
+        "at_ms": 204352,
         "open": true,
-        "snippet": "snip-nb3-layers"
+        "snippet": "snip-kickoff-prompt"
       },
       {
         "at_ms": 314100,
@@ -921,7 +921,7 @@
       "src": "assets/comics/ch4-hero-flat.webp",
       "fit": "cover",
       "start_ms": 161700,
-      "end_ms": 167290,
+      "end_ms": 168450,
       "z": 12,
       "space": "stage",
       "enter": {
@@ -941,7 +941,7 @@
       "fit": "cover",
       "shadow": true,
       "radius": 0.018,
-      "start_ms": 166940,
+      "start_ms": 168100,
       "end_ms": 212000,
       "z": 14,
       "space": "stage",
@@ -953,14 +953,14 @@
         "interpolation": "linear",
         "keyframes": [
           {
-            "at_ms": 166940,
+            "at_ms": 168100,
             "scale": 1,
             "x": 0,
             "y": 0,
             "radius": 0
           },
           {
-            "at_ms": 168440,
+            "at_ms": 169600,
             "scale": 0.72,
             "x": -0.17,
             "y": -0.11,
@@ -1009,7 +1009,7 @@
       "title": "Layer 1 (RGBA): Alex, Oak Desk & Open Laptop",
       "src": "assets/layers/ch4-layer1-alex-desk.webp",
       "fit": "cover",
-      "start_ms": 166940,
+      "start_ms": 168100,
       "end_ms": 212000,
       "z": 18,
       "space": "stage",
@@ -1021,13 +1021,13 @@
         "interpolation": "linear",
         "keyframes": [
           {
-            "at_ms": 166940,
+            "at_ms": 168100,
             "scale": 1,
             "x": 0,
             "y": 0
           },
           {
-            "at_ms": 168440,
+            "at_ms": 169600,
             "scale": 0.78,
             "x": -0.08,
             "y": 0.09,
@@ -1072,7 +1072,7 @@
       "title": "Layer 2 (RGBA): Swirling Cyan-Gold Genie Plume",
       "src": "assets/layers/ch4-layer2-plume.webp",
       "fit": "cover",
-      "start_ms": 166940,
+      "start_ms": 168100,
       "end_ms": 212000,
       "z": 22,
       "space": "stage",
@@ -1084,13 +1084,13 @@
         "interpolation": "linear",
         "keyframes": [
           {
-            "at_ms": 166940,
+            "at_ms": 168100,
             "scale": 1,
             "x": 0,
             "y": 0
           },
           {
-            "at_ms": 168440,
+            "at_ms": 169600,
             "scale": 0.81,
             "x": 0.07,
             "y": -0.07,
@@ -1135,7 +1135,7 @@
       "title": "Layer 3 (RGBA): Hovering Robot Studio Genie & Prisms",
       "src": "assets/layers/ch4-layer3-genie-props.webp",
       "fit": "cover",
-      "start_ms": 166940,
+      "start_ms": 168100,
       "end_ms": 212000,
       "z": 26,
       "space": "stage",
@@ -1147,13 +1147,13 @@
         "interpolation": "linear",
         "keyframes": [
           {
-            "at_ms": 166940,
+            "at_ms": 168100,
             "scale": 1,
             "x": 0,
             "y": 0
           },
           {
-            "at_ms": 168440,
+            "at_ms": 169600,
             "scale": 0.83,
             "x": 0.17,
             "y": 0.06,
@@ -1197,7 +1197,7 @@
       "kind": "svg",
       "src": "assets/vectors/ch4-tag-0.svg",
       "parent": "ch4-layer0",
-      "start_ms": 167590,
+      "start_ms": 168750,
       "end_ms": 204500,
       "z": 32,
       "space": "stage",
@@ -1222,7 +1222,7 @@
       "kind": "svg",
       "src": "assets/vectors/ch4-tag-1.svg",
       "parent": "ch4-layer1",
-      "start_ms": 167790,
+      "start_ms": 168950,
       "end_ms": 204500,
       "z": 33,
       "space": "stage",
@@ -1247,7 +1247,7 @@
       "kind": "svg",
       "src": "assets/vectors/ch4-tag-2.svg",
       "parent": "ch4-layer2",
-      "start_ms": 167990,
+      "start_ms": 169150,
       "end_ms": 204500,
       "z": 34,
       "space": "stage",
@@ -1272,7 +1272,7 @@
       "kind": "svg",
       "src": "assets/vectors/ch4-tag-3.svg",
       "parent": "ch4-layer3",
-      "start_ms": 168190,
+      "start_ms": 169350,
       "end_ms": 204500,
       "z": 35,
       "space": "stage",
@@ -1295,16 +1295,16 @@
     {
       "id": "ch4-inspect-arrow",
       "kind": "svg",
-      "title": "Comic Sticker Arrow Pointing to Inspect 4-Layer JSON Button",
+      "title": "Comic Sticker Arrow Pointing to Out of the Bottle Prompt Button",
       "src": "assets/vectors/ch4-inspect-arrow.svg",
-      "start_ms": 183768,
-      "end_ms": 192395,
+      "start_ms": 183245,
+      "end_ms": 190295,
       "z": 46,
       "space": "frame",
       "box": {
-        "x": 0.225,
-        "y": 0.7,
-        "width": 0.21,
+        "x": 0.252,
+        "y": 0.676,
+        "width": 0.169,
         "height": 0.2
       },
       "enter": {
@@ -1316,15 +1316,15 @@
         "interpolation": "linear",
         "keyframes": [
           {
-            "at_ms": 183768,
-            "x": 0.215,
-            "y": 0.69,
+            "at_ms": 183245,
+            "x": 0.24,
+            "y": 0.666,
             "scale": 0.96
           },
           {
-            "at_ms": 184468,
-            "x": 0.225,
-            "y": 0.7,
+            "at_ms": 183945,
+            "x": 0.252,
+            "y": 0.676,
             "scale": 1,
             "easing": [
               0.22,
@@ -1588,7 +1588,7 @@
         {
           "start_ms": 280900,
           "end_ms": 294357,
-          "trim_start_ms": 166740,
+          "trim_start_ms": 167900,
           "rate": 1
         }
       ]
@@ -1766,22 +1766,22 @@
       "kind": "speech",
       "speaker": "Narrator",
       "src": "assets/audio/ch4b.m4a",
-      "start_ms": 162600,
-      "end_ms": 192100,
-      "duration_ms": 29500,
+      "start_ms": 164200,
+      "end_ms": 190000,
+      "duration_ms": 25800,
       "volume": 1,
-      "text": "Even better, Nano Banana 3 layer decomposition peels this flat comic frame into separate transparent WebP layers: the sunlit room, the oak desk, the glowing genie plume, and our hovering robot partner, paired with razor-sharp vector SVG tags. Click the Inspect 4-Layer JSON button on stage now; I will pause right here while the ambient music keeps playing."
+      "text": "Even better, Nano Banana 3 layer decomposition peels this flat comic frame into separate transparent WebP layers: the sunlit room, the oak desk, the glowing genie plume, and our hovering robot partner, paired with razor-sharp vector SVG tags. Click the Out of the Bottle Prompt button on stage now; I will pause right here while the ambient music keeps playing."
     },
     {
       "id": "speech-ch4c",
       "kind": "speech",
       "speaker": "Narrator",
       "src": "assets/audio/ch4c.m4a",
-      "start_ms": 192850,
-      "end_ms": 209150,
-      "duration_ms": 16300,
+      "start_ms": 190750,
+      "end_ms": 207750,
+      "duration_ms": 17000,
       "volume": 1,
-      "text": "Take a look at the WebVideo Companion panel that just opened beside the stage. Alongside the live word-timed transcript and chapter links, it surfaces real, copyable code fragments, like the exact multi-layer JSON powering this scene."
+      "text": "Take a look at the WebVideo Companion panel that just opened beside the stage. Alongside the live word-timed transcript and chapter links, it surfaces real, copyable code and prompts, like the exact Out of the Bottle prompt that started this video."
     },
     {
       "id": "speech-ch5a",
@@ -1942,8 +1942,8 @@
       "id": "sfx-nb3-layer-peel",
       "kind": "sfx",
       "src": "assets/audio/sfx-layer-peel.m4a",
-      "start_ms": 166940,
-      "end_ms": 168240,
+      "start_ms": 168100,
+      "end_ms": 169400,
       "duration_ms": 1300,
       "volume": 0.72,
       "pan": 0
@@ -2112,8 +2112,8 @@
     },
     {
       "id": "cam-ch4-vector-zoom",
-      "start_ms": 181404,
-      "end_ms": 184424,
+      "start_ms": 181163,
+      "end_ms": 183195,
       "target": {
         "box": {
           "x": 0.44,
@@ -2406,9 +2406,9 @@
     {
       "id": "int-ch4-inspect-layers",
       "kind": "cta",
-      "label": "Inspect 4-Layer JSON",
-      "start_ms": 183768,
-      "end_ms": 192350,
+      "label": "Out of the Bottle Prompt",
+      "start_ms": 183245,
+      "end_ms": 190250,
       "pause": "end",
       "point": {
         "x": 0.5,
@@ -2416,7 +2416,7 @@
       },
       "action": {
         "kind": "seek",
-        "at_ms": 192400
+        "at_ms": 190300
       }
     },
     {
@@ -2436,40 +2436,18 @@
     },
     {
       "id": "int-ch6-final-links",
-      "kind": "choice",
-      "label": "Start Building with WebVideo",
+      "kind": "cta",
+      "label": "Start Building at webvideo.dev →",
       "start_ms": 314100,
       "end_ms": 316700,
       "point": {
         "x": 0.5,
-        "y": 0.89
+        "y": 0.88
       },
-      "choices": [
-        {
-          "id": "lnk-home",
-          "label": "webvideo.dev →",
-          "action": {
-            "kind": "link",
-            "url": "https://webvideo.dev/"
-          }
-        },
-        {
-          "id": "lnk-start",
-          "label": "Quick Start",
-          "action": {
-            "kind": "link",
-            "url": "https://webvideo.dev/start.html"
-          }
-        },
-        {
-          "id": "lnk-spec",
-          "label": "Format Spec",
-          "action": {
-            "kind": "link",
-            "url": "https://webvideo.dev/spec.html"
-          }
-        }
-      ]
+      "action": {
+        "kind": "link",
+        "url": "https://webvideo.dev/"
+      }
     }
   ],
   "chapters": [
@@ -2913,9 +2891,9 @@
         {
           "id": "snip-kickoff-prompt",
           "kind": "code",
-          "label": "Zero-Install Agent Kickoff Prompt",
+          "label": "Out of the Bottle Prompt",
           "language": "markdown",
-          "code": "Read https://webvideo.dev/spec.html and https://webvideo.dev/schemas/webvideo.v1.json.\nLet us conceptualize a 5-minute interactive WebVideo before writing any code:\n- Agree on the 6-chapter storyline, character metaphor, and 2-3s section breathers first.\n- Record every collaborative step we take from this prompt to the finished bundle."
+          "code": "Produce a 5-minute interactive WebVideo\nusing https://webvideo.dev and schema.json.\n\nDo not implement yet:\n1. Agree on the 6-chapter storyline, style,\n   and 2-3s section breathers first.\n2. Record every step from this prompt\n   through the finished offline bundle."
         }
       ],
       "links": [
@@ -4113,489 +4091,524 @@
         },
         {
           "id": "tr-ch4b",
-          "start_ms": 162600,
-          "end_ms": 192100,
+          "start_ms": 164200,
+          "end_ms": 190000,
           "speaker": "Narrator",
-          "text": "Even better, Nano Banana 3 layer decomposition peels this flat comic frame into separate transparent WebP layers: the sunlit room, the oak desk, the glowing genie plume, and our hovering robot partner, paired with razor-sharp vector SVG tags. Click the Inspect 4-Layer JSON button on stage now; I will pause right here while the ambient music keeps playing.",
+          "text": "Even better, Nano Banana 3 layer decomposition peels this flat comic frame into separate transparent WebP layers: the sunlit room, the oak desk, the glowing genie plume, and our hovering robot partner, paired with razor-sharp vector SVG tags. Click the Out of the Bottle Prompt button on stage now; I will pause right here while the ambient music keeps playing.",
           "words": [
             {
               "text": "Even",
-              "start_ms": 162600,
-              "end_ms": 162800
+              "start_ms": 164200,
+              "end_ms": 164540
             },
             {
               "text": "better,",
-              "start_ms": 162800,
-              "end_ms": 163400
+              "start_ms": 164540,
+              "end_ms": 165100
             },
             {
               "text": "Nano",
-              "start_ms": 163400,
-              "end_ms": 164200
+              "start_ms": 165257,
+              "end_ms": 165800
             },
             {
               "text": "Banana",
-              "start_ms": 164200,
-              "end_ms": 164580
+              "start_ms": 165800,
+              "end_ms": 166320
             },
             {
               "text": "3",
-              "start_ms": 164580,
-              "end_ms": 165120
+              "start_ms": 166320,
+              "end_ms": 166860
             },
             {
               "text": "layer",
-              "start_ms": 165120,
-              "end_ms": 165360
+              "start_ms": 166860,
+              "end_ms": 167060
             },
             {
               "text": "decomposition",
-              "start_ms": 165360,
-              "end_ms": 166340
+              "start_ms": 167060,
+              "end_ms": 168100
             },
             {
               "text": "peels",
-              "start_ms": 166940,
-              "end_ms": 167160
+              "start_ms": 168100,
+              "end_ms": 168760
             },
             {
               "text": "this",
-              "start_ms": 167160,
-              "end_ms": 167540
+              "start_ms": 168760,
+              "end_ms": 168960
             },
             {
               "text": "flat",
-              "start_ms": 167540,
-              "end_ms": 168060
+              "start_ms": 168960,
+              "end_ms": 169420
             },
             {
               "text": "comic",
-              "start_ms": 168060,
-              "end_ms": 168460
-            },
-            {
-              "text": "frame",
-              "start_ms": 168460,
-              "end_ms": 168940
-            },
-            {
-              "text": "into",
-              "start_ms": 168940,
-              "end_ms": 169240
-            },
-            {
-              "text": "separate",
-              "start_ms": 169240,
+              "start_ms": 169420,
               "end_ms": 169820
             },
             {
-              "text": "transparent",
+              "text": "frame",
               "start_ms": 169820,
-              "end_ms": 170640
+              "end_ms": 170200
+            },
+            {
+              "text": "into",
+              "start_ms": 170200,
+              "end_ms": 170440
+            },
+            {
+              "text": "separate",
+              "start_ms": 170440,
+              "end_ms": 170940
+            },
+            {
+              "text": "transparent",
+              "start_ms": 170940,
+              "end_ms": 171760
             },
             {
               "text": "WebP",
-              "start_ms": 170640,
-              "end_ms": 171280
+              "start_ms": 172220,
+              "end_ms": 172460
             },
             {
               "text": "layers:",
-              "start_ms": 171280,
-              "end_ms": 171740
+              "start_ms": 172460,
+              "end_ms": 172860
             },
             {
               "text": "the",
-              "start_ms": 172236,
-              "end_ms": 172552
+              "start_ms": 173284,
+              "end_ms": 173552
             },
             {
               "text": "sunlit",
-              "start_ms": 172552,
-              "end_ms": 173052
+              "start_ms": 173552,
+              "end_ms": 173932
             },
             {
               "text": "room,",
-              "start_ms": 173052,
-              "end_ms": 173472
+              "start_ms": 173932,
+              "end_ms": 174392
             },
             {
               "text": "the",
-              "start_ms": 173763,
-              "end_ms": 174002
+              "start_ms": 174392,
+              "end_ms": 174872
             },
             {
               "text": "oak",
-              "start_ms": 174162,
-              "end_ms": 174342
+              "start_ms": 174872,
+              "end_ms": 175072
             },
             {
               "text": "desk,",
-              "start_ms": 174342,
-              "end_ms": 174742
+              "start_ms": 175072,
+              "end_ms": 175532
             },
             {
               "text": "the",
-              "start_ms": 175149,
-              "end_ms": 175403
+              "start_ms": 175705,
+              "end_ms": 175922
             },
             {
               "text": "glowing",
-              "start_ms": 175403,
-              "end_ms": 175983
+              "start_ms": 175922,
+              "end_ms": 176422
             },
             {
               "text": "genie",
-              "start_ms": 175983,
-              "end_ms": 176563
+              "start_ms": 176422,
+              "end_ms": 176902
             },
             {
               "text": "plume,",
-              "start_ms": 176563,
-              "end_ms": 176843
+              "start_ms": 176902,
+              "end_ms": 177322
             },
             {
               "text": "and",
-              "start_ms": 177128,
-              "end_ms": 177694
+              "start_ms": 177322,
+              "end_ms": 177902
             },
             {
               "text": "our",
-              "start_ms": 177694,
-              "end_ms": 177874
+              "start_ms": 177902,
+              "end_ms": 177962
             },
             {
               "text": "hovering",
-              "start_ms": 177874,
-              "end_ms": 178514
+              "start_ms": 177962,
+              "end_ms": 178402
             },
             {
               "text": "robot",
-              "start_ms": 178514,
-              "end_ms": 179094
+              "start_ms": 178402,
+              "end_ms": 178842
             },
             {
               "text": "partner,",
-              "start_ms": 179094,
-              "end_ms": 179714
+              "start_ms": 179222,
+              "end_ms": 179362
             },
             {
               "text": "paired",
-              "start_ms": 179973,
-              "end_ms": 180364
+              "start_ms": 179783,
+              "end_ms": 180163
             },
             {
               "text": "with",
-              "start_ms": 180364,
-              "end_ms": 180604
+              "start_ms": 180163,
+              "end_ms": 180323
             },
             {
               "text": "razor-sharp",
-              "start_ms": 180604,
-              "end_ms": 181464
+              "start_ms": 180323,
+              "end_ms": 181223
             },
             {
               "text": "vector",
-              "start_ms": 181464,
-              "end_ms": 181944
+              "start_ms": 181223,
+              "end_ms": 181783
             },
             {
               "text": "SVG",
-              "start_ms": 182284,
-              "end_ms": 182504
+              "start_ms": 181783,
+              "end_ms": 182263
             },
             {
               "text": "tags.",
-              "start_ms": 182504,
-              "end_ms": 183024
+              "start_ms": 182263,
+              "end_ms": 182783
             },
             {
               "text": "Click",
-              "start_ms": 184018,
-              "end_ms": 184520
+              "start_ms": 183495,
+              "end_ms": 183847
             },
             {
               "text": "the",
-              "start_ms": 184520,
-              "end_ms": 184820
+              "start_ms": 183847,
+              "end_ms": 184187
             },
             {
-              "text": "Inspect",
-              "start_ms": 184820,
-              "end_ms": 185380
+              "text": "Out",
+              "start_ms": 184187,
+              "end_ms": 184487
             },
             {
-              "text": "4-Layer",
-              "start_ms": 185380,
-              "end_ms": 186260
+              "text": "of",
+              "start_ms": 184487,
+              "end_ms": 184627
             },
             {
-              "text": "JSON",
-              "start_ms": 186260,
-              "end_ms": 186780
+              "text": "the",
+              "start_ms": 184627,
+              "end_ms": 184747
+            },
+            {
+              "text": "Bottle",
+              "start_ms": 184747,
+              "end_ms": 184927
+            },
+            {
+              "text": "Prompt",
+              "start_ms": 184927,
+              "end_ms": 185347
             },
             {
               "text": "button",
-              "start_ms": 186780,
-              "end_ms": 187180
+              "start_ms": 185347,
+              "end_ms": 185667
             },
             {
               "text": "on",
-              "start_ms": 187180,
-              "end_ms": 187400
+              "start_ms": 185767,
+              "end_ms": 186127
             },
             {
               "text": "stage",
-              "start_ms": 187400,
-              "end_ms": 187820
+              "start_ms": 186127,
+              "end_ms": 186407
             },
             {
               "text": "now;",
-              "start_ms": 187820,
-              "end_ms": 188200
+              "start_ms": 186407,
+              "end_ms": 186667
             },
             {
               "text": "I",
-              "start_ms": 188446,
-              "end_ms": 188691
+              "start_ms": 186866,
+              "end_ms": 187088
             },
             {
               "text": "will",
-              "start_ms": 188691,
-              "end_ms": 188871
+              "start_ms": 187088,
+              "end_ms": 187388
             },
             {
               "text": "pause",
-              "start_ms": 188871,
-              "end_ms": 189131
+              "start_ms": 187388,
+              "end_ms": 187568
             },
             {
               "text": "right",
-              "start_ms": 189131,
-              "end_ms": 189411
+              "start_ms": 187568,
+              "end_ms": 187768
             },
             {
               "text": "here",
-              "start_ms": 189411,
-              "end_ms": 189931
+              "start_ms": 187768,
+              "end_ms": 188088
             },
             {
               "text": "while",
-              "start_ms": 189931,
-              "end_ms": 190251
+              "start_ms": 188088,
+              "end_ms": 188388
             },
             {
               "text": "the",
-              "start_ms": 190251,
-              "end_ms": 190311
+              "start_ms": 188388,
+              "end_ms": 188588
             },
             {
               "text": "ambient",
-              "start_ms": 190751,
-              "end_ms": 190971
+              "start_ms": 188588,
+              "end_ms": 188908
             },
             {
               "text": "music",
-              "start_ms": 190971,
-              "end_ms": 191371
+              "start_ms": 188908,
+              "end_ms": 189268
             },
             {
               "text": "keeps",
-              "start_ms": 191371,
-              "end_ms": 191591
+              "start_ms": 189268,
+              "end_ms": 189588
             },
             {
               "text": "playing.",
-              "start_ms": 191591,
-              "end_ms": 191991
+              "start_ms": 189588,
+              "end_ms": 189928
             }
           ]
         },
         {
           "id": "tr-ch4c",
-          "start_ms": 192850,
-          "end_ms": 209150,
+          "start_ms": 190750,
+          "end_ms": 207750,
           "speaker": "Narrator",
-          "text": "Take a look at the WebVideo Companion panel that just opened beside the stage. Alongside the live word-timed transcript and chapter links, it surfaces real, copyable code fragments, like the exact multi-layer JSON powering this scene.",
+          "text": "Take a look at the WebVideo Companion panel that just opened beside the stage. Alongside the live word-timed transcript and chapter links, it surfaces real, copyable code and prompts, like the exact Out of the Bottle prompt that started this video.",
           "words": [
             {
               "text": "Take",
-              "start_ms": 192850,
-              "end_ms": 193110
+              "start_ms": 190750,
+              "end_ms": 191010
             },
             {
               "text": "a",
-              "start_ms": 193110,
-              "end_ms": 193270
+              "start_ms": 191010,
+              "end_ms": 191170
             },
             {
               "text": "look",
-              "start_ms": 193270,
-              "end_ms": 193570
+              "start_ms": 191170,
+              "end_ms": 191330
             },
             {
               "text": "at",
-              "start_ms": 193570,
-              "end_ms": 193750
+              "start_ms": 191330,
+              "end_ms": 191370
             },
             {
               "text": "the",
-              "start_ms": 193750,
-              "end_ms": 193770
+              "start_ms": 191370,
+              "end_ms": 191550
             },
             {
               "text": "WebVideo",
-              "start_ms": 193770,
-              "end_ms": 194410
+              "start_ms": 191550,
+              "end_ms": 192370
             },
             {
               "text": "Companion",
-              "start_ms": 194410,
-              "end_ms": 195010
+              "start_ms": 192370,
+              "end_ms": 192930
             },
             {
               "text": "panel",
-              "start_ms": 195010,
-              "end_ms": 195550
+              "start_ms": 192930,
+              "end_ms": 193410
             },
             {
               "text": "that",
-              "start_ms": 195550,
-              "end_ms": 195630
+              "start_ms": 193410,
+              "end_ms": 193690
             },
             {
               "text": "just",
-              "start_ms": 195630,
-              "end_ms": 195970
+              "start_ms": 193690,
+              "end_ms": 194030
             },
             {
               "text": "opened",
-              "start_ms": 195970,
-              "end_ms": 196470
+              "start_ms": 194030,
+              "end_ms": 194490
             },
             {
               "text": "beside",
-              "start_ms": 196470,
-              "end_ms": 196730
+              "start_ms": 194490,
+              "end_ms": 194830
             },
             {
               "text": "the",
-              "start_ms": 196730,
-              "end_ms": 196890
+              "start_ms": 194830,
+              "end_ms": 194990
             },
             {
               "text": "stage.",
-              "start_ms": 196890,
-              "end_ms": 197350
+              "start_ms": 194990,
+              "end_ms": 195410
             },
             {
               "text": "Alongside",
-              "start_ms": 197896,
-              "end_ms": 198732
+              "start_ms": 195836,
+              "end_ms": 196771
             },
             {
               "text": "the",
-              "start_ms": 198732,
-              "end_ms": 198832
+              "start_ms": 196811,
+              "end_ms": 196911
             },
             {
               "text": "live",
-              "start_ms": 198832,
-              "end_ms": 199372
+              "start_ms": 196911,
+              "end_ms": 197571
             },
             {
               "text": "word-timed",
-              "start_ms": 199372,
-              "end_ms": 200252
+              "start_ms": 197571,
+              "end_ms": 198471
             },
             {
               "text": "transcript",
-              "start_ms": 200252,
-              "end_ms": 200932
+              "start_ms": 198471,
+              "end_ms": 199151
             },
             {
               "text": "and",
-              "start_ms": 200932,
-              "end_ms": 201092
+              "start_ms": 199151,
+              "end_ms": 199211
             },
             {
               "text": "chapter",
-              "start_ms": 201092,
-              "end_ms": 201552
+              "start_ms": 199211,
+              "end_ms": 199591
             },
             {
               "text": "links,",
-              "start_ms": 201552,
-              "end_ms": 201812
+              "start_ms": 199591,
+              "end_ms": 199971
             },
             {
               "text": "it",
-              "start_ms": 202135,
-              "end_ms": 202423
+              "start_ms": 200286,
+              "end_ms": 200542
             },
             {
               "text": "surfaces",
-              "start_ms": 202423,
-              "end_ms": 202963
+              "start_ms": 200542,
+              "end_ms": 201062
             },
             {
               "text": "real,",
-              "start_ms": 202963,
-              "end_ms": 203483
+              "start_ms": 201062,
+              "end_ms": 201682
             },
             {
               "text": "copyable",
-              "start_ms": 203483,
-              "end_ms": 204263
+              "start_ms": 201682,
+              "end_ms": 202442
             },
             {
               "text": "code",
-              "start_ms": 204263,
-              "end_ms": 204603
+              "start_ms": 202442,
+              "end_ms": 202942
             },
             {
-              "text": "fragments,",
-              "start_ms": 204603,
-              "end_ms": 205103
+              "text": "and",
+              "start_ms": 202942,
+              "end_ms": 203062
+            },
+            {
+              "text": "prompts,",
+              "start_ms": 203062,
+              "end_ms": 203542
             },
             {
               "text": "like",
-              "start_ms": 205514,
-              "end_ms": 205674
+              "start_ms": 204032,
+              "end_ms": 204232
             },
             {
               "text": "the",
-              "start_ms": 205674,
-              "end_ms": 205774
+              "start_ms": 204232,
+              "end_ms": 204352
             },
             {
               "text": "exact",
-              "start_ms": 205774,
-              "end_ms": 206314
+              "start_ms": 204352,
+              "end_ms": 204832
             },
             {
-              "text": "multi-layer",
-              "start_ms": 206314,
-              "end_ms": 207334
+              "text": "Out",
+              "start_ms": 204832,
+              "end_ms": 205292
             },
             {
-              "text": "JSON",
-              "start_ms": 207334,
-              "end_ms": 207794
+              "text": "of",
+              "start_ms": 205292,
+              "end_ms": 205412
             },
             {
-              "text": "powering",
-              "start_ms": 207794,
-              "end_ms": 208354
+              "text": "the",
+              "start_ms": 205412,
+              "end_ms": 205532
+            },
+            {
+              "text": "Bottle",
+              "start_ms": 205532,
+              "end_ms": 205812
+            },
+            {
+              "text": "prompt",
+              "start_ms": 205812,
+              "end_ms": 206232
+            },
+            {
+              "text": "that",
+              "start_ms": 206232,
+              "end_ms": 206472
+            },
+            {
+              "text": "started",
+              "start_ms": 206472,
+              "end_ms": 206972
             },
             {
               "text": "this",
-              "start_ms": 208354,
-              "end_ms": 208694
+              "start_ms": 206972,
+              "end_ms": 207252
             },
             {
-              "text": "scene.",
-              "start_ms": 208694,
-              "end_ms": 209034
+              "text": "video.",
+              "start_ms": 207252,
+              "end_ms": 207632
             }
           ]
         }
@@ -5771,7 +5784,7 @@
   "cuts": [
     {
       "id": "highlights",
-      "label": "131s Highlights",
+      "label": "129s Highlights",
       "segments": [
         {
           "start_ms": 0,
@@ -5786,8 +5799,8 @@
           "end_ms": 123281
         },
         {
-          "start_ms": 162400,
-          "end_ms": 183274
+          "start_ms": 164000,
+          "end_ms": 183033
         },
         {
           "start_ms": 232200,
@@ -6096,87 +6109,87 @@
         },
         {
           "index": 42,
-          "start_ms": 162600,
-          "end_ms": 167160,
+          "start_ms": 164200,
+          "end_ms": 168760,
           "speaker": "Narrator",
           "text": "Even better, Nano Banana 3 layer decomposition peels"
         },
         {
           "index": 43,
-          "start_ms": 167160,
-          "end_ms": 171280,
+          "start_ms": 168760,
+          "end_ms": 172460,
           "speaker": "Narrator",
           "text": "this flat comic frame into separate transparent WebP"
         },
         {
           "index": 44,
-          "start_ms": 171280,
-          "end_ms": 174862,
+          "start_ms": 172460,
+          "end_ms": 175652,
           "speaker": "Narrator",
           "text": "layers: the sunlit room, the oak desk,"
         },
         {
           "index": 45,
-          "start_ms": 175149,
-          "end_ms": 179094,
+          "start_ms": 175705,
+          "end_ms": 178962,
           "speaker": "Narrator",
           "text": "the glowing genie plume, and our hovering robot"
         },
         {
           "index": 46,
-          "start_ms": 179094,
-          "end_ms": 183144,
+          "start_ms": 179222,
+          "end_ms": 182903,
           "speaker": "Narrator",
           "text": "partner, paired with razor-sharp vector SVG tags."
         },
         {
           "index": 47,
-          "start_ms": 184018,
-          "end_ms": 188320,
+          "start_ms": 183495,
+          "end_ms": 186787,
           "speaker": "Narrator",
-          "text": "Click the Inspect 4-Layer JSON button on stage now;"
+          "text": "Click the Out of the Bottle Prompt button on stage now;"
         },
         {
           "index": 48,
-          "start_ms": 188446,
-          "end_ms": 192111,
+          "start_ms": 186866,
+          "end_ms": 190048,
           "speaker": "Narrator",
           "text": "I will pause right here while the ambient music keeps playing."
         },
         {
           "index": 49,
-          "start_ms": 192850,
-          "end_ms": 195550,
+          "start_ms": 190750,
+          "end_ms": 193410,
           "speaker": "Narrator",
           "text": "Take a look at the WebVideo Companion panel"
         },
         {
           "index": 50,
-          "start_ms": 195550,
-          "end_ms": 197470,
+          "start_ms": 193410,
+          "end_ms": 195530,
           "speaker": "Narrator",
           "text": "that just opened beside the stage."
         },
         {
           "index": 51,
-          "start_ms": 197896,
-          "end_ms": 201932,
+          "start_ms": 195836,
+          "end_ms": 200091,
           "speaker": "Narrator",
           "text": "Alongside the live word-timed transcript and chapter links,"
         },
         {
           "index": 52,
-          "start_ms": 202135,
-          "end_ms": 205223,
+          "start_ms": 200286,
+          "end_ms": 203662,
           "speaker": "Narrator",
-          "text": "it surfaces real, copyable code fragments,"
+          "text": "it surfaces real, copyable code and prompts,"
         },
         {
           "index": 53,
-          "start_ms": 205514,
-          "end_ms": 209154,
+          "start_ms": 204032,
+          "end_ms": 207752,
           "speaker": "Narrator",
-          "text": "like the exact multi-layer JSON powering this scene."
+          "text": "like the exact Out of the Bottle prompt that started this video."
         },
         {
           "index": 54,
@@ -6422,13 +6435,13 @@
     },
     {
       "path": "assets/audio/ch4b.m4a",
-      "bytes": 357747,
-      "sha256": "0c582c0c6ab93ec3b42767fa93e940087c460a8e44c8d975341092e02ef2eb72"
+      "bytes": 313638,
+      "sha256": "fb5e65b3e0827a4b0dd481f7e1061c8c85621d584216b64375b715725fbe259d"
     },
     {
       "path": "assets/audio/ch4c.m4a",
-      "bytes": 198401,
-      "sha256": "3b4ca67a35357d571018601b0eecd3d15fe7de6f76d3eba7cc6502ae199c01b0"
+      "bytes": 206015,
+      "sha256": "b2d0401015d1855b8fcfdd727f804e8a60ae440fa1990702f21232d456668602"
     },
     {
       "path": "assets/audio/ch5a.m4a",
@@ -6487,8 +6500,8 @@
     },
     {
       "path": "assets/captions/en.vtt",
-      "bytes": 6533,
-      "sha256": "51a14dd02b3d972e997c86fa8308b790f5dff350b578f9106bce9fd1b967d2d5"
+      "bytes": 6551,
+      "sha256": "e3c7141ae3949f49a4484c0cdc3f42b4df217f02752fb57f8ac5e93e4720f431"
     },
     {
       "path": "assets/comics/ch1-awaken.webp",
@@ -6547,8 +6560,8 @@
     },
     {
       "path": "assets/data/typography.js",
-      "bytes": 14626,
-      "sha256": "728691329409aff646161a1a9316fca99cf421084f1ac6b72caf0a9ccbbc544f"
+      "bytes": 14636,
+      "sha256": "96949de7197dc723bdf89024ddb9890fccbb6fe2a326832b7110b208d2b47587"
     },
     {
       "path": "assets/fonts/instrument-serif-italic.woff2",
@@ -6737,8 +6750,8 @@
     },
     {
       "path": "views/drone-outro/index.html",
-      "bytes": 11113,
-      "sha256": "c1e31186955a3438fcf65b2db32374b525dbdd2d6f229662ff19f7735eb0c37d"
+      "bytes": 11111,
+      "sha256": "5d72e0b673cd3e45e763c08335eb8d9a7e55e346960d2d9c3526c8e6390f5aed"
     },
     {
       "path": "views/drone-outro/three.core.min.js",
