@@ -37,6 +37,7 @@ When paused and `interactive_on_pause` is not `false`, the player enables pointe
 | Direction | `data.type` | Payload | Purpose |
 | --- | --- | --- | --- |
 | Player → HTML | `webvideo:step` | `{ view, step, seek, elapsedMs, playing, rate, muted, media }` | Sent on view/step changes and every rendered frame while active. |
+| Player → HTML | `webvideo:context` | `{ lang?, durationMs, chapterId?, cutId?, theme, accent?, captionsEnabled, reducedMotion, interactive, nested, manifestUrl?, shareUrl? }` | Low-frequency read-only runtime context sent on view mount/reuse and whenever any context field changes. |
 | HTML → Player | `webvideo:applied` | `{ view, step }` | Confirms async mount completed so the player reveals the iframe without flash. |
 | Player → HTML | `webvideo:measure` | `{ requestId, view, step, targets }` | Requests normalized `0..1` boxes for semantic CSS selectors. |
 | HTML → Player | `webvideo:geometry` | `{ requestId, geometry }` | Replies with `{ box, boxes, words }` after `document.fonts.ready`. |
@@ -47,9 +48,37 @@ When paused and `interactive_on_pause` is not `false`, the player enables pointe
 
 Following [MDN’s `postMessage` security guidance](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns), the reference player keeps HTML view messages strictly within their documented permissions:
 
-- **Source & origin checks**: Every inbound message must match `event.source === iframe.contentWindow` and the view’s expected origin (allowing opaque `'null'` origins when iframe sandboxing omits `allow-same-origin`).
+- **Source & origin checks**: Every inbound message must match `event.source === iframe.contentWindow` and the view’s expected origin (allowing opaque `'null'` origins when iframe sandboxing omits `allow-same-origin`). Outbound `webvideo:context` messages are delivered strictly to the view’s verified expected origin (never `'*'`).
 - **Payload & operation limits**: Only the four documented HTML → Player message types (`webvideo:applied`, `webvideo:geometry`, `webvideo:navigate`, `webvideo:key`) are accepted. `webvideo:navigate` and `webvideo:key` are ignored when the sending view is inactive; `webvideo:key` accepts only documented player shortcut keys; `webvideo:geometry` accepts only finite normalized boxes keyed by the exact target IDs requested. HTML views cannot invoke host APIs or issue `webvideo:cmd` playback commands.
 - **Request & session scoping**: Each `webvideo:measure` request is scoped to its active `requestId`, visual, `view`, `step`, and requested target IDs. Pending measurement requests are retired automatically when a new request is issued, when a pooled iframe is reused for another visual/view/step, when the iframe navigates or reloads, or when the stage is torn down. Stale or cross-frame replies are ignored.
+
+## Runtime context (`webvideo:context`)
+
+Reusable HTML views can opt into read-only runtime context instead of hardcoding locales, themes, durations, or deployment domains. The player delivers `webvideo:context` once when a view mounts or a pooled iframe is reused for another visual, and again only when a field changes (`theme`, `accent`, `lang`, `cutId`, `chapterId`, `captionsEnabled`, `interactive`, `reducedMotion`, `durationMs`, or URLs):
+
+```js
+const ctx = { theme: 'dark', accent: '#60a5fa', lang: 'en', reducedMotion: false }
+
+window.addEventListener('message', event => {
+  const msg = event.data
+  if (!msg || typeof msg !== 'object') return
+
+  if (msg.type === 'webvideo:context') {
+    Object.assign(ctx, msg)
+    document.documentElement.dataset.theme = msg.theme
+    if (msg.accent) document.documentElement.style.setProperty('--accent', msg.accent)
+    // Optional shareUrl is omitted in cross-origin players, opaque sandboxes, or offline export
+    renderShareBadge(msg.shareUrl ?? null)
+  }
+})
+```
+
+### Fields, optionality, and privacy boundaries
+
+- **Playback & UI state**: `durationMs` (active declaring manifest or cut duration), `theme` (`"dark"` or `"light"`), `captionsEnabled` (`true` when captions are enabled and caption tracks are available), `reducedMotion` (`prefers-reduced-motion: reduce`), `interactive` (whether pointer/keyboard interaction is currently enabled on this layer), and `nested` (`true` inside a nested `kind: "webvideo"` stage). Optional fields `lang`, `chapterId`, `cutId`, and `accent` (`#rrggbb`) are omitted when unset.
+- **Same-origin URL hygiene**: `manifestUrl` is the declaring manifest’s sanitized HTTP(S) URL (`origin + pathname`, without query strings, fragments, or credentials) and is sent only when its origin matches the HTML view. `shareUrl` is built strictly from the player page’s `origin + pathname` plus safe `cut` and `lang` parameters—stripping `embed`, `controls`, and all unrecognized query parameters—and is omitted when the player runs on an opaque origin, when the player origin differs from the HTML view’s origin, or when the deployment sets `data-share-url="false"` on `#webvideo-root`.
+- **Zero host leakage**: Outer embedding host page URLs, arbitrary `location.search` parameters, cookies, and user-specific state are never exposed to HTML views.
+- **Deterministic fallbacks**: Treat `webvideo:context` and optional fields like `shareUrl` as progressive enhancement so views remain deterministic in minimal players or offline video export.
 
 ## Measuring DOM targets (`webvideo:measure`)
 

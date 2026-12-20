@@ -1229,3 +1229,335 @@ test('same-origin deployment policy blocks cross-origin playback and redirects w
     }
   }
 });
+
+test('webvideo:context URL sanitization, origin scoping, and equality checks', async () => {
+  const {
+    sanitizeManifestContextUrl,
+    buildSanitizedShareUrl,
+    buildViewContextMessage,
+    areViewContextMessagesEqual,
+  } = await import('../dist/bridge.js');
+
+  const viewOrigin = 'https://publisher.example';
+
+  // manifestUrl keeps origin + pathname only when same-origin HTTP(S)
+  assert.equal(
+    sanitizeManifestContextUrl('https://user:pass@publisher.example/demo/webvideo.de.json?_wv_rev=2&token=secret#frag', viewOrigin),
+    'https://publisher.example/demo/webvideo.de.json',
+  );
+  assert.equal(
+    sanitizeManifestContextUrl('https://other.example/demo/webvideo.json', viewOrigin),
+    undefined,
+  );
+  assert.equal(
+    sanitizeManifestContextUrl('data:application/json,{}', viewOrigin),
+    undefined,
+  );
+  assert.equal(
+    sanitizeManifestContextUrl('https://publisher.example//evil.example/webvideo.json', viewOrigin),
+    'https://publisher.example//evil.example/webvideo.json',
+  );
+
+  // shareUrl keeps origin + pathname + cut/lang only, stripping embed/controls/private params/hash/creds
+  assert.equal(
+    buildSanitizedShareUrl(
+      'https://user:pass@publisher.example/demo/index.html?embed=1&controls=hidden&token=secret&utm_source=mail&t=12&url=x#top',
+      viewOrigin,
+      { cutId: 'short', lang: 'de' },
+    ),
+    'https://publisher.example/demo/index.html?cut=short&lang=de',
+  );
+  assert.equal(
+    buildSanitizedShareUrl(
+      'https://publisher.example/demo/?embed=1&token=secret',
+      viewOrigin,
+    ),
+    'https://publisher.example/demo/',
+  );
+  // Protocol-relative pathname never jumps origins
+  assert.equal(
+    buildSanitizedShareUrl(
+      'https://publisher.example//evil.example/path?token=secret',
+      viewOrigin,
+      { lang: 'en' },
+    ),
+    'https://publisher.example//evil.example/path?lang=en',
+  );
+  // Omitted cross-origin, opaque/non-HTTP(S), or opted out
+  assert.equal(
+    buildSanitizedShareUrl('https://player.example/index.html?url=https://publisher.example/webvideo.json', viewOrigin, { lang: 'en' }),
+    undefined,
+  );
+  assert.equal(
+    buildSanitizedShareUrl('file:///tmp/index.html', viewOrigin),
+    undefined,
+  );
+  assert.equal(
+    buildSanitizedShareUrl('about:blank', viewOrigin),
+    undefined,
+  );
+  assert.equal(
+    buildSanitizedShareUrl('https://publisher.example/demo/', viewOrigin, { disabled: true }),
+    undefined,
+  );
+
+  const base = buildViewContextMessage({
+    lang: 'en',
+    durationMs: 5000,
+    chapterId: 'ch1',
+    cutId: 'short',
+    theme: 'dark',
+    accent: '#60A5FA',
+    captionsEnabled: false,
+    reducedMotion: false,
+    interactive: true,
+    nested: false,
+    manifestUrl: 'https://publisher.example/demo/webvideo.json',
+    shareUrl: 'https://publisher.example/demo/?cut=short&lang=en',
+  });
+  assert.deepEqual(base, {
+    type: 'webvideo:context',
+    lang: 'en',
+    durationMs: 5000,
+    chapterId: 'ch1',
+    cutId: 'short',
+    theme: 'dark',
+    accent: '#60a5fa',
+    captionsEnabled: false,
+    reducedMotion: false,
+    interactive: true,
+    nested: false,
+    manifestUrl: 'https://publisher.example/demo/webvideo.json',
+    shareUrl: 'https://publisher.example/demo/?cut=short&lang=en',
+  });
+  const minimal = buildViewContextMessage({
+    durationMs: 1000,
+    theme: 'light',
+    captionsEnabled: false,
+    reducedMotion: true,
+    interactive: false,
+    nested: true,
+  });
+  assert.equal('lang' in minimal, false);
+  assert.equal('chapterId' in minimal, false);
+  assert.equal('cutId' in minimal, false);
+  assert.equal('accent' in minimal, false);
+  assert.equal('manifestUrl' in minimal, false);
+  assert.equal('shareUrl' in minimal, false);
+  assert.equal(areViewContextMessagesEqual(base, { ...base }), true);
+  assert.equal(areViewContextMessagesEqual(base, { ...base, theme: 'light' }), false);
+  assert.equal(areViewContextMessagesEqual(base, { ...base, shareUrl: undefined }), false);
+  assert.equal(areViewContextMessagesEqual(base, minimal), false);
+});
+
+test('webvideo:context delivers sanitized same-origin URLs, omits shareUrl cross-origin or on opt-out, and scopes targetOrigin', { timeout: 60000 }, async t => {
+  const browserPath = findBrowser();
+  if (!browserPath) {
+    t.skip('No local Chromium/Chrome binary available');
+    return;
+  }
+
+  const contextViewHtml = `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<body>
+  <script>
+    window.__contexts = [];
+    window.addEventListener('message', ev => {
+      const msg = ev.data;
+      if (msg && typeof msg === 'object' && msg.type === 'webvideo:context') {
+        window.__contexts.push(msg);
+      }
+    });
+    window.parent.postMessage({ type: 'webvideo:applied', view: 'main', step: 0 }, '*');
+  </script>
+</body>
+</html>`;
+
+  const foreignViewHtml = `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<body>
+  <script>
+    window.__foreignContexts = [];
+    window.addEventListener('message', ev => {
+      const msg = ev.data;
+      if (msg && typeof msg === 'object' && msg.type === 'webvideo:context') {
+        window.__foreignContexts.push(msg);
+      }
+    });
+  </script>
+</body>
+</html>`;
+
+  const ctxManifest = {
+    version: 1,
+    title: 'Context Isolation Fixture',
+    lang: 'en',
+    viewport: { width: 1280, height: 720 },
+    duration_ms: 4000,
+    chapters: [
+      { id: 'c1', title: 'One', start_ms: 0, end_ms: 2000, transcript: [], snippets: [], links: [] },
+      { id: 'c2', title: 'Two', start_ms: 2000, end_ms: 4000, transcript: [], snippets: [], links: [] },
+    ],
+    cuts: [
+      { id: 'short', label: 'Short', segments: [{ chapter: 'c1' }] },
+    ],
+    visuals: [
+      { id: 'v1', kind: 'html', src: 'views/ctx/index.html', view: 'main', start_ms: 0, end_ms: 4000 },
+    ],
+  };
+
+  const playerJs = readFileSync(resolve('packages/player/player.js'), 'utf8');
+  const playerIndexHtml = readFileSync(resolve('packages/player/index.html'), 'utf8');
+
+  let pubPort, playerPort, hostPort, foreignPort;
+
+  const pubServer = createServer((req, res) => {
+    const url = new URL(req.url, 'http://publisher.localhost');
+    const cors = { 'Access-Control-Allow-Origin': '*' };
+    if (url.pathname === '/webvideo.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json', ...cors });
+      res.end(JSON.stringify(ctxManifest));
+      return;
+    }
+    if (url.pathname === '/player.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(playerJs);
+      return;
+    }
+    if (url.pathname === '/index.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(playerIndexHtml);
+      return;
+    }
+    if (url.pathname === '/private.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html><html><body><div id="webvideo-root" data-aspect="16 / 9" data-share-url="false"></div><script type="module" src="./player.js"></script></body></html>`);
+      return;
+    }
+    if (url.pathname === '/views/ctx/index.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(contextViewHtml);
+      return;
+    }
+    res.writeHead(404); res.end('not found');
+  });
+
+  const playerServer = createPlayerServer();
+
+  const hostServer = createServer((req, res) => {
+    const url = new URL(req.url, 'http://host.localhost');
+    if (url.pathname === '/secret-portal.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html>
+<title>Secret Host</title>
+<script type="module" src="http://player.localhost:${playerPort}/embed.js"></script>
+<webvideo-player id="wv" player-src="http://player.localhost:${playerPort}/index.html" src="http://publisher.localhost:${pubPort}/webvideo.json" cut="short" controls="hidden"></webvideo-player>`);
+      return;
+    }
+    res.writeHead(404); res.end('not found');
+  });
+
+  const foreignServer = createServer((req, res) => {
+    const url = new URL(req.url, 'http://foreign.localhost');
+    if (url.pathname === '/hijacked.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(foreignViewHtml);
+      return;
+    }
+    res.writeHead(404); res.end('not found');
+  });
+
+  let cdp;
+  try {
+    pubPort = await listen(pubServer);
+    playerPort = await listen(playerServer);
+    hostPort = await listen(hostServer);
+    foreignPort = await listen(foreignServer);
+
+    const pubOrigin = `http://publisher.localhost:${pubPort}`;
+    const playerOrigin = `http://player.localhost:${playerPort}`;
+    const hostOrigin = `http://host.localhost:${hostPort}`;
+    const foreignOrigin = `http://foreign.localhost:${foreignPort}`;
+
+    cdp = await launchCdp(browserPath);
+    const { openTab, evaluate, attachFrame } = cdp;
+
+    // 1. Cross-origin embed: hostOrigin -> playerOrigin -> pubOrigin view
+    // Must expose same-origin manifestUrl, omit shareUrl, and leak nothing from hostOrigin or playerOrigin.
+    {
+      const tab = await openTab(`${hostOrigin}/secret-portal.html?session_token=HOST_SECRET_999`);
+      const viewSession = await attachFrame(`${pubOrigin}/views/ctx/index.html`);
+      await waitFor(() => evaluate(viewSession, `Array.isArray(window.__contexts) && window.__contexts.length > 0`));
+      const ctx = await evaluate(viewSession, `window.__contexts[window.__contexts.length - 1]`);
+      assert.equal(ctx.manifestUrl, `${pubOrigin}/webvideo.json`);
+      assert.equal('shareUrl' in ctx, false, 'cross-origin player must omit shareUrl');
+      assert.equal(ctx.cutId, 'short');
+      assert.equal(ctx.durationMs, 2000);
+      assert.equal(ctx.lang, 'en');
+      const serialized = JSON.stringify(ctx);
+      assert.equal(serialized.includes(hostOrigin), false, 'must not leak host origin');
+      assert.equal(serialized.includes(playerOrigin), false, 'must not leak cross-origin player origin');
+      assert.equal(serialized.includes('HOST_SECRET_999'), false, 'must not leak host query params');
+      assert.equal(serialized.includes('secret-portal'), false, 'must not leak host path');
+      await cdp.send('Target.disposeBrowserContext', { browserContextId: tab.browserContextId });
+    }
+
+    // 2. Same-origin player with dirty query params + scoped targetOrigin after navigation to foreignOrigin
+    {
+      const tab = await openTab(`${pubOrigin}/index.html?embed=1&controls=hidden&token=PRIVATE_TOK&utm_source=ad&cut=short&lang=en#secret-hash`);
+      await waitFor(() => evaluate(tab.sessionId, `Boolean(document.querySelector('.wv-layer iframe')?.contentWindow?.__contexts?.length > 0)`));
+      const ctx = await evaluate(tab.sessionId, `(() => {
+        const list = document.querySelector('.wv-layer iframe').contentWindow.__contexts;
+        return list[list.length - 1];
+      })()`);
+      assert.equal(ctx.manifestUrl, `${pubOrigin}/webvideo.json`);
+      assert.equal(ctx.shareUrl, `${pubOrigin}/index.html?cut=short&lang=en`);
+      assert.equal(JSON.stringify(ctx).includes('PRIVATE_TOK'), false);
+      assert.equal(JSON.stringify(ctx).includes('utm_source'), false);
+      assert.equal(JSON.stringify(ctx).includes('embed'), false);
+      assert.equal(JSON.stringify(ctx).includes('controls'), false);
+
+      // Navigate the HTML iframe to foreignOrigin and mutate theme in the player:
+      // targetOrigin scoping must prevent foreignOrigin from receiving webvideo:context.
+      await evaluate(tab.sessionId, `
+        document.querySelector('.wv-layer iframe').contentWindow.location.href = ${JSON.stringify(`${foreignOrigin}/hijacked.html`)};
+      `);
+      const foreignSession = await attachFrame(`${foreignOrigin}/hijacked.html`);
+      await waitFor(() => evaluate(foreignSession, `Array.isArray(window.__foreignContexts)`));
+      await evaluate(tab.sessionId, `(() => {
+        const sel = document.querySelector('#wv-theme-select');
+        sel.value = 'light';
+        sel.dispatchEvent(new Event('change'));
+      })()`);
+      await new Promise(r => setTimeout(r, 150));
+      const leaked = await evaluate(foreignSession, `window.__foreignContexts`);
+      assert.deepEqual(leaked, [], 'navigated foreign origin must receive zero webvideo:context messages');
+      await cdp.send('Target.disposeBrowserContext', { browserContextId: tab.browserContextId });
+    }
+
+    // 3. Deployment opt-out (data-share-url="false") omits shareUrl even on same origin
+    {
+      const tab = await openTab(`${pubOrigin}/private.html?cut=short&lang=en&token=PRIVATE_2`);
+      await waitFor(() => evaluate(tab.sessionId, `Boolean(document.querySelector('.wv-layer iframe')?.contentWindow?.__contexts?.length > 0)`));
+      const ctx = await evaluate(tab.sessionId, `(() => {
+        const list = document.querySelector('.wv-layer iframe').contentWindow.__contexts;
+        return list[list.length - 1];
+      })()`);
+      assert.equal(ctx.manifestUrl, `${pubOrigin}/webvideo.json`);
+      assert.equal('shareUrl' in ctx, false, 'data-share-url="false" must omit shareUrl');
+      assert.equal(ctx.cutId, 'short');
+      await cdp.send('Target.disposeBrowserContext', { browserContextId: tab.browserContextId });
+    }
+  } finally {
+    try {
+      await cdp?.close();
+    } finally {
+      for (const s of [pubServer, playerServer, hostServer, foreignServer]) {
+        s.closeAllConnections?.();
+        s.close();
+      }
+    }
+  }
+});

@@ -67,6 +67,11 @@ export async function openPlayer(t, browser, { video, child, files, query = '', 
     await browser.send('Input.dispatchKeyEvent', down, tab.sessionId);
     await browser.send('Input.dispatchKeyEvent', up, tab.sessionId);
   };
+  run.emulateReducedMotion = async enabled => {
+    await browser.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: enabled ? 'reduce' : 'no-preference' }],
+    }, tab.sessionId);
+  };
   return run;
 }
 

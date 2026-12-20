@@ -5,6 +5,7 @@ import type {
   SvgVisual,
   VideoVisual,
   WebVideoAction,
+  WebVideoContextMessage,
   WebVideoEffect,
   WebVideoInteraction,
   WebVideoInteractionChoice,
@@ -26,6 +27,7 @@ import {
   formatMaskCss,
   FULL_STAGE_BOX,
   getCutIntervalContaining,
+  getCutTotalDuration,
   mapChildTimeToParent,
   projectChildSpeechWindows,
   projectParentSpeechToChild,
@@ -46,6 +48,7 @@ import {
   evaluatePreparedSubVideoClock,
   evaluatePreparedVideoSegment,
   evaluatePreparedVisualState,
+  findChapterIndexAt,
   prepareTimeline,
   type PreparedAudioClip,
   type PreparedTimeline,
@@ -54,6 +57,9 @@ import {
 import { computeStaticEffectsKey, createEffectRenderer, type GeometryResolver } from './effects.js';
 import type { StagePerfSnapshot } from './perf-hud.js';
 import {
+  areViewContextMessagesEqual,
+  buildSanitizedShareUrl,
+  buildViewContextMessage,
   eventPathElements,
   eventPathMatches,
   isAllowedMessageOrigin,
@@ -64,6 +70,7 @@ import {
   parseViewGeometry,
   parseViewKey,
   parseViewNavigate,
+  sanitizeManifestContextUrl,
 } from './bridge.js';
 
 const INTERACTIVE_HTML_CLICK_SELECTOR = [
@@ -199,6 +206,7 @@ interface HtmlPoolEntry {
   assignedVisualId?: string;
   lastView?: string | number;
   lastStep?: number | string;
+  lastContext?: WebVideoContextMessage;
   measured: Map<string, WebVideoMeasuredGeometry>;
   frameListeners?: AbortController;
   suppressBridgeKey?: { key: string; expiresAt: number };
@@ -329,11 +337,24 @@ function filterInteractionForSurface(
 
 export type StagePauseReason = 'user' | 'interaction' | 'ended';
 
+export interface WebVideoRuntimeContext {
+  theme: 'dark' | 'light';
+  accent?: string;
+  captionsEnabled: boolean;
+  reducedMotion: boolean;
+  pageUrl?: string;
+  shareUrlDisabled?: boolean;
+  rootCutId?: string;
+  rootLang?: string;
+}
+
 export interface WebVideoStageHost {
   ensureAudioContext: () => AudioContext | undefined;
   getAudioContext?: () => AudioContext | undefined;
   getAudioDecodeContext?: () => BaseAudioContext | undefined;
+  getActiveCutId?: () => string | undefined;
   getActiveCutIntervals?: () => readonly CutInterval[];
+  getRuntimeContext?: () => WebVideoRuntimeContext;
   getDestinationNode: () => AudioNode | undefined;
   getAudioState: () => {
     elapsedMs: number;
@@ -424,6 +445,7 @@ export interface WebVideoStage {
   isAudioReady: (atMs?: number) => boolean;
   hasAudibleMusic: () => boolean;
   handleWindowMessage: (event: MessageEvent) => boolean;
+  syncHtmlContext: () => void;
   getProjectedSpeechWindows: () => readonly SpeechWindow[];
   flushInteractionPauseBefore: (endExclusiveMs: number, startMsOverride?: number, includeStartOverride?: boolean) => number | undefined;
   findEarliestInteractionPause: (limitMs: number, startMsOverride?: number, includeStartOverride?: boolean) => PauseCandidate | undefined;
@@ -605,6 +627,64 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     parent.appendChild(wrapper);
     parent.appendChild(effectCanvas);
     return { wrapper, effectCanvas };
+  }
+
+  function resolveChapterIdAt(visualNowMs: number): string | undefined {
+    const idx = findChapterIndexAt(timeline.chapters, visualNowMs);
+    return idx >= 0 ? timeline.chapters[idx].id : undefined;
+  }
+
+  function currentVisualNowMs(): number {
+    return lastRenderedNowMs >= manifest.duration_ms
+      ? Math.max(0, manifest.duration_ms - 1)
+      : Math.max(0, lastRenderedNowMs);
+  }
+
+  function syncHtmlEntryContext(
+    entry: HtmlPoolEntry,
+    chapterId: string | undefined,
+    force = false,
+  ): void {
+    if (destroyed || (!entry.loaded && !entry.ready) || !entry.assignedVisualId || !entry.expectedOrigin) return;
+    const runtimeCtx = host.getRuntimeContext?.();
+    const cutIntervals = host.getActiveCutIntervals?.() ?? [];
+    const durationMs = cutIntervals.length > 0
+      ? getCutTotalDuration(cutIntervals)
+      : manifest.duration_ms;
+    const nextContext = buildViewContextMessage({
+      lang: manifest.lang,
+      durationMs,
+      chapterId,
+      cutId: host.getActiveCutId?.(),
+      theme: runtimeCtx?.theme ?? 'dark',
+      accent: runtimeCtx?.accent,
+      captionsEnabled: runtimeCtx?.captionsEnabled ?? false,
+      reducedMotion: runtimeCtx?.reducedMotion ?? false,
+      interactive: entry.dom.interactive,
+      nested: depth > 0,
+      manifestUrl: sanitizeManifestContextUrl(manifestUrl.href, entry.expectedOrigin),
+      shareUrl: buildSanitizedShareUrl(runtimeCtx?.pageUrl, entry.expectedOrigin, {
+        cutId: runtimeCtx?.rootCutId,
+        lang: runtimeCtx?.rootLang,
+        disabled: runtimeCtx?.shareUrlDisabled,
+      }),
+    });
+    if (!force && areViewContextMessagesEqual(entry.lastContext, nextContext)) return;
+    entry.lastContext = nextContext;
+    entry.iframe.contentWindow?.postMessage(nextContext, entry.expectedOrigin);
+  }
+
+  function syncHtmlContext(): void {
+    if (destroyed) return;
+    const chapterId = resolveChapterIdAt(currentVisualNowMs());
+    for (const entry of htmlPool) {
+      if (entry.assignedVisualId && (entry.loaded || entry.ready)) {
+        syncHtmlEntryContext(entry, chapterId, false);
+      }
+    }
+    for (const sub of subVideos.values()) {
+      if (sub.lastActive) sub.stage?.syncHtmlContext();
+    }
   }
 
   function requestHtmlMeasurements(entry: HtmlPoolEntry, visualId: string): void {
@@ -814,7 +894,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           onHtmlFramePointerDown: host.onHtmlFramePointerDown,
           onSubStageLoaded: () => onSubStageLoaded(sub),
           onAudioDecoded: host.onAudioDecoded,
+          getActiveCutId: () => childCut?.id,
           getActiveCutIntervals: () => sub.cutIntervals ?? [],
+          getRuntimeContext: host.getRuntimeContext,
         },
       });
       sub.stage = childStage;
@@ -922,7 +1004,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       };
       iframe.addEventListener('load', () => {
         if (destroyed) return;
+        const wasLoaded = entry.loaded;
         entry.loaded = true;
+        if (wasLoaded) entry.lastContext = undefined;
         retirePendingMeasurements(entry);
         entry.measured.clear();
         bindSameOriginHtmlFrame(entry);
@@ -1900,6 +1984,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
 
     // 2. Active HTML visuals -> assign to pooled iframes
+    const activeChapterId = resolveChapterIdAt(visualNowMs);
     const usedPool = new Set<HtmlPoolEntry>();
     for (const pv of timeline.htmlVisuals) {
       const hv = pv.visual as HtmlVisual;
@@ -1911,6 +1996,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       if (!entry) continue;
       usedPool.add(entry);
       const visualChanged = entry.assignedVisualId !== hv.id;
+      if (visualChanged) entry.lastContext = undefined;
       entry.assignedVisualId = hv.id;
       applyLayerTransform(entry.wrapper, entry.effectCanvas, entry.dom, pv, visualNowMs);
       const allowInteractive = !playing && hv.interactive_on_pause !== false;
@@ -1948,6 +2034,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       entry.lastView = hv.view;
       entry.lastStep = stepVal;
       if (entry.loaded || entry.ready) {
+        syncHtmlEntryContext(entry, activeChapterId, visualChanged);
         entry.iframe.contentWindow?.postMessage({
           type: 'webvideo:step',
           view: hv.view,
@@ -1970,6 +2057,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           entry.assignedVisualId = undefined;
           entry.lastView = undefined;
           entry.lastStep = undefined;
+          entry.lastContext = undefined;
         }
         if (entry.dom.display !== 'none') {
           entry.dom.display = 'none';
@@ -3173,7 +3261,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           if (!parseViewApplied(msg)) break;
           entry.ready = true;
           entry.iframe.style.opacity = '1';
-          if (entry.assignedVisualId) requestHtmlMeasurements(entry, entry.assignedVisualId);
+          if (entry.assignedVisualId) {
+            syncHtmlEntryContext(entry, resolveChapterIdAt(currentVisualNowMs()), false);
+            requestHtmlMeasurements(entry, entry.assignedVisualId);
+          }
           break;
         }
         case 'webvideo:geometry': {
@@ -3545,6 +3636,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     isAudioReady,
     hasAudibleMusic,
     handleWindowMessage,
+    syncHtmlContext,
     getProjectedSpeechWindows,
     flushInteractionPauseBefore,
     findEarliestInteractionPause,

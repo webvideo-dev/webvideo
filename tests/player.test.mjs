@@ -1899,4 +1899,241 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     await run.click(stageCorner.x, stageCorner.y);
     assert.equal(await run(({ playing }) => playing()), true, 'subsequent scene click resumes after menu dismissal');
   });
+
+  test('HTML views receive webvideo:context on mount, reuse, nesting, and live state updates without per-frame chatter', async t => {
+    const viewHtml = `<!doctype html><meta charset="utf-8"><body><script>
+      window.__log = [];
+      window.__contexts = [];
+      window.addEventListener('message', e => {
+        const msg = e.data;
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'webvideo:context') {
+          window.__log.push('context');
+          window.__contexts.push(msg);
+        } else if (msg.type === 'webvideo:step') {
+          window.__log.push('step');
+        }
+      });
+      window.parent.postMessage({ type: 'webvideo:applied', view: 'v1', step: 0 }, '*');
+    </script></body>`;
+
+    const childManifest = manifest({
+      lang: 'fr',
+      duration_ms: 4000,
+      chapters: [
+        chapter('child-a', 0, 2000),
+        chapter('child-b', 2000, 4000),
+      ],
+      cuts: [cut('child-a')],
+      visuals: [
+        { id: 'cv1', kind: 'html', src: 'views/child/index.html', view: 'cv1', start_ms: 0, end_ms: 4000 },
+      ],
+    });
+
+    const deManifest = manifest({
+      lang: 'de',
+      accent: '#22c55e',
+      duration_ms: 6000,
+      chapters: [
+        chapter('intro', 0, 3000),
+        chapter('outro', 3000, 6000),
+      ],
+      locales: [
+        { lang: 'en', label: 'English', src: 'webvideo.json' },
+        { lang: 'de', label: 'Deutsch', src: 'webvideo.de.json' },
+      ],
+      visuals: [
+        { id: 'v1', kind: 'html', src: 'views/main/index.html', view: 'v1', start_ms: 0, end_ms: 6000 },
+      ],
+    });
+
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        lang: 'en',
+        accent: '#f97316',
+        duration_ms: 6000,
+        chapters: [
+          chapter('intro', 0, 3000),
+          chapter('outro', 3000, 6000),
+        ],
+        cuts: [cut('intro')],
+        captions: [
+          { lang: 'en', label: 'English', default: true, cues: [{ index: 0, start_ms: 0, end_ms: 6000, text: 'Hello' }] },
+        ],
+        locales: [
+          { lang: 'en', label: 'English', src: 'webvideo.json' },
+          { lang: 'de', label: 'Deutsch', src: 'webvideo.de.json' },
+        ],
+        visuals: [
+          { id: 'v1', kind: 'html', src: 'views/main/index.html', view: 'v1', start_ms: 0, end_ms: 3000 },
+          { id: 'v2', kind: 'html', src: 'views/main/index.html', view: 'v2', start_ms: 3000, end_ms: 6000, interactive_on_pause: false },
+          { id: 'nested-child', kind: 'webvideo', src: 'child.json', cut: 'cut', start_ms: 0, end_ms: 3000, box: { x: 0.6, y: 0.1, width: 0.35, height: 0.35 } },
+        ],
+      }),
+      child: childManifest,
+      files: {
+        'views/main/index.html': viewHtml,
+        'views/child/index.html': viewHtml,
+        'webvideo.de.json': JSON.stringify(deManifest),
+      },
+      query: 'token=SECRET_Q&utm_source=test&embed=1&controls=hidden',
+    });
+
+    // 1. Initial mount: root & nested views receive webvideo:context with sanitized shareUrl
+    const initial = await run(async ({ get, until }) => {
+      const findFrame = needle => [...get('#wv-stage').querySelectorAll('iframe')]
+        .find(f => f.src.includes(needle));
+      await until(() => {
+        const main = findFrame('/views/main/')?.contentWindow;
+        const child = findFrame('/views/child/')?.contentWindow;
+        return main?.__contexts?.length > 0 && child?.__contexts?.length > 0;
+      });
+      const mainWin = findFrame('/views/main/').contentWindow;
+      const childWin = findFrame('/views/child/').contentWindow;
+      return {
+        origin: location.origin,
+        pathname: location.pathname,
+        mainLogFirst: mainWin.__log[0],
+        mainCount: mainWin.__contexts.length,
+        main: mainWin.__contexts[mainWin.__contexts.length - 1],
+        child: childWin.__contexts[childWin.__contexts.length - 1],
+      };
+    });
+
+    assert.equal(initial.mainLogFirst, 'context', 'webvideo:context arrives before first webvideo:step');
+    assert.deepEqual(initial.main, {
+      type: 'webvideo:context',
+      lang: 'en',
+      durationMs: 6000,
+      chapterId: 'intro',
+      theme: 'dark',
+      accent: '#f97316',
+      captionsEnabled: false,
+      reducedMotion: false,
+      interactive: true,
+      nested: false,
+      manifestUrl: `${initial.origin}/webvideo.json`,
+      shareUrl: `${initial.origin}${initial.pathname}?lang=en`,
+    });
+    assert.deepEqual(initial.child, {
+      type: 'webvideo:context',
+      lang: 'fr',
+      durationMs: 2000,
+      chapterId: 'child-a',
+      cutId: 'cut',
+      theme: 'dark',
+      accent: '#f97316',
+      captionsEnabled: false,
+      reducedMotion: false,
+      interactive: true,
+      nested: true,
+      manifestUrl: `${initial.origin}/child.json`,
+      shareUrl: `${initial.origin}${initial.pathname}?lang=en`,
+    });
+
+    // 2. Play flips interactive -> false; steady frames emit zero duplicate context messages; pause flips interactive -> true
+    const playback = await run(async ({ get, play, advance, until }) => {
+      const mainWin = [...get('#wv-stage').querySelectorAll('iframe')].find(f => f.src.includes('/views/main/')).contentWindow;
+      await play();
+      await until(() => mainWin.__contexts[mainWin.__contexts.length - 1].interactive === false);
+      const countAfterPlay = mainWin.__contexts.length;
+      advance(5);
+      await new Promise(r => setTimeout(r, 30));
+      const countAfterSteady = mainWin.__contexts.length;
+      get('#wv-play-btn').click();
+      await until(() => mainWin.__contexts[mainWin.__contexts.length - 1].interactive === true);
+      return {
+        countAfterPlay,
+        countAfterSteady,
+        afterPauseInteractive: mainWin.__contexts[mainWin.__contexts.length - 1].interactive,
+      };
+    });
+    assert.equal(playback.countAfterSteady, playback.countAfterPlay, 'steady playback emits zero duplicate webvideo:context messages');
+    assert.equal(playback.afterPauseInteractive, true);
+
+    // 3. Live UI state changes: theme, accent, captions, and prefers-reduced-motion
+    const afterUi = await run(async ({ get, until }) => {
+      const mainWin = [...get('#wv-stage').querySelectorAll('iframe')].find(f => f.src.includes('/views/main/')).contentWindow;
+      const childWin = [...get('#wv-stage').querySelectorAll('iframe')].find(f => f.src.includes('/views/child/')).contentWindow;
+      const themeSel = get('#wv-theme-select');
+      themeSel.value = 'light';
+      themeSel.dispatchEvent(new Event('change'));
+      const accentIn = get('#wv-accent-input');
+      accentIn.value = '#10b981';
+      accentIn.dispatchEvent(new Event('input'));
+      get('#wv-cc-btn').click();
+      await until(() => {
+        const m = mainWin.__contexts[mainWin.__contexts.length - 1];
+        const c = childWin.__contexts[childWin.__contexts.length - 1];
+        return m.theme === 'light' && m.accent === '#10b981' && m.captionsEnabled === true && c.theme === 'light' && c.captionsEnabled === true;
+      });
+      return {
+        main: mainWin.__contexts[mainWin.__contexts.length - 1],
+        child: childWin.__contexts[childWin.__contexts.length - 1],
+      };
+    });
+    assert.equal(afterUi.main.theme, 'light');
+    assert.equal(afterUi.main.accent, '#10b981');
+    assert.equal(afterUi.main.captionsEnabled, true);
+    assert.equal(afterUi.child.theme, 'light');
+    assert.equal(afterUi.child.accent, '#10b981');
+    assert.equal(afterUi.child.captionsEnabled, true);
+
+    await run.emulateReducedMotion(true);
+    const afterRm = await run(async ({ get, until }) => {
+      const mainWin = [...get('#wv-stage').querySelectorAll('iframe')].find(f => f.src.includes('/views/main/')).contentWindow;
+      await until(() => mainWin.__contexts[mainWin.__contexts.length - 1].reducedMotion === true);
+      return mainWin.__contexts[mainWin.__contexts.length - 1].reducedMotion;
+    });
+    assert.equal(afterRm, true);
+    await run.emulateReducedMotion(false);
+
+    // 4. Pooled iframe reuse + chapter change + interactive_on_pause: false on v2 (3000ms..6000ms)
+    const afterReuse = await run(async ({ get, until }) => {
+      const mainWin = [...get('#wv-stage').querySelectorAll('iframe')].find(f => f.src.includes('/views/main/')).contentWindow;
+      const before = mainWin.__contexts.length;
+      get('#wv-next-btn').click();
+      await until(() => mainWin.__contexts.length > before && mainWin.__contexts[mainWin.__contexts.length - 1].chapterId === 'outro');
+      return mainWin.__contexts[mainWin.__contexts.length - 1];
+    });
+    assert.equal(afterReuse.chapterId, 'outro');
+    assert.equal(afterReuse.interactive, false, 'v2 with interactive_on_pause: false reports interactive: false');
+
+    // 5. Cut selection updates cutId, durationMs, and shareUrl
+    const afterCut = await run(async ({ get, until }) => {
+      const mainWin = [...get('#wv-stage').querySelectorAll('iframe')].find(f => f.src.includes('/views/main/')).contentWindow;
+      get('#wv-chapter-pill').click();
+      await until(() => Boolean(get('.wv-cut-pill[data-cut-id="cut"]')));
+      get('.wv-cut-pill[data-cut-id="cut"]').click();
+      await until(() => mainWin.__contexts[mainWin.__contexts.length - 1].cutId === 'cut');
+      return {
+        origin: location.origin,
+        pathname: location.pathname,
+        ctx: mainWin.__contexts[mainWin.__contexts.length - 1],
+      };
+    });
+    assert.equal(afterCut.ctx.cutId, 'cut');
+    assert.equal(afterCut.ctx.durationMs, 3000);
+    assert.equal(afterCut.ctx.shareUrl, `${afterCut.origin}${afterCut.pathname}?cut=cut&lang=en`);
+
+    // 6. Locale switch delivers updated lang, manifestUrl, and shareUrl on the reloaded stage
+    const afterLocale = await run(async ({ get, until }) => {
+      const langSel = get('#wv-lang-select');
+      langSel.value = 'de';
+      langSel.dispatchEvent(new Event('change'));
+      await until(() => {
+        const mainWin = [...get('#wv-stage').querySelectorAll('iframe')].find(f => f.src.includes('/views/main/'))?.contentWindow;
+        return mainWin?.__contexts?.some(c => c.lang === 'de');
+      });
+      const mainWin = [...get('#wv-stage').querySelectorAll('iframe')].find(f => f.src.includes('/views/main/')).contentWindow;
+      return {
+        origin: location.origin,
+        pathname: location.pathname,
+        ctx: mainWin.__contexts[mainWin.__contexts.length - 1],
+      };
+    });
+    assert.equal(afterLocale.ctx.lang, 'de');
+    assert.equal(afterLocale.ctx.manifestUrl, `${afterLocale.origin}/webvideo.de.json`);
+    assert.equal(afterLocale.ctx.shareUrl, `${afterLocale.origin}${afterLocale.pathname}?lang=de`);
+  });
 });

@@ -1,4 +1,4 @@
-import type { NormalizedBox, WebVideoMeasuredGeometry } from './contracts.js';
+import type { NormalizedBox, WebVideoContextMessage, WebVideoMeasuredGeometry } from './contracts.js';
 
 export type HostCommand =
   | { command: 'play' }
@@ -310,4 +310,114 @@ export function parseViewGeometry(
     }
   }
   return { requestId: data.requestId, geometry };
+}
+
+export function sanitizeManifestContextUrl(
+  rawManifestUrl: string | undefined,
+  expectedViewOrigin: string | undefined,
+): string | undefined {
+  if (!rawManifestUrl || !expectedViewOrigin) return undefined;
+  try {
+    const parsed = new URL(rawManifestUrl);
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.origin === 'null') {
+      return undefined;
+    }
+    if (parsed.origin !== expectedViewOrigin) return undefined;
+    const clean = new URL(parsed.href);
+    clean.username = '';
+    clean.password = '';
+    clean.search = '';
+    clean.hash = '';
+    return clean.origin === expectedViewOrigin ? clean.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function buildSanitizedShareUrl(
+  rawPageUrl: string | undefined,
+  expectedViewOrigin: string | undefined,
+  options?: { cutId?: string; lang?: string; disabled?: boolean },
+): string | undefined {
+  if (options?.disabled || !rawPageUrl || !expectedViewOrigin) return undefined;
+  try {
+    const parsed = new URL(rawPageUrl);
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.origin === 'null') {
+      return undefined;
+    }
+    if (parsed.origin !== expectedViewOrigin) return undefined;
+    const clean = new URL(parsed.href);
+    clean.username = '';
+    clean.password = '';
+    clean.search = '';
+    clean.hash = '';
+    if (clean.origin !== expectedViewOrigin) return undefined;
+    const cutId = options?.cutId?.trim();
+    if (cutId) clean.searchParams.set('cut', cutId);
+    const lang = options?.lang?.trim();
+    if (lang) clean.searchParams.set('lang', lang);
+    return clean.href;
+  } catch {
+    return undefined;
+  }
+}
+
+export interface ViewContextInput {
+  lang?: string;
+  durationMs: number;
+  chapterId?: string;
+  cutId?: string;
+  theme: 'dark' | 'light';
+  accent?: string;
+  captionsEnabled: boolean;
+  reducedMotion: boolean;
+  interactive: boolean;
+  nested: boolean;
+  manifestUrl?: string;
+  shareUrl?: string;
+}
+
+export function buildViewContextMessage(input: ViewContextInput): WebVideoContextMessage {
+  const lang = input.lang?.trim();
+  const chapterId = input.chapterId?.trim();
+  const cutId = input.cutId?.trim();
+  const accent = input.accent && /^#[0-9a-fA-F]{6}$/.test(input.accent.trim())
+    ? input.accent.trim().toLowerCase()
+    : undefined;
+  const msg: WebVideoContextMessage = {
+    type: 'webvideo:context',
+    durationMs: Number.isFinite(input.durationMs) && input.durationMs >= 0 ? input.durationMs : 0,
+    theme: input.theme === 'light' ? 'light' : 'dark',
+    captionsEnabled: Boolean(input.captionsEnabled),
+    reducedMotion: Boolean(input.reducedMotion),
+    interactive: Boolean(input.interactive),
+    nested: Boolean(input.nested),
+  };
+  if (lang) msg.lang = lang;
+  if (chapterId) msg.chapterId = chapterId;
+  if (cutId) msg.cutId = cutId;
+  if (accent) msg.accent = accent;
+  if (input.manifestUrl) msg.manifestUrl = input.manifestUrl;
+  if (input.shareUrl) msg.shareUrl = input.shareUrl;
+  return msg;
+}
+
+export function areViewContextMessagesEqual(
+  a: WebVideoContextMessage | undefined,
+  b: WebVideoContextMessage | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.lang === b.lang
+    && a.durationMs === b.durationMs
+    && a.chapterId === b.chapterId
+    && a.cutId === b.cutId
+    && a.theme === b.theme
+    && a.accent === b.accent
+    && a.captionsEnabled === b.captionsEnabled
+    && a.reducedMotion === b.reducedMotion
+    && a.interactive === b.interactive
+    && a.nested === b.nested
+    && a.manifestUrl === b.manifestUrl
+    && a.shareUrl === b.shareUrl;
 }
