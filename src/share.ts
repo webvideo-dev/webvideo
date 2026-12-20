@@ -1,3 +1,14 @@
+/*!
+uqr (MIT License)
+Copyright (c) Project Nayuki
+Copyright (c) 2023 Anthony Fu <https://github.com/antfu>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 import { encode } from 'uqr';
 
 const EMBED_ONLY_QUERY_PARAMS = ['embed', 'controls', 'background', '_wv_rev'] as const;
@@ -15,19 +26,11 @@ export interface ShareUrlOptions {
 export interface QrSvgData {
   size: number;
   path: string;
-  svg: string;
 }
 
-/**
- * Builds a clean playable page URL for sharing and QR handoff, stripping
- * embed-only parameters so opening the link on another device launches the
- * full interactive player.
- */
 export function buildShareUrl(currentHref: string, options: ShareUrlOptions): URL {
   const u = new URL(currentHref);
-  for (const key of EMBED_ONLY_QUERY_PARAMS) {
-    u.searchParams.delete(key);
-  }
+  for (const key of EMBED_ONLY_QUERY_PARAMS) u.searchParams.delete(key);
 
   if (options.chapter) u.searchParams.set('chapter', options.chapter);
   else u.searchParams.delete('chapter');
@@ -55,10 +58,6 @@ export function buildShareUrl(currentHref: string, options: ShareUrlOptions): UR
   return u;
 }
 
-/**
- * Returns true when the URL resolves to a local loopback or unspecified host
- * that cannot be reached by a phone scanning the QR code.
- */
 export function isLoopbackUrl(input: string | URL): boolean {
   try {
     const url = typeof input === 'string' ? new URL(input) : input;
@@ -76,9 +75,6 @@ export function isLoopbackUrl(input: string | URL): boolean {
   }
 }
 
-/**
- * Encodes text into a crisp vector SVG QR code locally with zero network requests.
- */
 export function renderQrSvg(text: string): QrSvgData {
   const { size, data } = encode(text, { ecc: 'M', border: 2 });
   let path = '';
@@ -95,10 +91,5 @@ export function renderQrSvg(text: string): QrSvgData {
       path += `M${start} ${y}h${x - start}v1h${start - x}z`;
     }
   }
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" aria-hidden="true">` +
-    `<rect width="${size}" height="${size}" fill="#ffffff"/>` +
-    `<path fill="#000000" d="${path}"/>` +
-    `</svg>`;
-  return { size, path, svg };
+  return { size, path };
 }

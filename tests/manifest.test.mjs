@@ -322,7 +322,6 @@ test('share URLs strip embed-only params, detect loopback hosts, and render dete
   const qr1 = renderQrSvg(clean.href);
   const qr2 = renderQrSvg(buildShareUrl(clean.href, { chapter: 'intro', startSec: '20' }).href);
   assert.ok(qr1.size >= 25);
-  assert.ok(qr1.path.startsWith('M'));
-  assert.match(qr1.svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 \d+ \d+" shape-rendering="crispEdges" aria-hidden="true"><rect width="\d+" height="\d+" fill="#ffffff"\/><path fill="#000000" d="M[^"]+"\/><\/svg>$/);
+  assert.match(qr1.path, /^M\d+ \d+h\d+v1h-\d+z/);
   assert.notEqual(qr1.path, qr2.path);
 });

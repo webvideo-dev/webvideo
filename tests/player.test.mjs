@@ -2260,13 +2260,24 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
 
       const perfAfter = performance.getEntriesByType('resource').length;
 
-      // Verify compact viewport hides the QR block via CSS media query
+      // Verify short desktop embed (640x360) keeps controls un-squashed with flex-shrink: 0 while scrolling
       const iframe = host.shadowRoot.querySelector('iframe');
+      iframe.style.width = '640px';
+      iframe.style.height = '360px';
+      await until(() => get('#wv-share-menu').scrollHeight > get('#wv-share-menu').clientHeight);
+      const shortDesktop = {
+        urlHeight: get('#wv-share-url').getBoundingClientRect().height,
+        urlShrink: getComputedStyle(get('#wv-share-url')).flexShrink,
+        copyHeight: get('#wv-share-copy').getBoundingClientRect().height,
+        qrVisible: getComputedStyle(get('#wv-share-qr-block')).display !== 'none',
+      };
+
+      // Verify compact viewport hides the QR block via CSS media query
       iframe.style.width = '480px';
       await until(() => getComputedStyle(get('#wv-share-qr-block')).display === 'none');
       const compactHidden = getComputedStyle(get('#wv-share-qr-block')).display === 'none';
 
-      return { initial, withoutTime, withChapter, withPanel, withCaptions, withCut, perfDelta: perfAfter - perfBefore, compactHidden };
+      return { initial, withoutTime, withChapter, withPanel, withCaptions, withCut, perfDelta: perfAfter - perfBefore, shortDesktop, compactHidden };
     });
 
     assert.equal(result.initial.qrVisible, true);
@@ -2295,6 +2306,10 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.notEqual(result.withCut.path, result.withCaptions.path, 'changing cut updates QR path');
 
     assert.equal(result.perfDelta, 0, 'QR generation makes zero network requests');
+    assert.equal(result.shortDesktop.urlShrink, '0', 'share menu children do not flex-shrink on vertical overflow');
+    assert.ok(result.shortDesktop.urlHeight >= 24, 'share URL input keeps full height at 640x360');
+    assert.ok(result.shortDesktop.copyHeight >= 24, 'copy button keeps full height at 640x360');
+    assert.equal(result.shortDesktop.qrVisible, true, 'QR block stays available in scrollable 640x360 desktop embed');
     assert.equal(result.compactHidden, true, 'compact viewport hides QR block');
   });
 });
