@@ -50,7 +50,7 @@ import {
   evaluatePreparedSubVideoClock,
   evaluatePreparedVideoSegment,
   evaluatePreparedVisualState,
-  findChapterIndexAt,
+  findContainingChapterAt,
   prepareTimeline,
   type PreparedAudioClip,
   type PreparedTimeline,
@@ -755,10 +755,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   }
 
   function resolveChapterIdAt(visualNowMs: number): string | undefined {
-    const idx = findChapterIndexAt(timeline.chapters, visualNowMs);
-    if (idx < 0) return undefined;
-    const ch = timeline.chapters[idx];
-    return visualNowMs >= ch.start_ms && visualNowMs < ch.end_ms ? ch.id : undefined;
+    return findContainingChapterAt(timeline.chapters, visualNowMs)?.id;
   }
 
   function currentVisualNowMs(): number {
@@ -2541,6 +2538,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         subClock.rate,
         muted || subClock.muted,
         clamp(volume * subClock.volume, 0, 1),
+        clockDiscontinuity || childJump,
       );
       // If a child interaction paused the player synchronously, abort this stale playing render pass
       if (playing && !host.getAudioState().playing) return;

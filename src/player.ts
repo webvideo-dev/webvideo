@@ -26,7 +26,7 @@ import { renderOfflineAudioMix } from './audio-bounce.js';
 import { parseWebVtt } from './vtt.js';
 import { createWebVideoStage, type StagePauseReason, type TriggeredPausesSnapshot, type WebVideoStage } from './stage.js';
 import { createPerfHud, type PerfHudContext } from './perf-hud.js';
-import { prepareTimeline } from './timeline.js';
+import { findContainingChapterAt, prepareTimeline } from './timeline.js';
 import { asDomElement, isAllowedMessageOrigin, isEditableOrModalEvent, parseExpectedOrigin, parseHostCommand } from './bridge.js';
 import { companionCss, copyText, formatTimeMs, mountCompanionPanel, mountScrubber, type CompanionController, type CompanionTab, type ScrubberController } from './companion.js';
 import { findDisallowedManifestResource, normalizeHexColor, parsePlaybackQuery, resolveHttpUrl } from './urls.js';
@@ -815,6 +815,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let lastPrevDisabled: boolean | undefined;
   let lastNextDisabled: boolean | undefined;
   let transportControlsDirty = true;
+  let lastControlsVisible = !footer.hidden;
   let lastCaptionHidden = true;
   let lastCaptionText = '';
   let readyEmitted = false;
@@ -1067,9 +1068,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function resetIdleTimer(): void {
-    const wasIdle = root.classList.contains('wv-idle');
     root.classList.remove('wv-idle');
-    if (wasIdle) refreshTransportControlsIfVisible();
+    syncControlsVisibilityChange();
     if (idleTimer !== undefined) {
       clearTimeout(idleTimer);
       idleTimer = undefined;
@@ -1079,6 +1079,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     idleTimer = window.setTimeout(() => {
       if (cinemaMode && playing && shareMenu.hidden && settingsMenu.hidden && musicMenu.hidden && !guideDialog.open && !scrubber.isDragging()) {
         root.classList.add('wv-idle');
+        syncControlsVisibilityChange();
       }
     }, 2800);
   }
@@ -1090,9 +1091,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     if (on) {
       savedPanelBeforeCinema = workspace.classList.contains('panel-open');
       if (savedPanelBeforeCinema) setPanelOpen(false);
-    } else {
-      root.classList.remove('wv-idle');
-      if (savedPanelBeforeCinema) setPanelOpen(true);
+    } else if (savedPanelBeforeCinema) {
+      setPanelOpen(true);
     }
     resetIdleTimer();
     requestAnimationFrame(resizeStage);
@@ -1692,12 +1692,26 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
   }
 
-  function refreshTransportControlsIfVisible(): void {
-    if (!transportControlsDirty || !areTransportControlsVisible()) return;
-    syncTransportControls(elapsedMs, companion.getActiveChapter());
+  function resolveVisualNowMs(nowMs: number): number {
+    const lastCutEnd = activeCutIntervals.length > 0 ? activeCutIntervals[activeCutIntervals.length - 1].endMs : manifest.duration_ms;
+    const endBoundary = Math.min(manifest.duration_ms, lastCutEnd);
+    return nowMs >= endBoundary ? Math.max(0, endBoundary - 1) : nowMs;
   }
 
-  let lastControlsVisible = !footer.hidden;
+  function refreshTransportControlsIfVisible(): void {
+    if (!transportControlsDirty || !areTransportControlsVisible()) return;
+    syncTransportControls(elapsedMs, findContainingChapterAt(preparedTimeline.chapters, resolveVisualNowMs(elapsedMs)));
+  }
+
+  function syncControlsVisibilityChange(options?: { resize?: boolean }): void {
+    const nextVisible = areTransportControlsVisible();
+    if (nextVisible) refreshTransportControlsIfVisible();
+    if (nextVisible !== lastControlsVisible) {
+      lastControlsVisible = nextVisible;
+      if (options?.resize) scheduleResize();
+      notifyStateSubscribers();
+    }
+  }
 
   function setControlsVisible(visible: boolean): void {
     const nextHidden = !visible;
@@ -1706,33 +1720,20 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       return;
     }
     footer.hidden = nextHidden;
-    lastControlsVisible = areTransportControlsVisible();
-    if (!nextHidden) {
-      refreshTransportControlsIfVisible();
-    }
-    scheduleResize();
-    notifyStateSubscribers();
+    syncControlsVisibilityChange({ resize: true });
   }
 
   const footerObserver = typeof MutationObserver !== 'undefined'
     ? new MutationObserver(() => {
         if (destroyed) return;
-        const nextVisible = areTransportControlsVisible();
-        if (nextVisible) refreshTransportControlsIfVisible();
-        if (nextVisible !== lastControlsVisible) {
-          lastControlsVisible = nextVisible;
-          scheduleResize();
-          notifyStateSubscribers();
-        }
+        syncControlsVisibilityChange({ resize: true });
       })
     : undefined;
   footerObserver?.observe(footer, { attributes: true, attributeFilter: ['hidden'] });
 
   function renderFrame(nowMs: number, isSeek: boolean, clockJumped = false): boolean {
     // Hold the final frame when playback reaches the end instead of dropping to a blank stage
-    const lastCutEnd = activeCutIntervals.length > 0 ? activeCutIntervals[activeCutIntervals.length - 1].endMs : manifest.duration_ms;
-    const endBoundary = Math.min(manifest.duration_ms, lastCutEnd);
-    const visualNowMs = nowMs >= endBoundary ? Math.max(0, endBoundary - 1) : nowMs;
+    const visualNowMs = resolveVisualNowMs(nowMs);
 
     const mediaPlaying = playing && !waitingForAudio;
     const wasPlaying = mediaPlaying;
@@ -1744,12 +1745,13 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     companion.setActiveTime(visualNowMs, mediaPlaying && !waitingForVideo);
     if (!waitingForAudio && !waitingForVideo) syncCompanionCues(nowMs, isSeek);
 
-    const ch = companion.getActiveChapter();
+    const ch = findContainingChapterAt(preparedTimeline.chapters, visualNowMs);
+    const nextChapterId = ch?.id;
     let chapterChanged = false;
-    if (ch && ch.id !== lastChapterId) {
-      lastChapterId = ch.id;
+    if (nextChapterId !== lastChapterId) {
+      lastChapterId = nextChapterId;
       chapterChanged = true;
-      if (readyEmitted) {
+      if (ch && readyEmitted) {
         const chAllIdx = preparedTimeline.chaptersById.get(ch.id)?.index ?? 0;
         const displayIdx = getChapterIndex(ch, chAllIdx);
         emitParent('webvideo:chapter', { chapterId: ch.id, index: displayIdx, title: ch.title, startMs: ch.start_ms });
@@ -2294,16 +2296,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const active = isFullscreenActive();
     if (!active) stageOnlyFullscreen = false;
     const inStageOnly = active && stageOnlyFullscreen;
-    const wasStageOnly = root.classList.contains('wv-stage-fullscreen');
     root.classList.toggle('wv-stage-fullscreen', inStageOnly);
     fsBtn.classList.toggle('alt', active && !stageOnlyFullscreen);
     fsStageBtn.classList.toggle('alt', inStageOnly);
     rootStage?.setAllowReveal(!inStageOnly);
-    if (wasStageOnly !== inStageOnly) {
-      lastControlsVisible = areTransportControlsVisible();
-      if (!inStageOnly) refreshTransportControlsIfVisible();
-      notifyStateSubscribers();
-    }
+    syncControlsVisibilityChange();
     scheduleResize();
     window.setTimeout(scheduleResize, 120);
   };
@@ -2778,7 +2775,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     playbackRate,
     muted,
   });
-  const initialChapter = companion.getActiveChapter();
+  const initialChapter = findContainingChapterAt(preparedTimeline.chapters, resolveVisualNowMs(elapsedMs));
   if (initialChapter) {
     const initChIdx = preparedTimeline.chaptersById.get(initialChapter.id)?.index ?? 0;
     emitParent('webvideo:chapter', {
