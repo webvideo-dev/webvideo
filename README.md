@@ -48,7 +48,7 @@ This repository houses four distinct parts: the **format specification**, **self
 
 WebVideo 1.0 is tool-agnostic: any authoring tool, compiler, or hand-written script can produce a conforming bundle, and any conforming player can play it.
 
-- **[`SPEC.md`](SPEC.md)** — Canonical, player-agnostic WebVideo 1.0 specification: directory layout, master clock (`[start_ms, end_ms)`), normalized geometry (`stage` vs. `frame` space), visual primitives (`html`, `svg`, `image`, `video`, and nested `webvideo` compositions), the framework-neutral `postMessage` HTML view bridge, unified Web Audio (`speech`, `sfx`, `music`) + ducking, vector camera & seven attention effects, chapters, cuts, unified stage interactions (`resume`, `seek`, `reveal`, `link`), Companion cues, and localization.
+- **[`SPEC.md`](SPEC.md)** — Canonical, player-agnostic WebVideo 1.0 specification: directory layout, master clock (`[start_ms, end_ms)`), normalized geometry (`stage` vs. `frame` space), visual primitives (`html`, `svg`, `image`, `video`, and nested `webvideo` compositions), the framework-neutral `postMessage` HTML view bridge, unified Web Audio (`speech`, `sfx`, `music`) + ducking, vector camera & seven attention effects, chapters, cuts, composable stage interaction `actions[]` (`resume`, `pause`, `seek`, `reveal`, `link`), Companion cues, and localization.
 - **[`schemas/webvideo.v1.json`](schemas/webvideo.v1.json)** — Strict JSON Schema (`https://webvideo.dev/schemas/webvideo.v1.json`) for validating `webvideo.json` and `webvideo.<lang>.json` manifests.
 
 A WebVideo bundle directory and minimal `webvideo.json`:

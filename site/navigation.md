@@ -45,7 +45,7 @@ Start from [Explore WebVideo](/examples/basic/webvideo.json). Its two visuals ch
 ]
 ```
 
-Every chapter requires `transcript`, `snippets` and `links` arrays, even when empty. Optional `id` fields on `snippets[]` and `links[]` make them targetable from stage `reveal` actions. Add a relative `thumbnail` image for the scrubber. Open `?chapter=link&panel=1&tab=code` to see the snippet or `?cut=short` to skip the introduction.
+Every chapter requires `transcript`, `snippets` and `links` arrays, even when empty. Optional `id` fields on `snippets[]` and `links[]` make them targetable from stage `reveal` actions, `companion` defaults and `cues[]`, and `?snippet=` / `?link=` deep-links. Add a relative `thumbnail` image for the scrubber. Open `?chapter=link&panel=1&tab=code` to see the snippet or `?cut=short` to skip the introduction.
 
 Each item in `cuts[].segments[]` is mutually exclusive: either `{ "chapter": "<chapter-id>" }` or `{ "start_ms": <ms>, "end_ms": <ms> }`, in strictly chronological, non-overlapping order (time-only cuts are valid even without `chapters[]`). During cut playback, the scrubber and time readout show the cut's projected duration while actions, host timestamps, and shared `?t=` links stay on the source clock (preserving millisecond precision such as `?t=5.3`). Seeks inside excluded gaps snap forward to the next included instant, and pauses and Companion cues flush through the last included millisecond before jumping across a gap.
 
