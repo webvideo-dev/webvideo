@@ -49,6 +49,9 @@ export async function openPlayer(t, browser, { video, child, files, query = '', 
     : "window.events?.some(event => event.name === 'ready')"));
   await evaluate(`(${setupPlayer})(${Boolean(child)})`);
   const run = scenario => browser.evaluate(tab.sessionId, `(${scenario})(window.controls)`, true);
+  run.move = async (x, y) => {
+    await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(x), y: Math.round(y), button: 'none' }, tab.sessionId);
+  };
   run.click = async (x, y) => {
     const px = Math.round(x);
     const py = Math.round(y);

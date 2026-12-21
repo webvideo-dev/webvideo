@@ -784,7 +784,7 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
           pause: 'start',
           prompt: 'Pick one',
           choices: [
-            { id: 'go', label: 'Continue', action: { kind: 'seek', chapter: 'close' } },
+            { id: 'go', label: 'Continue', actions: [{ kind: 'seek', chapter: 'close' }] },
           ],
         },
       ],

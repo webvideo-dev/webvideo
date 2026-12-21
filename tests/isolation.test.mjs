@@ -513,7 +513,7 @@ test('host/player/view bridges allow controls, choices, and active geometry whil
         end_ms: 2000,
         label: 'Pick destination',
         point: { x: 0.6, y: 0.55 },
-        choices: [{ id: 'jump-v2', label: 'Jump to v2', action: { kind: 'seek', at_ms: 2500 } }],
+        choices: [{ id: 'jump-v2', label: 'Jump to v2', actions: [{ kind: 'seek', at_ms: 2500 }] }],
       },
     ],
   };
@@ -933,7 +933,7 @@ test('same-origin URL helpers check playback resources while preserving outbound
       label: 'Read docs',
       start_ms: 0,
       end_ms: 4000,
-      action: { kind: 'link', url: 'https://external.example/article' },
+      actions: [{ kind: 'link', url: 'https://external.example/article' }],
     }],
     chapters: [{
       id: 'ch1',

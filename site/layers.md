@@ -132,7 +132,7 @@ Place a small `webvideo.json` in front of an existing hosted MP4 to add chapters
       "pause": "end",
       "label": "Copy deploy command",
       "point": { "x": 0.5, "y": 0.84 },
-      "action": { "kind": "reveal", "snippet": "deploy-cli" }
+      "actions": [{ "kind": "reveal", "snippet": "deploy-cli" }]
     }
   ],
   "chapters": [

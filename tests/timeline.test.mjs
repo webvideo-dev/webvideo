@@ -6,6 +6,7 @@ import { parseWebVtt } from '../dist/vtt.js';
 import {
   resolveSubVideoNesting,
   collectCrossedCompanionCues,
+  resolveActiveCompanionCueAt,
   computeLayerStackOrder,
   evaluateAudioClipGain,
   evaluateAudioClipPan,
@@ -523,11 +524,11 @@ test('interaction pauses clamp inside the half-open interval even when frames sk
   assert.equal(hit2.pauseAtMs, 2000);
 });
 
-test('collectCrossedCompanionCues fires crossed cues in timeline order across large frame steps and loops', () => {
+test('collectCrossedCompanionCues and resolveActiveCompanionCueAt evaluate cues in timeline order and skip excluded cut gaps', () => {
   const cues = [
-    { at_ms: 1200, open: true, tab: 'links' },
-    { at_ms: 950, open: true, tab: 'code' },
-    { at_ms: 2500, open: false },
+    { at_ms: 1200, tab: 'links' },
+    { at_ms: 950, tab: 'code' },
+    { at_ms: 2500, chapter: 'ch2' },
   ];
   const triggered = new Set();
 
@@ -544,11 +545,17 @@ test('collectCrossedCompanionCues fires crossed cues in timeline order across la
   const replayed = collectCrossedCompanionCues(cues, 900, 1300, triggered);
   assert.deepEqual(replayed.map(c => c.cue.at_ms), [950, 1200]);
 
+  // Deterministic seek resolution returns latest cue <= nowMs
+  assert.equal(resolveActiveCompanionCueAt(cues, 900), undefined);
+  assert.deepEqual(resolveActiveCompanionCueAt(cues, 1000), { at_ms: 950, tab: 'code' });
+  assert.deepEqual(resolveActiveCompanionCueAt(cues, 1300), { at_ms: 1200, tab: 'links' });
+  assert.deepEqual(resolveActiveCompanionCueAt(cues, 3000), { at_ms: 2500, chapter: 'ch2' });
+
   // Outgoing cut flush excludes the half-open end boundary (1000ms) while incoming start includes 3000ms
   const cutCues = [
-    { at_ms: 995, open: true, tab: 'code' },
-    { at_ms: 1000, open: false },
-    { at_ms: 3000, open: true, tab: 'links' },
+    { at_ms: 995, tab: 'code' },
+    { at_ms: 1000, snippet: 'excluded-gap' },
+    { at_ms: 3000, tab: 'links' },
   ];
   const cutTriggered = new Set();
   assert.deepEqual(
@@ -559,6 +566,9 @@ test('collectCrossedCompanionCues fires crossed cues in timeline order across la
     collectCrossedCompanionCues(cutCues, 3000, 3000, cutTriggered, true).map(c => c.cue.at_ms),
     [3000],
   );
+  const cutIntervals = [{ startMs: 0, endMs: 1000 }, { startMs: 3000, endMs: 4000 }];
+  assert.deepEqual(resolveActiveCompanionCueAt(cutCues, 2500, cutIntervals), { at_ms: 995, tab: 'code' });
+  assert.deepEqual(resolveActiveCompanionCueAt(cutCues, 3200, cutIntervals), { at_ms: 3000, tab: 'links' });
 });
 
 test('computeLayerStackOrder preserves fractional z, equal-z order, and keeps stage effects above high-z visuals', () => {

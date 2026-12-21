@@ -1452,6 +1452,27 @@ export function collectCrossedCompanionCues(
   return fired;
 }
 
+export function resolveActiveCompanionCueAt(
+  cues: readonly WebVideoCompanionCue[] | undefined,
+  nowMs: number,
+  cutIntervals?: readonly CutInterval[],
+): WebVideoCompanionCue | undefined {
+  if (!cues || cues.length === 0 || nowMs < 0) return undefined;
+  const ordered = cues
+    .map((cue, index) => ({ cue, index }))
+    .sort((a, b) => a.cue.at_ms - b.cue.at_ms || a.index - b.index);
+  const hasCut = Boolean(cutIntervals && cutIntervals.length > 0);
+  let active: WebVideoCompanionCue | undefined;
+  for (const item of ordered) {
+    if (item.cue.at_ms > nowMs) break;
+    if (hasCut && !isTimeInCutIntervals(cutIntervals!, item.cue.at_ms)) continue;
+    if (item.cue.tab !== undefined || item.cue.chapter !== undefined || item.cue.snippet !== undefined || item.cue.link !== undefined) {
+      active = item.cue;
+    }
+  }
+  return active;
+}
+
 export interface TriggeredInteractionPause {
   key: string;
   interaction: WebVideoInteraction;

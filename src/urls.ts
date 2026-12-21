@@ -50,8 +50,10 @@ export interface PlaybackQueryOptions {
   startSec?: number;
   lang?: string;
   cut?: string;
-  panel?: 'open' | 'closed';
+  panel?: 'open' | 'closed' | 'none';
   tab?: 'all' | 'chapters' | 'code' | 'links';
+  snippet?: string;
+  link?: string;
   captions?: boolean;
   autoplay?: boolean;
   muted?: boolean;
@@ -88,9 +90,16 @@ export function parsePlaybackQuery(search: string): PlaybackQueryOptions {
   const panel = params.get('panel')?.trim().toLowerCase();
   if (panel === '1' || panel === 'open' || panel === 'true') out.panel = 'open';
   else if (panel === '0' || panel === 'closed' || panel === 'false') out.panel = 'closed';
+  else if (panel === 'none' || panel === 'hidden' || panel === 'off') out.panel = 'none';
 
   const tab = params.get('tab')?.trim().toLowerCase();
   if (tab === 'all' || tab === 'chapters' || tab === 'code' || tab === 'links') out.tab = tab;
+
+  const snippet = params.get('snippet')?.trim();
+  if (snippet) out.snippet = snippet;
+
+  const link = params.get('link')?.trim();
+  if (link) out.link = link;
 
   const captions = params.get('captions')?.trim().toLowerCase();
   if (captions === '1' || captions === 'on' || captions === 'true') out.captions = true;
