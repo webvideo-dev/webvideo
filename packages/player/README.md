@@ -39,7 +39,7 @@ For a static page, load `embed.js` directly as an ES module.
 ></webvideo-player>
 ```
 
-`<webvideo-player>` frames playback inside a sandboxed `<iframe>` (`allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox`) and verifies `event.source`, expected `event.origin` (accounting for opaque `'null'` sandbox origins), message shape, payload bounds, and active session on all `postMessage` traffic (see [MDN’s `postMessage` security guidance](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns)). Host → Player commands (`webvideo:cmd`) are accepted only from the embedding `window.parent` with validated arguments; Player → Host events accept only the eight documented `webvideo:*` event types after the active frame reaches `webvideo:ready`; HTML view messages are scoped to their own iframe, expected origin, and active `webvideo:measure` request (retiring pending requests on frame reuse, navigation, and teardown). See [MDN’s `iframe` sandbox guidance](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox): `allow-scripts` with `allow-same-origin` preserves normal publisher functionality (storage, forms, and same-origin API requests) for cross-origin content, while origin separation—not the `sandbox` attribute alone—prevents a same-origin document from escaping its frame.
+`<webvideo-player>` frames playback inside a sandboxed `<iframe>` (`allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox`) and verifies `event.source`, expected `event.origin` (accounting for opaque `'null'` sandbox origins), message shape, payload bounds, and active session on all `postMessage` traffic (see [MDN’s `postMessage` security guidance](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns)). Host → Player commands (`webvideo:cmd`) are accepted only from the embedding `window.parent` with validated arguments; Player → Host events accept only the nine documented `webvideo:*` event types after the active frame reaches `webvideo:ready`; HTML view messages are scoped to their own iframe, expected origin, and active `webvideo:measure` request (retiring pending requests on frame reuse, navigation, and teardown). See [MDN’s `iframe` sandbox guidance](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox): `allow-scripts` with `allow-same-origin` preserves normal publisher functionality (storage, forms, and same-origin API requests) for cross-origin content, while origin separation—not the `sandbox` attribute alone—prevents a same-origin document from escaping its frame.
 
 ### Attributes
 
@@ -76,16 +76,16 @@ player.addEventListener('webvideo:chapter', event => {
 });
 ```
 
-Available methods: `play()`, `pause()`, `restart()`, `seek(ms)`, `setRate(rate)`, `setMuted(boolean)`, `setVolume(0..1)`, `setChapter(id)`, `setCut(id)`, `setLang(lang)`, `setPanel(open)`, and `reveal({ snippet } | { link } | { chapter } | { tab })`. Read `player.state` for the latest snapshot (`status`, `elapsedMs`, `durationMs`, `chapterId`, `cutId`, `lang`, `playbackRate`, `muted`).
+Available methods: `play()`, `pause()`, `restart()`, `seek(ms)`, `setRate(rate)`, `setMuted(boolean)`, `setVolume(0..1)`, `setChapter(id)`, `setCut(id)`, `setLang(lang)`, `setPanel(open)`, and `reveal({ snippet } | { link } | { chapter } | { tab })`. Read `player.state` for the latest snapshot (`status`, optional `pauseReason` when paused, `elapsedMs`, `durationMs`, `chapterId`, `cutId`, `lang`, `playbackRate`, `muted`, `panelOpen`, `autoOpenCompanion`).
 
 ### Events
 
-Bubbling, composed `CustomEvent`s dispatched on `<webvideo-player>` (payload in `event.detail`):
+Bubbling, composed `CustomEvent`s dispatched on `<webvideo-player>` (and directly on `#webvideo-root` when mounting `player.js` directly in standalone pages or native `WebView` shells; payload in `event.detail`):
 
 - `webvideo:ready` — First playable frame and manifest state are ready.
-- `webvideo:state` — Playback state changed (`playing`, `buffering`, `paused`, rate, mute, locale, or cut).
+- `webvideo:state` — Playback state changed (`playing`, `buffering`, `paused` with `pauseReason: "user" | "interaction" | "ended"`, rate, mute, locale, cut, Companion `panelOpen`, or `autoOpenCompanion`).
 - `webvideo:chapter` — Active chapter changed (`chapterId`, `index`, `title`, `startMs`).
-- `webvideo:copy` / `webvideo:link` — Viewer copied a Companion snippet or clicked a Companion link.
+- `webvideo:copy` / `webvideo:link` — Viewer copied a Companion snippet or activated a Companion or stage reference link (`source: "companion" | "stage"`, `url`, `label`, plus `chapterId` or `interactionId`; cancelable via `event.preventDefault()` on direct-mounted `#webvideo-root`).
 - `webvideo:interaction` — Viewer activated a stage `cta`, `hotspot`, or `choice` (`id`, `kind`, `label`, `actions`, plus `choice` and optional `choiceId`).
 - `webvideo:fullscreen` — The player entered or left its viewport-filling fallback (`active`), used where the browser has no usable Fullscreen API (for example Brave or other WebKit views on iPadOS/iOS). `<webvideo-player>` grows itself to the viewport while `active` is `true`.
 - `webvideo:ended` / `webvideo:error` — Playback reached the end, failed to load a manifest/locale (`message`), or encountered a non-fatal `<video>` load/network/decode error (`message`, `visualId`, `src` with query parameters stripped) while remaining layers stay usable.
@@ -106,7 +106,7 @@ Place `player.js` and `index.html` beside `webvideo.json` and serve the folder o
 </html>
 ```
 
-When a shared player page reads manifests from a different origin (`player-src="/player/index.html"`), enable CORS (`Access-Control-Allow-Origin`) on the manifest and all referenced media/SVG/font files. You can also generate a complete standalone HTML shell programmatically (including `description`, `canonicalUrl`, and `posterUrl` Open Graph tags) with `buildWebVideoPlayerHtml(title, viewport, options)` from `@webvideo/player/html`.
+When a shared player page reads manifests from a different origin (`player-src="/player/index.html"`), enable CORS (`Access-Control-Allow-Origin`) on the manifest and all referenced media/SVG/font files. Direct-mounted standalone pages and native `WebView` hosts can also await `window.__webvideoReady` (or `mountWebVideoPlayer(root)`) for the `WebVideoPlayerController` (`play`, `pause`, `restart`, `seek`, `setRate`, `setMuted`, `setVolume`, `setChapter`, `setCut`, `setLang`, `setPanel`, `setAutoOpenCompanion`, `reveal(target, { open?, userInitiated? })`, `getState()`, `getPauseReason()`, `getShareUrl(options?)`) and listen for `webvideo:*` `CustomEvent`s directly on `#webvideo-root`. You can also generate a complete standalone HTML shell programmatically (including `description`, `canonicalUrl`, and `posterUrl` Open Graph tags) with `buildWebVideoPlayerHtml(title, viewport, options)` from `@webvideo/player/html`.
 
 ### Restricting a self-hosted player to your own origin
 

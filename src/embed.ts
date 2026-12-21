@@ -3,6 +3,7 @@ import { isAllowedMessageOrigin, parseExpectedOrigin, sanitizePlayerStatePatch }
 
 export interface WebVideoPlayerState {
   status: string;
+  pauseReason?: 'user' | 'interaction' | 'ended';
   elapsedMs: number;
   durationMs: number;
   chapterId?: string;
@@ -10,6 +11,8 @@ export interface WebVideoPlayerState {
   lang?: string;
   playbackRate: number;
   muted: boolean;
+  panelOpen?: boolean;
+  autoOpenCompanion?: boolean;
 }
 
 const OBSERVED_ATTRIBUTES = [

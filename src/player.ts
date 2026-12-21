@@ -30,7 +30,7 @@ import { createPerfHud, type PerfHudContext } from './perf-hud.js';
 import { prepareTimeline } from './timeline.js';
 import { asDomElement, isAllowedMessageOrigin, isEditableOrModalEvent, parseExpectedOrigin, parseHostCommand } from './bridge.js';
 import { companionCss, copyText, formatTimeMs, mountCompanionPanel, mountScrubber, type CompanionController, type CompanionTab, type ScrubberController } from './companion.js';
-import { findDisallowedManifestResource, normalizeHexColor, parsePlaybackQuery, resolveHttpUrl } from './urls.js';
+import { findDisallowedManifestResource, normalizeHexColor, parsePlaybackQuery, resolveHttpUrl, safeHref } from './urls.js';
 import { buildShareUrl, isLoopbackUrl, renderQrSvg } from './share.js';
 
 const ICONS = {
@@ -129,12 +129,12 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 .wv-inter-item { position:absolute; pointer-events:auto; z-index:46 }
 .wv-inter-item:not(.wv-inter-item-attached) { width:max-content; max-width:calc(100cqw - 16px); transform:translate(-50%,-50%) }
 .wv-inter-item-attached { box-sizing:border-box }
-.wv-inter-cta { appearance:none; display:inline-flex; align-items:center; justify-content:center; gap:6px; max-width:100%; min-height:40px; padding:10px 18px; border:var(--wv-interaction-border-width) solid color-mix(in srgb,var(--wv-interaction-accent-ink) 14%,transparent); border-radius:var(--wv-interaction-pill-radius); background:var(--wv-interaction-accent); color:var(--wv-interaction-accent-ink); font:600 14px/1.25 var(--wv-interaction-font); text-align:center; cursor:pointer; box-shadow:var(--wv-interaction-shadow-sm); transition:filter .14s ease, transform .12s ease, box-shadow .14s ease }
+.wv-inter-cta { appearance:none; display:inline-flex; align-items:center; justify-content:center; gap:6px; max-width:100%; min-height:40px; padding:10px 18px; border:var(--wv-interaction-border-width) solid color-mix(in srgb,var(--wv-interaction-accent-ink) 14%,transparent); border-radius:var(--wv-interaction-pill-radius); background:var(--wv-interaction-accent); color:var(--wv-interaction-accent-ink); font:600 14px/1.25 var(--wv-interaction-font); text-align:center; text-decoration:none; cursor:pointer; box-shadow:var(--wv-interaction-shadow-sm); transition:filter .14s ease, transform .12s ease, box-shadow .14s ease }
 .wv-inter-cta:hover { filter:brightness(1.07); transform:translateY(-1px) }
 .wv-inter-cta:active { filter:brightness(0.95); transform:translateY(0) scale(0.98) }
 .wv-inter-cta:focus-visible { outline:2px solid var(--wv-interaction-focus-ring); outline-offset:3px; box-shadow:0 0 0 3px var(--wv-interaction-surface), var(--wv-interaction-shadow-sm) }
 .wv-inter-cta:disabled { opacity:.45; cursor:default; pointer-events:none }
-.wv-inter-hotspot { position:relative; appearance:none; width:38px; height:38px; padding:0; border-radius:50%; border:2px solid var(--wv-interaction-accent); background:color-mix(in srgb,var(--wv-interaction-accent) 24%,var(--wv-interaction-surface)); color:var(--wv-interaction-ink); cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 4px color-mix(in srgb,var(--wv-interaction-accent) 22%,transparent), var(--wv-interaction-shadow-sm); animation:wv-pulse 1.8s ease-in-out infinite; transition:background .14s ease, transform .12s ease }
+.wv-inter-hotspot { position:relative; appearance:none; width:38px; height:38px; padding:0; border-radius:50%; border:2px solid var(--wv-interaction-accent); background:color-mix(in srgb,var(--wv-interaction-accent) 24%,var(--wv-interaction-surface)); color:var(--wv-interaction-ink); text-decoration:none; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 4px color-mix(in srgb,var(--wv-interaction-accent) 22%,transparent), var(--wv-interaction-shadow-sm); animation:wv-pulse 1.8s ease-in-out infinite; transition:background .14s ease, transform .12s ease }
 .wv-inter-hotspot::before { content:''; width:10px; height:10px; border-radius:50%; background:var(--wv-interaction-accent); box-shadow:0 0 0 2px var(--wv-interaction-surface); transition:transform .14s ease }
 .wv-inter-hotspot:hover { background:color-mix(in srgb,var(--wv-interaction-accent) 36%,var(--wv-interaction-surface)) }
 .wv-inter-hotspot:hover::before { transform:scale(1.18) }
@@ -143,14 +143,14 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 .wv-inter-hotspot:disabled { opacity:.45; cursor:default; pointer-events:none; animation:none }
 .wv-inter-hotspot span { position:absolute; top:calc(100% + 8px); left:50%; transform:translateX(calc(-50% + var(--wv-label-shift, 0px))); white-space:nowrap; max-width:min(240px,calc(100cqw - 16px)); overflow:hidden; text-overflow:ellipsis; padding:5px 10px; border-radius:var(--wv-interaction-control-radius); background:var(--wv-interaction-surface); color:var(--wv-interaction-ink); border:var(--wv-interaction-border-width) solid var(--wv-interaction-border); box-shadow:var(--wv-interaction-shadow-sm); backdrop-filter:blur(8px); font:600 12px/1.25 var(--wv-interaction-font); pointer-events:none }
 .wv-inter-hotspot span[data-placement=top] { top:auto; bottom:calc(100% + 8px) }
-.wv-inter-hotspot-attached { position:relative; width:100%; height:100%; padding:0; border:0; border-radius:var(--wv-interaction-control-radius); background:transparent; cursor:pointer; display:block }
+.wv-inter-hotspot-attached { position:relative; width:100%; height:100%; padding:0; border:0; border-radius:var(--wv-interaction-control-radius); background:transparent; text-decoration:none; cursor:pointer; display:block }
 .wv-inter-hotspot-attached:focus-visible { outline:2px solid var(--wv-interaction-focus-ring); outline-offset:2px; box-shadow:0 0 0 4px color-mix(in srgb,var(--wv-interaction-accent) 22%,transparent) }
 .wv-inter-hotspot-attached:disabled { opacity:.45; cursor:default; pointer-events:none }
 @keyframes wv-pulse { 0%,100% { box-shadow:0 0 0 4px color-mix(in srgb,var(--wv-interaction-accent) 25%,transparent), var(--wv-interaction-shadow-sm) } 50% { box-shadow:0 0 0 11px color-mix(in srgb,var(--wv-interaction-accent) 6%,transparent), var(--wv-interaction-shadow-sm) } }
 .wv-inter-choice { min-width:min(220px,calc(100cqw - 16px)); max-width:min(340px,calc(100cqw - 16px)); max-height:calc(100cqh - 16px); overflow-y:auto; padding:var(--wv-interaction-padding); border-radius:var(--wv-interaction-radius); background:var(--wv-interaction-surface); color:var(--wv-interaction-ink); border:var(--wv-interaction-border-width) solid var(--wv-interaction-border); box-shadow:var(--wv-interaction-shadow); backdrop-filter:blur(10px); font-family:var(--wv-interaction-font) }
 .wv-inter-choice-title { font:600 14px/1.35 var(--wv-interaction-font); color:var(--wv-interaction-ink); margin:0 0 10px; overflow-wrap:break-word }
 .wv-inter-choice-list { display:flex; flex-direction:column; gap:var(--wv-interaction-gap) }
-.wv-inter-choice-btn { appearance:none; width:100%; min-height:38px; border:var(--wv-interaction-border-width) solid var(--wv-interaction-border); background:var(--wv-interaction-surface-subtle); color:var(--wv-interaction-ink); padding:9px 12px; border-radius:var(--wv-interaction-control-radius); cursor:pointer; font:600 13px/1.35 var(--wv-interaction-font); text-align:left; overflow-wrap:break-word; transition:background .12s ease, color .12s ease, border-color .12s ease, transform .1s ease }
+.wv-inter-choice-btn { appearance:none; display:block; width:100%; min-height:38px; border:var(--wv-interaction-border-width) solid var(--wv-interaction-border); background:var(--wv-interaction-surface-subtle); color:var(--wv-interaction-ink); padding:9px 12px; border-radius:var(--wv-interaction-control-radius); text-decoration:none; cursor:pointer; font:600 13px/1.35 var(--wv-interaction-font); text-align:left; overflow-wrap:break-word; transition:background .12s ease, color .12s ease, border-color .12s ease, transform .1s ease }
 .wv-inter-choice-btn:hover, .wv-inter-choice-btn[aria-pressed=true], .wv-inter-choice-btn[aria-selected=true], .wv-inter-choice-btn.active { background:var(--wv-interaction-accent); color:var(--wv-interaction-accent-ink); border-color:var(--wv-interaction-accent) }
 .wv-inter-choice-btn:active { background:var(--wv-interaction-accent); color:var(--wv-interaction-accent-ink); border-color:var(--wv-interaction-accent); filter:brightness(0.94); transform:translateY(1px) }
 .wv-inter-choice-btn:focus-visible { outline:2px solid var(--wv-interaction-focus-ring); outline-offset:2px }
@@ -269,6 +269,20 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 ${companionCss}
 `;
 
+export interface WebVideoDirectPlayerState {
+  status: 'ready' | 'playing' | 'buffering' | 'paused';
+  pauseReason?: StagePauseReason;
+  elapsedMs: number;
+  durationMs: number;
+  chapterId?: string;
+  cutId?: string;
+  lang?: string;
+  playbackRate: number;
+  muted: boolean;
+  panelOpen: boolean;
+  autoOpenCompanion: boolean;
+}
+
 export interface WebVideoPlayerController {
   replaceManifest(
     nextManifest: unknown,
@@ -279,6 +293,14 @@ export interface WebVideoPlayerController {
   getRevisionId(): number;
   getElapsedMs(): number;
   isPlaying(): boolean;
+  getPauseReason(): StagePauseReason | undefined;
+  getState(): WebVideoDirectPlayerState;
+  getShareUrl(options?: {
+    baseHref?: string;
+    includeTime?: boolean;
+    includePanel?: boolean;
+    includeCaptions?: boolean;
+  }): string;
   getManifest(): WebVideoManifest;
   settleFrame(ms: number, timeoutMs?: number): Promise<void>;
   renderOfflineAudio(intervals: readonly CutInterval[], options?: { sampleRate?: number }): Promise<Uint8Array | null>;
@@ -286,6 +308,19 @@ export interface WebVideoPlayerController {
   seek(ms: number): void;
   play(): void;
   pause(): void;
+  restart(): void;
+  setRate(rate: number): void;
+  setMuted(muted: boolean): void;
+  setVolume(volume: number): void;
+  setChapter(chapterId: string): void;
+  setCut(cutId: string): void;
+  setLang(lang: string): Promise<void>;
+  setPanel(open: boolean): void;
+  setAutoOpenCompanion(enabled: boolean): void;
+  reveal(
+    target: { snippet: string } | { link: string } | { chapter: string } | { tab: CompanionTab },
+    options?: { open?: boolean; userInitiated?: boolean },
+  ): void;
   destroy(): void;
 }
 
@@ -319,10 +354,20 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const ancestorOrigin = (window.location as Location & { ancestorOrigins?: DOMStringList }).ancestorOrigins?.[0];
   const expectedParentOrigin = ancestorOrigin && ancestorOrigin !== 'null' ? ancestorOrigin : undefined;
 
-  function emitParent(type: string, detail: Record<string, unknown>): void {
+  function emitParent(
+    type: string,
+    detail: Record<string, unknown>,
+    options?: { cancelable?: boolean },
+  ): boolean {
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type, detail }, expectedParentOrigin ?? '*');
     }
+    return root.dispatchEvent(new CustomEvent(type, {
+      detail,
+      bubbles: true,
+      composed: true,
+      cancelable: Boolean(options?.cancelable),
+    }));
   }
 
   async function fetchManifest(url: URL, cacheMode?: RequestCache): Promise<{ manifest: WebVideoManifest; finalUrl: URL }> {
@@ -638,6 +683,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     panelBtn.hidden = true;
     const autoOpenRow = autoOpenCompanionCheck.closest('label');
     if (autoOpenRow) autoOpenRow.hidden = true;
+    const sharePanelRow = sharePanelCheck.closest('label');
+    if (sharePanelRow) sharePanelRow.hidden = true;
     for (const el of Array.from(guideDialog.querySelectorAll<HTMLElement>('[data-companion-shortcut]'))) {
       el.hidden = true;
     }
@@ -789,7 +836,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let fullscreenActive = false;
   let activeStageFullscreen = false;
   let userToggledPanel = false;
-  let manualTabChosen = false;
   let initialCompanionInitialized = false;
   let footerHovered = false;
   let fsExitHovered = false;
@@ -806,6 +852,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const cutChapters = new Map<string, { position: number; startMs: number }>();
   let savedReturnPauses: TriggeredPausesSnapshot | undefined;
   const triggeredCompanionCues = new Set<number>();
+  let suppressedBoundaryTargetAtMs: number | undefined;
   let lastCompanionPlayMs: number | undefined;
   let includeCompanionStartNext = false;
   let lastChapterId: string | undefined;
@@ -971,12 +1018,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     },
     onCutSelect: cutId => setCut(cutId),
     onManualTabSelect: () => {
-      manualTabChosen = true;
+      if (!playing) suppressedBoundaryTargetAtMs = elapsedMs;
     },
     onCopy: (snippet, chapterId) => emitParent('webvideo:copy', { chapterId, kind: snippet.kind, label: snippet.label, language: snippet.language }),
     onLink: (link, chapterId) => {
-      if (playing) pause();
-      emitParent('webvideo:link', { chapterId, label: link.label, url: link.url });
+      if (playing || pauseReason === 'interaction') pause('user');
+      return emitParent('webvideo:link', { chapterId, label: link.label, url: link.url, source: 'companion' }, { cancelable: true });
     },
     onClose: () => {
       recordViewerPanelToggle();
@@ -991,6 +1038,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
 
   function setPanelOpen(open: boolean): void {
     const nextOpen = hasCompanion ? open : false;
+    const prevOpen = workspace.classList.contains('panel-open');
     const focusWasInCompanion = !nextOpen && typeof document !== 'undefined' && companionHost.contains(document.activeElement);
     workspace.classList.toggle('panel-open', nextOpen);
     panelBtn.setAttribute('aria-pressed', nextOpen ? 'true' : 'false');
@@ -999,6 +1047,44 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       (activeStageFullscreen || footer.hidden || panelBtn.hidden || root.classList.contains('wv-idle') ? stageEl : panelBtn).focus({ preventScroll: true });
     }
     requestAnimationFrame(resizeStage);
+    if (readyEmitted && prevOpen !== nextOpen) {
+      emitState(currentPlaybackStatus());
+    }
+  }
+
+  function setAutoOpenCompanion(enabled: boolean): void {
+    const next = Boolean(enabled);
+    const changed = autoOpenCompanion !== next;
+    autoOpenCompanion = next;
+    autoOpenCompanionCheck.checked = next;
+    savePrefs({ autoOpenCompanion: next });
+    if (readyEmitted && changed) {
+      emitState(currentPlaybackStatus());
+    }
+  }
+
+  function revealCompanionTarget(
+    target: { snippet?: string; link?: string; chapter?: string; tab?: CompanionTab },
+    options?: { open?: boolean; userInitiated?: boolean },
+  ): void {
+    if (!hasCompanion) return;
+    const shouldOpen = options?.open ?? true;
+    const userInitiated = options?.userInitiated ?? true;
+    if (userInitiated) {
+      recordViewerPanelToggle();
+      if (!playing) suppressedBoundaryTargetAtMs = elapsedMs;
+    }
+    if (shouldOpen) {
+      setPanelOpen(true);
+    }
+    companion.reveal({
+      tab: target.tab,
+      chapter: target.chapter,
+      snippet: target.snippet,
+      link: target.link,
+      focus: userInitiated && shouldOpen,
+      preserveSearch: !userInitiated,
+    });
   }
 
   function setPanelWidth(px: number): void {
@@ -1266,7 +1352,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           break;
         case 'play': play(); break;
         case 'pause': pause(); break;
-        case 'restart': seek(0); play(); break;
+        case 'restart': restart(); break;
         case 'seek': seek(cmd.ms); break;
         case 'setRate': setRate(cmd.rate); break;
         case 'setMuted': setMuted(cmd.muted); break;
@@ -1281,17 +1367,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           }
           break;
         case 'reveal':
-          if (hasCompanion) {
-            recordViewerPanelToggle();
-            manualTabChosen = true;
-            setPanelOpen(true);
-            companion.reveal({
-              tab: cmd.tab,
-              chapter: cmd.chapter,
-              snippet: cmd.snippet,
-              link: cmd.link,
-            });
-          }
+          revealCompanionTarget(cmd, { open: true, userInitiated: true });
           break;
       }
       return;
@@ -1429,8 +1505,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           musicMuted,
           musicVolume,
         }),
-        onInteractionAction: (inter, actions, choice) => {
-          if (buildRev !== revisionId) return;
+        onInteractionAction: (inter, actions, choice, handledByAnchor) => {
+          if (buildRev !== revisionId) return false;
           const effectiveActions = choice?.actions ?? actions;
           emitParent('webvideo:interaction', {
             id: inter.id,
@@ -1459,7 +1535,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           }
           if (!pauseAct && !linkAct) {
             if (seekAct) {
-              play();
+              if (!playing) play();
             } else if (resumeAct) {
               if (elapsedMs >= inter.end_ms - 40) {
                 const targetEnd = Math.min(manifest.duration_ms, inter.end_ms);
@@ -1478,7 +1554,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           }
           if (revealAct && hasCompanion) {
             recordViewerPanelToggle();
-            manualTabChosen = false;
+            if (!playing) suppressedBoundaryTargetAtMs = elapsedMs;
             savedReturnPauses = returnPauses;
             setPanelOpen(true);
             companion.reveal({
@@ -1490,8 +1566,20 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
             });
           }
           if (linkAct) {
-            window.open(linkAct.url, '_blank', 'noopener,noreferrer');
+            const href = safeHref(linkAct.url);
+            if (!href) return false;
+            const allowDefault = emitParent('webvideo:link', {
+              interactionId: inter.id,
+              label: choice?.label || inter.label || href,
+              url: href,
+              source: 'stage',
+            }, { cancelable: true });
+            if (!allowDefault) return false;
+            if (!handledByAnchor) {
+              window.open(href, '_blank', 'noopener,noreferrer');
+            }
           }
+          return true;
         },
         onPauseRequest: pauseAtMs => {
           if (buildRev !== revisionId) return;
@@ -1545,6 +1633,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     panelBtn.dataset.resources = hasResources ? 'true' : 'false';
     musicBtn.hidden = !(rootStage?.hasAudibleMusic() ?? false);
     triggeredCompanionCues.clear();
+    suppressedBoundaryTargetAtMs = undefined;
     lastCompanionPlayMs = undefined;
     if (hasCompanion) {
       if (!initialCompanionInitialized) {
@@ -1727,20 +1816,19 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     return false;
   }
 
-  function markTriggeredCompanionCuesUpTo(atMs: number, inclusive = true): void {
+  function markTriggeredCompanionCuesBefore(atMs: number): void {
     const cues = manifest.companion?.cues;
     if (!cues || cues.length === 0) return;
     for (let i = 0; i < cues.length; i++) {
-      if (inclusive ? cues[i].at_ms <= atMs : cues[i].at_ms < atMs) {
+      if (cues[i].at_ms < atMs) {
         triggeredCompanionCues.add(i);
       }
     }
   }
 
-  function syncDeterministicCompanionTarget(atMs: number, options?: { force?: boolean }): void {
+  function syncDeterministicCompanionTarget(atMs: number): void {
     if (!hasCompanion) return;
-    markTriggeredCompanionCuesUpTo(atMs, false);
-    if (!options?.force && (manualTabChosen || companion.hasActiveSearch?.())) return;
+    markTriggeredCompanionCuesBefore(atMs);
     const activeCue = resolveActiveCompanionCueAt(manifest.companion?.cues, atMs, activeCutIntervals);
     if (activeCue) {
       applyCompanionTarget(activeCue, { preserveSearch: true });
@@ -1750,7 +1838,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       applyCompanionTarget(manifest.companion, { preserveSearch: true });
       return;
     }
-    if (options?.force || (manifest.companion?.cues && manifest.companion.cues.length > 0)) {
+    if (manifest.companion?.cues && manifest.companion.cues.length > 0) {
       companion.setTab('all');
     }
   }
@@ -1771,9 +1859,15 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         setPanelOpen(item.cue.open);
       }
       if (item.cue.tab !== undefined || item.cue.chapter !== undefined || item.cue.snippet !== undefined || item.cue.link !== undefined) {
-        manualTabChosen = false;
+        if (suppressedBoundaryTargetAtMs !== undefined && item.cue.at_ms === suppressedBoundaryTargetAtMs) {
+          continue;
+        }
+        suppressedBoundaryTargetAtMs = undefined;
         applyCompanionTarget(item.cue, { preserveSearch: true });
       }
+    }
+    if (suppressedBoundaryTargetAtMs !== undefined && endMs > suppressedBoundaryTargetAtMs) {
+      suppressedBoundaryTargetAtMs = undefined;
     }
   }
 
@@ -1869,9 +1963,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
   }
 
-  function emitState(status: string): void {
-    emitParent('webvideo:state', {
+  function getStateSnapshot(
+    status: WebVideoDirectPlayerState['status'] = readyEmitted ? currentPlaybackStatus() : 'ready',
+  ): WebVideoDirectPlayerState {
+    return {
       status,
+      pauseReason: status === 'paused' ? pauseReason : undefined,
       elapsedMs: Math.round(elapsedMs),
       durationMs: manifest.duration_ms,
       chapterId: lastChapterId,
@@ -1879,7 +1976,13 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       lang: manifest.lang,
       playbackRate,
       muted,
-    });
+      panelOpen: hasCompanion && workspace.classList.contains('panel-open'),
+      autoOpenCompanion,
+    };
+  }
+
+  function emitState(status: WebVideoDirectPlayerState['status']): void {
+    emitParent('webvideo:state', { ...getStateSnapshot(status) });
   }
 
   function tick(ts: number): void {
@@ -1919,7 +2022,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           elapsedMs = activeCutIntervals[0].startMs;
           rootStage?.resetInteractionPauses();
           triggeredCompanionCues.clear();
+          suppressedBoundaryTargetAtMs = undefined;
           lastCompanionPlayMs = undefined;
+          syncDeterministicCompanionTarget(elapsedMs);
           forceAudioRestart = true;
         } else {
           const lastEnd = activeCutIntervals[activeCutIntervals.length - 1].endMs;
@@ -1969,17 +2074,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         elapsedMs = 0;
         rootStage?.resetInteractionPauses();
         triggeredCompanionCues.clear();
+        suppressedBoundaryTargetAtMs = undefined;
         lastCompanionPlayMs = undefined;
-        if (!manualTabChosen && !companion.hasActiveSearch?.()) {
-          const activeCue0 = resolveActiveCompanionCueAt(manifest.companion?.cues, 0, activeCutIntervals);
-          if (!activeCue0) {
-            if (manifest.companion && (manifest.companion.snippet || manifest.companion.link || manifest.companion.chapter || manifest.companion.tab)) {
-              applyCompanionTarget(manifest.companion, { preserveSearch: true });
-            } else if (manifest.companion?.cues && manifest.companion.cues.length > 0) {
-              companion.setTab('all');
-            }
-          }
-        }
+        syncDeterministicCompanionTarget(0);
         forceAudioRestart = true;
       } else {
         elapsedMs = manifest.duration_ms;
@@ -2009,16 +2106,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       elapsedMs = activeCutIntervals[0]?.startMs ?? 0;
       rootStage?.resetInteractionPauses();
       triggeredCompanionCues.clear();
-      if (!manualTabChosen && !companion.hasActiveSearch?.()) {
-        const startCue = resolveActiveCompanionCueAt(manifest.companion?.cues, elapsedMs, activeCutIntervals);
-        if (!startCue) {
-          if (manifest.companion && (manifest.companion.snippet || manifest.companion.link || manifest.companion.chapter || manifest.companion.tab)) {
-            applyCompanionTarget(manifest.companion, { preserveSearch: true });
-          } else if (manifest.companion?.cues && manifest.companion.cues.length > 0) {
-            companion.setTab('all');
-          }
-        }
-      }
+      suppressedBoundaryTargetAtMs = undefined;
+      syncDeterministicCompanionTarget(elapsedMs);
     } else if (activeCutIntervals.length > 0) {
       const snapped = snapSourceTimeToCut(activeCutIntervals, elapsedMs);
       elapsedMs = snapped.ended ? activeCutIntervals[0].startMs : snapped.timeMs;
@@ -2130,8 +2219,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     lastCompanionPlayMs = undefined;
     includeCompanionStartNext = false;
     if (options?.fromCompanion) {
-      markTriggeredCompanionCuesUpTo(elapsedMs);
+      markTriggeredCompanionCuesBefore(elapsedMs);
+      suppressedBoundaryTargetAtMs = elapsedMs;
     } else {
+      suppressedBoundaryTargetAtMs = undefined;
       syncDeterministicCompanionTarget(elapsedMs);
     }
     renderFrame(elapsedMs, true);
@@ -2339,7 +2430,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   chapterPill.addEventListener('click', () => {
     if (!hasCompanion) return;
     recordViewerPanelToggle();
-    manualTabChosen = true;
+    if (!playing) suppressedBoundaryTargetAtMs = elapsedMs;
     setPanelOpen(true);
     companion.setTab('chapters');
   });
@@ -2742,15 +2833,47 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     settingsMenu.hidden = nextHidden;
     settingsBtn.setAttribute('aria-expanded', nextHidden ? 'false' : 'true');
   });
-  restartBtn.addEventListener('click', () => {
-    closeMenus();
+  function restart(): void {
     seek(activeCutIntervals[0]?.startMs ?? 0);
     play();
+  }
+
+  function getShareUrl(options?: {
+    baseHref?: string;
+    includeTime?: boolean;
+    includePanel?: boolean;
+    includeCaptions?: boolean;
+  }): string {
+    const shareMs = Math.floor(Math.max(0, elapsedMs) + 1e-6);
+    const includeTime = options?.includeTime ?? (shareMs > 0 && isTimeInCut(shareMs, activeCut));
+    const includePanel = hasCompanion && (options?.includePanel ?? workspace.classList.contains('panel-open'));
+    const includeCaptions = options?.includeCaptions ?? ((manifest.captions ?? []).length > 0 && captionsEnabled);
+    const activeReveal = includePanel ? companion.getActiveReveal?.() : undefined;
+    const activeTab = companion.getTab();
+    const resolvedChapter = activeReveal?.kind === 'chapter' && activeTab === 'chapters'
+      ? activeReveal.id
+      : (lastChapterId && isChapterInCut(lastChapterId, activeCut) ? lastChapterId : undefined);
+    const baseHref = options?.baseHref ?? (typeof location !== 'undefined' ? location.href : manifestUrl.href);
+    return buildShareUrl(baseHref, {
+      chapter: resolvedChapter,
+      startSec: includeTime && shareMs > 0 && isTimeInCut(shareMs, activeCut) ? formatShareSeconds(shareMs) : undefined,
+      panel: includePanel,
+      tab: includePanel ? activeTab : undefined,
+      snippet: activeReveal?.kind === 'snippet' && activeTab === 'code' ? activeReveal.id : undefined,
+      link: activeReveal?.kind === 'link' && activeTab === 'links' ? activeReveal.id : undefined,
+      captions: includeCaptions,
+      cut: activeCut?.id,
+      lang: manifest.lang,
+    }).href;
+  }
+
+  restartBtn.addEventListener('click', () => {
+    closeMenus();
+    restart();
   });
   cinemaCheck.addEventListener('change', () => setCinemaMode(cinemaCheck.checked));
   autoOpenCompanionCheck.addEventListener('change', () => {
-    autoOpenCompanion = autoOpenCompanionCheck.checked;
-    savePrefs({ autoOpenCompanion });
+    setAutoOpenCompanion(autoOpenCompanionCheck.checked);
   });
   perfCheck.addEventListener('change', () => {
     perfHud.setEnabled(perfCheck.checked, getPerfContext());
@@ -2937,23 +3060,23 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   elapsedMs = initialMs;
   if (hasCompanion) {
     if (query.snippet) {
-      manualTabChosen = true;
-      markTriggeredCompanionCuesUpTo(elapsedMs);
+      markTriggeredCompanionCuesBefore(elapsedMs);
+      suppressedBoundaryTargetAtMs = elapsedMs;
       companion.reveal({ snippet: query.snippet, focus: false });
     } else if (query.link) {
-      manualTabChosen = true;
-      markTriggeredCompanionCuesUpTo(elapsedMs);
+      markTriggeredCompanionCuesBefore(elapsedMs);
+      suppressedBoundaryTargetAtMs = elapsedMs;
       companion.reveal({ link: query.link, focus: false });
     } else if (query.tab) {
-      manualTabChosen = true;
-      markTriggeredCompanionCuesUpTo(elapsedMs);
+      markTriggeredCompanionCuesBefore(elapsedMs);
+      suppressedBoundaryTargetAtMs = elapsedMs;
       if (query.tab === 'chapters' && query.chapter && preparedTimeline.chaptersById.has(query.chapter)) {
         companion.reveal({ chapter: query.chapter, focus: false });
       } else {
         companion.setTab(query.tab as CompanionTab);
       }
     } else {
-      syncDeterministicCompanionTarget(elapsedMs, { force: true });
+      syncDeterministicCompanionTarget(elapsedMs);
     }
   }
   initialCompanionInitialized = true;
@@ -2963,16 +3086,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   renderFrame(elapsedMs, true);
 
   readyEmitted = true;
-  emitParent('webvideo:ready', {
-    status: 'ready',
-    elapsedMs: Math.round(elapsedMs),
-    durationMs: manifest.duration_ms,
-    chapterId: lastChapterId,
-    cutId: activeCut?.id,
-    lang: manifest.lang,
-    playbackRate,
-    muted,
-  });
+  emitParent('webvideo:ready', { ...getStateSnapshot('ready') });
   const initialChapter = companion.getActiveChapter();
   if (initialChapter) {
     const initChIdx = preparedTimeline.chaptersById.get(initialChapter.id)?.index ?? 0;
@@ -3093,13 +3207,31 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     getRevisionId: () => revisionId,
     getElapsedMs: () => elapsedMs,
     isPlaying: () => playing,
+    getPauseReason: () => (!playing ? pauseReason : undefined),
+    getState: () => getStateSnapshot(),
+    getShareUrl,
     getManifest: () => manifest,
     settleFrame,
     renderOfflineAudio,
     loadCaptionTracks,
     seek,
     play,
-    pause,
+    pause: () => pause('user'),
+    restart,
+    setRate,
+    setMuted,
+    setVolume,
+    setChapter: jumpToChapter,
+    setCut,
+    setLang: switchLocale,
+    setPanel: open => {
+      if (hasCompanion) {
+        recordViewerPanelToggle();
+        setPanelOpen(open);
+      }
+    },
+    setAutoOpenCompanion,
+    reveal: (target, options) => revealCompanionTarget(target, options),
     destroy,
   };
 }

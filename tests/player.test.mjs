@@ -4092,4 +4092,228 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       musicStoppedOnPauseAction: true,
     });
   });
+
+  test('direct-mount controller API, stage <a target=_blank> link handoff, cue boundary target separation, and contained Companion scrolling work end-to-end', async t => {
+    const video = manifest({
+      duration_ms: 6000,
+      chapters: [
+        chapter('Intro', 0, 2400, {
+          id: 'ch-1',
+          transcript: [{
+            id: 'tr-1',
+            start_ms: 100,
+            end_ms: 900,
+            text: 'searchable alpha beta gamma',
+            words: [{ text: 'searchable', start_ms: 100, end_ms: 400 }],
+          }],
+          snippets: [
+            { id: 's-top', kind: 'code', label: 'Top snippet', language: 'json', code: '{\n  "line": 1\n}\n'.repeat(18) },
+            { id: 's-bottom', kind: 'code', label: 'Bottom snippet', language: 'json', code: '{\n  "bottom": true\n}\n'.repeat(18) },
+          ],
+        }),
+        chapter('Docs', 2400, 6000, {
+          id: 'ch-2',
+          links: [{ id: 'doc', label: 'Specification', url: 'https://example.com/spec' }],
+        }),
+      ],
+      interactions: [
+        {
+          id: 'active-seek-to-cue',
+          kind: 'hotspot',
+          label: 'Jump to cue while playing',
+          start_ms: 0,
+          end_ms: 2000,
+          point: { x: 0.3, y: 0.4 },
+          actions: [{ kind: 'seek', at_ms: 2400 }],
+        },
+        {
+          id: 'stage-link-cta',
+          kind: 'cta',
+          label: 'Open external spec',
+          start_ms: 3000,
+          end_ms: 4000,
+          pause: 'start',
+          point: { x: 0.5, y: 0.8 },
+          actions: [{ kind: 'link', url: 'https://example.com/stage-link' }],
+        },
+      ],
+      companion: {
+        open: false,
+        cues: [
+          { at_ms: 500, snippet: 's-top' },
+          { at_ms: 2400, open: true, link: 'doc' },
+          { at_ms: 4500, snippet: 's-bottom' },
+        ],
+      },
+    });
+
+    // 1. Load at boundary with explicit ?t=2.4&tab=code: keeps tab=code & closed before play, and opens on first play without overwriting tab=code
+    const run = await openPlayer(t, browser, {
+      video,
+      query: 't=2.4&tab=code',
+    });
+    const boundaryTabResult = await run(async ({ get, play }) => {
+      const root = get('#webvideo-root');
+      const ctrl = await window.__webvideoReady;
+      const stateEvents = [];
+      const linkEvents = [];
+      let allEventsBubblingComposed = true;
+      root.addEventListener('webvideo:state', e => {
+        if (!e.bubbles || !e.composed) allEventsBubblingComposed = false;
+        stateEvents.push(e.detail);
+      });
+      root.addEventListener('webvideo:link', e => {
+        if (!e.bubbles || !e.composed) allEventsBubblingComposed = false;
+        linkEvents.push(e.detail);
+        e.preventDefault();
+      });
+
+      const closedOnLoadWithExplicitTab = !ctrl.getState().panelOpen
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'code';
+      await play();
+      const openedAtBoundaryKeepingExplicitTab = ctrl.getState().panelOpen
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'code'
+        && stateEvents.some(s => s.panelOpen === true)
+        && allEventsBubblingComposed;
+
+      return { closedOnLoadWithExplicitTab, openedAtBoundaryKeepingExplicitTab };
+    });
+    assert.deepEqual(boundaryTabResult, {
+      closedOnLoadWithExplicitTab: true,
+      openedAtBoundaryKeepingExplicitTab: true,
+    });
+
+    // 2. Load at boundary with explicit ?t=2.4&panel=0&snippet=s-top: stays closed with s-top selected, and opens on play keeping s-top
+    await run.reload('t=2.4&panel=0&snippet=s-top');
+    const boundarySnippetResult = await run(async ({ get, play }) => {
+      const ctrl = await window.__webvideoReady;
+      const closedBeforePlay = !ctrl.getState().panelOpen
+        && Boolean(get('[data-snippet-id="s-top"].wv-reveal-highlight'));
+      await play();
+      const openedKeepingSnippet = ctrl.getState().panelOpen
+        && Boolean(get('[data-snippet-id="s-top"].wv-reveal-highlight'));
+      return { closedBeforePlay, openedKeepingSnippet };
+    });
+    assert.deepEqual(boundarySnippetResult, {
+      closedBeforePlay: true,
+      openedKeepingSnippet: true,
+    });
+
+    // 3. Active stage seek to exact cue stays closed; manual tab + active search do not block seek target sync;
+    //    Companion chapter jump preserves boundary open eligibility; stage link renders <a target="_blank"> & emits cancelable webvideo:link;
+    //    direct-mount pauseReason, setAutoOpenCompanion, getShareUrl, and container-scoped .wv-body scrolling all work
+    await run.reload('');
+    const fullParityResult = await run(async ({ get, play, advance, until }) => {
+      const root = get('#webvideo-root');
+      const workspace = get('#wv-workspace');
+      const body = get('.wv-body');
+      const searchInput = get('.wv-search');
+      const ctrl = await window.__webvideoReady;
+      const stateEvents = [];
+      const linkEvents = [];
+      root.addEventListener('webvideo:state', e => stateEvents.push(e.detail));
+      root.addEventListener('webvideo:link', e => {
+        linkEvents.push(e.detail);
+        e.preventDefault();
+      });
+
+      // Programmatic fallback tab adjustment (userInitiated: false, open: false) + manual tab click + active search query
+      ctrl.reveal({ tab: 'chapters' }, { open: false, userInitiated: false });
+      get('.wv-tab[data-tab="chapters"]').click();
+      searchInput.value = 'Specification';
+      searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+      // Timeline seek while paused to 2400ms resolves target (links / doc) in background while preserving active search query!
+      ctrl.seek(2400);
+      const resolvedAfterManualTabAndSearch = !ctrl.getState().panelOpen
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'links'
+        && Boolean(get('[data-link-id="doc"].wv-reveal-highlight'))
+        && searchInput.value === 'Specification';
+
+      // Clear search, seek back to 100ms, start playing, and trigger active stage seek hotspot to 2400ms -> stays closed!
+      searchInput.value = '';
+      searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+      ctrl.seek(100);
+      await play();
+      advance(1);
+      get('[data-interaction-id="active-seek-to-cue"] button').click();
+      const stayedClosedOnActiveStageSeek = ctrl.isPlaying()
+        && !ctrl.getState().panelOpen
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'links'
+        && Boolean(get('[data-link-id="doc"].wv-reveal-highlight'));
+
+      // Advance into 3000ms interaction pause -> pauseReason === 'interaction'; stage link is a real <a target="_blank" rel="noopener noreferrer">
+      advance(7); // 2400 -> 3000ms pauses at stage-link-cta
+      const pausedForInteraction = ctrl.getState().status === 'paused'
+        && ctrl.getState().pauseReason === 'interaction'
+        && ctrl.getPauseReason() === 'interaction';
+      const linkTrigger = get('[data-interaction-id="stage-link-cta"] .wv-inter-cta');
+      const stageLinkIsAnchor = linkTrigger?.tagName === 'A'
+        && linkTrigger.getAttribute('target') === '_blank'
+        && linkTrigger.getAttribute('rel') === 'noopener noreferrer'
+        && linkTrigger.getAttribute('href') === 'https://example.com/stage-link';
+
+      // Click stage link -> transitions pauseReason to 'user' and fires cancelable webvideo:link on #webvideo-root
+      linkTrigger.click();
+      const transitionedToUserPause = ctrl.getState().pauseReason === 'user'
+        && linkEvents.length === 1
+        && linkEvents[0].source === 'stage'
+        && linkEvents[0].url === 'https://example.com/stage-link';
+
+      // Companion-originated chapter jump to ch-2 (2400ms) while paused -> close Companion -> play() still fires 2400ms boundary open!
+      ctrl.setPanel(true);
+      get('.wv-tab[data-tab="chapters"]').click();
+      get('[data-chapter-id="ch-2"] .wv-chapter-head').click();
+      ctrl.setPanel(false);
+      await play();
+      const openedAfterCompanionChapterJump = ctrl.getState().panelOpen;
+
+      // Container-scoped scrolling on reveal('s-bottom') scrolls .wv-body without displacing #wv-workspace or window
+      ctrl.pause();
+      ctrl.reveal({ snippet: 's-bottom' });
+      await until(() => body.scrollTop > 0);
+      const bodyScrolledWithoutOuterShift = body.scrollTop > 0
+        && workspace.scrollTop === 0
+        && window.scrollY === 0;
+
+      // Contextual getShareUrl() & setAutoOpenCompanion() sync
+      const sharedHref = ctrl.getShareUrl();
+      const sharedParams = new URL(sharedHref).searchParams;
+      const sharePreservedContext = sharedParams.get('panel') === '1'
+        && sharedParams.get('snippet') === 's-bottom'
+        && sharedParams.get('t') === '2.4';
+      ctrl.setAutoOpenCompanion(false);
+      const syncedAutoOpenOff = !ctrl.getState().autoOpenCompanion
+        && !get('#wv-auto-open-companion-check').checked
+        && stateEvents.some(s => s.autoOpenCompanion === false);
+
+      return {
+        resolvedAfterManualTabAndSearch,
+        stayedClosedOnActiveStageSeek,
+        pausedForInteraction,
+        stageLinkIsAnchor,
+        transitionedToUserPause,
+        openedAfterCompanionChapterJump,
+        bodyScrolledWithoutOuterShift,
+        sharePreservedContext,
+        syncedAutoOpenOff,
+      };
+    });
+    assert.deepEqual(fullParityResult, {
+      resolvedAfterManualTabAndSearch: true,
+      stayedClosedOnActiveStageSeek: true,
+      pausedForInteraction: true,
+      stageLinkIsAnchor: true,
+      transitionedToUserPause: true,
+      openedAfterCompanionChapterJump: true,
+      bodyScrolledWithoutOuterShift: true,
+      sharePreservedContext: true,
+      syncedAutoOpenOff: true,
+    });
+
+    // 4. ?panel=none hides the "Open companion" row in the Share popover
+    await run.reload('panel=none');
+    const panelNoneShareRowHidden = await run(({ get }) => Boolean(get('#wv-share-panel')?.closest('label')?.hidden));
+    assert.equal(panelNoneShareRowHidden, true);
+  });
 });

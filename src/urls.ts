@@ -245,3 +245,25 @@ export function findDisallowedManifestResource(
   }
   return undefined;
 }
+
+/**
+ * Validates a user-facing outbound hyperlink (`chapters[].links[]` or
+ * `action.kind === 'link'`), permitting relative paths and `http:`, `https:`,
+ * or `mailto:` URLs while rejecting `javascript:`, `data:`, protocol-relative
+ * `//`, and malformed schemes.
+ */
+export function safeHref(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('//')) return undefined;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+    try {
+      const u = new URL(trimmed);
+      if (u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'mailto:') return u.href;
+    } catch {
+      return undefined;
+    }
+    return undefined;
+  }
+  return trimmed;
+}

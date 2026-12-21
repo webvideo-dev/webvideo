@@ -12,6 +12,9 @@ import {
   type ProjectedCutChapterSlice,
 } from './motion.js';
 import { findContainingChapterAt, type PreparedRevealReference } from './timeline.js';
+import { safeHref } from './urls.js';
+
+export { safeHref };
 
 export type CompanionTab = 'all' | 'chapters' | 'code' | 'links';
 
@@ -32,7 +35,7 @@ export interface CompanionCallbacks {
   onCutSelect?(cutId: string): void;
   onManualTabSelect?(tab: CompanionTab): void;
   onCopy(snippet: WebVideoSnippet, chapterId: string): void;
-  onLink(link: WebVideoLink, chapterId: string): void;
+  onLink(link: WebVideoLink, chapterId: string): boolean | void;
   onClose(): void;
   resolveThumbnail?(chapter: WebVideoChapter): string | undefined;
 }
@@ -95,22 +98,6 @@ function fallbackCopy(text: string): boolean {
   } catch {
     return false;
   }
-}
-
-export function safeHref(raw: string): string | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  if (trimmed.startsWith('//')) return undefined;
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
-    try {
-      const u = new URL(trimmed);
-      if (u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'mailto:') return u.href;
-    } catch {
-      return undefined;
-    }
-    return undefined;
-  }
-  return trimmed;
 }
 
 function findSearchMatchRanges(text: string, query: string): Array<[number, number]> {
@@ -199,9 +186,9 @@ export const companionCss = `
 .wv-scrub:hover .wv-scrub-thumb, .wv-scrub.dragging .wv-scrub-thumb { transform:translate(-50%,-50%) scale(1.12) }
 .wv-reveal-highlight { outline:2px solid var(--wv-accent, #60a5fa); outline-offset:2px; border-radius:10px; box-shadow:0 0 0 4px color-mix(in srgb, var(--wv-accent, #60a5fa) 22%, transparent) }
 .wv-reveal-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:7px 10px; border-top:1px solid #8596ad24; background:color-mix(in srgb, var(--wv-surface, #151d28) 70%, transparent) }
-.wv-reveal-return { appearance:none; border:1px solid var(--wv-accent, #60a5fa); background:color-mix(in srgb, var(--wv-accent, #60a5fa) 18%, transparent); color:var(--wv-ink, #f1f5f9); font:600 11px/1.2 system-ui,-apple-system,sans-serif; padding:4px 9px; border-radius:999px; cursor:pointer }
+.wv-reveal-return { appearance:none; display:inline-flex; align-items:center; border:1px solid var(--wv-accent, #60a5fa); background:color-mix(in srgb, var(--wv-accent, #60a5fa) 18%, transparent); color:var(--wv-ink, #f1f5f9); font:600 11px/1.2 system-ui,-apple-system,sans-serif; padding:4px 9px; border-radius:999px; cursor:pointer }
 .wv-reveal-return:hover { background:color-mix(in srgb, var(--wv-accent, #60a5fa) 32%, transparent) }
-.wv-scene-chip { appearance:none; border:1px solid #8596ad3d; background:#8596ad16; color:var(--wv-ink, #f1f5f9); font:500 11px/1.2 system-ui,-apple-system,sans-serif; padding:4px 8px; border-radius:999px; cursor:pointer }
+.wv-scene-chip { appearance:none; display:inline-flex; align-items:center; border:1px solid #8596ad3d; background:#8596ad16; color:var(--wv-ink, #f1f5f9); font:500 11px/1.2 system-ui,-apple-system,sans-serif; padding:4px 8px; border-radius:999px; cursor:pointer }
 .wv-scene-chip:hover { border-color:var(--wv-accent, #60a5fa); color:var(--wv-accent, #60a5fa) }
 .wv-link-item { display:flex; flex-direction:column; gap:5px; border-radius:10px }
 .wv-link-item .wv-reveal-bar { border-top:none; padding:2px 4px 4px; background:transparent }
@@ -272,6 +259,13 @@ export const companionCss = `
 @container (max-width: 365px) {
   .wv-head { padding:8px 10px }
   .wv-tab { padding:6px 7px; font-size:11px }
+}
+@media (pointer: coarse) {
+  .wv-tab, .wv-cut-pill, .wv-reveal-return, .wv-scene-chip, .wv-copy-btn { min-height:36px; display:inline-flex; align-items:center }
+  .wv-reveal-return, .wv-scene-chip { padding:6px 12px; font-size:12px }
+  .wv-copy-btn { padding:6px 10px; font-size:12px }
+  .wv-close { width:38px; height:38px }
+  .wv-search-step { width:34px; height:34px }
 }
 `;
 
@@ -1151,7 +1145,11 @@ export function mountCompanionPanel(
             hostEl.className = 'wv-link-host';
             appendHighlightedText(hostEl, formatLinkHost(href), q, searchHitGroups);
             a.append(lbl, hostEl);
-            a.addEventListener('click', () => callbacks.onLink(ln, ch.id));
+            a.addEventListener('click', e => {
+              if (callbacks.onLink(ln, ch.id) === false) {
+                e.preventDefault();
+              }
+            });
             item.appendChild(a);
             appendRevealBar(item, 'link', ln.id, ln.id ? revealRefsByLink.get(ln.id) : undefined);
             wrap.appendChild(item);
@@ -1317,6 +1315,20 @@ export function mountCompanionPanel(
     if (playing) scrollActiveWordIntoView(false);
   }
 
+  function scrollBodyToElement(el: HTMLElement, behavior: ScrollBehavior): void {
+    const bodyRect = body.getBoundingClientRect();
+    if (bodyRect.height <= 0) return;
+    const elRect = el.getBoundingClientRect();
+    const targetTop = body.scrollTop + (elRect.top - bodyRect.top) - Math.max(0, (bodyRect.height - elRect.height) * 0.35);
+    const effectiveBehavior: ScrollBehavior = behavior === 'smooth'
+      && typeof window !== 'undefined'
+      && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      ? 'instant'
+      : behavior;
+    programmaticScrollUntil = performance.now() + 700;
+    body.scrollTo({ top: Math.max(0, targetTop), behavior: effectiveBehavior });
+  }
+
   return {
     setChapters(nextChapters: WebVideoChapter[]) {
       chapters = nextChapters;
@@ -1379,8 +1391,7 @@ export function mountCompanionPanel(
       if (targetAttr && panelVisible) {
         const el = body.querySelector<HTMLElement>(targetAttr);
         if (el) {
-          programmaticScrollUntil = performance.now() + 700;
-          el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          scrollBodyToElement(el, 'smooth');
           if (options.focus !== false) {
             el.tabIndex = -1;
             el.focus?.({ preventScroll: true });
@@ -1416,8 +1427,7 @@ export function mountCompanionPanel(
           if (targetAttr) {
             const el = body.querySelector<HTMLElement>(targetAttr);
             if (el) {
-              programmaticScrollUntil = performance.now() + 700;
-              el.scrollIntoView?.({ behavior: 'instant', block: 'center' });
+              scrollBodyToElement(el, 'instant');
             }
           }
         }

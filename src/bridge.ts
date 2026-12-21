@@ -211,6 +211,13 @@ export function sanitizePlayerStatePatch(detail: unknown): Record<string, unknow
   else if (detail.lang === undefined && 'lang' in detail) patch.lang = undefined;
   if (typeof detail.playbackRate === 'number' && Number.isFinite(detail.playbackRate) && detail.playbackRate > 0) patch.playbackRate = detail.playbackRate;
   if (typeof detail.muted === 'boolean') patch.muted = detail.muted;
+  if (detail.pauseReason === 'user' || detail.pauseReason === 'interaction' || detail.pauseReason === 'ended') {
+    patch.pauseReason = detail.pauseReason;
+  } else if (detail.pauseReason === undefined && 'pauseReason' in detail) {
+    patch.pauseReason = undefined;
+  }
+  if (typeof detail.panelOpen === 'boolean') patch.panelOpen = detail.panelOpen;
+  if (typeof detail.autoOpenCompanion === 'boolean') patch.autoOpenCompanion = detail.autoOpenCompanion;
   return patch;
 }
 
