@@ -554,7 +554,6 @@ export interface WebVideoStageOptions {
   maxDepth?: number;
   leafStage?: boolean;
   playMusic: boolean;
-  allowReveal?: boolean;
   host: WebVideoStageHost;
 }
 
@@ -612,7 +611,6 @@ export interface WebVideoStage {
   setInteractionClock: (ms: number, includeStart?: boolean) => void;
   getTriggeredPauses: () => TriggeredPausesSnapshot;
   restoreTriggeredPauses: (snapshot: TriggeredPausesSnapshot) => void;
-  setAllowReveal: (allow: boolean) => void;
   resetInteractionPauses: () => void;
   resetInteractionClock: () => void;
   getPerfStats: () => StagePerfSnapshot;
@@ -636,22 +634,16 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   const omittedVisualIds = leafStage
     ? new Set((manifest.visuals ?? []).filter(v => v.kind === 'webvideo').map(v => v.id))
     : undefined;
-  let allowReveal = options.allowReveal ?? (depth === 0);
+  const allowReveal = depth === 0;
   const surfaceInteractions: WebVideoInteraction[] = [];
+  for (const inter of manifest.interactions ?? []) {
+    if (inter.visual && omittedVisualIds?.has(inter.visual)) continue;
+    const filtered = filterInteractionForSurface(inter, allowReveal);
+    if (filtered) surfaceInteractions.push(filtered);
+  }
   const activeInteractions: WebVideoInteraction[] = [];
   let activeFromMs = 0;
   let activeUntilMs = 0;
-  const rebuildSurfaceInteractions = (): void => {
-    activeFromMs = activeUntilMs = 0;
-    activeInteractions.length = 0;
-    surfaceInteractions.length = 0;
-    for (const inter of manifest.interactions ?? []) {
-      if (inter.visual && omittedVisualIds?.has(inter.visual)) continue;
-      const filtered = filterInteractionForSurface(inter, allowReveal);
-      if (filtered) surfaceInteractions.push(filtered);
-    }
-  };
-  rebuildSurfaceInteractions();
 
   const stageGroup = options.stageGroup ?? (() => {
     const el = document.createElement('div');
@@ -988,7 +980,6 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         maxDepth,
         leafStage: leafCycle,
         playMusic: Boolean(v.music),
-        allowReveal: false,
         host: {
           ensureAudioContext: host.ensureAudioContext,
           getAudioContext: host.getAudioContext,
@@ -1917,16 +1908,6 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       if (sub.stage && childSnap) sub.stage.restoreTriggeredPauses(childSnap);
       else sub.stage?.resetInteractionClock();
     }
-  }
-
-  function setAllowReveal(nextAllow: boolean): void {
-    const resolved = depth === 0 ? nextAllow : false;
-    if (resolved === allowReveal) return;
-    allowReveal = resolved;
-    rebuildSurfaceInteractions();
-    renderedInteractions.clear();
-    interactionsHost.innerHTML = '';
-    syncInteractions(lastRenderedNowMs, false, lastCam);
   }
 
   function resolveInteractionGeometry(
@@ -4701,7 +4682,6 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     setInteractionClock,
     getTriggeredPauses,
     restoreTriggeredPauses,
-    setAllowReveal,
     resetInteractionPauses,
     resetInteractionClock,
     getPerfStats,

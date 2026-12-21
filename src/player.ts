@@ -64,11 +64,10 @@ html.wv-transparent, .wv-transparent body, .wv-transparent #wv-workspace, .wv-tr
 html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior:none }
 #webvideo-root.wv-pseudo-fullscreen { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; z-index:2147483647; background:var(--wv-canvas); padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
 #wv-fs-exit { display:none }
-#webvideo-root.wv-pseudo-fullscreen.wv-stage-fullscreen #wv-fs-exit { display:grid; place-items:center; position:absolute; top:calc(env(safe-area-inset-top) + 12px); right:calc(env(safe-area-inset-right) + 12px); z-index:70; width:44px; height:44px; padding:0; border:var(--wv-interaction-border-width) solid var(--wv-interaction-border); border-radius:var(--wv-interaction-pill-radius); color:var(--wv-interaction-ink); background:var(--wv-interaction-surface); box-shadow:var(--wv-interaction-shadow-sm); backdrop-filter:blur(8px); cursor:pointer }
+#webvideo-root.wv-pseudo-fullscreen.wv-stage-fullscreen #wv-fs-exit { display:grid; place-items:center; position:absolute; top:12px; right:12px; z-index:70; width:44px; height:44px; padding:0; border:var(--wv-interaction-border-width) solid var(--wv-interaction-border); border-radius:var(--wv-interaction-pill-radius); color:var(--wv-interaction-ink); background:var(--wv-interaction-surface); box-shadow:var(--wv-interaction-shadow-sm); backdrop-filter:blur(8px); cursor:pointer }
 #webvideo-root.wv-pseudo-fullscreen.wv-stage-fullscreen #wv-fs-exit:focus-visible { outline:2px solid var(--wv-interaction-focus-ring); outline-offset:2px }
 #wv-fs-exit svg { width:20px; height:20px }
-#webvideo-root.wv-stage-fullscreen #wv-workspace { grid-template-columns:minmax(0,1fr)!important; grid-template-rows:minmax(0,1fr)!important }
-#webvideo-root.wv-stage-fullscreen #wv-footer, #webvideo-root.wv-stage-fullscreen #wv-divider, #webvideo-root.wv-stage-fullscreen #wv-companion-host { display:none!important }
+#webvideo-root.wv-stage-fullscreen #wv-footer { display:none!important }
 #webvideo-root.wv-cinema #wv-footer { position:absolute; left:0; right:0; bottom:0; transition:opacity .25s ease, transform .25s ease }
 #webvideo-root.wv-cinema.wv-idle #wv-footer { opacity:0; transform:translateY(8px); pointer-events:none }
 #wv-workspace { position:relative; display:grid; grid-template-columns:minmax(0,1fr); min-height:0; min-width:0; overflow:hidden }
@@ -209,7 +208,8 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 #wv-error a { color:var(--wv-accent); font-weight:600; text-decoration:none }
 #wv-error a:hover { text-decoration:underline }
 @media (max-width:960px) and (orientation:landscape) {
-  #wv-workspace.panel-open { grid-template-columns:minmax(0,1fr) 6px 42vw; grid-template-rows:minmax(0,1fr) }
+  :root { --wv-panel-width:42vw }
+  #wv-workspace.panel-open { grid-template-columns:minmax(0,1fr) 6px min(var(--wv-panel-width),55vw); grid-template-rows:minmax(0,1fr) }
 }
 @media (max-width:960px) and (orientation:portrait) {
   #wv-workspace.panel-open { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,1fr) }
@@ -461,11 +461,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           <span id="wv-hero-meta"></span>
         </button>
       </div>
+      <button id="wv-fs-exit" type="button" title="Exit fullscreen" aria-label="Exit fullscreen">${iconSvg('exitFull')}</button>
     </div>
     <div id="wv-divider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize companion panel"></div>
     <div id="wv-companion-host"></div>
   </div>
-  <button id="wv-fs-exit" type="button" title="Exit fullscreen" aria-label="Exit fullscreen">${iconSvg('exitFull')}</button>
   <footer id="wv-footer">
     <div id="wv-scrub-host"></div>
     <div id="wv-bar" role="region" aria-label="Playback controls">
@@ -536,7 +536,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       <dt><kbd>T</kbd></dt><dd>Toggle companion panel</dd>
       <dt><kbd>/</kbd></dt><dd>Search companion</dd>
       <dt><kbd>F</kbd></dt><dd>Fullscreen</dd>
-      <dt><kbd>S</kbd></dt><dd>Stage-only fullscreen</dd>
+      <dt><kbd>S</kbd></dt><dd>Stage fullscreen</dd>
       <dt><kbd>?</kbd></dt><dd>Show shortcuts</dd>
     </dl>
   </dialog>`;
@@ -756,6 +756,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }, { signal: listenerSignal });
   let cinemaMode = false;
   let savedPanelBeforeCinema = false;
+  let activeStageFullscreen = false;
+  let savedPanelBeforeStageFullscreen = false;
   let idleTimer: number | undefined;
   let loop = query.loop ?? false;
   let captionsEnabled = query.captions ?? prefs.captions ?? false;
@@ -941,9 +943,13 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   });
 
   function setPanelOpen(open: boolean): void {
+    const focusWasInCompanion = !open && typeof document !== 'undefined' && companionHost.contains(document.activeElement);
     workspace.classList.toggle('panel-open', open);
     panelBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
     companion.setVisible?.(open);
+    if (focusWasInCompanion) {
+      (activeStageFullscreen || footer.hidden ? stageEl : panelBtn).focus({ preventScroll: true });
+    }
     requestAnimationFrame(resizeStage);
   }
 
@@ -1179,7 +1185,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       ancestorUrls: new Set([canonicalManifestUrl(manifestUrl.href)]),
       depth: 0,
       playMusic: true,
-      allowReveal: !(isFullscreenActive() && stageOnlyFullscreen),
       host: {
         ensureAudioContext,
         getAudioContext: () => audioCtx,
@@ -1289,7 +1294,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
             else seek(effectiveAction.at_ms);
             play();
           } else if (effectiveAction.kind === 'reveal') {
-            if (isFullscreenActive() && stageOnlyFullscreen) return;
             const returnMs = elapsedMs;
             savedReturnPauses = rootStage?.getTriggeredPauses();
             if (effectiveAction.playback === 'pause' && playing) pause('user');
@@ -1355,7 +1359,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     triggeredCompanionCues.clear();
     lastCompanionPlayMs = undefined;
     if (query.panel === undefined && typeof manifest.companion?.open === 'boolean') {
-      setPanelOpen(manifest.companion.open);
+      if (activeStageFullscreen) {
+        savedPanelBeforeStageFullscreen = manifest.companion.open;
+      } else {
+        setPanelOpen(manifest.companion.open);
+      }
     }
     if (!query.tab && manifest.companion?.tab) {
       companion.setTab(manifest.companion.tab);
@@ -2147,10 +2155,23 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const active = isFullscreenActive();
     if (!active) stageOnlyFullscreen = false;
     const inStageOnly = active && stageOnlyFullscreen;
+    const enteringStageOnly = inStageOnly && !activeStageFullscreen;
+    const leavingStageOnly = !inStageOnly && activeStageFullscreen;
+    activeStageFullscreen = inStageOnly;
     root.classList.toggle('wv-stage-fullscreen', inStageOnly);
     fsBtn.classList.toggle('alt', active && !stageOnlyFullscreen);
     fsStageBtn.classList.toggle('alt', inStageOnly);
-    rootStage?.setAllowReveal(!inStageOnly);
+    if (enteringStageOnly) {
+      savedPanelBeforeStageFullscreen = workspace.classList.contains('panel-open');
+      if (savedPanelBeforeStageFullscreen) setPanelOpen(false);
+      if (typeof document !== 'undefined' && (footer.contains(document.activeElement) || companionHost.contains(document.activeElement))) {
+        stageEl.focus({ preventScroll: true });
+      }
+    } else if (leavingStageOnly) {
+      if (workspace.classList.contains('panel-open') !== savedPanelBeforeStageFullscreen) {
+        setPanelOpen(savedPanelBeforeStageFullscreen);
+      }
+    }
     scheduleResize();
     window.setTimeout(scheduleResize, 120);
   };
@@ -2294,7 +2315,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   fsBtn.addEventListener('click', () => toggleFullscreenMode(false));
   fsStageBtn.addEventListener('click', () => toggleFullscreenMode(true));
   // Touch devices have no Escape key, and stage-only mode hides the footer: give the fallback a visible exit.
-  fsExitBtn.addEventListener('click', () => setPseudoFullscreen(false));
+  fsExitBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    setPseudoFullscreen(false);
+  });
   document.addEventListener('fullscreenchange', syncFullscreenButtons, { signal: listenerSignal });
   document.addEventListener('webkitfullscreenchange', syncFullscreenButtons, { signal: listenerSignal });
   document.addEventListener('fullscreenerror', onFullscreenError, { signal: listenerSignal });
@@ -2648,6 +2672,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       pseudoFullscreen = false;
       emitParent('webvideo:fullscreen', { active: false });
     }
+    activeStageFullscreen = false;
+    savedPanelBeforeStageFullscreen = false;
     root.classList.remove('wv-pseudo-fullscreen', 'wv-stage-fullscreen');
     document.documentElement.classList.remove('wv-pseudo-fs');
     destroyed = true;
