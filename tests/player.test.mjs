@@ -3820,7 +3820,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.finalStatus, 'playing');
   });
 
-  test('stage fullscreen hides footer, starts with Companion closed, allows manual/reveal toggles while suppressing open cues, and restores prior Companion state', async t => {
+  test('stage fullscreen hides footer, starts with Companion closed, allows manual/reveal/cue toggles, and restores prior Companion state', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({
         duration_ms: 5000,
@@ -3877,14 +3877,17 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         fsExitVisibleInStageWrap: stageWrap.contains(fsExit) && isShown(fsExit),
       };
 
-      // Authored cue with open: true must stay suppressed while in stage fullscreen
+      // Authored cue with open: true opens Companion in stage fullscreen while #wv-footer stays hidden
       await play();
-      advance(2); // t=200ms crosses { at_ms: 150, open: true }
-      const suppressedOpenCue = !isOpen() && !isShown(companionHost);
+      advance(2); // t=200ms crosses { at_ms: 150, open: true, snippet: 's1' }
+      const openedByCue = isOpen() && isShown(companionHost) && !isShown(footer);
 
-      // Pressing T opens Companion in resizable split alongside stage while #wv-footer stays hidden
+      // Pressing T closes Companion, and pressing T again opens it in resizable split alongside stage
       press('t');
       advance(1); // t=300ms
+      const closedBeforeReopen = !isOpen() && !isShown(companionHost);
+      press('t');
+      advance(1); // t=400ms
       const stageRectOpen = stageWrap.getBoundingClientRect();
       const compRectOpen = companionHost.getBoundingClientRect();
       const fsExitRect = fsExit.getBoundingClientRect();
@@ -3899,14 +3902,15 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
 
       // Resizing divider adjusts split width cleanly in stage fullscreen
       divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
-      advance(1); // t=400ms
       const resizedWider = companionHost.getBoundingClientRect().width > compRectOpen.width && !isShown(footer);
 
-      // Authored cue with open: false must not auto-close manually opened Companion in stage fullscreen
+      // Authored cue with open: false closes Companion back to pure stage fullscreen
       advance(1); // t=500ms crosses { at_ms: 450, open: false }
-      const suppressedCloseCue = isOpen() && isShown(companionHost);
+      const closedByCue = !isOpen() && !isShown(companionHost) && !isShown(divider) && !isShown(footer);
 
-      // Pressing T again closes Companion back to pure stage fullscreen
+      // Pressing T opens and closes Companion back to pure stage fullscreen
+      press('t');
+      advance(1);
       press('t');
       advance(1);
       const closedWithT = !isOpen() && !isShown(companionHost) && !isShown(divider) && !isShown(footer);
@@ -4000,10 +4004,11 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       return {
         initiallyOpen,
         entryState,
-        suppressedOpenCue,
+        openedByCue,
+        closedBeforeReopen,
         openedWithT,
         resizedWider,
-        suppressedCloseCue,
+        closedByCue,
         closedWithT,
         openedWithSlash,
         closedWithX,
@@ -4026,7 +4031,8 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       panelClosed: true,
       fsExitVisibleInStageWrap: true,
     });
-    assert.equal(result.suppressedOpenCue, true);
+    assert.equal(result.openedByCue, true);
+    assert.equal(result.closedBeforeReopen, true);
     assert.deepEqual(result.openedWithT, {
       open: true,
       footerHidden: true,
@@ -4035,7 +4041,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       noExitCloseOverlap: true,
     });
     assert.equal(result.resizedWider, true);
-    assert.equal(result.suppressedCloseCue, true);
+    assert.equal(result.closedByCue, true);
     assert.equal(result.closedWithT, true);
     assert.equal(result.openedWithSlash, true);
     assert.equal(result.closedWithX, true);

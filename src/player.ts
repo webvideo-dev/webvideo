@@ -1523,7 +1523,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const crossed = collectCrossedCompanionCues(cues, startMs, endMs, triggeredCompanionCues, includeStart, excludeEnd);
     for (const item of crossed) {
       triggeredCompanionCues.add(item.index);
-      if (!activeStageFullscreen && typeof item.cue.open === 'boolean') setPanelOpen(item.cue.open);
+      if (typeof item.cue.open === 'boolean') setPanelOpen(item.cue.open);
       if (item.cue.snippet || item.cue.link) {
         companion.reveal({
           snippet: item.cue.snippet,
