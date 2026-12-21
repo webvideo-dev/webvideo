@@ -1,5 +1,13 @@
 # WebVideo changelog
 
+## 1.9.5
+
+- Composable actions[], unified Companion targets, Auto-open control, and non-intrusive fullscreen (#163)
+- Speed up E2E test suite and enable MP4 export verification in CI (#162)
+- Add Auto-open companion setting to control automatic Companion opening (#160) (#161)
+- Allow opening and closing the Companion panel in stage fullscreen (#158) (#159)
+- Recover from stuck initial video seeks and avoid iframe-load seek races (#156) (#157)
+
 ## 1.9.4
 
 - Avoid buffering stalls during buffered rewinds of muted videos (#154) (#155)
