@@ -130,14 +130,14 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
   });
 
   test('reveal clears search and Return restores a consumed pause after a scene jump', async t => {
-    const action = { kind: 'reveal', snippet: 'demo' };
+    const actions = [{ kind: 'reveal', snippet: 'demo' }];
     const run = await openPlayer(t, browser, {
       video: manifest({
         chapters: [chapter('chapter', 0, 6000, { snippets: [{ id: 'demo', kind: 'code', code: 'play()' }] })],
         interactions: [
           { id: 'choose', kind: 'choice', start_ms: 1000, end_ms: 2000, pause: 'start',
-            choices: [{ id: 'inspect', label: 'Show code', action }] },
-          button('revisit', 4000, 5000, action),
+            choices: [{ id: 'inspect', label: 'Show code', actions }] },
+          button('revisit', 4000, 5000, actions),
         ],
       }),
       embed: 'start="0.95" panel="0"',
@@ -175,8 +175,8 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         interactions: [
           button('hidden', 4050, 4300, reveal, 'start'),
           { id: 'choice', kind: 'choice', start_ms: 4000, end_ms: 5000, choices: [
-            { id: 'hidden-code', label: 'Code', action: reveal },
-            { id: 'jump', label: 'Jump', action: { kind: 'seek', chapter: 'full' } },
+            { id: 'hidden-code', label: 'Code', actions: [reveal] },
+            { id: 'jump', label: 'Jump', actions: [{ kind: 'seek', chapter: 'full' }] },
           ] },
         ],
       }),
@@ -217,7 +217,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             end_ms: 3000,
             pause: 'start',
             point: { x: 0.5, y: 0.5 },
-            action: { kind: 'seek', at_ms: 0 },
+            actions: [{ kind: 'seek', at_ms: 0 }],
           },
         ],
       }),
@@ -646,7 +646,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             visual: 'card',
             start_ms: 0,
             end_ms: 3000,
-            action: { kind: 'reveal', snippet: 'scale-code' },
+            actions: [{ kind: 'reveal', snippet: 'scale-code' }],
           },
           {
             id: 'whole-card',
@@ -655,7 +655,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             visual: 'scaled-card',
             start_ms: 1200,
             end_ms: 1800,
-            action: { kind: 'reveal', snippet: 'scale-code' },
+            actions: [{ kind: 'reveal', snippet: 'scale-code' }],
           },
           {
             id: 'read-break',
@@ -664,7 +664,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             start_ms: 1400,
             end_ms: 1700,
             pause: 'start',
-            action: { kind: 'resume' },
+            actions: [{ kind: 'resume' }],
           },
           {
             id: 'pause-reveal',
@@ -673,7 +673,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             start_ms: 2000,
             end_ms: 5000,
             point: { x: 0.65, y: 0.6 },
-            action: { kind: 'reveal', snippet: 'pause-code', playback: 'pause' },
+            actions: [{ kind: 'pause' }, { kind: 'reveal', snippet: 'pause-code' }],
           },
         ],
       }),
@@ -794,7 +794,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             start_ms: 0,
             end_ms: 10000,
             point: { x: 0.22, y: 0.2 },
-            action: { kind: 'seek', at_ms: 12000 },
+            actions: [{ kind: 'seek', at_ms: 12000 }],
           },
         ],
       }),
@@ -1345,9 +1345,9 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             end_ms: 2000,
             point: { x: 0.85, y: 0.5 },
             choices: [
-              { id: 'c1', label: 'Tonkotsu', action: { kind: 'resume' } },
-              { id: 'c2', label: 'Yuzu Shio', action: { kind: 'resume' } },
-              { id: 'c3', label: 'Spicy Miso', action: { kind: 'resume' } },
+              { id: 'c1', label: 'Tonkotsu', actions: [{ kind: 'resume' }] },
+              { id: 'c2', label: 'Yuzu Shio', actions: [{ kind: 'resume' }] },
+              { id: 'c3', label: 'Spicy Miso', actions: [{ kind: 'resume' }] },
             ],
           },
           {
@@ -1357,7 +1357,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             start_ms: 0,
             end_ms: 2000,
             point: { x: 0.875, y: 0.9 },
-            action: { kind: 'resume' },
+            actions: [{ kind: 'resume' }],
           },
           {
             id: 'hs1',
@@ -1366,7 +1366,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             start_ms: 0,
             end_ms: 2000,
             point: { x: 0.92, y: 0.92 },
-            action: { kind: 'resume' },
+            actions: [{ kind: 'resume' }],
           },
         ],
       }),
@@ -1550,7 +1550,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             pause: 'start',
             label: 'Continue',
             point: { x: 0.85, y: 0.85 },
-            action: { kind: 'resume' },
+            actions: [{ kind: 'resume' }],
           },
         ],
       }),
@@ -3676,7 +3676,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             start_ms: 0,
             end_ms: 5000,
             point: { x: 0.5, y: 0.5 },
-            action: { kind: 'reveal', snippet: 's1' },
+            actions: [{ kind: 'reveal', snippet: 's1' }],
           },
         ],
         companion: {
@@ -3928,7 +3928,17 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
           start_ms: 0,
           end_ms: 5000,
           point: { x: 0.5, y: 0.5 },
-          action: { kind: 'reveal', link: 'l1' },
+          actions: [{ kind: 'reveal', link: 'l1' }],
+        },
+        {
+          id: 'reveal-cta',
+          kind: 'cta',
+          label: 'Open walkthrough',
+          start_ms: 900,
+          end_ms: 1200,
+          pause: 'end',
+          point: { x: 0.5, y: 0.8 },
+          actions: [{ kind: 'seek', at_ms: 1300 }, { kind: 'reveal', tab: 'all' }],
         },
       ],
       companion: {
@@ -4009,6 +4019,17 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       get('[data-interaction-id="reveal-spot"] button').click();
       const openedWithReveal = isOpen() && Boolean(get('[data-link-id="l1"].wv-reveal-highlight'));
 
+      // Close Companion, advance to paused reveal+seek+resume CTA -> clicking opens Companion, seeks to 1300ms, and resumes
+      press('t');
+      advance(5); // t=1300ms -> pauses at reveal-cta end (1199ms)
+      const pausedAtCtaClosed = !isOpen() && get('#wv-play-btn').getAttribute('aria-label') === 'Play';
+      get('[data-interaction-id="reveal-cta"] button').click();
+      const openedAndResumedWithRevealCta = isOpen()
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'all'
+        && get('#wv-play-btn').getAttribute('aria-label') === 'Pause';
+      advance(1); // t=1400ms
+      const ctaStillPlaying = get('#wv-play-btn').getAttribute('aria-label') === 'Pause';
+
       // Close Companion, switch locale -> preference stays unchecked and new manifest's companion.open: true is suppressed
       press('t');
       const langSelect = get('#wv-lang-select');
@@ -4031,6 +4052,9 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         openedWithBtn,
         openedWithSlash,
         openedWithReveal,
+        pausedAtCtaClosed,
+        openedAndResumedWithRevealCta,
+        ctaStillPlaying,
         retainedAcrossLocale,
       };
     });
@@ -4048,6 +4072,9 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       openedWithBtn: true,
       openedWithSlash: true,
       openedWithReveal: true,
+      pausedAtCtaClosed: true,
+      openedAndResumedWithRevealCta: true,
+      ctaStillPlaying: true,
       retainedAcrossLocale: true,
     });
 

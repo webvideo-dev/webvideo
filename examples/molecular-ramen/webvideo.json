@@ -5006,26 +5006,32 @@
         {
           "id": "tonkotsu",
           "label": "Tonkotsu",
-          "action": {
-            "kind": "seek",
-            "chapter": "tonkotsu"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "tonkotsu"
+            }
+          ]
         },
         {
           "id": "yuzu-shio",
           "label": "Yuzu Shio",
-          "action": {
-            "kind": "seek",
-            "chapter": "shio"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "shio"
+            }
+          ]
         },
         {
           "id": "spicy-miso",
           "label": "Spicy Miso",
-          "action": {
-            "kind": "seek",
-            "chapter": "miso"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "miso"
+            }
+          ]
         }
       ],
       "point": {
@@ -5040,13 +5046,15 @@
       "end_ms": 49700,
       "pause": "start",
       "label": "Done playing →",
-      "action": {
-        "kind": "resume"
-      },
       "point": {
         "x": 0.875,
         "y": 0.5
-      }
+      },
+      "actions": [
+        {
+          "kind": "resume"
+        }
+      ]
     },
     {
       "id": "next-tonkotsu",
@@ -5059,34 +5067,42 @@
         {
           "id": "serve-it",
           "label": "Serve it",
-          "action": {
-            "kind": "seek",
-            "chapter": "finale-tonkotsu"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "finale-tonkotsu"
+            }
+          ]
         },
         {
           "id": "try-yuzu-shio",
           "label": "Try Yuzu Shio",
-          "action": {
-            "kind": "seek",
-            "chapter": "shio"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "shio"
+            }
+          ]
         },
         {
           "id": "try-spicy-miso",
           "label": "Try Spicy Miso",
-          "action": {
-            "kind": "seek",
-            "chapter": "miso"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "miso"
+            }
+          ]
         },
         {
           "id": "view-recipe",
           "label": "Recipe card",
-          "action": {
-            "kind": "reveal",
-            "snippet": "recipe-tonkotsu"
-          }
+          "actions": [
+            {
+              "kind": "reveal",
+              "snippet": "recipe-tonkotsu"
+            }
+          ]
         }
       ],
       "point": {
@@ -5105,18 +5121,22 @@
         {
           "id": "cook-another-bowl",
           "label": "Cook another bowl",
-          "action": {
-            "kind": "seek",
-            "chapter": "choose"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "choose"
+            }
+          ]
         },
         {
           "id": "build-your-own",
           "label": "Build your own",
-          "action": {
-            "kind": "link",
-            "url": "https://webvideo.dev/start"
-          }
+          "actions": [
+            {
+              "kind": "link",
+              "url": "https://webvideo.dev/start"
+            }
+          ]
         }
       ],
       "point": {
@@ -5131,13 +5151,15 @@
       "end_ms": 91600,
       "pause": "start",
       "label": "Done playing →",
-      "action": {
-        "kind": "resume"
-      },
       "point": {
         "x": 0.875,
         "y": 0.5
-      }
+      },
+      "actions": [
+        {
+          "kind": "resume"
+        }
+      ]
     },
     {
       "id": "next-shio",
@@ -5150,34 +5172,42 @@
         {
           "id": "serve-it",
           "label": "Serve it",
-          "action": {
-            "kind": "seek",
-            "chapter": "finale-shio"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "finale-shio"
+            }
+          ]
         },
         {
           "id": "try-tonkotsu",
           "label": "Try Tonkotsu",
-          "action": {
-            "kind": "seek",
-            "chapter": "tonkotsu"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "tonkotsu"
+            }
+          ]
         },
         {
           "id": "try-spicy-miso",
           "label": "Try Spicy Miso",
-          "action": {
-            "kind": "seek",
-            "chapter": "miso"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "miso"
+            }
+          ]
         },
         {
           "id": "view-recipe",
           "label": "Recipe card",
-          "action": {
-            "kind": "reveal",
-            "snippet": "recipe-shio"
-          }
+          "actions": [
+            {
+              "kind": "reveal",
+              "snippet": "recipe-shio"
+            }
+          ]
         }
       ],
       "point": {
@@ -5196,18 +5226,22 @@
         {
           "id": "cook-another-bowl",
           "label": "Cook another bowl",
-          "action": {
-            "kind": "seek",
-            "chapter": "choose"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "choose"
+            }
+          ]
         },
         {
           "id": "build-your-own",
           "label": "Build your own",
-          "action": {
-            "kind": "link",
-            "url": "https://webvideo.dev/start"
-          }
+          "actions": [
+            {
+              "kind": "link",
+              "url": "https://webvideo.dev/start"
+            }
+          ]
         }
       ],
       "point": {
@@ -5222,13 +5256,15 @@
       "end_ms": 132440,
       "pause": "start",
       "label": "Done playing →",
-      "action": {
-        "kind": "resume"
-      },
       "point": {
         "x": 0.875,
         "y": 0.5
-      }
+      },
+      "actions": [
+        {
+          "kind": "resume"
+        }
+      ]
     },
     {
       "id": "next-miso",
@@ -5241,34 +5277,42 @@
         {
           "id": "serve-it",
           "label": "Serve it",
-          "action": {
-            "kind": "seek",
-            "chapter": "finale-miso"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "finale-miso"
+            }
+          ]
         },
         {
           "id": "try-tonkotsu",
           "label": "Try Tonkotsu",
-          "action": {
-            "kind": "seek",
-            "chapter": "tonkotsu"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "tonkotsu"
+            }
+          ]
         },
         {
           "id": "try-yuzu-shio",
           "label": "Try Yuzu Shio",
-          "action": {
-            "kind": "seek",
-            "chapter": "shio"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "shio"
+            }
+          ]
         },
         {
           "id": "view-recipe",
           "label": "Recipe card",
-          "action": {
-            "kind": "reveal",
-            "snippet": "recipe-miso"
-          }
+          "actions": [
+            {
+              "kind": "reveal",
+              "snippet": "recipe-miso"
+            }
+          ]
         }
       ],
       "point": {
@@ -5287,18 +5331,22 @@
         {
           "id": "cook-another-bowl",
           "label": "Cook another bowl",
-          "action": {
-            "kind": "seek",
-            "chapter": "choose"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "choose"
+            }
+          ]
         },
         {
           "id": "build-your-own",
           "label": "Build your own",
-          "action": {
-            "kind": "link",
-            "url": "https://webvideo.dev/start"
-          }
+          "actions": [
+            {
+              "kind": "link",
+              "url": "https://webvideo.dev/start"
+            }
+          ]
         }
       ],
       "point": {

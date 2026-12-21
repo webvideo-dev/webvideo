@@ -152,14 +152,16 @@
       "start_ms": 14000,
       "end_ms": 19450,
       "label": "Explore webvideo.dev →",
-      "action": {
-        "kind": "link",
-        "url": "https://webvideo.dev/"
-      },
       "point": {
         "x": 0.4,
         "y": 0.8875
-      }
+      },
+      "actions": [
+        {
+          "kind": "link",
+          "url": "https://webvideo.dev/"
+        }
+      ]
     },
     {
       "id": "cta-webvideo-start",
@@ -167,14 +169,16 @@
       "start_ms": 14500,
       "end_ms": 19450,
       "label": "Get Started →",
-      "action": {
-        "kind": "link",
-        "url": "https://webvideo.dev/start"
-      },
       "point": {
         "x": 0.6,
         "y": 0.8875
-      }
+      },
+      "actions": [
+        {
+          "kind": "link",
+          "url": "https://webvideo.dev/start"
+        }
+      ]
     },
     {
       "id": "pause-custom-word",
@@ -183,13 +187,15 @@
       "end_ms": 7140,
       "pause": "start",
       "label": "Skip →",
-      "action": {
-        "kind": "resume"
-      },
       "point": {
         "x": 0.91,
         "y": 0.17
-      }
+      },
+      "actions": [
+        {
+          "kind": "resume"
+        }
+      ]
     },
     {
       "id": "choice-like",
@@ -201,18 +207,22 @@
         {
           "id": "yes-i-like-it",
           "label": "Yes, I like it",
-          "action": {
-            "kind": "seek",
-            "chapter": "ending-thumbs"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "ending-thumbs"
+            }
+          ]
         },
         {
           "id": "nope",
           "label": "Nope",
-          "action": {
-            "kind": "seek",
-            "chapter": "ending-blast"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "ending-blast"
+            }
+          ]
         }
       ],
       "point": {
@@ -231,26 +241,32 @@
         {
           "id": "yes-i-like-it-3d-thumbs-up-fireworks",
           "label": "Yes, I like it (3D Thumbs Up + Fireworks)",
-          "action": {
-            "kind": "seek",
-            "chapter": "ending-thumbs"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "ending-thumbs"
+            }
+          ]
         },
         {
           "id": "replay-show",
           "label": "Replay Show",
-          "action": {
-            "kind": "seek",
-            "chapter": "drone-formation"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "drone-formation"
+            }
+          ]
         },
         {
           "id": "explore-webvideo-dev",
           "label": "Explore webvideo.dev →",
-          "action": {
-            "kind": "link",
-            "url": "https://webvideo.dev/"
-          }
+          "actions": [
+            {
+              "kind": "link",
+              "url": "https://webvideo.dev/"
+            }
+          ]
         }
       ],
       "point": {
@@ -269,26 +285,32 @@
         {
           "id": "see-what-nope-does-meltdown",
           "label": "See what Nope does (Meltdown)",
-          "action": {
-            "kind": "seek",
-            "chapter": "ending-blast"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "ending-blast"
+            }
+          ]
         },
         {
           "id": "replay-show",
           "label": "Replay Show",
-          "action": {
-            "kind": "seek",
-            "chapter": "drone-formation"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "drone-formation"
+            }
+          ]
         },
         {
           "id": "explore-webvideo-dev",
           "label": "Explore webvideo.dev →",
-          "action": {
-            "kind": "link",
-            "url": "https://webvideo.dev/"
-          }
+          "actions": [
+            {
+              "kind": "link",
+              "url": "https://webvideo.dev/"
+            }
+          ]
         }
       ],
       "point": {

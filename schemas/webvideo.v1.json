@@ -948,6 +948,14 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "const": "pause" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": ["kind", "chapter"],
           "properties": {
             "kind": { "const": "seek" },
@@ -969,8 +977,7 @@
           "required": ["kind", "snippet"],
           "properties": {
             "kind": { "const": "reveal" },
-            "snippet": { "type": "string", "minLength": 1 },
-            "playback": { "type": "string", "enum": ["pause"] }
+            "snippet": { "type": "string", "minLength": 1 }
           }
         },
         {
@@ -979,8 +986,7 @@
           "required": ["kind", "link"],
           "properties": {
             "kind": { "const": "reveal" },
-            "link": { "type": "string", "minLength": 1 },
-            "playback": { "type": "string", "enum": ["pause"] }
+            "link": { "type": "string", "minLength": 1 }
           }
         },
         {
@@ -989,8 +995,7 @@
           "required": ["kind", "tab"],
           "properties": {
             "kind": { "const": "reveal" },
-            "tab": { "type": "string", "enum": ["all", "chapters", "code", "links"] },
-            "playback": { "type": "string", "enum": ["pause"] }
+            "tab": { "type": "string", "enum": ["all", "chapters", "code", "links"] }
           }
         },
         {
@@ -1004,12 +1009,24 @@
         }
       ]
     },
+    "Actions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": { "$ref": "#/definitions/Action" },
+      "not": {
+        "allOf": [
+          { "contains": { "properties": { "kind": { "const": "link" } }, "required": ["kind"] } },
+          { "contains": { "properties": { "kind": { "enum": ["resume", "seek"] } }, "required": ["kind"] } }
+        ]
+      }
+    },
     "Interaction": {
       "oneOf": [
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["id", "start_ms", "end_ms", "kind", "action"],
+          "required": ["id", "start_ms", "end_ms", "kind", "actions"],
           "properties": {
             "id": { "type": "string", "minLength": 1 },
             "start_ms": { "type": "number", "minimum": 0 },
@@ -1022,7 +1039,7 @@
             "selector": { "type": "string", "minLength": 1 },
             "text": { "type": "string", "minLength": 1 },
             "occurrence": { "type": "integer", "minimum": 0 },
-            "action": { "$ref": "#/definitions/Action" },
+            "actions": { "$ref": "#/definitions/Actions" },
             "meta": { "$ref": "#/definitions/Meta" }
           },
           "allOf": [
@@ -1052,7 +1069,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["id", "start_ms", "end_ms", "kind", "action"],
+          "required": ["id", "start_ms", "end_ms", "kind", "actions"],
           "properties": {
             "id": { "type": "string", "minLength": 1 },
             "start_ms": { "type": "number", "minimum": 0 },
@@ -1062,7 +1079,7 @@
             "kind": { "const": "cta" },
             "label": { "type": "string" },
             "point": { "$ref": "#/definitions/NormalizedPoint" },
-            "action": { "$ref": "#/definitions/Action" },
+            "actions": { "$ref": "#/definitions/Actions" },
             "meta": { "$ref": "#/definitions/Meta" }
           }
         },
@@ -1085,11 +1102,11 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["label", "action"],
+                "required": ["label", "actions"],
                 "properties": {
                   "id": { "type": "string", "minLength": 1 },
                   "label": { "type": "string", "minLength": 1 },
-                  "action": { "$ref": "#/definitions/Action" }
+                  "actions": { "$ref": "#/definitions/Actions" }
                 }
               }
             },

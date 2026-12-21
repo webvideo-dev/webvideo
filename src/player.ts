@@ -1267,51 +1267,65 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           musicMuted,
           musicVolume,
         }),
-        onInteractionAction: (inter, action, choice) => {
+        onInteractionAction: (inter, actions, choice) => {
           if (buildRev !== revisionId) return;
-          const effectiveAction = choice?.action ?? action;
+          const effectiveActions = choice?.actions ?? actions;
           emitParent('webvideo:interaction', {
             id: inter.id,
             kind: inter.kind,
             label: inter.label,
-            action: effectiveAction,
+            actions: effectiveActions,
             ...(choice ? {
               choice: { ...(choice.id !== undefined ? { id: choice.id } : {}), label: choice.label },
               ...(choice.id !== undefined ? { choiceId: choice.id } : {}),
             } : {}),
           });
-          if (!effectiveAction || effectiveAction.kind === 'resume') {
-            if (elapsedMs >= inter.end_ms - 40) {
-              const targetEnd = Math.min(manifest.duration_ms, inter.end_ms);
-              if (activeCutIntervals.length > 0) {
-                const snapped = snapSourceTimeToCut(activeCutIntervals, targetEnd);
-                elapsedMs = snapped.timeMs;
-                rootStage?.resetInteractionClock();
-                lastCompanionPlayMs = undefined;
-                includeCompanionStartNext = false;
-              } else {
-                elapsedMs = targetEnd;
+          const seekAct = effectiveActions.find(a => a.kind === 'seek');
+          const resumeAct = effectiveActions.find(a => a.kind === 'resume');
+          const pauseAct = effectiveActions.find(a => a.kind === 'pause');
+          const revealAct = effectiveActions.find(a => a.kind === 'reveal');
+          const linkAct = effectiveActions.find(a => a.kind === 'link');
+          const returnMs = elapsedMs;
+          const returnPauses = revealAct ? rootStage?.getTriggeredPauses() : undefined;
+
+          if ((pauseAct || linkAct) && playing) {
+            pause('user');
+          }
+          if (seekAct) {
+            if (seekAct.chapter !== undefined) jumpToChapter(seekAct.chapter);
+            else seek(seekAct.at_ms);
+          }
+          if (!pauseAct && !linkAct) {
+            if (seekAct) {
+              play();
+            } else if (resumeAct) {
+              if (elapsedMs >= inter.end_ms - 40) {
+                const targetEnd = Math.min(manifest.duration_ms, inter.end_ms);
+                if (activeCutIntervals.length > 0) {
+                  const snapped = snapSourceTimeToCut(activeCutIntervals, targetEnd);
+                  elapsedMs = snapped.timeMs;
+                  rootStage?.resetInteractionClock();
+                  lastCompanionPlayMs = undefined;
+                  includeCompanionStartNext = false;
+                } else {
+                  elapsedMs = targetEnd;
+                }
               }
+              play();
             }
-            play();
-          } else if (effectiveAction.kind === 'seek') {
-            if (effectiveAction.chapter !== undefined) jumpToChapter(effectiveAction.chapter);
-            else seek(effectiveAction.at_ms);
-            play();
-          } else if (effectiveAction.kind === 'reveal') {
-            const returnMs = elapsedMs;
-            savedReturnPauses = rootStage?.getTriggeredPauses();
-            if (effectiveAction.playback === 'pause' && playing) pause('user');
+          }
+          if (revealAct) {
+            savedReturnPauses = returnPauses;
             setPanelOpen(true);
             companion.reveal({
-              snippet: effectiveAction.snippet,
-              link: effectiveAction.link,
-              tab: effectiveAction.tab,
+              snippet: revealAct.snippet,
+              link: revealAct.link,
+              tab: revealAct.tab,
               returnMs,
             });
-          } else if (effectiveAction.kind === 'link') {
-            pause('user');
-            window.open(effectiveAction.url, '_blank', 'noopener,noreferrer');
+          }
+          if (linkAct) {
+            window.open(linkAct.url, '_blank', 'noopener,noreferrer');
           }
         },
         onPauseRequest: pauseAtMs => {

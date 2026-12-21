@@ -86,7 +86,7 @@ Bubbling, composed `CustomEvent`s dispatched on `<webvideo-player>` (payload in 
 - `webvideo:state` — Playback state changed (`playing`, `buffering`, `paused`, rate, mute, locale, or cut).
 - `webvideo:chapter` — Active chapter changed (`chapterId`, `index`, `title`, `startMs`).
 - `webvideo:copy` / `webvideo:link` — Viewer copied a Companion snippet or clicked a Companion link.
-- `webvideo:interaction` — Viewer activated a stage `cta`, `hotspot`, or `choice` (`id`, `kind`, `label`, `action`, plus `choice` and optional `choiceId`).
+- `webvideo:interaction` — Viewer activated a stage `cta`, `hotspot`, or `choice` (`id`, `kind`, `label`, `actions`, plus `choice` and optional `choiceId`).
 - `webvideo:fullscreen` — The player entered or left its viewport-filling fallback (`active`), used where the browser has no usable Fullscreen API (for example Brave or other WebKit views on iPadOS/iOS). `<webvideo-player>` grows itself to the viewport while `active` is `true`.
 - `webvideo:ended` / `webvideo:error` — Playback reached the end, failed to load a manifest/locale (`message`), or encountered a non-fatal `<video>` load/network/decode error (`message`, `visualId`, `src` with query parameters stripped) while remaining layers stay usable.
 

@@ -386,40 +386,30 @@ export function prepareTimeline(manifest: WebVideoManifest, manifestUrl: URL): P
         },
       });
     }
-    if (inter.action?.kind === 'reveal') {
-      const label = inter.label?.trim() || inter.id;
-      if (inter.action.snippet) {
-        addRevealRef(revealRefsBySnippet, inter.action.snippet, {
-          interactionId: inter.id,
-          startMs: inter.start_ms,
-          label,
-        });
-      } else if (inter.action.link) {
-        addRevealRef(revealRefsByLink, inter.action.link, {
-          interactionId: inter.id,
-          startMs: inter.start_ms,
-          label,
-        });
-      }
-    }
-    if (inter.kind === 'choice' && inter.choices) {
-      for (const ch of inter.choices) {
-        if (ch.action.kind !== 'reveal') continue;
-        const label = inter.label?.trim() || ch.label;
-        if (ch.action.snippet) {
-          addRevealRef(revealRefsBySnippet, ch.action.snippet, {
+    const recordRevealActions = (actions: readonly { kind: string; snippet?: string; link?: string }[], label: string) => {
+      for (const act of actions) {
+        if (act.kind !== 'reveal') continue;
+        if (act.snippet) {
+          addRevealRef(revealRefsBySnippet, act.snippet, {
             interactionId: inter.id,
             startMs: inter.start_ms,
             label,
           });
-        } else if (ch.action.link) {
-          addRevealRef(revealRefsByLink, ch.action.link, {
+        } else if (act.link) {
+          addRevealRef(revealRefsByLink, act.link, {
             interactionId: inter.id,
             startMs: inter.start_ms,
             label,
           });
         }
       }
+    };
+    if (inter.kind === 'choice') {
+      for (const ch of inter.choices) {
+        recordRevealActions(ch.actions, inter.label?.trim() || ch.label);
+      }
+    } else {
+      recordRevealActions(inter.actions, inter.label?.trim() || inter.id);
     }
   }
   for (const list of revealRefsBySnippet.values()) list.sort((a, b) => a.startMs - b.startMs);

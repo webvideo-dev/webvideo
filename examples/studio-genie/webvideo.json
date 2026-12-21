@@ -2398,10 +2398,12 @@
         "x": 0.5,
         "y": 0.28
       },
-      "action": {
-        "kind": "reveal",
-        "snippet": "snip-production-diary"
-      }
+      "actions": [
+        {
+          "kind": "reveal",
+          "snippet": "snip-production-diary"
+        }
+      ]
     },
     {
       "id": "int-ch4-inspect-layers",
@@ -2414,10 +2416,16 @@
         "x": 0.5,
         "y": 0.86
       },
-      "action": {
-        "kind": "seek",
-        "at_ms": 190300
-      }
+      "actions": [
+        {
+          "kind": "seek",
+          "at_ms": 190300
+        },
+        {
+          "kind": "reveal",
+          "tab": "all"
+        }
+      ]
     },
     {
       "id": "int-ch5-leaf-hotspot",
@@ -2429,10 +2437,12 @@
         "x": 0.5,
         "y": 0.87
       },
-      "action": {
-        "kind": "reveal",
-        "snippet": "snip-self-nest"
-      }
+      "actions": [
+        {
+          "kind": "reveal",
+          "snippet": "snip-self-nest"
+        }
+      ]
     },
     {
       "id": "int-ch6-final-links",
@@ -2444,10 +2454,12 @@
         "x": 0.5,
         "y": 0.88
       },
-      "action": {
-        "kind": "link",
-        "url": "https://webvideo.dev/"
-      }
+      "actions": [
+        {
+          "kind": "link",
+          "url": "https://webvideo.dev/"
+        }
+      ]
     }
   ],
   "chapters": [

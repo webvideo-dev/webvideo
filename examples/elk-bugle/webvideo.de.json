@@ -112,10 +112,12 @@
       },
       "start_ms": 8260,
       "end_ms": 12800,
-      "action": {
-        "kind": "reveal",
-        "snippet": "field-note"
-      }
+      "actions": [
+        {
+          "kind": "reveal",
+          "snippet": "field-note"
+        }
+      ]
     }
   ],
   "chapters": [

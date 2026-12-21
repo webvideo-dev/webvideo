@@ -47,7 +47,7 @@ Save this as `my-video/webvideo.json`. The manifest uses milliseconds, so the bu
       "start_ms": 2000,
       "end_ms": 3000,
       "pause": "start",
-      "action": { "kind": "resume" }
+      "actions": [{ "kind": "resume" }]
     }
   ]
 }

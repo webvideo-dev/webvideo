@@ -435,7 +435,15 @@ export type WebVideoAction =
       snippet?: never;
       link?: never;
       tab?: never;
-      playback?: never;
+      url?: never;
+    }
+  | {
+      kind: 'pause';
+      chapter?: never;
+      at_ms?: never;
+      snippet?: never;
+      link?: never;
+      tab?: never;
       url?: never;
     }
   | {
@@ -445,7 +453,6 @@ export type WebVideoAction =
       snippet?: never;
       link?: never;
       tab?: never;
-      playback?: never;
       url?: never;
     }
   | {
@@ -455,13 +462,11 @@ export type WebVideoAction =
       snippet?: never;
       link?: never;
       tab?: never;
-      playback?: never;
       url?: never;
     }
   | {
       kind: 'reveal';
       snippet: string;
-      playback?: 'pause';
       link?: never;
       tab?: never;
       chapter?: never;
@@ -471,7 +476,6 @@ export type WebVideoAction =
   | {
       kind: 'reveal';
       link: string;
-      playback?: 'pause';
       snippet?: never;
       tab?: never;
       chapter?: never;
@@ -481,7 +485,6 @@ export type WebVideoAction =
   | {
       kind: 'reveal';
       tab: WebVideoCompanionTab;
-      playback?: 'pause';
       snippet?: never;
       link?: never;
       chapter?: never;
@@ -496,13 +499,12 @@ export type WebVideoAction =
       snippet?: never;
       link?: never;
       tab?: never;
-      playback?: never;
     };
 
 export interface WebVideoInteractionChoice {
   id?: string;
   label: string;
-  action: WebVideoAction;
+  actions: WebVideoAction[];
 }
 
 export interface WebVideoInteractionBase {
@@ -522,7 +524,7 @@ export type WebVideoInteraction =
       selector?: string;
       text?: string;
       occurrence?: number;
-      action: WebVideoAction;
+      actions: WebVideoAction[];
       choices?: never;
     })
   | (WebVideoInteractionBase & {
@@ -530,7 +532,7 @@ export type WebVideoInteraction =
       selector?: never;
       text?: never;
       occurrence?: never;
-      action: WebVideoAction;
+      actions: WebVideoAction[];
       choices?: never;
     })
   | (WebVideoInteractionBase & {
@@ -539,7 +541,7 @@ export type WebVideoInteraction =
       text?: never;
       occurrence?: never;
       choices: WebVideoInteractionChoice[];
-      action?: never;
+      actions?: never;
     });
 
 export interface WebVideoCompanionCue {
@@ -882,14 +884,19 @@ function validateAction(
   const hasPlayback = value.playback !== undefined;
   const hasUrl = value.url !== undefined;
 
+  if (hasPlayback) {
+    return `${label} action must not use playback; compose with pause/resume in actions[]`;
+  }
+
   switch (kind) {
     case 'resume':
-      if (hasChapter || hasAtMs || hasSnippet || hasLink || hasTab || hasPlayback || hasUrl) {
-        return `${label} resume action must not specify any target fields`;
+    case 'pause':
+      if (hasChapter || hasAtMs || hasSnippet || hasLink || hasTab || hasUrl) {
+        return `${label} ${kind} action must not specify any target fields`;
       }
       return null;
     case 'link':
-      if (hasChapter || hasAtMs || hasSnippet || hasLink || hasTab || hasPlayback) {
+      if (hasChapter || hasAtMs || hasSnippet || hasLink || hasTab) {
         return `${label} link action must only specify url`;
       }
       if (!isNonEmptyString(value.url)) {
@@ -897,7 +904,7 @@ function validateAction(
       }
       return null;
     case 'seek': {
-      if (hasSnippet || hasLink || hasTab || hasPlayback || hasUrl) {
+      if (hasSnippet || hasLink || hasTab || hasUrl) {
         return `${label} seek action may only specify chapter or at_ms`;
       }
       const targetCount = (hasChapter ? 1 : 0) + (hasAtMs ? 1 : 0);
@@ -932,14 +939,53 @@ function validateAction(
       } else if (!isNonEmptyString(value.tab) || !VALID_COMPANION_TABS.has(value.tab)) {
         return `${label} reveal action has invalid tab "${String(value.tab)}"`;
       }
-      if (hasPlayback && value.playback !== 'pause') {
-        return `${label} reveal action playback must be "pause"`;
-      }
       return null;
     }
     default:
       return `${label} action has unsupported kind "${String(kind)}"`;
   }
+}
+
+function validateActions(
+  label: string,
+  value: unknown,
+  chapterIds: ReadonlySet<string>,
+  snippetIds: ReadonlySet<string>,
+  linkIds: ReadonlySet<string>,
+): string | null {
+  if (!Array.isArray(value) || value.length === 0) {
+    return `${label} requires a non-empty actions array`;
+  }
+  let seekCount = 0;
+  let playbackCount = 0;
+  let hasResume = false;
+  let revealCount = 0;
+  let linkCount = 0;
+  for (let i = 0; i < value.length; i++) {
+    const item = value[i];
+    const err = validateAction(`${label} actions[${i}]`, item, chapterIds, snippetIds, linkIds);
+    if (err) return err;
+    const kind = (item as { kind: string }).kind;
+    if (kind === 'seek') seekCount++;
+    else if (kind === 'resume') {
+      playbackCount++;
+      hasResume = true;
+    } else if (kind === 'pause') {
+      playbackCount++;
+    } else if (kind === 'reveal') {
+      revealCount++;
+    } else if (kind === 'link') {
+      linkCount++;
+    }
+  }
+  if (seekCount > 1) return `${label} actions[] may contain at most one seek action`;
+  if (playbackCount > 1) return `${label} actions[] may contain at most one resume or pause action`;
+  if (revealCount > 1) return `${label} actions[] may contain at most one reveal action`;
+  if (linkCount > 1) return `${label} actions[] may contain at most one link action`;
+  if (linkCount > 0 && (seekCount > 0 || hasResume)) {
+    return `${label} actions[] may not combine link with seek or resume`;
+  }
+  return null;
 }
 
 export function validateWebVideoManifest(value: unknown): string | null {
@@ -1304,8 +1350,8 @@ export function validateWebVideoManifest(value: unknown): string | null {
         }
       }
       if (inter.kind === 'choice') {
-        if (inter.action !== undefined) {
-          return `Interaction "${inter.id}" (choice) must not specify a top-level action`;
+        if (inter.actions !== undefined || inter.action !== undefined) {
+          return `Interaction "${inter.id}" (choice) must not specify top-level actions`;
         }
         if (!Array.isArray(inter.choices) || inter.choices.length === 0) {
           return `Interaction "${inter.id}" (choice) requires a non-empty choices array`;
@@ -1320,20 +1366,23 @@ export function validateWebVideoManifest(value: unknown): string | null {
             if (choiceIds.has(choice.id)) return `Interaction "${inter.id}" has duplicate choice id "${choice.id}"`;
             choiceIds.add(choice.id);
           }
-          if (choice.chapter !== undefined || choice.at_ms !== undefined || choice.url !== undefined) {
-            return `Interaction "${inter.id}" choice[${c}] must use action instead of flat chapter/at_ms/url`;
+          if (choice.action !== undefined) {
+            return `Interaction "${inter.id}" choice[${c}] must use actions[] instead of action`;
           }
-          const actionErr = validateAction(`Interaction "${inter.id}" choice[${c}]`, choice.action, chapterIds, snippetIds, linkIds);
+          if (choice.chapter !== undefined || choice.at_ms !== undefined || choice.url !== undefined) {
+            return `Interaction "${inter.id}" choice[${c}] must use actions[] instead of flat chapter/at_ms/url`;
+          }
+          const actionErr = validateActions(`Interaction "${inter.id}" choice[${c}]`, choice.actions, chapterIds, snippetIds, linkIds);
           if (actionErr) return actionErr;
         }
       } else {
         if (inter.choices !== undefined) {
           return `Interaction "${inter.id}" (${inter.kind}) must not specify choices`;
         }
-        if (inter.action === undefined) {
-          return `Interaction "${inter.id}" (${inter.kind}) requires an action`;
+        if (inter.action !== undefined) {
+          return `Interaction "${inter.id}" (${inter.kind}) must use actions[] instead of action`;
         }
-        const actionErr = validateAction(`Interaction "${inter.id}"`, inter.action, chapterIds, snippetIds, linkIds);
+        const actionErr = validateActions(`Interaction "${inter.id}"`, inter.actions, chapterIds, snippetIds, linkIds);
         if (actionErr) return actionErr;
       }
     }

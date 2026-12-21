@@ -192,14 +192,16 @@
       "pause": "start",
       "kind": "hotspot",
       "label": "Inspect latency",
-      "action": {
-        "kind": "seek",
-        "chapter": "latency"
-      },
       "point": {
         "x": 0.79,
         "y": 0.41
-      }
+      },
+      "actions": [
+        {
+          "kind": "seek",
+          "chapter": "latency"
+        }
+      ]
     },
     {
       "id": "choice-branch",
@@ -212,18 +214,22 @@
         {
           "id": "continue-to-alert-routing",
           "label": "Continue to Alert Routing",
-          "action": {
-            "kind": "seek",
-            "chapter": "alerts"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "alerts"
+            }
+          ]
         },
         {
           "id": "revisit-cluster-summary",
           "label": "Revisit Cluster Summary",
-          "action": {
-            "kind": "seek",
-            "chapter": "overview"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "overview"
+            }
+          ]
         }
       ],
       "point": {
@@ -237,14 +243,16 @@
       "end_ms": 12000,
       "kind": "cta",
       "label": "Read WebVideo 1.0 Spec ↗",
-      "action": {
-        "kind": "link",
-        "url": "https://webvideo.dev/spec.html"
-      },
       "point": {
         "x": 0.505,
         "y": 0.845
-      }
+      },
+      "actions": [
+        {
+          "kind": "link",
+          "url": "https://webvideo.dev/spec.html"
+        }
+      ]
     }
   ],
   "files": [

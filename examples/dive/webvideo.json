@@ -2136,16 +2136,18 @@
       "id": "macro",
       "kind": "hotspot",
       "label": "Zoom in",
-      "action": {
-        "kind": "seek",
-        "chapter": "camera"
-      },
       "start_ms": 21850,
       "end_ms": 28850,
       "point": {
         "x": 0.7225,
         "y": 0.3525
-      }
+      },
+      "actions": [
+        {
+          "kind": "seek",
+          "chapter": "camera"
+        }
+      ]
     },
     {
       "id": "choose",
@@ -2157,34 +2159,42 @@
         {
           "id": "trace-the-bell",
           "label": "Trace the bell",
-          "action": {
-            "kind": "seek",
-            "at_ms": 17120
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "at_ms": 17120
+            }
+          ]
         },
         {
           "id": "replay-the-sound",
           "label": "Replay the sound",
-          "action": {
-            "kind": "seek",
-            "chapter": "audio"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "audio"
+            }
+          ]
         },
         {
           "id": "see-the-code",
           "label": "See the code",
-          "action": {
-            "kind": "seek",
-            "chapter": "code"
-          }
+          "actions": [
+            {
+              "kind": "seek",
+              "chapter": "code"
+            }
+          ]
         },
         {
           "id": "inspect-json",
           "label": "Inspect manifest JSON",
-          "action": {
-            "kind": "reveal",
-            "snippet": "viewer-choice"
-          }
+          "actions": [
+            {
+              "kind": "reveal",
+              "snippet": "viewer-choice"
+            }
+          ]
         }
       ],
       "point": {
@@ -2198,14 +2208,16 @@
       "label": "Read the specification ↗",
       "start_ms": 78150,
       "end_ms": 82500,
-      "action": {
-        "kind": "link",
-        "url": "https://webvideo.dev/spec.html"
-      },
       "point": {
         "x": 0.145,
         "y": 0.59
-      }
+      },
+      "actions": [
+        {
+          "kind": "link",
+          "url": "https://webvideo.dev/spec.html"
+        }
+      ]
     }
   ],
   "captions": [

@@ -1325,14 +1325,16 @@
       "start_ms": 38400,
       "end_ms": 42400,
       "label": "NASA Eclipse Guide",
-      "action": {
-        "kind": "link",
-        "url": "https://science.nasa.gov/eclipses/types/"
-      },
       "point": {
         "x": 0.62,
         "y": 0.31
-      }
+      },
+      "actions": [
+        {
+          "kind": "link",
+          "url": "https://science.nasa.gov/eclipses/types/"
+        }
+      ]
     },
     {
       "id": "replay-totality-cta",
@@ -1340,14 +1342,16 @@
       "start_ms": 46600,
       "end_ms": 48980,
       "label": "Replay Totality",
-      "action": {
-        "kind": "seek",
-        "chapter": "totality"
-      },
       "point": {
         "x": 0.5,
         "y": 0.52
-      }
+      },
+      "actions": [
+        {
+          "kind": "seek",
+          "chapter": "totality"
+        }
+      ]
     }
   ]
 }
