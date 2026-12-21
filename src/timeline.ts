@@ -111,6 +111,7 @@ export interface PreparedTimeline {
   readonly chapters: readonly WebVideoChapter[];
   readonly chaptersById: ReadonlyMap<string, { chapter: WebVideoChapter; index: number }>;
   readonly companionCues: readonly PreparedCompanionCue[];
+  readonly revealRefsByChapter: ReadonlyMap<string, readonly PreparedRevealReference[]>;
   readonly revealRefsBySnippet: ReadonlyMap<string, readonly PreparedRevealReference[]>;
   readonly revealRefsByLink: ReadonlyMap<string, readonly PreparedRevealReference[]>;
 }
@@ -346,7 +347,8 @@ export function prepareTimeline(manifest: WebVideoManifest, manifestUrl: URL): P
         .sort((a, b) => a.cue.at_ms - b.cue.at_ms || a.index - b.index)
     : [];
 
-  // Derive reverse scene-jump references for Companion snippets and links from reveal interactions
+  // Derive reverse scene-jump references for Companion chapters, snippets, and links from reveal interactions
+  const revealRefsByChapter = new Map<string, PreparedRevealReference[]>();
   const revealRefsBySnippet = new Map<string, PreparedRevealReference[]>();
   const revealRefsByLink = new Map<string, PreparedRevealReference[]>();
   const addRevealRef = (
@@ -386,10 +388,16 @@ export function prepareTimeline(manifest: WebVideoManifest, manifestUrl: URL): P
         },
       });
     }
-    const recordRevealActions = (actions: readonly { kind: string; snippet?: string; link?: string }[], label: string) => {
+    const recordRevealActions = (actions: readonly { kind: string; chapter?: string; snippet?: string; link?: string }[], label: string) => {
       for (const act of actions) {
         if (act.kind !== 'reveal') continue;
-        if (act.snippet) {
+        if (act.chapter) {
+          addRevealRef(revealRefsByChapter, act.chapter, {
+            interactionId: inter.id,
+            startMs: inter.start_ms,
+            label,
+          });
+        } else if (act.snippet) {
           addRevealRef(revealRefsBySnippet, act.snippet, {
             interactionId: inter.id,
             startMs: inter.start_ms,
@@ -412,6 +420,7 @@ export function prepareTimeline(manifest: WebVideoManifest, manifestUrl: URL): P
       recordRevealActions(inter.actions, inter.label?.trim() || inter.id);
     }
   }
+  for (const list of revealRefsByChapter.values()) list.sort((a, b) => a.startMs - b.startMs);
   for (const list of revealRefsBySnippet.values()) list.sort((a, b) => a.startMs - b.startMs);
   for (const list of revealRefsByLink.values()) list.sort((a, b) => a.startMs - b.startMs);
 
@@ -437,6 +446,7 @@ export function prepareTimeline(manifest: WebVideoManifest, manifestUrl: URL): P
     chapters,
     chaptersById,
     companionCues,
+    revealRefsByChapter,
     revealRefsBySnippet,
     revealRefsByLink,
   };

@@ -1875,7 +1875,7 @@
           "kind": "code",
           "language": "json",
           "label": "Viewer choice",
-          "code": "{\n  \"id\": \"choose\",\n  \"kind\": \"choice\",\n  \"label\": \"Explore a layer\",\n  \"start_ms\": 56500,\n  \"end_ms\": 64220,\n  \"point\": {\n    \"x\": 0.69,\n    \"y\": 0.45\n  },\n  \"choices\": [\n    {\n      \"id\": \"trace-the-bell\",\n      \"label\": \"Trace the bell\",\n      \"action\": {\n        \"kind\": \"seek\",\n        \"at_ms\": 17120\n      }\n    },\n    {\n      \"id\": \"replay-the-sound\",\n      \"label\": \"Replay the sound\",\n      \"action\": {\n        \"kind\": \"seek\",\n        \"chapter\": \"audio\"\n      }\n    },\n    {\n      \"id\": \"see-the-code\",\n      \"label\": \"See the code\",\n      \"action\": {\n        \"kind\": \"seek\",\n        \"chapter\": \"code\"\n      }\n    },\n    {\n      \"id\": \"inspect-json\",\n      \"label\": \"Inspect manifest JSON\",\n      \"action\": {\n        \"kind\": \"reveal\",\n        \"snippet\": \"viewer-choice\"\n      }\n    }\n  ]\n}"
+          "code": "{\n  \"id\": \"choose\",\n  \"kind\": \"choice\",\n  \"label\": \"Explore a layer\",\n  \"start_ms\": 56500,\n  \"end_ms\": 64220,\n  \"point\": {\n    \"x\": 0.69,\n    \"y\": 0.45\n  },\n  \"choices\": [\n    {\n      \"id\": \"trace-the-bell\",\n      \"label\": \"Trace the bell\",\n      \"actions\": [\n        {\n          \"kind\": \"seek\",\n          \"at_ms\": 17120\n        }\n      ]\n    },\n    {\n      \"id\": \"replay-the-sound\",\n      \"label\": \"Replay the sound\",\n      \"actions\": [\n        {\n          \"kind\": \"seek\",\n          \"chapter\": \"audio\"\n        }\n      ]\n    },\n    {\n      \"id\": \"see-the-code\",\n      \"label\": \"See the code\",\n      \"actions\": [\n        {\n          \"kind\": \"seek\",\n          \"chapter\": \"code\"\n        }\n      ]\n    },\n    {\n      \"id\": \"inspect-json\",\n      \"label\": \"Inspect manifest JSON\",\n      \"actions\": [\n        {\n          \"kind\": \"reveal\",\n          \"snippet\": \"viewer-choice\"\n        }\n      ]\n    }\n  ]\n}"
         }
       ],
       "links": []
@@ -2768,14 +2768,14 @@
       "sha256": "d4eff51ed042cd30913e571ba5128b44ac50c0f5724880ced54e3cd59b2d7a51"
     },
     {
-      "path": "views/notes/index.html",
-      "bytes": 4369,
-      "sha256": "57c34bf30174ba788401efeba27c1df54876a3c17b56e533eef9314b4bd0ec99"
-    },
-    {
       "path": "poster.jpg",
       "bytes": 12805,
       "sha256": "fea96ec70919c7cfade49395cc4e5584c46bd7a83d7f903b61b6672cfe01a782"
+    },
+    {
+      "path": "views/notes/index.html",
+      "bytes": 4369,
+      "sha256": "57c34bf30174ba788401efeba27c1df54876a3c17b56e533eef9314b4bd0ec99"
     }
   ]
 }

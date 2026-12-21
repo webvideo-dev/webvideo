@@ -484,6 +484,15 @@ export type WebVideoAction =
     }
   | {
       kind: 'reveal';
+      chapter: string;
+      snippet?: never;
+      link?: never;
+      tab?: never;
+      at_ms?: never;
+      url?: never;
+    }
+  | {
+      kind: 'reveal';
       tab: WebVideoCompanionTab;
       snippet?: never;
       link?: never;
@@ -544,17 +553,26 @@ export type WebVideoInteraction =
       actions?: never;
     });
 
-export interface WebVideoCompanionCue {
+export type WebVideoCompanionTarget =
+  | { tab: WebVideoCompanionTab; chapter?: never; snippet?: never; link?: never }
+  | { chapter: string; tab?: never; snippet?: never; link?: never }
+  | { snippet: string; tab?: never; chapter?: never; link?: never }
+  | { link: string; tab?: never; chapter?: never; snippet?: never };
+
+export type WebVideoCompanionCue = {
   at_ms: number;
   open?: boolean;
-  tab?: WebVideoCompanionTab;
-  snippet?: string;
-  link?: string;
-}
+} & (
+  | WebVideoCompanionTarget
+  | { open: boolean; tab?: never; chapter?: never; snippet?: never; link?: never }
+);
 
 export interface WebVideoCompanionConfig {
   open?: boolean;
   tab?: WebVideoCompanionTab;
+  chapter?: string;
+  snippet?: string;
+  link?: string;
   cues?: WebVideoCompanionCue[];
 }
 
@@ -864,6 +882,42 @@ function validateTransition(label: string, value: unknown): string | null {
   return null;
 }
 
+function validateCompanionTarget(
+  label: string,
+  value: Record<string, unknown>,
+  options: {
+    required: boolean;
+    chapterIds: ReadonlySet<string>;
+    snippetIds: ReadonlySet<string>;
+    linkIds: ReadonlySet<string>;
+  },
+): string | null {
+  const hasTab = value.tab !== undefined;
+  const hasChapter = value.chapter !== undefined;
+  const hasSnippet = value.snippet !== undefined;
+  const hasLink = value.link !== undefined;
+  const count = (hasTab ? 1 : 0) + (hasChapter ? 1 : 0) + (hasSnippet ? 1 : 0) + (hasLink ? 1 : 0);
+  if (options.required && count !== 1) {
+    return `${label} must specify exactly one of tab, chapter, snippet, or link`;
+  }
+  if (!options.required && count > 1) {
+    return `${label} may specify at most one of tab, chapter, snippet, or link`;
+  }
+  if (hasTab && (!isNonEmptyString(value.tab) || !VALID_COMPANION_TABS.has(value.tab))) {
+    return `${label} has invalid tab "${String(value.tab)}"`;
+  }
+  if (hasChapter && (!isNonEmptyString(value.chapter) || !options.chapterIds.has(value.chapter))) {
+    return `${label} references missing chapter "${String(value.chapter)}"`;
+  }
+  if (hasSnippet && (!isNonEmptyString(value.snippet) || !options.snippetIds.has(value.snippet))) {
+    return `${label} references missing snippet "${String(value.snippet)}"`;
+  }
+  if (hasLink && (!isNonEmptyString(value.link) || !options.linkIds.has(value.link))) {
+    return `${label} references missing link "${String(value.link)}"`;
+  }
+  return null;
+}
+
 function validateAction(
   label: string,
   value: unknown,
@@ -921,25 +975,15 @@ function validateAction(
       return null;
     }
     case 'reveal': {
-      if (hasChapter || hasAtMs || hasUrl) {
-        return `${label} reveal action may only specify snippet, link, or tab`;
+      if (hasAtMs || hasUrl) {
+        return `${label} reveal action may only specify tab, chapter, snippet, or link`;
       }
-      const targetCount = (hasSnippet ? 1 : 0) + (hasLink ? 1 : 0) + (hasTab ? 1 : 0);
-      if (targetCount !== 1) {
-        return `${label} reveal action must specify exactly one of snippet, link, or tab`;
-      }
-      if (hasSnippet) {
-        if (!isNonEmptyString(value.snippet) || !snippetIds.has(value.snippet)) {
-          return `${label} reveal action references missing snippet "${String(value.snippet)}"`;
-        }
-      } else if (hasLink) {
-        if (!isNonEmptyString(value.link) || !linkIds.has(value.link)) {
-          return `${label} reveal action references missing link "${String(value.link)}"`;
-        }
-      } else if (!isNonEmptyString(value.tab) || !VALID_COMPANION_TABS.has(value.tab)) {
-        return `${label} reveal action has invalid tab "${String(value.tab)}"`;
-      }
-      return null;
+      return validateCompanionTarget(`${label} reveal action`, value, {
+        required: true,
+        chapterIds,
+        snippetIds,
+        linkIds,
+      });
     }
     default:
       return `${label} action has unsupported kind "${String(kind)}"`;
@@ -1394,33 +1438,34 @@ export function validateWebVideoManifest(value: unknown): string | null {
     if (comp.open !== undefined && typeof comp.open !== 'boolean') {
       return 'Manifest companion.open must be a boolean';
     }
-    if (comp.tab !== undefined && (!isNonEmptyString(comp.tab) || !VALID_COMPANION_TABS.has(comp.tab))) {
-      return `Manifest companion.tab has invalid tab "${String(comp.tab)}"`;
-    }
+    const compTargetErr = validateCompanionTarget('Manifest companion', comp, {
+      required: false,
+      chapterIds,
+      snippetIds,
+      linkIds,
+    });
+    if (compTargetErr) return compTargetErr;
     if (comp.cues !== undefined) {
       if (!Array.isArray(comp.cues)) return 'Manifest companion.cues must be an array';
       for (let i = 0; i < comp.cues.length; i++) {
         const cue = comp.cues[i];
         if (!isPlainObject(cue)) return `Companion cue[${i}] must be an object`;
         if (!isFiniteNumber(cue.at_ms) || cue.at_ms < 0) return `Companion cue[${i}] requires at_ms >= 0`;
-        if (cue.open !== undefined && typeof cue.open !== 'boolean') {
+        const hasOpen = cue.open !== undefined;
+        if (hasOpen && typeof cue.open !== 'boolean') {
           return `Companion cue[${i}] open must be a boolean`;
         }
-        const hasTab = cue.tab !== undefined;
-        const hasSnippet = cue.snippet !== undefined;
-        const hasLink = cue.link !== undefined;
-        if ((hasTab ? 1 : 0) + (hasSnippet ? 1 : 0) + (hasLink ? 1 : 0) > 1) {
-          return `Companion cue[${i}] may specify at most one of tab, snippet, or link`;
+        const hasTarget = cue.tab !== undefined || cue.chapter !== undefined || cue.snippet !== undefined || cue.link !== undefined;
+        if (!hasOpen && !hasTarget) {
+          return `Companion cue[${i}] must specify open or one of tab, chapter, snippet, or link`;
         }
-        if (hasTab && (!isNonEmptyString(cue.tab) || !VALID_COMPANION_TABS.has(cue.tab))) {
-          return `Companion cue[${i}] has invalid tab "${String(cue.tab)}"`;
-        }
-        if (hasSnippet && (!isNonEmptyString(cue.snippet) || !snippetIds.has(cue.snippet))) {
-          return `Companion cue[${i}] references missing snippet "${String(cue.snippet)}"`;
-        }
-        if (hasLink && (!isNonEmptyString(cue.link) || !linkIds.has(cue.link))) {
-          return `Companion cue[${i}] references missing link "${String(cue.link)}"`;
-        }
+        const cueTargetErr = validateCompanionTarget(`Companion cue[${i}]`, cue, {
+          required: false,
+          chapterIds,
+          snippetIds,
+          linkIds,
+        });
+        if (cueTargetErr) return cueTargetErr;
       }
     }
   }

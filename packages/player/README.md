@@ -53,9 +53,9 @@ For a static page, load `embed.js` directly as an ES module.
 | `autoplay`, `muted`, `loop` | Boolean playback flags (`autoplay` typically requires `muted` under browser policies). |
 | `rate`, `volume` | Initial playback speed multiplier (`0.25..4`) and master volume (`0..1`). |
 | `captions` | `on` (`1`) or `off` (`0`). Defaults to `off`. |
-| `panel`, `tab`, `transcript` | `open` or `closed`, and initial Companion tab (`all`, `chapters`, `code`, `links`). `transcript="open"` is a shorthand that opens the Companion panel. |
+| `panel`, `tab`, `snippet`, `link`, `transcript` | Companion surface mode (`open`, `closed`, or `none` to disable Companion and stage `reveal` controls), initial Companion tab (`all`, `chapters`, `code`, `links`), or initial revealed `snippet` / `link` card ID. `transcript="open"` is a shorthand that opens the Companion panel. |
 | `theme`, `accent` | `dark` or `light` theme and hex accent color (updates live via `postMessage` without reloading). Built-in stage interactions (`cta`, `choice`, `hotspot`) inherit this Companion theme by default while publisher-defined `kind: "html"` views keep their own isolated CSS. |
-| `background`, `controls` | `transparent` frame background, or `controls="hidden"` to hide the transport footer. |
+| `background`, `controls` | `transparent` frame background, or `controls="hidden"` to hide the transport footer (which also defaults `panel` to `none` unless `panel="open"` or `panel="closed"` is explicitly set). |
 
 Style `<webvideo-player>`'s corner radius from host CSS with `--wv-radius` (default `12px`).
 
@@ -76,7 +76,7 @@ player.addEventListener('webvideo:chapter', event => {
 });
 ```
 
-Available methods: `play()`, `pause()`, `restart()`, `seek(ms)`, `setRate(rate)`, `setMuted(boolean)`, `setVolume(0..1)`, `setChapter(id)`, `setCut(id)`, and `setLang(lang)`. Read `player.state` for the latest snapshot (`status`, `elapsedMs`, `durationMs`, `chapterId`, `cutId`, `lang`, `playbackRate`, `muted`).
+Available methods: `play()`, `pause()`, `restart()`, `seek(ms)`, `setRate(rate)`, `setMuted(boolean)`, `setVolume(0..1)`, `setChapter(id)`, `setCut(id)`, `setLang(lang)`, `setPanel(open)`, and `reveal({ snippet } | { link } | { chapter } | { tab })`. Read `player.state` for the latest snapshot (`status`, `elapsedMs`, `durationMs`, `chapterId`, `cutId`, `lang`, `playbackRate`, `muted`).
 
 ### Events
 
@@ -150,12 +150,12 @@ Append query parameters to any reference player page (for example `index.html?ch
 | `chapter` | Jump to a chapter by ID (or a visual layer ID when chapters are absent). |
 | `t` | Start timestamp in **seconds**. Takes precedence over `chapter`; if `t` falls in the same whole second as the selected chapter start, playback begins at `Math.max(chapter.start_ms, t * 1000)`. |
 | `lang`, `cut` | Select a localized manifest (`locales[].lang`) or named cut (`cuts[].id`). |
-| `panel`, `tab` | Open (`1`) or close (`0`) the Companion panel, and pick `all`, `chapters`, `code`, or `links`. |
+| `panel`, `tab`, `snippet`, `link` | Open (`1`), close (`0`), or disable (`none`) the Companion panel, pick `all`, `chapters`, `code`, or `links`, or open directly to a specific `snippet` or `link` card ID (`?chapter=<id>&panel=1&tab=chapters` also scrolls/highlights that chapter card). |
 | `captions` | Show (`1`) or hide (`0`) captions. |
 | `autoplay`, `muted`, `loop` | Set to `1` to request autoplay, start muted, or loop. |
 | `rate`, `volume` | Initial playback speed (`0.25..4`) and volume (`0..1`). |
 | `theme`, `accent` | `dark` or `light` theme and 6-digit hex accent color. |
-| `background`, `controls`, `embed` | `transparent` stage backdrop, `controls=hidden`, or `embed=1` for embedded frame chrome. |
+| `background`, `controls`, `embed` | `transparent` stage backdrop, `controls=hidden` (defaults `panel=none` unless `panel` is explicitly set), or `embed=1` for embedded frame chrome. |
 
 ## Reference Player UI & Controls
 
@@ -164,13 +164,13 @@ The reference player (`player.js`) implements a complete interactive viewing int
 - **Stage, Poster & Hero Overlay** — Preserves the manifest `viewport` aspect ratio, renders `manifest.poster` (when present and not deep-linked via `?t=`, `?chapter=`, or `?autoplay=1`) plus the video title and capability summary before first playback, toggles play/pause on stage or letterbox/pillarbox border click (while passing pointer interaction into `interactive_on_pause` HTML views when paused, and automatically forwarding player shortcuts and resuming user-paused playback on plain non-drag background clicks inside same-origin HTML views), and holds the final visual frame when playback finishes.
 - **Stage Interactions (`cta`, `hotspot`, `choice`)** — Point `hotspot`s (`point: { x, y }`) render a pulsing circular marker with a pointer cursor and an unclipped floating label pill below it; visual/element-attached `hotspot`s (`visual` without `point`, with optional `selector` / `text` / `occurrence`) render a transparent pointer-cursor hit surface with a keyboard focus ring that tracks the visual or measured element across motion, scale, rotation, camera moves, resizing, and fullscreen.
 - **Segmented Chapter Scrubber** — Proportional chapter segments (and cut-projected timelines when a cut is active) with hover/drag timestamp tooltips and static chapter thumbnail previews (`chapters[].thumbnail` or automatic `image`/`svg` fallback).
-- **Resizable Companion Panel** — Draggable and keyboard-resizable side panel (responsive portrait drawer on narrow screens) that can also open and close inside stage fullscreen (`S`) via `T`, `/`, `×`, stage `reveal` interactions, or authored `companion.cues` while keeping the transport footer hidden and restoring the prior Companion open/closed state on exit. Includes four tabs:
+- **Resizable Companion Panel** — Draggable and keyboard-resizable side panel (responsive portrait drawer on narrow screens) that works orthogonally across windowed, Cinema, Fullscreen (`F`), and Stage Fullscreen (`S`) views without ever being overlapped by the stage transport bar. Includes four tabs:
   - **Transcript** — Word-timed follow-along highlighting with auto-scroll, manual-scroll pause + `↓ Follow narrator` button, click-any-word seeking, and cross-resource search (`/`) with live match highlighting, inline match counter (`1/N`), and `↑`/`↓` match navigation.
-  - **Chapters** — Chapter list with thumbnails, live per-chapter progress bars, and pill selector for named `cuts[]`.
+  - **Chapters** — Chapter list with thumbnails, live per-chapter progress bars, reveal highlighting + scene-jump chips, and pill selector for named `cuts[]`.
   - **Code** — Copyable `code` and `>_` `terminal` snippets (supporting `copy_text`), stateful `↩ Return` controls on revealed cards, and derived scene-jump chips from referring `reveal` interactions.
   - **Links** — Sanitized external reference links with auto-pause on click, reveal highlighting, and derived scene-jump chips.
 - **Audio, Captions & Locale Controls** — Master volume/mute, shared background music mixer (`♫`) whenever any `kind: "music"` clip is present, multi-track `captions[]` selector supporting inline `cues[]` (preferred when non-empty) and relative WebVTT (`vtt`) files with graceful fallback on load errors, and live `locales[]` language switcher. In embedded or narrow (`<=720px`) layouts, secondary dropdowns compact automatically into Settings (`⚙`).
-- **Share & Settings Popovers** — Deep-link builder with an explicit **Chapter** selector (`Beginning` or any chapter overlapping the active cut), **Start at `M:SS`** timestamp toggle preserving millisecond precision (`?t=5.3`) and automatically untoggled when switching to a different chapter or cut, enable-only **Open companion** (`panel=1`) and **Enable captions** (`captions=1`) toggles pre-populated from current player state, **Cut** selector, and a live locally generated vector SVG **QR code** (zero external requests, encoding the clean playable page URL with embed-only parameters such as `embed` and `controls` stripped, hidden on compact/touch viewports, with a brief hint for loopback URLs); plus the Settings menu (Cinema mode with auto-hiding controls, **Auto-open companion** checked by default to control automatic Companion opening/closing from `manifest.companion.open` and `companion.cues` while keeping background cue sync and explicit viewer controls active, default-off session-only **Performance HUD** showing live FPS, frame time, jank count (including while paused), stage resolution/DPR, active views/effects, and audio/video stats, Dark/Light theme, custom Accent color picker, keyboard shortcuts modal, and `localStorage` preference persistence for visual and companion settings).
+- **Share & Settings Popovers** — Deep-link builder with an explicit **Chapter** selector (`Beginning` or any chapter overlapping the active cut), **Start at `M:SS`** timestamp toggle preserving millisecond precision (`?t=5.3`) and automatically untoggled when switching to a different chapter or cut, enable-only **Open companion** (`panel=1`, preserving an active revealed `snippet` or `link` card) and **Enable captions** (`captions=1`) toggles pre-populated from current player state, **Cut** selector, and a live locally generated vector SVG **QR code** (zero external requests, encoding the clean playable page URL with embed-only parameters such as `embed` and `controls` stripped, hidden on compact/touch viewports, with a brief hint for loopback URLs); plus the Settings menu (Cinema mode with stage-scoped idle-hiding controls, **Auto-open companion** checked by default to allow or suppress automatic Companion opening/closing from `manifest.companion.open` and `companion.cues` while keeping background cue sync and explicit viewer controls active, default-off session-only **Performance HUD** showing live FPS, frame time, jank count (including while paused), stage resolution/DPR, active views/effects, and audio/video stats, Dark/Light theme, custom Accent color picker, keyboard shortcuts modal, and `localStorage` preference persistence for visual and companion settings).
 
 ### Keyboard Shortcuts
 
@@ -185,7 +185,7 @@ The reference player (`player.js`) implements a complete interactive viewing int
 | `C` | Toggle captions |
 | `T` | Toggle Companion panel |
 | `/` | Open Companion panel and focus search |
-| `F` | Toggle full-player fullscreen (stage + Companion + transport bar); falls back to filling the browser viewport where the Fullscreen API is unavailable |
-| `S` | Toggle stage fullscreen (hides transport bar and starts with Companion closed; Companion can still open/close via `T`, `/`, `×`, stage `reveal` actions, or `companion.cues`, restoring prior Companion state on exit) |
+| `F` | Toggle fullscreen (stage-scoped transport bar hides on play / interaction pauses and reveals on bottom-edge hover or user pause while Companion stays orthogonally open or closed via `T`); falls back to filling the browser viewport where the Fullscreen API is unavailable |
+| `S` | Toggle stage fullscreen (hides transport bar completely at all times, including at `0:00` and while paused, while preserving Companion state and full Companion controls via `T`, `/`, `×`, `reveal`, and **Auto-open companion**) |
 | `?` | Open keyboard shortcuts dialog |
 | `Escape` | Clear an active Companion search query when focused, close open popovers or shortcuts dialog, or exit fullscreen |

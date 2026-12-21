@@ -62,9 +62,9 @@ import '@webvideo/player'
 | `autoplay`, `muted`, `loop` | Boolean attributes (pair `autoplay` with `muted` where browsers restrict unmuted autoplay). |
 | `rate`, `volume` | Playback speed multiplier (`0.25..4`) and volume (`0..1`). |
 | `captions` | `on` or `off`. |
-| `panel`, `tab`, `transcript` | `open` or `closed`, and initial Companion tab (`all`, `chapters`, `code`, `links`). `transcript="open"` is a shorthand that opens the Companion panel. |
+| `panel`, `tab`, `snippet`, `link`, `transcript` | Companion surface mode (`open`, `closed`, or `none` to disable Companion and stage `reveal` actions), initial Companion tab (`all`, `chapters`, `code`, `links`), or initial revealed `snippet` / `link` card ID. `transcript="open"` is a shorthand that opens the Companion panel. |
 | `theme`, `accent` | `dark` or `light` UI theme and hex accent color (updates live via `postMessage` without reloading). |
-| `background`, `controls` | `transparent` frame background or `controls="hidden"` to hide the transport bar. |
+| `background`, `controls` | `transparent` frame background or `controls="hidden"` to hide the transport bar (which also defaults `panel` to `none` unless `panel="open"` or `panel="closed"` is explicitly set). |
 
 Customize the outer frame's corner radius from host CSS with `--wv-radius` (default `12px`).
 
@@ -94,6 +94,8 @@ player.addEventListener('webvideo:interaction', event => {
 | `setChapter(id)` | Jump to a chapter by `chapters[].id`. |
 | `setCut(id)` | Switch to a named cut (`cuts[].id`, or `""` for full timeline). |
 | `setLang(lang)` | Switch to a localized manifest (`locales[].lang`) while preserving the active chapter. |
+| `setPanel(open)` | Open (`true`) or close (`false`) the Companion panel when available on the surface (`panel !== "none"`). |
+| `reveal(target)` | Open the Companion panel and jump directly to `{ snippet }`, `{ link }`, `{ chapter }`, or `{ tab }` (`"all" \| "chapters" \| "code" \| "links"`). |
 | `player.state` | Latest state snapshot: `{ status, elapsedMs, durationMs, chapterId, cutId, lang, playbackRate, muted }`. |
 
 ## Events
@@ -116,6 +118,6 @@ player.addEventListener('webvideo:interaction', event => {
 
 `<webvideo-player>` and `player.js` communicate over a narrow `postMessage` bridge following [MDN’s messaging security guidance](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns):
 
-- **Host → Player (`webvideo:cmd`)**: Only accepted when the player is embedded (`window.parent !== window`), `event.source === window.parent`, and `event.origin` matches the embedding parent origin when available (accounting for opaque `'null'` sandbox origins). Commands are limited to `play`, `pause`, `restart`, `seek` (`ms >= 0`), `setRate` (`0.25..4`), `setMuted` (boolean), `setVolume` (`0..1`), `setChapter`, `setCut`, `setLang`, and `setAppearance` (`theme` / `accent`). Unknown commands and out-of-range payloads are ignored.
+- **Host → Player (`webvideo:cmd`)**: Only accepted when the player is embedded (`window.parent !== window`), `event.source === window.parent`, and `event.origin` matches the embedding parent origin when available (accounting for opaque `'null'` sandbox origins). Commands are limited to `play`, `pause`, `restart`, `seek` (`ms >= 0`), `setRate` (`0.25..4`), `setMuted` (boolean), `setVolume` (`0..1`), `setChapter`, `setCut`, `setLang`, `setPanel` (boolean), `reveal` (exactly one of `tab`, `chapter`, `snippet`, or `link`), and `setAppearance` (`theme` / `accent`). Unknown commands and out-of-range payloads are ignored.
 - **Player → Host (forwarded events)**: `<webvideo-player>` accepts only the eight documented `webvideo:*` event types from `event.source === iframe.contentWindow` matching the expected player origin (allowing opaque `'null'` sandbox origins). Non-`ready`/`error` events arriving before the current frame reaches `webvideo:ready` are ignored, and `player.state` merges only validated state fields.
 - **Separation from HTML views**: `kind: "html"` views inside the stage cannot send `webvideo:cmd` to the player or emit host events directly; they are restricted to the [HTML view bridge](/html-views#bridge-security-scoping-guarantees).

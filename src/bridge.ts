@@ -11,6 +11,14 @@ export type HostCommand =
   | { command: 'setChapter'; chapterId: string }
   | { command: 'setCut'; cutId: string }
   | { command: 'setLang'; lang: string }
+  | { command: 'setPanel'; open: boolean }
+  | {
+      command: 'reveal';
+      tab?: 'all' | 'chapters' | 'code' | 'links';
+      chapter?: string;
+      snippet?: string;
+      link?: string;
+    }
   | { command: 'setAppearance'; theme?: 'dark' | 'light'; accent?: string | null };
 
 const MAX_ID_LENGTH = 256;
@@ -129,6 +137,37 @@ export function parseHostCommand(data: unknown): HostCommand | undefined {
       return typeof data.lang === 'string' && data.lang.length <= MAX_ID_LENGTH
         ? { command: 'setLang', lang: data.lang }
         : undefined;
+    case 'setPanel':
+      return typeof data.open === 'boolean'
+        ? { command: 'setPanel', open: data.open }
+        : undefined;
+    case 'reveal': {
+      const hasTab = data.tab !== undefined;
+      const hasChapter = data.chapter !== undefined;
+      const hasSnippet = data.snippet !== undefined;
+      const hasLink = data.link !== undefined;
+      if ((hasTab ? 1 : 0) + (hasChapter ? 1 : 0) + (hasSnippet ? 1 : 0) + (hasLink ? 1 : 0) !== 1) {
+        return undefined;
+      }
+      if (hasTab) {
+        return data.tab === 'all' || data.tab === 'chapters' || data.tab === 'code' || data.tab === 'links'
+          ? { command: 'reveal', tab: data.tab }
+          : undefined;
+      }
+      if (hasChapter) {
+        return typeof data.chapter === 'string' && data.chapter.length > 0 && data.chapter.length <= MAX_ID_LENGTH
+          ? { command: 'reveal', chapter: data.chapter }
+          : undefined;
+      }
+      if (hasSnippet) {
+        return typeof data.snippet === 'string' && data.snippet.length > 0 && data.snippet.length <= MAX_ID_LENGTH
+          ? { command: 'reveal', snippet: data.snippet }
+          : undefined;
+      }
+      return typeof data.link === 'string' && data.link.length > 0 && data.link.length <= MAX_ID_LENGTH
+        ? { command: 'reveal', link: data.link }
+        : undefined;
+    }
     case 'setAppearance': {
       const out: { command: 'setAppearance'; theme?: 'dark' | 'light'; accent?: string | null } = {
         command: 'setAppearance',

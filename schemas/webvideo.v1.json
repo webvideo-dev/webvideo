@@ -992,6 +992,15 @@
         {
           "type": "object",
           "additionalProperties": false,
+          "required": ["kind", "chapter"],
+          "properties": {
+            "kind": { "const": "reveal" },
+            "chapter": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
           "required": ["kind", "tab"],
           "properties": {
             "kind": { "const": "reveal" },
@@ -1012,14 +1021,66 @@
     "Actions": {
       "type": "array",
       "minItems": 1,
-      "maxItems": 4,
+      "maxItems": 3,
       "items": { "$ref": "#/definitions/Action" },
-      "not": {
-        "allOf": [
-          { "contains": { "properties": { "kind": { "const": "link" } }, "required": ["kind"] } },
-          { "contains": { "properties": { "kind": { "enum": ["resume", "seek"] } }, "required": ["kind"] } }
-        ]
-      }
+      "oneOf": [
+        { "maxItems": 1 },
+        {
+          "minItems": 2,
+          "maxItems": 2,
+          "anyOf": [
+            {
+              "allOf": [
+                { "contains": { "properties": { "kind": { "const": "seek" } }, "required": ["kind"] } },
+                { "contains": { "properties": { "kind": { "enum": ["resume", "pause"] } }, "required": ["kind"] } }
+              ]
+            },
+            {
+              "allOf": [
+                { "contains": { "properties": { "kind": { "const": "seek" } }, "required": ["kind"] } },
+                { "contains": { "properties": { "kind": { "const": "reveal" } }, "required": ["kind"] } }
+              ]
+            },
+            {
+              "allOf": [
+                { "contains": { "properties": { "kind": { "enum": ["resume", "pause"] } }, "required": ["kind"] } },
+                { "contains": { "properties": { "kind": { "const": "reveal" } }, "required": ["kind"] } }
+              ]
+            },
+            {
+              "allOf": [
+                { "contains": { "properties": { "kind": { "const": "link" } }, "required": ["kind"] } },
+                { "contains": { "properties": { "kind": { "const": "pause" } }, "required": ["kind"] } }
+              ]
+            },
+            {
+              "allOf": [
+                { "contains": { "properties": { "kind": { "const": "link" } }, "required": ["kind"] } },
+                { "contains": { "properties": { "kind": { "const": "reveal" } }, "required": ["kind"] } }
+              ]
+            }
+          ]
+        },
+        {
+          "minItems": 3,
+          "maxItems": 3,
+          "contains": { "properties": { "kind": { "const": "reveal" } }, "required": ["kind"] },
+          "anyOf": [
+            {
+              "allOf": [
+                { "contains": { "properties": { "kind": { "const": "seek" } }, "required": ["kind"] } },
+                { "contains": { "properties": { "kind": { "enum": ["resume", "pause"] } }, "required": ["kind"] } }
+              ]
+            },
+            {
+              "allOf": [
+                { "contains": { "properties": { "kind": { "const": "link" } }, "required": ["kind"] } },
+                { "contains": { "properties": { "kind": { "const": "pause" } }, "required": ["kind"] } }
+              ]
+            }
+          ]
+        }
+      ]
     },
     "Interaction": {
       "oneOf": [
@@ -1134,20 +1195,31 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["at_ms"],
+      "minProperties": 2,
       "properties": {
         "at_ms": { "type": "number", "minimum": 0 },
         "open": { "type": "boolean" },
         "tab": { "type": "string", "enum": ["all", "chapters", "code", "links"] },
+        "chapter": { "type": "string", "minLength": 1 },
         "snippet": { "type": "string", "minLength": 1 },
         "link": { "type": "string", "minLength": 1 }
       },
-      "not": {
-        "anyOf": [
-          { "required": ["tab", "snippet"] },
-          { "required": ["tab", "link"] },
-          { "required": ["snippet", "link"] }
-        ]
-      }
+      "oneOf": [
+        {
+          "not": {
+            "anyOf": [
+              { "required": ["tab"] },
+              { "required": ["chapter"] },
+              { "required": ["snippet"] },
+              { "required": ["link"] }
+            ]
+          }
+        },
+        { "required": ["tab"] },
+        { "required": ["chapter"] },
+        { "required": ["snippet"] },
+        { "required": ["link"] }
+      ]
     },
     "CompanionConfig": {
       "type": "object",
@@ -1155,11 +1227,30 @@
       "properties": {
         "open": { "type": "boolean" },
         "tab": { "type": "string", "enum": ["all", "chapters", "code", "links"] },
+        "chapter": { "type": "string", "minLength": 1 },
+        "snippet": { "type": "string", "minLength": 1 },
+        "link": { "type": "string", "minLength": 1 },
         "cues": {
           "type": "array",
           "items": { "$ref": "#/definitions/CompanionCue" }
         }
-      }
+      },
+      "oneOf": [
+        {
+          "not": {
+            "anyOf": [
+              { "required": ["tab"] },
+              { "required": ["chapter"] },
+              { "required": ["snippet"] },
+              { "required": ["link"] }
+            ]
+          }
+        },
+        { "required": ["tab"] },
+        { "required": ["chapter"] },
+        { "required": ["snippet"] },
+        { "required": ["link"] }
+      ]
     },
     "FileEntry": {
       "type": "object",

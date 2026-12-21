@@ -107,7 +107,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       video: manifest({
         cuts: [cut([0, 300], [302, 1000])],
         interactions: [button('excluded', 301, 302, undefined, 'start')],
-        companion: { open: false, cues: [{ at_ms: 301, open: true }] },
+        companion: { open: false, cues: [{ at_ms: 301, tab: 'code' }] },
         chapters: [chapter('One', 0, 1000), chapter('Two', 1000, 6000)],
         captions: [{ lang: 'en', label: 'English', default: true, cues: [
           { index: 1, start_ms: 0, end_ms: 1000, text: 'Included' },
@@ -119,7 +119,9 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     const result = await run(async ({ play, playing, advance, get }) => {
       await play();
       advance();
-      const crossed = playing() && !get('#wv-workspace').classList.contains('panel-open');
+      const crossed = playing()
+        && !get('#wv-workspace').classList.contains('panel-open')
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'chapters';
       advance();
       return { crossed, playing: playing(), caption: get('#wv-captions').textContent.trim(),
         chapter: get('#wv-chapter-pill').textContent, disabled: get('[data-chapter-id="Two"] .wv-chapter-head').disabled };
@@ -241,72 +243,97 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     });
   });
 
-  test('companion cues reveal snippets and links without stealing focus, respect omitted or false open, and hide follow narrator', async t => {
+  test('companion cues synchronize snippets, links, chapters, and tabs deterministically across playback and seeks without hijacking open state or focus', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({
-        chapters: [{
-          ...chapter('One', 0, 6000),
-          transcript: [{
-            id: 'tr1',
-            start_ms: 0,
-            end_ms: 6000,
-            text: 'Hello world',
-            words: [{ text: 'Hello', start_ms: 0, end_ms: 500 }, { text: 'world', start_ms: 500, end_ms: 1000 }],
-          }],
-          snippets: [{ id: 's1', kind: 'code', label: 'Setup', language: 'json', code: '{}' }],
-          links: [{ id: 'l1', label: 'Spec', url: 'https://example.com/spec' }],
-        }],
+        chapters: [
+          {
+            ...chapter('One', 0, 3000),
+            transcript: [{
+              id: 'tr1',
+              start_ms: 0,
+              end_ms: 3000,
+              text: 'Hello world',
+              words: [{ text: 'Hello', start_ms: 0, end_ms: 500 }, { text: 'world', start_ms: 500, end_ms: 1000 }],
+            }],
+            snippets: [{ id: 's1', kind: 'code', label: 'Setup', language: 'json', code: '{}' }],
+          },
+          {
+            ...chapter('Two', 3000, 6000),
+            links: [{ id: 'l1', label: 'Spec', url: 'https://example.com/spec' }],
+          },
+        ],
         companion: {
           open: false,
           tab: 'all',
           cues: [
             { at_ms: 50, snippet: 's1' },
-            { at_ms: 150, open: true, tab: 'all' },
-            { at_ms: 250, open: true, snippet: 's1' },
-            { at_ms: 350, open: false, link: 'l1' },
+            { at_ms: 150, tab: 'all' },
+            { at_ms: 250, chapter: 'Two' },
+            { at_ms: 350, link: 'l1' },
           ],
         },
       }),
+      embed: '',
     });
-    const result = await run(async ({ get, play, advance }) => {
+    const result = await run(async ({ get, play, advance, host, until }) => {
+      const frameDoc = get('#webvideo-root').ownerDocument;
+      const frameWin = frameDoc.defaultView;
       const isOpen = () => get('#wv-workspace').classList.contains('panel-open');
+      const press = key => frameWin.dispatchEvent(new frameWin.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
       await play();
-      advance(1); // t=100ms: crosses { at_ms: 50, snippet: 's1' } with open omitted
+      advance(1); // t=100ms: crosses { at_ms: 50, snippet: 's1' } -> stays closed, pre-stages s1
       const step1 = {
         open: isOpen(),
         codeSelected: get('.wv-tab[data-tab="code"]').classList.contains('active'),
         highlighted: Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight')),
       };
-      advance(1); // t=200ms: crosses { at_ms: 150, open: true, tab: 'all' }
+      // Viewer opens Companion manually via T, crosses { at_ms: 150, tab: 'all' } -> stays open
+      press('t');
+      advance(1); // t=200ms
       await new Promise(r => setTimeout(r, 720));
-      get('.wv-body').dispatchEvent(new WheelEvent('wheel'));
+      get('.wv-body').dispatchEvent(new frameWin.WheelEvent('wheel'));
       const followVisibleOnAll = !get('.wv-follow-btn').hidden;
       const playBtn = get('#wv-play-btn');
       playBtn.focus();
-      advance(1); // t=300ms: crosses { at_ms: 250, open: true, snippet: 's1' }
+      advance(1); // t=300ms: crosses { at_ms: 250, chapter: 'Two' }
       const step3 = {
         open: isOpen(),
-        followHiddenOnCode: get('.wv-follow-btn').hidden,
-        focusPreserved: document.activeElement === playBtn,
-        highlighted: Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight')),
+        followHiddenOnChapters: get('.wv-follow-btn').hidden,
+        focusPreserved: frameDoc.activeElement === playBtn,
+        chaptersSelected: get('.wv-tab[data-tab="chapters"]').classList.contains('active'),
+        chapterHighlighted: Boolean(get('[data-chapter-id="Two"].wv-reveal-highlight')),
       };
-      advance(1); // t=400ms: crosses { at_ms: 350, open: false, link: 'l1' }
+      advance(1); // t=400ms: crosses { at_ms: 350, link: 'l1' }
       const step4 = {
         open: isOpen(),
         linksSelected: get('.wv-tab[data-tab="links"]').classList.contains('active'),
-        highlighted: Boolean(get('[data-link-id="l1"].wv-reveal-highlight')),
+        linkHighlighted: Boolean(get('[data-link-id="l1"].wv-reveal-highlight')),
       };
-      return { step1, followVisibleOnAll, step3, step4 };
+      // External seek rewinds deterministically to the cue active at 270ms (chapter: 'Two') and 10ms (initial tab: 'all')
+      host.pause();
+      await until(() => host.state.status === 'paused');
+      host.seek(270);
+      await until(() => host.state.elapsedMs === 270);
+      const seekTo270 = get('.wv-tab[data-tab="chapters"]').classList.contains('active')
+        && Boolean(get('[data-chapter-id="Two"].wv-reveal-highlight'));
+      host.seek(10);
+      await until(() => host.state.elapsedMs === 10);
+      const seekTo10 = get('.wv-tab[data-tab="all"]').classList.contains('active');
+      return { step1, followVisibleOnAll, step3, step4, seekTo270, seekTo10 };
     });
     assert.deepEqual(result.step1, { open: false, codeSelected: true, highlighted: true });
     assert.equal(result.followVisibleOnAll, true);
     assert.deepEqual(result.step3, {
       open: true,
-      followHiddenOnCode: true,
+      followHiddenOnChapters: true,
       focusPreserved: true,
-      highlighted: true,
+      chaptersSelected: true,
+      chapterHighlighted: true,
     });
-    assert.deepEqual(result.step4, { open: false, linksSelected: true, highlighted: true });
+    assert.deepEqual(result.step4, { open: true, linksSelected: true, linkHighlighted: true });
+    assert.equal(result.seekTo270, true);
+    assert.equal(result.seekTo10, true);
   });
 
   test('steady playback writes audio parameters only when controls or segment volume change', async t => {
@@ -1827,7 +1854,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         'views/child/index.html': viewHtml,
         'webvideo.de.json': JSON.stringify(deManifest),
       },
-      query: 'token=SECRET_Q&utm_source=test&embed=1&controls=hidden',
+      query: 'token=SECRET_Q&utm_source=test&embed=1&controls=hidden&panel=0',
     });
 
     // 1. Initial mount: root & nested views receive webvideo:context with sanitized shareUrl
@@ -3661,29 +3688,61 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.finalStatus, 'playing');
   });
 
-  test('stage fullscreen hides footer, starts with Companion closed, allows manual/reveal/cue toggles, and restores prior Companion state', async t => {
+  test('fullscreen (F), stage fullscreen (S), cinema mode, and Auto-open companion work cleanly without overlapping Companion or flashing transport chrome on scene interactions', async t => {
+    const viewHtml = `<!doctype html><meta charset="utf-8"><body style="margin:0;width:100vw;height:100vh"><button id="in-stage-btn" style="position:absolute;left:20%;top:35%;width:180px;height:48px">Interact</button><script>
+      window.parent.postMessage({ type: 'webvideo:applied', view: 'scene', step: 0 }, '*');
+    </script></body>`;
     const run = await openPlayer(t, browser, {
+      files: { 'views/scene/index.html': viewHtml },
       video: manifest({
-        duration_ms: 5000,
-        chapters: [chapter('One', 0, 5000, {
-          snippets: [{ id: 's1', kind: 'code', label: 'Config', language: 'json', code: '{"ok":true}' }],
-        })],
+        duration_ms: 8000,
+        visuals: [
+          {
+            id: 'v-html',
+            kind: 'html',
+            src: 'views/scene/index.html',
+            view: 'scene',
+            interactive: true,
+            start_ms: 0,
+            end_ms: 8000,
+          },
+        ],
+        chapters: [
+          chapter('One', 0, 4000, {
+            id: 'ch-1',
+            snippets: [{ id: 's1', kind: 'code', label: 'Config', language: 'json', code: '{"ok":true}' }],
+          }),
+          chapter('Two', 4000, 8000, {
+            id: 'ch-2',
+            links: [{ id: 'l1', label: 'Docs', url: 'https://example.com/docs' }],
+          }),
+        ],
         interactions: [
           {
-            id: 'reveal-spot',
+            id: 'reveal-chapter-spot',
             kind: 'hotspot',
-            label: 'Inspect config',
+            label: 'Inspect chapter two',
             start_ms: 0,
-            end_ms: 5000,
+            end_ms: 8000,
             point: { x: 0.5, y: 0.5 },
-            actions: [{ kind: 'reveal', snippet: 's1' }],
+            actions: [{ kind: 'reveal', chapter: 'ch-2' }],
+          },
+          {
+            id: 'scene-pause',
+            kind: 'cta',
+            label: 'Continue scene',
+            start_ms: 600,
+            end_ms: 1000,
+            pause: 'start',
+            point: { x: 0.5, y: 0.88 },
+            actions: [{ kind: 'resume' }],
           },
         ],
         companion: {
           open: true,
           cues: [
             { at_ms: 150, open: true, snippet: 's1' },
-            { at_ms: 450, open: false },
+            { at_ms: 700, open: true, link: 'l1' },
           ],
         },
       }),
@@ -3692,6 +3751,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     const result = await run(async ({ get, play, advance, playing }) => {
       const root = get('#webvideo-root');
       const workspace = get('#wv-workspace');
+      const stageCol = get('#wv-stage-col');
       const stageWrap = get('#wv-stage-wrap');
       const footer = get('#wv-footer');
       const divider = get('#wv-divider');
@@ -3699,391 +3759,337 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       const fsExit = get('#wv-fs-exit');
       const closeBtn = get('.wv-close');
       const searchInput = get('.wv-search');
+      const cinemaCheck = get('#wv-cinema-check');
+      const autoOpenCheck = get('#wv-auto-open-companion-check');
       const isOpen = () => workspace.classList.contains('panel-open');
       const isShown = el => getComputedStyle(el).display !== 'none';
       const press = key => window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
       const overlaps = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
 
-      // Force pseudo-fullscreen fallback first so #wv-fs-exit layout and click behavior are exercised
+      const controlsPresent = Boolean(get('#wv-fs-stage-btn')) && autoOpenCheck?.checked === true;
+
+      // 1. Cinema mode preserves open Companion without overlapping #wv-footer over #wv-companion-host
+      cinemaCheck.click();
+      advance(1);
+      const cinemaNoOverlap = root.classList.contains('wv-cinema')
+        && isOpen()
+        && stageCol.contains(footer)
+        && !overlaps(footer.getBoundingClientRect(), companionHost.getBoundingClientRect());
+      cinemaCheck.click();
+      advance(1);
+
+      // Force pseudo-fullscreen fallback first so #wv-fs-exit and stage bounds are exercised
       Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => false });
       Object.defineProperty(document, 'webkitFullscreenEnabled', { configurable: true, get: () => false });
 
-      const initiallyOpen = isOpen();
+      // 2. Stage fullscreen (S) hides #wv-footer from 0:00 (even while paused), preserves current Companion state,
+      //    and honors T / / / × / reveal and timed cues[].open when Auto-open companion is ON
       press('s');
       advance(1);
-      const entryState = {
-        inStageFs: root.classList.contains('wv-stage-fullscreen') && root.classList.contains('wv-pseudo-fullscreen'),
-        footerHidden: !isShown(footer),
-        panelClosed: !isOpen() && !isShown(companionHost) && !isShown(divider),
-        fsExitVisibleInStageWrap: stageWrap.contains(fsExit) && isShown(fsExit),
-      };
+      const stageFsPreservedOpenAtZero = root.classList.contains('wv-stage-fullscreen')
+        && !isShown(footer)
+        && isOpen();
 
-      // Authored cue with open: true opens Companion in stage fullscreen while #wv-footer stays hidden
+      // Close Companion via T while in S, then play across { at_ms: 150, open: true, snippet: 's1' } -> auto-opens Companion beside stage while #wv-footer stays hidden
+      press('t');
+      advance(1);
+      const closedInS = !isOpen() && !isShown(footer);
       await play();
-      advance(2); // t=200ms crosses { at_ms: 150, open: true, snippet: 's1' }
-      const openedByCue = isOpen() && isShown(companionHost) && !isShown(footer);
-
-      // Pressing T closes Companion, and pressing T again opens it in resizable split alongside stage
-      press('t');
-      advance(1); // t=300ms
-      const closedBeforeReopen = !isOpen() && !isShown(companionHost);
-      press('t');
-      advance(1); // t=400ms
-      const stageRectOpen = stageWrap.getBoundingClientRect();
+      advance(2); // t=200ms crosses 150ms
       const compRectOpen = companionHost.getBoundingClientRect();
-      const fsExitRect = fsExit.getBoundingClientRect();
-      const closeRect = closeBtn.getBoundingClientRect();
-      const openedWithT = {
-        open: isOpen() && isShown(companionHost) && isShown(divider),
-        footerHidden: !isShown(footer),
-        splitSideBySide: stageRectOpen.width > 0 && compRectOpen.width > 0 && stageRectOpen.right <= compRectOpen.left + 8,
-        fsExitInsideStage: fsExitRect.right <= stageRectOpen.right + 1,
-        noExitCloseOverlap: !overlaps(fsExitRect, closeRect),
-      };
-
-      // Resizing divider adjusts split width cleanly in stage fullscreen
-      divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
-      const resizedWider = companionHost.getBoundingClientRect().width > compRectOpen.width && !isShown(footer);
-
-      // Authored cue with open: false closes Companion back to pure stage fullscreen
-      advance(1); // t=500ms crosses { at_ms: 450, open: false }
-      const closedByCue = !isOpen() && !isShown(companionHost) && !isShown(divider) && !isShown(footer);
-
-      // Pressing T opens and closes Companion back to pure stage fullscreen
-      press('t');
-      advance(1);
-      press('t');
-      advance(1);
-      const closedWithT = !isOpen() && !isShown(companionHost) && !isShown(divider) && !isShown(footer);
-
-      // Pressing / opens Companion and focuses search; clicking Companion × closes it
-      press('/');
-      advance(1);
-      const openedWithSlash = isOpen() && document.activeElement === searchInput && !isShown(footer);
-      closeBtn.click();
-      advance(1);
-      const closedWithX = !isOpen() && !isShown(companionHost) && !companionHost.contains(document.activeElement);
-
-      // On-stage reveal interaction remains rendered and opens Companion in stage fullscreen
-      const spot = get('[data-interaction-id="reveal-spot"] button');
-      spot.click();
-      advance(1);
-      const openedWithReveal = isOpen()
+      const autoOpenedInS = isOpen()
+        && !isShown(footer)
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'code'
         && Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight'))
-        && !isShown(footer);
+        && stageWrap.getBoundingClientRect().right <= compRectOpen.left + 8;
 
-      // Close in stage fullscreen, then exit via #wv-fs-exit while playing: restores prior open=true without pausing
-      press('t');
-      advance(1);
-      const playingBeforeExitClick = playing();
-      fsExit.click();
-      advance(1);
-      const restoredOpenAfterFsExit = {
-        exitedFs: !root.classList.contains('wv-stage-fullscreen') && !root.classList.contains('wv-pseudo-fullscreen'),
-        footerShown: isShown(footer),
-        restoredOpen: isOpen(),
-        stillPlaying: playingBeforeExitClick && playing(),
-      };
+      divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+      const resizedWiderInS = companionHost.getBoundingClientRect().width > compRectOpen.width;
 
-      // Now close Companion in normal mode (prior state = closed), enter stage fullscreen, open Companion, and switch to F
-      press('t');
-      advance(1);
-      const closedBeforeStageFs = !isOpen();
-      press('s');
-      advance(1);
-      press('t');
-      advance(1);
-      const openDuringStageFs = isOpen();
+      // Switch S -> F in place, close Companion manually via ×, and advance to scene-pause interaction pause at 600ms
       press('f');
       advance(1);
-      const restoredClosedOnSwitchToF = {
-        inFullPlayerFs: root.classList.contains('wv-pseudo-fullscreen') && !root.classList.contains('wv-stage-fullscreen'),
-        footerShown: isShown(footer),
-        restoredClosed: !isOpen(),
+      closeBtn.click();
+      advance(1);
+      const closedManually = !isOpen();
+
+      advance(3); // t=600ms -> hits scene-pause interaction pause at 600ms!
+      const stayedIdleOnInteractionPause = !playing()
+        && !isOpen()
+        && root.classList.contains('wv-idle')
+        && getComputedStyle(footer).pointerEvents === 'none';
+
+      // Pointer move in the upper/middle interactive HTML iframe or on the interaction CTA does NOT wake #wv-footer
+      const colRect = stageCol.getBoundingClientRect();
+      const ctaRect = get('[data-interaction-id="scene-pause"] button').getBoundingClientRect();
+      return {
+        controlsPresent,
+        cinemaNoOverlap,
+        stageFsPreservedOpenAtZero,
+        closedInS,
+        autoOpenedInS,
+        resizedWiderInS,
+        closedManually,
+        stayedIdleOnInteractionPause,
+        colRect: { left: colRect.left, top: colRect.top, right: colRect.right, bottom: colRect.bottom, width: colRect.width, height: colRect.height },
+        ctaPoint: { x: ctaRect.left + ctaRect.width / 2, y: ctaRect.top + ctaRect.height / 2 },
       };
+    });
 
-      // Open Companion in full-player fullscreen (F), switch to stage fullscreen (S), then exit via Escape
-      press('t');
-      advance(1);
-      press('s');
-      advance(1);
-      const closedOnSwitchFromFToS = root.classList.contains('wv-stage-fullscreen') && !isOpen() && !isShown(footer);
-      press('Escape');
-      advance(1);
-      const restoredOpenAfterEscape = !root.classList.contains('wv-pseudo-fullscreen')
-        && !root.classList.contains('wv-stage-fullscreen')
-        && isOpen()
-        && isShown(footer);
+    // Real Chromium mouse movement over interactive HTML iframe and stage CTA must NOT wake #wv-footer,
+    // while moving into the bottom 64px reveal strip over the 16:9 interactive iframe MUST wake #wv-footer
+    await run.move(result.colRect.left + result.colRect.width * 0.25, result.colRect.top + result.colRect.height * 0.38);
+    await run.move(result.ctaPoint.x, result.ctaPoint.y);
+    const stillIdleDuringSceneInteraction = await run(({ get }) => get('#webvideo-root').classList.contains('wv-idle'));
 
-      // Also verify native Fullscreen API entry/exit via S restores prior open state
-      let fsEl = null;
-      Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fsEl });
-      Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => true });
-      Object.defineProperty(root, 'requestFullscreen', {
-        configurable: true,
-        value: () => {
-          fsEl = root;
-          document.dispatchEvent(new Event('fullscreenchange'));
-          return Promise.resolve();
-        },
-      });
-      Object.defineProperty(document, 'exitFullscreen', {
-        configurable: true,
-        value: () => {
-          fsEl = null;
-          document.dispatchEvent(new Event('fullscreenchange'));
-          return Promise.resolve();
-        },
-      });
-      press('s');
+    await run.move(result.colRect.left + result.colRect.width * 0.5, result.colRect.bottom - 16);
+    const afterWake = await run(async ({ get, advance }) => {
+      const root = get('#webvideo-root');
+      const workspace = get('#wv-workspace');
+      const footer = get('#wv-footer');
+      const fsExit = get('#wv-fs-exit');
+      const closeBtn = get('.wv-close');
+      const autoOpenCheck = get('#wv-auto-open-companion-check');
+      const isOpen = () => workspace.classList.contains('panel-open');
+      const press = key => window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+      const wokeOnBottomHover = !root.classList.contains('wv-idle')
+        && getComputedStyle(footer).pointerEvents !== 'none';
+
+      // Resume past the 600ms interaction pause via Space (without clicking the CTA) -> crossing { at_ms: 700, open: true, link: 'l1' } auto-opens Companion!
+      press(' ');
+      advance(2); // 600ms -> 800ms crosses 700ms
+      const autoOpenedAfterSpaceResume = isOpen()
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'links'
+        && Boolean(get('[data-link-id="l1"].wv-reveal-highlight'));
+
+      // Close and verify explicit stage reveal hotspot ({ kind: 'reveal', chapter: 'ch-2' }) opens Companion to ch-2
+      closeBtn.click();
+      get('[data-interaction-id="reveal-chapter-spot"] button').click();
       advance(1);
-      const nativeStageEnteredClosed = fsEl === root && root.classList.contains('wv-stage-fullscreen') && !isOpen();
-      press('s');
-      advance(1);
-      const nativeStageExitedRestoredOpen = fsEl === null && !root.classList.contains('wv-stage-fullscreen') && isOpen();
+      const revealedChapterCard = isOpen()
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'chapters'
+        && Boolean(get('[data-chapter-id="ch-2"].wv-reveal-highlight'));
+
+      // Uncheck Auto-open companion -> persists false to webvideo:prefs
+      autoOpenCheck.click();
+      const storedAutoOpen = JSON.parse(localStorage.getItem('webvideo:prefs') || '{}').autoOpenCompanion;
+      fsExit.click();
 
       return {
-        initiallyOpen,
-        entryState,
-        openedByCue,
-        closedBeforeReopen,
-        openedWithT,
-        resizedWider,
-        closedByCue,
-        closedWithT,
-        openedWithSlash,
-        closedWithX,
-        openedWithReveal,
-        restoredOpenAfterFsExit,
-        closedBeforeStageFs,
-        openDuringStageFs,
-        restoredClosedOnSwitchToF,
-        closedOnSwitchFromFToS,
-        restoredOpenAfterEscape,
-        nativeStageEnteredClosed,
-        nativeStageExitedRestoredOpen,
+        wokeOnBottomHover,
+        autoOpenedAfterSpaceResume,
+        revealedChapterCard,
+        storedAutoOpen,
       };
     });
 
-    assert.equal(result.initiallyOpen, true);
-    assert.deepEqual(result.entryState, {
-      inStageFs: true,
-      footerHidden: true,
-      panelClosed: true,
-      fsExitVisibleInStageWrap: true,
+    const { colRect: _colRect, ctaPoint: _ctaPoint, ...initialChecks } = result;
+    assert.deepEqual({ ...initialChecks, stillIdleDuringSceneInteraction, ...afterWake }, {
+      controlsPresent: true,
+      cinemaNoOverlap: true,
+      stageFsPreservedOpenAtZero: true,
+      closedInS: true,
+      autoOpenedInS: true,
+      resizedWiderInS: true,
+      closedManually: true,
+      stayedIdleOnInteractionPause: true,
+      stillIdleDuringSceneInteraction: true,
+      wokeOnBottomHover: true,
+      autoOpenedAfterSpaceResume: true,
+      revealedChapterCard: true,
+      storedAutoOpen: false,
     });
-    assert.equal(result.openedByCue, true);
-    assert.equal(result.closedBeforeReopen, true);
-    assert.deepEqual(result.openedWithT, {
-      open: true,
-      footerHidden: true,
-      splitSideBySide: true,
-      fsExitInsideStage: true,
-      noExitCloseOverlap: true,
+
+    // Reload at exact cue boundary (?panel=0&t=0.15 -> initialMs=150ms matching { at_ms: 150, open: true, snippet: 's1' }):
+    // initial render keeps Companion closed while pre-staging s1, and starting first playback fires the boundary cue at 150ms!
+    await run.reload('panel=0&t=0.15');
+    const boundaryAutoOpen = await run(async ({ get, play }) => {
+      const workspace = get('#wv-workspace');
+      const autoOpenCheck = get('#wv-auto-open-companion-check');
+      autoOpenCheck.click(); // re-enable Auto-open companion (true)
+      const closedAndStagedBeforePlay = !workspace.classList.contains('panel-open')
+        && Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight'));
+      await play();
+      const openedAtInitialBoundaryOnPlay = workspace.classList.contains('panel-open')
+        && Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight'));
+      autoOpenCheck.click(); // disable again for next reload check
+      return { closedAndStagedBeforePlay, openedAtInitialBoundaryOnPlay };
     });
-    assert.equal(result.resizedWider, true);
-    assert.equal(result.closedByCue, true);
-    assert.equal(result.closedWithT, true);
-    assert.equal(result.openedWithSlash, true);
-    assert.equal(result.closedWithX, true);
-    assert.equal(result.openedWithReveal, true);
-    assert.deepEqual(result.restoredOpenAfterFsExit, {
-      exitedFs: true,
-      footerShown: true,
-      restoredOpen: true,
-      stillPlaying: true,
+    assert.deepEqual(boundaryAutoOpen, {
+      closedAndStagedBeforePlay: true,
+      openedAtInitialBoundaryOnPlay: true,
     });
-    assert.equal(result.closedBeforeStageFs, true);
-    assert.equal(result.openDuringStageFs, true);
-    assert.deepEqual(result.restoredClosedOnSwitchToF, {
-      inFullPlayerFs: true,
-      footerShown: true,
-      restoredClosed: true,
+
+    // Reload with Auto-open companion persisted as false -> suppresses manifest.companion.open: true and cues[].open: true while explicit reveal works
+    await run.reload('');
+    const afterReload = await run(async ({ get, play, advance }) => {
+      const workspace = get('#wv-workspace');
+      const autoOpenUnchecked = !get('#wv-auto-open-companion-check').checked;
+      const suppressedInitialOpen = !workspace.classList.contains('panel-open');
+      await play();
+      advance(2); // crosses { at_ms: 150, open: true, snippet: 's1' }
+      const suppressedCueOpen = !workspace.classList.contains('panel-open')
+        && Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight'));
+      get('[data-interaction-id="reveal-chapter-spot"] button').click();
+      const explicitRevealOpened = workspace.classList.contains('panel-open');
+      return { autoOpenUnchecked, suppressedInitialOpen, suppressedCueOpen, explicitRevealOpened };
     });
-    assert.equal(result.closedOnSwitchFromFToS, true);
-    assert.equal(result.restoredOpenAfterEscape, true);
-    assert.equal(result.nativeStageEnteredClosed, true);
-    assert.equal(result.nativeStageExitedRestoredOpen, true);
+    assert.deepEqual(afterReload, {
+      autoOpenUnchecked: true,
+      suppressedInitialOpen: true,
+      suppressedCueOpen: true,
+      explicitRevealOpened: true,
+    });
   });
 
-  test('Auto-open companion setting suppresses automatic companion open/close while preserving background cue sync and explicit viewer controls', async t => {
-    const locales = [
-      { lang: 'en', label: 'English', src: 'webvideo.json' },
-      { lang: 'de', label: 'Deutsch', src: 'webvideo.de.json' },
-    ];
-    const baseVideo = (lang, chapterTitle, snippetCode) => manifest({
+  test('Companion surface modes (controls=hidden / panel=none), card deep-links, host setPanel/reveal API, and interaction-pause music stop work end-to-end', async t => {
+    const video = manifest({
       duration_ms: 5000,
-      lang,
-      locales,
-      chapters: [chapter(chapterTitle, 0, 5000, {
-        id: 'ch-1',
-        snippets: [{ id: 's1', kind: 'code', label: 'Config', language: 'json', code: snippetCode }],
-        links: [{ id: 'l1', label: 'Docs', url: 'https://example.com/docs' }],
-      })],
+      audio: [music({ duration_ms: 2000, continue_on_pause: true })],
+      chapters: [
+        chapter('One', 0, 2500, {
+          id: 'ch-1',
+          snippets: [{ id: 's1', kind: 'code', label: 'Config', language: 'json', code: '{"env":"prod"}' }],
+        }),
+        chapter('Two', 2500, 5000, {
+          id: 'ch-2',
+          links: [{ id: 'l1', label: 'Docs', url: 'https://example.com/docs' }],
+        }),
+      ],
       interactions: [
         {
-          id: 'reveal-spot',
+          id: 'pure-reveal',
           kind: 'hotspot',
           label: 'Inspect link',
           start_ms: 0,
           end_ms: 5000,
-          point: { x: 0.5, y: 0.5 },
+          point: { x: 0.3, y: 0.4 },
           actions: [{ kind: 'reveal', link: 'l1' }],
         },
         {
-          id: 'reveal-cta',
+          id: 'mixed-cta',
           kind: 'cta',
-          label: 'Open walkthrough',
-          start_ms: 900,
-          end_ms: 1200,
+          label: 'Jump & inspect',
+          start_ms: 400,
+          end_ms: 700,
           pause: 'end',
           point: { x: 0.5, y: 0.8 },
-          actions: [{ kind: 'seek', at_ms: 1300 }, { kind: 'reveal', tab: 'all' }],
+          actions: [{ kind: 'seek', at_ms: 900 }, { kind: 'reveal', snippet: 's1' }],
+        },
+        {
+          id: 'stop-music-cta',
+          kind: 'cta',
+          label: 'Hold silently',
+          start_ms: 1000,
+          end_ms: 1400,
+          pause: 'start',
+          point: { x: 0.7, y: 0.8 },
+          actions: [{ kind: 'pause' }],
         },
       ],
       companion: {
         open: true,
-        cues: [
-          { at_ms: 150, open: true, snippet: 's1' },
-          { at_ms: 450, open: false },
-          { at_ms: 750, open: true, tab: 'links' },
-        ],
+        snippet: 's1',
+        cues: [{ at_ms: 150, link: 'l1' }],
       },
     });
     const run = await openPlayer(t, browser, {
-      video: baseVideo('en', 'One', '{"lang":"en"}'),
-      files: { 'webvideo.de.json': JSON.stringify(baseVideo('de', 'Eins', '{"lang":"de"}')) },
+      video,
+      audioSeconds: 2,
+      embed: 'controls="hidden"',
     });
 
-    // 1. Default state: checked, manifest.companion.open=true opens Companion; unchecking persists to localStorage
-    const initial = await run(({ get }) => {
-      const check = get('#wv-auto-open-companion-check');
+    // 1. controls="hidden" defaults panel to none: suppresses pure reveal hotspot, strips reveal from mixed CTA while keeping seek, and ignores T/host.setPanel/host.reveal
+    const chromeless = await run(async ({ get, play, advance, host, until }) => {
       const workspace = get('#wv-workspace');
-      const defaultChecked = check.checked;
-      const openedByDefault = workspace.classList.contains('panel-open');
-      get('#wv-settings-btn').click();
-      check.click();
-      const stored = JSON.parse(localStorage.getItem('webvideo:prefs') || '{}');
-      return { defaultChecked, openedByDefault, uncheckedAfterClick: !check.checked, storedAutoOpen: stored.autoOpenCompanion };
-    });
-    assert.deepEqual(initial, {
-      defaultChecked: true,
-      openedByDefault: true,
-      uncheckedAfterClick: true,
-      storedAutoOpen: false,
-    });
-
-    // 2. Reload without ?panel=1: preference persists, manifest.companion.open=true is suppressed,
-    //    companion.cues open:true/false are suppressed while background tab/snippet sync and explicit controls work.
-    await run.reload('');
-    const afterReload = await run(async ({ get, play, advance, until }) => {
-      const check = get('#wv-auto-open-companion-check');
-      const workspace = get('#wv-workspace');
-      const panelBtn = get('#wv-panel-btn');
-      const searchInput = get('.wv-search');
-      const isOpen = () => workspace.classList.contains('panel-open');
       const press = key => window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-
-      const persistedUnchecked = !check.checked;
-      const suppressedOnLoad = !isOpen();
-
-      // Cross { at_ms: 150, open: true, snippet: 's1' } -> panel stays closed, snippet revealed in background
-      await play();
-      advance(2); // t=200ms
-      const stayedClosedOnOpenCue = !isOpen();
-      const activeTabAfterCue = get('.wv-tab[aria-selected="true"]')?.dataset.tab;
-      const snippetHighlightedInBg = Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight'));
-
-      // Explicit T opens Companion (already on Code tab with snippet s1 highlighted), and crossing open: false does not auto-close it
+      const pureSuppressed = get('[data-interaction-id="pure-reveal"]') === null;
+      const closedOnLoad = !workspace.classList.contains('panel-open') && get('#wv-footer').hidden;
       press('t');
-      advance(1); // t=300ms
-      const openedWithT = isOpen();
-      advance(2); // t=500ms crosses { at_ms: 450, open: false }
-      const stayedOpenOnCloseCue = isOpen();
-
-      // Close via #wv-panel-btn, then cross { at_ms: 750, open: true, tab: 'links' } -> stays closed, tab updated in background
-      panelBtn.click();
-      advance(1); // t=600ms
-      const closedWithBtn = !isOpen();
-      advance(2); // t=800ms crosses { at_ms: 750, open: true, tab: 'links' }
-      const stayedClosedOnTabCue = !isOpen();
-      const tabUpdatedInBg = get('.wv-tab[aria-selected="true"]')?.dataset.tab;
-
-      // Explicit #wv-panel-btn, /, and on-stage reveal interaction all open Companion
-      panelBtn.click();
-      const openedWithBtn = isOpen();
-      panelBtn.click();
       press('/');
-      const openedWithSlash = isOpen() && document.activeElement === searchInput;
-      press('t');
-      get('[data-interaction-id="reveal-spot"] button').click();
-      const openedWithReveal = isOpen() && Boolean(get('[data-link-id="l1"].wv-reveal-highlight'));
+      host.setPanel(true);
+      host.reveal({ snippet: 's1' });
+      await play();
+      advance(8); // pauses at mixed-cta end (699ms)
+      await until(() => host.state.status === 'paused');
+      const stayedClosedBeforeClick = !workspace.classList.contains('panel-open');
+      get('[data-interaction-id="mixed-cta"] button').click();
+      await until(() => host.state.elapsedMs >= 900);
+      const soughtWithoutCompanion = !workspace.classList.contains('panel-open');
+      return { pureSuppressed, closedOnLoad, stayedClosedBeforeClick, soughtWithoutCompanion };
+    });
+    assert.deepEqual(chromeless, {
+      pureSuppressed: true,
+      closedOnLoad: true,
+      stayedClosedBeforeClick: true,
+      soughtWithoutCompanion: true,
+    });
 
-      // Close Companion, advance to paused reveal+seek+resume CTA -> clicking opens Companion, seeks to 1300ms, and resumes
-      press('t');
-      advance(5); // t=1300ms -> pauses at reveal-cta end (1199ms)
-      const pausedAtCtaClosed = !isOpen() && get('#wv-play-btn').getAttribute('aria-label') === 'Play';
-      get('[data-interaction-id="reveal-cta"] button').click();
-      const openedAndResumedWithRevealCta = isOpen()
-        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'all'
-        && get('#wv-play-btn').getAttribute('aria-label') === 'Pause';
-      advance(1); // t=1400ms
-      const ctaStillPlaying = get('#wv-play-btn').getAttribute('aria-label') === 'Pause';
+    // 2. Deep-linking via snippet="s1" attribute opens Companion directly to s1 (and Share URL preserves snippet=s1), host.reveal/setPanel control it, and pause action stops continue_on_pause music from an interaction pause
+    const interactive = await run(async ({ get, play, advance, host, until, audio }) => {
+      window.events.length = 0;
+      host.removeAttribute('controls');
+      host.setAttribute('snippet', 's1');
+      await until(() => window.events.some(e => e.name === 'ready'));
+      const frameWin = host.shadowRoot.querySelector('iframe').contentWindow;
+      const q = sel => frameWin.document.querySelector(sel);
+      const workspace = q('#wv-workspace');
+      const openedToSnippet = workspace.classList.contains('panel-open')
+        && q('.wv-tab[aria-selected="true"]')?.dataset.tab === 'code'
+        && Boolean(q('[data-snippet-id="s1"].wv-reveal-highlight'));
 
-      // Close Companion, switch locale -> preference stays unchecked and new manifest's companion.open: true is suppressed
-      press('t');
-      const langSelect = get('#wv-lang-select');
-      langSelect.value = 'de';
-      langSelect.dispatchEvent(new Event('change', { bubbles: true }));
-      await until(() => get('#wv-chapter-pill').textContent.includes('Eins'));
-      const retainedAcrossLocale = !check.checked && !isOpen();
+      q('#wv-share-btn').click();
+      const sharedUrl = new URL(q('#wv-share-url').value);
+      const shareIncludesSnippet = sharedUrl.searchParams.get('panel') === '1'
+        && sharedUrl.searchParams.get('snippet') === 's1';
+      q('#wv-share-btn').click();
 
+      host.setPanel(false);
+      await until(() => !workspace.classList.contains('panel-open'));
+      host.reveal({ chapter: 'ch-2' });
+      await until(() => workspace.classList.contains('panel-open') && Boolean(q('[data-chapter-id="ch-2"].wv-reveal-highlight')));
+      const hostRevealedChapter = q('.wv-tab[aria-selected="true"]')?.dataset.tab === 'chapters';
       return {
-        persistedUnchecked,
-        suppressedOnLoad,
-        stayedClosedOnOpenCue,
-        activeTabAfterCue,
-        snippetHighlightedInBg,
-        openedWithT,
-        stayedOpenOnCloseCue,
-        closedWithBtn,
-        stayedClosedOnTabCue,
-        tabUpdatedInBg,
-        openedWithBtn,
-        openedWithSlash,
-        openedWithReveal,
-        pausedAtCtaClosed,
-        openedAndResumedWithRevealCta,
-        ctaStillPlaying,
-        retainedAcrossLocale,
+        openedToSnippet,
+        shareIncludesSnippet,
+        hostRevealedChapter,
       };
     });
-    assert.deepEqual(afterReload, {
-      persistedUnchecked: true,
-      suppressedOnLoad: true,
-      stayedClosedOnOpenCue: true,
-      activeTabAfterCue: 'code',
-      snippetHighlightedInBg: true,
-      openedWithT: true,
-      stayedOpenOnCloseCue: true,
-      closedWithBtn: true,
-      stayedClosedOnTabCue: true,
-      tabUpdatedInBg: 'links',
-      openedWithBtn: true,
-      openedWithSlash: true,
-      openedWithReveal: true,
-      pausedAtCtaClosed: true,
-      openedAndResumedWithRevealCta: true,
-      ctaStillPlaying: true,
-      retainedAcrossLocale: true,
+    assert.deepEqual(interactive, {
+      openedToSnippet: true,
+      shareIncludesSnippet: true,
+      hostRevealedChapter: true,
     });
 
-    // 3. Explicit ?panel=1 still opens Companion even when Auto-open companion is unchecked in webvideo:prefs
-    await run.reload('panel=1');
-    const explicitQuery = await run(({ get }) => ({
-      persistedUnchecked: !get('#wv-auto-open-companion-check').checked,
-      openedByQuery: get('#wv-workspace').classList.contains('panel-open'),
-    }));
-    assert.deepEqual(explicitQuery, { persistedUnchecked: true, openedByQuery: true });
+    // 3. Standalone reload with ?link=l1 opens Companion to Links, and activating { kind: 'pause' } from an interaction pause stops continue_on_pause music
+    const runStandalone = await openPlayer(t, browser, {
+      video,
+      audioSeconds: 2,
+      query: 'link=l1&t=0.95',
+    });
+    const pauseMusicResult = await runStandalone(async ({ get, play, advance, playing, audio }) => {
+      const openedToLink = get('#wv-workspace').classList.contains('panel-open')
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'links'
+        && Boolean(get('[data-link-id="l1"].wv-reveal-highlight'));
+      await play();
+      advance(2); // pauses at stop-music-cta start (1000ms)
+      const pausedAtInteraction = !playing();
+      const stopsDuringInteractionPause = audio.stops;
+      get('[data-interaction-id="stop-music-cta"] button').click();
+      const stopsAfterUserPauseAction = audio.stops;
+      return {
+        openedToLink,
+        pausedAtInteraction,
+        musicContinuedOnInteractionPause: stopsDuringInteractionPause === 0 && audio.starts.length >= 1,
+        musicStoppedOnPauseAction: stopsAfterUserPauseAction > stopsDuringInteractionPause,
+      };
+    });
+    assert.deepEqual(pauseMusicResult, {
+      openedToLink: true,
+      pausedAtInteraction: true,
+      musicContinuedOnInteractionPause: true,
+      musicStoppedOnPauseAction: true,
+    });
   });
 });

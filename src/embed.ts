@@ -16,7 +16,7 @@ const OBSERVED_ATTRIBUTES = [
   'src', 'player-src', 'title', 'aspect-ratio',
   'chapter', 'start', 'lang', 'cut',
   'autoplay', 'muted', 'loop', 'rate', 'volume',
-  'captions', 'panel', 'tab', 'transcript',
+  'captions', 'panel', 'tab', 'snippet', 'link', 'transcript',
   'theme', 'accent', 'background', 'controls',
 ] as const;
 
@@ -160,6 +160,17 @@ class WebVideoPlayerElement extends HTMLElement {
   setChapter(chapterId: string): void { if (typeof chapterId === 'string') this.#send('setChapter', { chapterId }); }
   setCut(cutId: string): void { if (typeof cutId === 'string') this.#send('setCut', { cutId }); }
   setLang(lang: string): void { if (typeof lang === 'string') this.#send('setLang', { lang }); }
+  setPanel(open: boolean): void { if (typeof open === 'boolean') this.#send('setPanel', { open }); }
+  reveal(target: { tab?: 'all' | 'chapters' | 'code' | 'links'; chapter?: string; snippet?: string; link?: string }): void {
+    if (!target || typeof target !== 'object' || Array.isArray(target)) return;
+    const payload: Record<string, string> = {};
+    if (typeof target.tab === 'string' && target.tab) payload.tab = target.tab;
+    if (typeof target.chapter === 'string' && target.chapter) payload.chapter = target.chapter;
+    if (typeof target.snippet === 'string' && target.snippet) payload.snippet = target.snippet;
+    if (typeof target.link === 'string' && target.link) payload.link = target.link;
+    if (Object.keys(payload).length !== 1) return;
+    this.#send('reveal', payload);
+  }
 
   #buildFrameUrl(): string {
     const rawSrc = this.getAttribute('src')?.trim() || './webvideo.json';
@@ -215,7 +226,9 @@ class WebVideoPlayerElement extends HTMLElement {
 
     const panel = this.getAttribute('panel')?.trim().toLowerCase();
     const transcript = this.getAttribute('transcript')?.trim().toLowerCase();
-    if (panel === 'open' || panel === '1' || transcript === 'open') {
+    if (panel === 'none' || panel === 'hidden' || panel === 'off') {
+      target.searchParams.set('panel', 'none');
+    } else if (panel === 'open' || panel === '1' || transcript === 'open') {
       target.searchParams.set('panel', '1');
     } else if (panel === 'closed' || panel === '0') {
       target.searchParams.set('panel', '0');
@@ -223,6 +236,12 @@ class WebVideoPlayerElement extends HTMLElement {
 
     const tab = this.getAttribute('tab')?.trim().toLowerCase();
     if (tab) target.searchParams.set('tab', tab);
+
+    const snippet = this.getAttribute('snippet')?.trim();
+    if (snippet) target.searchParams.set('snippet', snippet);
+
+    const link = this.getAttribute('link')?.trim();
+    if (link) target.searchParams.set('link', link);
 
     const theme = this.getAttribute('theme')?.trim().toLowerCase();
     if (theme) target.searchParams.set('theme', theme);

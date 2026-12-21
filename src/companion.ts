@@ -16,11 +16,13 @@ import { findContainingChapterAt, type PreparedRevealReference } from './timelin
 export type CompanionTab = 'all' | 'chapters' | 'code' | 'links';
 
 export interface CompanionRevealOptions {
+  chapter?: string;
   snippet?: string;
   link?: string;
   tab?: CompanionTab;
   returnMs?: number;
   focus?: boolean;
+  preserveSearch?: boolean;
 }
 
 export interface CompanionCallbacks {
@@ -28,6 +30,7 @@ export interface CompanionCallbacks {
   onReturn?(ms: number): void;
   onChapterSelect(chapter: WebVideoChapter): void;
   onCutSelect?(cutId: string): void;
+  onManualTabSelect?(tab: CompanionTab): void;
   onCopy(snippet: WebVideoSnippet, chapterId: string): void;
   onLink(link: WebVideoLink, chapterId: string): void;
   onClose(): void;
@@ -40,12 +43,15 @@ export interface CompanionController {
   setRevealRefs(
     refsBySnippet: ReadonlyMap<string, readonly PreparedRevealReference[]>,
     refsByLink: ReadonlyMap<string, readonly PreparedRevealReference[]>,
+    refsByChapter?: ReadonlyMap<string, readonly PreparedRevealReference[]>,
   ): void;
   reveal(options: CompanionRevealOptions): void;
   setActiveTime(elapsedMs: number, playing?: boolean): void;
   setVisible?(visible: boolean): void;
   setTab(tab: CompanionTab): void;
   getTab(): CompanionTab;
+  getActiveReveal?(): { kind: 'chapter' | 'snippet' | 'link'; id: string } | undefined;
+  hasActiveSearch?(): boolean;
   focusSearch(): void;
   getActiveChapter(): WebVideoChapter | undefined;
 }
@@ -609,9 +615,10 @@ export function mountCompanionPanel(
   let chapters: WebVideoChapter[] = [];
   let cuts: WebVideoCut[] = [];
   let activeCutId: string | undefined;
+  let revealRefsByChapter: ReadonlyMap<string, readonly PreparedRevealReference[]> = new Map();
   let revealRefsBySnippet: ReadonlyMap<string, readonly PreparedRevealReference[]> = new Map();
   let revealRefsByLink: ReadonlyMap<string, readonly PreparedRevealReference[]> = new Map();
-  let activeReveal: { kind: 'snippet' | 'link'; id: string; returnMs?: number } | undefined;
+  let activeReveal: { kind: 'chapter' | 'snippet' | 'link'; id: string; returnMs?: number } | undefined;
   let activeTab: CompanionTab = 'all';
   let query = '';
   let currentMs = 0;
@@ -710,6 +717,7 @@ export function mountCompanionPanel(
     btn.addEventListener('click', () => {
       const tab = btn.dataset.tab as CompanionTab;
       setTab(tab);
+      callbacks.onManualTabSelect?.(tab);
     });
   }
   function setActiveSearchHit(index: number, scroll: boolean, smooth = true): void {
@@ -789,6 +797,7 @@ export function mountCompanionPanel(
 
   function setTab(tab: CompanionTab): void {
     activeTab = tab;
+    activeReveal = undefined;
     for (const btn of tabBtns) {
       const match = btn.dataset.tab === tab;
       btn.classList.toggle('active', match);
@@ -887,9 +896,12 @@ export function mountCompanionPanel(
 
       renderedCount++;
       const card = document.createElement('section');
-      card.className = excludedByCut && activeTab === 'chapters'
-        ? 'wv-chapter wv-chapter-excluded'
-        : 'wv-chapter';
+      const isChapterRevealed = activeTab === 'chapters' && activeReveal?.kind === 'chapter' && activeReveal.id === ch.id;
+      card.className = [
+        'wv-chapter',
+        excludedByCut && activeTab === 'chapters' ? 'wv-chapter-excluded' : '',
+        isChapterRevealed ? 'wv-reveal-highlight' : '',
+      ].filter(Boolean).join(' ');
       card.dataset.chapterId = ch.id;
       card.dataset.startMs = String(ch.start_ms);
       card.dataset.endMs = String(ch.end_ms);
@@ -1028,7 +1040,7 @@ export function mountCompanionPanel(
 
       const appendRevealBar = (
         container: HTMLElement,
-        targetKind: 'snippet' | 'link',
+        targetKind: 'chapter' | 'snippet' | 'link',
         itemId: string | undefined,
         refs: readonly PreparedRevealReference[] | undefined,
       ): void => {
@@ -1068,6 +1080,10 @@ export function mountCompanionPanel(
         }
         container.appendChild(bar);
       };
+
+      if (activeTab === 'chapters') {
+        appendRevealBar(card, 'chapter', ch.id, revealRefsByChapter.get(ch.id));
+      }
 
       if (activeTab === 'code' || (activeTab === 'all' && Boolean(q))) {
         for (const sn of matchingSnippets) {
@@ -1316,13 +1332,15 @@ export function mountCompanionPanel(
     setRevealRefs(
       refsBySnippet: ReadonlyMap<string, readonly PreparedRevealReference[]>,
       refsByLink: ReadonlyMap<string, readonly PreparedRevealReference[]>,
+      refsByChapter?: ReadonlyMap<string, readonly PreparedRevealReference[]>,
     ) {
       revealRefsBySnippet = refsBySnippet;
       revealRefsByLink = refsByLink;
+      revealRefsByChapter = refsByChapter ?? new Map();
       render();
     },
     reveal(options: CompanionRevealOptions) {
-      if (query || searchInput.value) {
+      if (!options.preserveSearch && (query || searchInput.value)) {
         query = '';
         searchInput.value = '';
       }
@@ -1330,12 +1348,16 @@ export function mountCompanionPanel(
         ? 'code'
         : options.link
           ? 'links'
-          : (options.tab ?? activeTab);
+          : options.chapter
+            ? 'chapters'
+            : (options.tab ?? activeTab);
       activeReveal = options.snippet
         ? { kind: 'snippet', id: options.snippet, returnMs: options.returnMs }
         : options.link
           ? { kind: 'link', id: options.link, returnMs: options.returnMs }
-          : undefined;
+          : options.chapter
+            ? { kind: 'chapter', id: options.chapter, returnMs: options.returnMs }
+            : undefined;
       activeTab = nextTab;
       for (const b of tabBtns) {
         const isCurrent = b.dataset.tab === nextTab;
@@ -1344,11 +1366,16 @@ export function mountCompanionPanel(
       }
       followBtn.hidden = nextTab !== 'all' ? true : autoFollow;
       render();
+      const escapeAttr = (id: string) => (
+        typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id.replaceAll('"', '\\"')
+      );
       const targetAttr = options.snippet
-        ? `[data-snippet-id="${typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(options.snippet) : options.snippet.replaceAll('"', '\\"')}"]`
+        ? `[data-snippet-id="${escapeAttr(options.snippet)}"]`
         : options.link
-          ? `[data-link-id="${typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(options.link) : options.link.replaceAll('"', '\\"')}"]`
-          : undefined;
+          ? `[data-link-id="${escapeAttr(options.link)}"]`
+          : options.chapter
+            ? `[data-chapter-id="${escapeAttr(options.chapter)}"]`
+            : undefined;
       if (targetAttr && panelVisible) {
         const el = body.querySelector<HTMLElement>(targetAttr);
         if (el) {
@@ -1376,11 +1403,16 @@ export function mountCompanionPanel(
           highlightActive(false);
         }
         if (activeReveal) {
+          const escapeAttr = (id: string) => (
+            typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id.replaceAll('"', '\\"')
+          );
           const targetAttr = activeReveal.kind === 'snippet' && activeTab === 'code'
-            ? `[data-snippet-id="${typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(activeReveal.id) : activeReveal.id.replaceAll('"', '\\"')}"]`
+            ? `[data-snippet-id="${escapeAttr(activeReveal.id)}"]`
             : activeReveal.kind === 'link' && activeTab === 'links'
-              ? `[data-link-id="${typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(activeReveal.id) : activeReveal.id.replaceAll('"', '\\"')}"]`
-              : undefined;
+              ? `[data-link-id="${escapeAttr(activeReveal.id)}"]`
+              : activeReveal.kind === 'chapter' && activeTab === 'chapters'
+                ? `[data-chapter-id="${escapeAttr(activeReveal.id)}"]`
+                : undefined;
           if (targetAttr) {
             const el = body.querySelector<HTMLElement>(targetAttr);
             if (el) {
@@ -1394,6 +1426,12 @@ export function mountCompanionPanel(
     setTab,
     getTab() {
       return activeTab;
+    },
+    getActiveReveal() {
+      return activeReveal ? { kind: activeReveal.kind, id: activeReveal.id } : undefined;
+    },
+    hasActiveSearch() {
+      return Boolean(query || searchInput.value.trim());
     },
     focusSearch() {
       searchInput.focus();

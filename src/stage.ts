@@ -569,6 +569,7 @@ export interface WebVideoStageOptions {
   maxDepth?: number;
   leafStage?: boolean;
   playMusic: boolean;
+  allowReveal?: boolean;
   host: WebVideoStageHost;
 }
 
@@ -649,7 +650,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   const omittedVisualIds = leafStage
     ? new Set((manifest.visuals ?? []).filter(v => v.kind === 'webvideo').map(v => v.id))
     : undefined;
-  const allowReveal = depth === 0;
+  const allowReveal = depth === 0 && (options.allowReveal ?? true);
   const surfaceInteractions: WebVideoInteraction[] = [];
   for (const inter of manifest.interactions ?? []) {
     if (inter.visual && omittedVisualIds?.has(inter.visual)) continue;
