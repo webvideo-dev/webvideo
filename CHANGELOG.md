@@ -1,5 +1,9 @@
 # WebVideo changelog
 
+## 1.9.7
+
+- Add direct-mount player API, anchor stage links, and refine Companion cue boundaries (#165)
+
 ## 1.9.6
 
 - Align Companion target and Auto-open docs across spec, guides, and READMEs (#164)
