@@ -158,6 +158,7 @@ test('--watch hot reloads paused/playing edits, same-path assets, shorter timeli
     warn: () => {},
     openBrowser: async u => { opened.push(u); return { opened: true }; },
     loadScripts: () => ({ player: playerJs, embed: embedJs }),
+    watchDebounceMs: 20,
     signal: ac.signal,
   });
 
@@ -420,6 +421,7 @@ test('watch validation treats localized self-nesting as a leaf cycle and validat
       player: readFileSync('packages/play/player.js', 'utf8'),
       embed: readFileSync('packages/play/embed.js', 'utf8'),
     }),
+    watchDebounceMs: 20,
   };
   const ac = new AbortController();
   let boundUrl = '';

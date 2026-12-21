@@ -43,6 +43,7 @@ export interface PlayCliDeps {
     options?: ServeWebVideoOptions,
   ) => Promise<void>;
   loadScripts?: () => { player: string; embed: string };
+  watchDebounceMs?: number;
   signal?: AbortSignal;
 }
 
@@ -125,6 +126,7 @@ export async function runPlayCli(argv: string[], deps: PlayCliDeps = {}): Promis
     () => loadScripts(),
     {
       watch: values.watch,
+      watchDebounceMs: deps.watchDebounceMs,
       signal: deps.signal,
       onWatchError: message => warn(`Watch reload error: ${message}`),
     },

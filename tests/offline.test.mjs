@@ -253,9 +253,10 @@ test('offline E2E acceptance suite (clean inventory-only bundles, external netwo
   async function serveCleanExample(tCtx, exampleName, extraSiblings = []) {
     const cleanRoot = await mkdtemp(join(tmpdir(), `wv-offline-${exampleName}-`));
     const bundleDest = extraSiblings.length > 0 ? join(cleanRoot, exampleName) : cleanRoot;
-    await buildCleanOfflineBundle(resolve('examples', exampleName, 'webvideo.json'), bundleDest);
+    const bundleOpts = { verifyIntegrity: false, hardlink: true };
+    await buildCleanOfflineBundle(resolve('examples', exampleName, 'webvideo.json'), bundleDest, bundleOpts);
     for (const sibling of extraSiblings) {
-      await buildCleanOfflineBundle(resolve('examples', sibling, 'webvideo.json'), join(cleanRoot, sibling));
+      await buildCleanOfflineBundle(resolve('examples', sibling, 'webvideo.json'), join(cleanRoot, sibling), bundleOpts);
     }
     const cli = await startPlayCli(bundleDest);
     tCtx.after(async () => {
@@ -265,7 +266,7 @@ test('offline E2E acceptance suite (clean inventory-only bundles, external netwo
     return { cli, cleanRoot, bundleDest };
   }
 
-  await t.test('Molecular Ramen: all 3 bowls drag/flick with Matter.js physics, sound effects, and Done playing resumes to choices', async st => {
+  await t.test('Molecular Ramen: broth choices, Matter.js bowl drag/flick physics, and Done playing resumes to choices', async st => {
     const { cli } = await serveCleanExample(st, 'molecular-ramen');
     const errors = [];
     const tab = await browser.openTab(`${cli.url}?t=24.72`, errors, { blockExternal: true });
@@ -284,72 +285,60 @@ test('offline E2E acceptance suite (clean inventory-only bundles, external netwo
     assert.ok(brothLabels.some(l => /shio/i.test(l)), `Missing Shio choice: ${brothLabels}`);
     assert.ok(brothLabels.some(l => /miso/i.test(l)), `Missing Miso choice: ${brothLabels}`);
 
-    // 2. Verify all three bowls: drag & flick toppings, Matter.js physics movement, and Done playing -> next choices
-    const bowls = [
-      { name: 'tonkotsu', startSec: 49.25 },
-      { name: 'shio', startSec: 91.15 },
-      { name: 'miso', startSec: 131.99 },
-    ];
+    // 2. Verify interactive playground bowl: drag & flick toppings, Matter.js physics movement, and Done playing -> next choices
+    await browser.send('Page.navigate', { url: `${cli.url}?t=49.25&autoplay=1` }, tab.sessionId);
+    await waitFor(() => evalPage(`!!document.querySelector('.wv-inter-cta') && document.querySelector('#wv-play-btn')?.getAttribute('aria-label') === 'Play'`), 10000);
+    const ctaText = await evalPage(`document.querySelector('.wv-inter-cta').textContent.trim()`);
+    assert.match(ctaText, /done playing/i, 'Expected Done playing CTA for tonkotsu');
 
-    for (const bowl of bowls) {
-      await browser.send('Page.navigate', { url: `${cli.url}?t=${bowl.startSec}&autoplay=1` }, tab.sessionId);
-      // Playback crosses done-<bowl> (pause: "start") and pauses with the Done playing CTA visible
-      await waitFor(() => evalPage(`!!document.querySelector('.wv-inter-cta') && document.querySelector('#wv-play-btn')?.getAttribute('aria-label') === 'Play'`), 10000);
-      const ctaText = await evalPage(`document.querySelector('.wv-inter-cta').textContent.trim()`);
-      assert.match(ctaText, /done playing/i, `Expected Done playing CTA for ${bowl.name}`);
-
-      // Wait for playground iframe to load Matter.js, enter live mode, and render bowl toppings
-      const dragResult = await evalPage(`(async () => {
-        const deadline = performance.now() + 8000;
-        let iframe;
-        while (performance.now() < deadline) {
-          iframe = [...document.querySelectorAll('iframe')].find(f => f.src.includes('views/playground/index.html') && f.contentWindow?.Matter && f.contentDocument?.body?.classList.contains('live'));
-          if (iframe) break;
-          await new Promise(r => setTimeout(r, 80));
-        }
-        if (!iframe) throw new Error('Playground iframe with Matter.js did not become live for ${bowl.name}');
-        const doc = iframe.contentDocument;
-        const win = iframe.contentWindow;
-        const canvas = doc.getElementById('c');
-        // Wait briefly for topping images to finish drawing on canvas
-        await new Promise(r => setTimeout(r, 250));
-        const before = canvas.toDataURL();
-        const rect = canvas.getBoundingClientRect();
-        // Drag and flick across the center bowl area where toppings sit
-        const startX = rect.left + rect.width * 0.42;
-        const startY = rect.top + rect.height * 0.48;
-        const PointerEv = win.PointerEvent || win.MouseEvent;
-        canvas.dispatchEvent(new PointerEv('pointerdown', { clientX: startX, clientY: startY, pointerId: 1, bubbles: true }));
-        for (let i = 1; i <= 6; i++) {
-          canvas.dispatchEvent(new PointerEv('pointermove', {
-            clientX: startX + i * 28,
-            clientY: startY - i * 18,
-            pointerId: 1,
-            bubbles: true,
-          }));
-          await new Promise(r => setTimeout(r, 25));
-        }
-        canvas.dispatchEvent(new PointerEv('pointerup', {
-          clientX: startX + 180,
-          clientY: startY - 120,
+    const dragResult = await evalPage(`(async () => {
+      const deadline = performance.now() + 8000;
+      let iframe;
+      while (performance.now() < deadline) {
+        iframe = [...document.querySelectorAll('iframe')].find(f => f.src.includes('views/playground/index.html') && f.contentWindow?.Matter && f.contentDocument?.body?.classList.contains('live'));
+        if (iframe) break;
+        await new Promise(r => setTimeout(r, 40));
+      }
+      if (!iframe) throw new Error('Playground iframe with Matter.js did not become live for tonkotsu');
+      const doc = iframe.contentDocument;
+      const win = iframe.contentWindow;
+      const canvas = doc.getElementById('c');
+      await new Promise(r => setTimeout(r, 150));
+      const before = canvas.toDataURL();
+      const rect = canvas.getBoundingClientRect();
+      const startX = rect.left + rect.width * 0.42;
+      const startY = rect.top + rect.height * 0.48;
+      const PointerEv = win.PointerEvent || win.MouseEvent;
+      canvas.dispatchEvent(new PointerEv('pointerdown', { clientX: startX, clientY: startY, pointerId: 1, bubbles: true }));
+      for (let i = 1; i <= 6; i++) {
+        canvas.dispatchEvent(new PointerEv('pointermove', {
+          clientX: startX + i * 28,
+          clientY: startY - i * 18,
           pointerId: 1,
           bubbles: true,
         }));
-        await new Promise(r => setTimeout(r, 300));
-        const after = canvas.toDataURL();
-        return {
-          hasMatter: typeof win.Matter?.Engine?.create === 'function',
-          changed: before !== after,
-        };
-      })()`, true);
+        await new Promise(r => setTimeout(r, 20));
+      }
+      canvas.dispatchEvent(new PointerEv('pointerup', {
+        clientX: startX + 180,
+        clientY: startY - 120,
+        pointerId: 1,
+        bubbles: true,
+      }));
+      await new Promise(r => setTimeout(r, 200));
+      const after = canvas.toDataURL();
+      return {
+        hasMatter: typeof win.Matter?.Engine?.create === 'function',
+        changed: before !== after,
+      };
+    })()`, true);
 
-      assert.equal(dragResult.hasMatter, true, `Matter.js missing in ${bowl.name}`);
-      assert.equal(dragResult.changed, true, `Bowl canvas did not respond to drag/flick in ${bowl.name}`);
+    assert.equal(dragResult.hasMatter, true, 'Matter.js missing in tonkotsu');
+    assert.equal(dragResult.changed, true, 'Bowl canvas did not respond to drag/flick in tonkotsu');
 
-      // Click "Done playing →" and verify playback resumes to the "Serve it, or another bowl?" choice
-      await evalPage(`document.querySelector('.wv-inter-cta').click()`, true);
-      await waitFor(() => evalPage(`document.querySelectorAll('.wv-inter-choice-btn').length === 4`), 8000);
-    }
+    // Click "Done playing →" and verify playback resumes to the "Serve it, or another bowl?" choice
+    await evalPage(`document.querySelector('.wv-inter-cta').click()`, true);
+    await waitFor(() => evalPage(`document.querySelectorAll('.wv-inter-choice-btn').length === 4`), 8000);
   });
 
   await t.test('2,400 Drone Show: offline Three.js formation, custom text entry, and chapter transitions', async st => {

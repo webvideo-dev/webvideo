@@ -711,12 +711,15 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
       '',
     ].join('\n'));
 
+    await writeFile(join(bundleDir, 'slide.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1e293b"/></svg>');
+
     const manifest = {
       version: 1,
       title: 'Export Fixture',
       lang: 'en',
       duration_ms: 3000,
       viewport: { width: 640, height: 360 },
+      locales: [{ lang: 'fr', label: 'Français', src: './fr/webvideo.json' }],
       chapters: [
         { id: 'open', title: 'Opening', start_ms: 0, end_ms: 1000, transcript: [], snippets: [], links: [] },
         { id: 'skip', title: 'Skipped', start_ms: 1000, end_ms: 2000, transcript: [], snippets: [], links: [] },
@@ -732,11 +735,18 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
           src: './view.html',
           view: 'main',
           start_ms: 0,
-          end_ms: 3000,
+          end_ms: 2000,
           steps: [
             { at_ms: 0, step: 1 },
-            { at_ms: 2000, step: 2 },
+            { at_ms: 1000, step: 2 },
           ],
+        },
+        {
+          id: 'v2',
+          kind: 'svg',
+          src: './slide.svg',
+          start_ms: 2000,
+          end_ms: 3000,
         },
       ],
       audio: [
@@ -781,18 +791,41 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
     };
     await writeFile(join(bundleDir, 'webvideo.json'), JSON.stringify(manifest, null, 2));
 
-    // 1. Export cut with soft captions
+    // Subdirectory locale (`fr/`) with an animated SVG sharing the same `./slide.svg` relative path as root's static SVG
+    await mkdir(join(bundleDir, 'fr'), { recursive: true });
+    await writeFile(
+      join(bundleDir, 'fr/slide.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1e293b"><animate attributeName="opacity" from="0.2" to="1" dur="1s"/></rect></svg>',
+    );
+    await writeFile(
+      join(bundleDir, 'fr/captions.vtt'),
+      ['WEBVTT', '', '00:00:00.000 --> 00:00:01.000', 'Chapitre un', ''].join('\n'),
+    );
+    await writeFile(join(bundleDir, 'fr/webvideo.json'), JSON.stringify({
+      version: 1,
+      title: 'Locale Animated',
+      lang: 'fr',
+      duration_ms: 1000,
+      viewport: { width: 320, height: 180 },
+      chapters: [
+        { id: 'open', title: 'Opening', start_ms: 0, end_ms: 1000, transcript: [], snippets: [], links: [] },
+      ],
+      visuals: [{ id: 's1', kind: 'svg', src: './slide.svg', start_ms: 0, end_ms: 1000 }],
+      captions: [{ lang: 'fr', label: 'Français', default: true, vtt: './captions.vtt' }],
+    }, null, 2));
+
+    // 1. Export cut with HTML + static SVG reuse, audio ducking, soft captions, and remapped chapters
     const cutMp4 = join(workDir, 'brief.mp4');
-    await execFileAsync(process.execPath, [
+    const { stdout: cutOut } = await execFileAsync(process.execPath, [
       exportBin,
       bundleDir,
       '--cut', 'brief',
       '--fps', '10',
       '--width', '640',
       '--out', cutMp4,
-      '--quiet',
     ], { encoding: 'utf8', timeout: 60000 });
     assert.ok(existsSync(cutMp4));
+    assert.match(cutOut, /reused 9\/20 static frames/);
 
     const probe1 = ffprobeJson(cutMp4);
     const vStream = probe1.streams.find(s => s.codec_type === 'video');
@@ -829,7 +862,8 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
     assert.equal(Number(probe1.chapters[1].start_time), 1);
     assert.equal(Number(probe1.chapters[1].end_time), 2);
 
-    // 2. Export with --burn-captions and --chapter from a remote HTTP URL
+    // 2. Export subdirectory --lang fr with --burn-captions, --chapter, and yuv444p from a remote HTTP URL
+    //    (also verifies asset inspection resolves ./slide.svg against /fr/ rather than root's static /slide.svg)
     const { readFile } = await import('node:fs/promises');
     remoteServer = createServer(async (req, res) => {
       const rel = (req.url || '/').replace(/^\/+/, '').split('?')[0] || 'webvideo.json';
@@ -847,9 +881,10 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
     const port = remoteServer.address().port;
 
     const burnedMp4 = join(workDir, 'burned.mp4');
-    await execFileAsync(process.execPath, [
+    const { stdout: burnedOut } = await execFileAsync(process.execPath, [
       exportBin,
       `http://127.0.0.1:${port}/webvideo.json`,
+      '--lang', 'fr',
       '--chapter', 'open',
       '--fps', '10',
       '--width', '320',
@@ -858,8 +893,8 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
       '--pix-fmt', 'yuv444p',
       '--burn-captions',
       '--out', burnedMp4,
-      '--quiet',
     ], { encoding: 'utf8', timeout: 60000 });
+    assert.doesNotMatch(burnedOut, /reused \d+\/\d+ static frames/);
 
     const probe2 = ffprobeJson(burnedMp4);
     const v2 = probe2.streams.find(s => s.codec_type === 'video');
@@ -875,63 +910,6 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
     assert.equal(s2, undefined, 'Soft subtitle stream should be omitted when --burn-captions is set');
     assert.equal(probe2.chapters.length, 1);
     assert.equal(probe2.chapters[0].tags.title, 'Opening');
-
-    // 3. Static SVG bundle reuses unchanged frames cleanly while keeping exact CFR frame count
-    const staticDir = join(workDir, 'static-bundle');
-    await mkdir(staticDir, { recursive: true });
-    await writeFile(join(staticDir, 'slide.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1e293b"/></svg>');
-    await writeFile(join(staticDir, 'webvideo.json'), JSON.stringify({
-      version: 1,
-      title: 'Static Slide',
-      duration_ms: 2000,
-      viewport: { width: 320, height: 180 },
-      visuals: [{ id: 's1', kind: 'svg', src: './slide.svg', start_ms: 0, end_ms: 2000 }],
-    }));
-    const staticMp4 = join(workDir, 'static.mp4');
-    const { stdout: staticOut } = await execFileAsync(process.execPath, [
-      exportBin,
-      staticDir,
-      '--fps', '30',
-      '--out', staticMp4,
-    ], { encoding: 'utf8', timeout: 60000 });
-    assert.match(staticOut, /reused 59\/60 static frames/);
-    const probe3 = ffprobeJson(staticMp4);
-    const v3 = probe3.streams.find(s => s.codec_type === 'video');
-    assert.equal(Number(v3.nb_read_frames), 60);
-
-    // 4. Subdirectory locale manifest resolves asset inspection against the locale URL (not server root)
-    const localeDir = join(workDir, 'locale-bundle');
-    await mkdir(join(localeDir, 'fr'), { recursive: true });
-    await writeFile(join(localeDir, 'slide.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1e293b"/></svg>');
-    await writeFile(join(localeDir, 'fr/slide.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1e293b"><animate attributeName="opacity" from="0.2" to="1" dur="1s"/></rect></svg>');
-    await writeFile(join(localeDir, 'webvideo.json'), JSON.stringify({
-      version: 1,
-      title: 'Root Static',
-      lang: 'en',
-      duration_ms: 500,
-      viewport: { width: 320, height: 180 },
-      locales: [{ lang: 'fr', label: 'Français', src: './fr/webvideo.json' }],
-      visuals: [{ id: 's1', kind: 'svg', src: './slide.svg', start_ms: 0, end_ms: 500 }],
-    }));
-    await writeFile(join(localeDir, 'fr/webvideo.json'), JSON.stringify({
-      version: 1,
-      title: 'Locale Animated',
-      lang: 'fr',
-      duration_ms: 500,
-      viewport: { width: 320, height: 180 },
-      visuals: [{ id: 's1', kind: 'svg', src: './slide.svg', start_ms: 0, end_ms: 500 }],
-    }));
-    const localeMp4 = join(workDir, 'locale-fr.mp4');
-    const { stdout: localeOut } = await execFileAsync(process.execPath, [
-      exportBin,
-      localeDir,
-      '--lang', 'fr',
-      '--fps', '10',
-      '--out', localeMp4,
-    ], { encoding: 'utf8', timeout: 60000 });
-    assert.doesNotMatch(localeOut, /reused \d+\/\d+ static frames/);
-    const probe4 = ffprobeJson(localeMp4);
-    assert.equal(Number(probe4.streams.find(s => s.codec_type === 'video').nb_read_frames), 5);
   } finally {
     if (remoteServer) {
       remoteServer.closeAllConnections?.();

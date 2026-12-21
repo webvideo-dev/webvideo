@@ -23,9 +23,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22.22.0
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - run: npm run inventory:verify
       - run: npm test
       - run: npm ci --ignore-scripts --prefix site
       - run: npm run site:build

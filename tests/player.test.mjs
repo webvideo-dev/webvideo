@@ -15,66 +15,67 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
   before(async () => { browser = await launchCdp(chromium); });
   after(async () => { await browser?.close(); });
 
-  test('embedded navigation reports source time while the scrubber shows cut time', async t => {
+  test('embedded navigation reports source time while scrubber and chapter controls follow cut changes', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({
         duration_ms: 120000,
-        chapters: [chapter('intro', 5250, 15250), chapter('demo', 60000, 90000)],
-        cuts: [cut('intro', 'demo')],
+        chapters: [
+          chapter('pre', 0, 2000),
+          chapter('intro', 5250, 15250),
+          chapter('mid', 20000, 25000),
+          chapter('demo', 60000, 90000),
+        ],
+        cuts: [cut('intro', 'demo'), { ...cut('mid'), id: 'solo' }],
       }),
       embed: 'cut="cut"',
     });
     const result = await run(async ({ host, get, until, share }) => {
+      const prev = get('#wv-prev-btn');
+      const next = get('#wv-next-btn');
       const initial = host.state.elapsedMs;
+      const first = [prev.disabled, next.disabled];
+
       host.seek(62000);
       await until(() => host.state.elapsedMs === 62000);
       const time = get('#wv-time').textContent;
       const aria = get('.wv-scrub').getAttribute('aria-valuetext');
+
       host.seek(25000);
       await until(() => host.state.elapsedMs === 60000);
       host.seek(5300);
       await until(() => host.state.elapsedMs === 5300);
-      return { initial, time, aria, params: share() };
+      const params = share();
+
+      next.click();
+      await until(() => host.state.elapsedMs === 60000);
+      const label = get('#wv-chapter-pill').textContent;
+
+      host.setCut('');
+      await until(() => !host.state.cutId);
+      prev.click();
+      await until(() => host.state.elapsedMs === 20000);
+      const full = [prev.disabled, next.disabled];
+
+      host.setCut('solo');
+      await until(() => host.state.cutId === 'solo');
+      const solo = [prev.disabled, next.disabled];
+
+      host.setCut('cut');
+      await until(() => host.state.elapsedMs === 60000);
+      prev.click();
+      await until(() => host.state.elapsedMs === 5250);
+      return { initial, time, aria, params, label, full, solo, first, backToFirst: [prev.disabled, next.disabled] };
     });
     assert.equal(result.initial, 5250);
     assert.equal(result.time, '0:12 / 0:40');
     assert.equal(result.aria, '0:12 of 0:40');
     assert.equal(result.params.cut, 'cut');
     assert.equal(result.params.t, '5.3');
-  });
-
-  test('chapter controls update on cut changes and retain the original chapter numbers', async t => {
-    const run = await openPlayer(t, browser, {
-      video: manifest({
-        chapters: [chapter('A', 0, 2000), chapter('B', 2000, 4000), chapter('C', 4000, 6000)],
-        cuts: [cut([500, 1500], [4500, 5500]), { ...cut('B'), id: 'solo' }],
-      }),
-      embed: 'cut="cut"',
-    });
-    const result = await run(async ({ host, get, until }) => {
-      const prev = get('#wv-prev-btn');
-      const next = get('#wv-next-btn');
-      next.click();
-      await until(() => host.state.elapsedMs === 4500);
-      const label = get('#wv-chapter-pill').textContent;
-      host.setCut('');
-      await until(() => !host.state.cutId);
-      prev.click();
-      await until(() => host.state.elapsedMs === 2000);
-      const full = [prev.disabled, next.disabled];
-      host.setCut('solo');
-      await until(() => host.state.cutId === 'solo');
-      const solo = [prev.disabled, next.disabled];
-      host.setCut('cut');
-      await until(() => host.state.elapsedMs === 4500);
-      prev.click();
-      await until(() => host.state.elapsedMs === 500);
-      return { label, full, solo, first: [prev.disabled, next.disabled] };
-    });
-    assert.match(result.label, /^03\/03 · C/);
+    assert.match(result.label, /^04\/04 · demo/);
     assert.deepEqual(result.full, [false, false]);
     assert.deepEqual(result.solo, [true, true]);
     assert.deepEqual(result.first, [true, false]);
+    assert.deepEqual(result.backToFirst, [true, false]);
   });
 
   test('a cut pauses on the last included frame and resumes music at the incoming offset', async t => {
@@ -392,65 +393,98 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.audio.curves.length, 4);
   });
 
-  for (const [name, segments, start, pause, expected] of [
-    ['repeated', [[0, 500], [1000, 1500]], 1.49, [200, 500, 'end'], 1.499],
-    ['adjacent', [[0, 500], [500, 1000]], 0.46, [10, 200, 'start'], 0.51],
-  ]) {
-    test(name + ' segments map child pauses and Resume to the current occurrence', async t => {
-      const run = await openPlayer(t, browser, {
-        video: manifest({ visuals: [subvideo({ segments: segments.map(([start_ms, end_ms]) => ({ start_ms, end_ms })) })] }),
-        child: manifest({ interactions: [button('hold', pause[0], pause[1], undefined, pause[2])] }),
-        query: 't=' + start,
-      });
-      const result = await run(async ({ play, advance, playing, get, share }) => {
-        await play();
-        advance();
-        const hold = { playing: playing(), time: Number(share().t) };
-        get('[data-interaction-id="hold"] button').click();
-        return { hold, resumed: Number(share().t), playing: playing() };
-      });
-      assert.deepEqual(result.hold, { playing: false, time: expected });
-      assert.ok(result.playing);
-      assert.equal(result.resumed, pause[2] === 'end' ? 1.5 : expected);
-    });
-  }
-
-  test('a 2x child pauses at 499.5 ms before the parent jumps across a cut', async t => {
+  test('repeated and adjacent segments map child pauses and Resume to the current occurrence', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({
-        visuals: [subvideo({ segments: [{ start_ms: 0, end_ms: 500, rate: 2 }] })],
-        cuts: [cut([0, 500], [1000, 2500])],
+        duration_ms: 4000,
+        visuals: [
+          subvideo({
+            id: 'sub-rep',
+            end_ms: 1500,
+            segments: [
+              { start_ms: 0, end_ms: 500 },
+              { start_ms: 1000, end_ms: 1500 },
+            ],
+          }),
+          subvideo({
+            id: 'sub-adj',
+            src: 'child-adj.json',
+            start_ms: 2000,
+            end_ms: 3000,
+            segments: [
+              { start_ms: 2000, end_ms: 2500 },
+              { start_ms: 2500, end_ms: 3000 },
+            ],
+          }),
+        ],
       }),
-      child: manifest({ interactions: [button('hold', 700, 1000, undefined, 'end')] }),
+      child: manifest({
+        interactions: [button('hold-end', 200, 500, undefined, 'end')],
+      }),
+      files: {
+        'child-adj.json': JSON.stringify(manifest({
+          interactions: [button('hold-start', 10, 200, undefined, 'start')],
+        })),
+      },
+      query: 't=1.49',
+    });
+    const repeated = await run(async ({ play, advance, playing, get, share }) => {
+      await play();
+      advance();
+      const hold = { playing: playing(), time: Number(share().t) };
+      get('[data-interaction-id="hold-end"] button').click();
+      return { hold, resumed: Number(share().t), playing: playing() };
+    });
+    assert.deepEqual(repeated.hold, { playing: false, time: 1.499 });
+    assert.ok(repeated.playing);
+    assert.equal(repeated.resumed, 1.5);
+
+    await run.reload('t=2.46');
+    const adjacent = await run(async ({ play, advance, playing, get, share }) => {
+      await play();
+      advance();
+      const hold = { playing: playing(), time: Number(share().t) };
+      get('[data-interaction-id="hold-start"] button').click();
+      return { hold, resumed: Number(share().t), playing: playing() };
+    });
+    assert.deepEqual(adjacent.hold, { playing: false, time: 2.51 });
+    assert.ok(adjacent.playing);
+    assert.equal(adjacent.resumed, 2.51);
+  });
+
+  test('2x child pauses at 499.5 ms before a parent cut while pauses in skipped trims and gap boundaries stay inactive', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        visuals: [subvideo({
+          cut: 'cut',
+          segments: [
+            { start_ms: 0, end_ms: 500, rate: 2 },
+            { start_ms: 1000, end_ms: 1300, trim_start_ms: 1700 },
+            { start_ms: 1900, end_ms: 2900, trim_start_ms: 2300 },
+          ],
+        })],
+        cuts: [cut([0, 500], [1000, 3500])],
+      }),
+      child: manifest({
+        cuts: [cut([0, 1500], [3000, 5000])],
+        interactions: [
+          button('hold', 700, 1000, undefined, 'end'),
+          button('skip-1100', 1100, 1200, undefined, 'start'),
+          button('skip-3500', 3500, 3600, undefined, 'start'),
+        ],
+      }),
       query: 'cut=cut&t=0.46',
     });
     const result = await run(async ({ play, advance, playing, get, share }) => {
       await play();
       advance();
-      return { playing: playing(), time: share().t, active: !!get('[data-interaction-id="hold"]') };
+      const hold = { playing: playing(), time: share().t, active: !!get('[data-interaction-id="hold"]') };
+      get('[data-interaction-id="hold"] button').click();
+      advance(11);
+      return { hold, afterSkipped: { playing: playing(), time: share().t } };
     });
-    assert.deepEqual(result, { playing: false, time: '0.499', active: true });
-  });
-
-  test('child pauses inside skipped trims and at the excluded gap boundary stay inactive', async t => {
-    const run = await openPlayer(t, browser, {
-      video: manifest({ visuals: [subvideo({ cut: 'cut', segments: [
-        { start_ms: 0, end_ms: 500 },
-        { start_ms: 500, end_ms: 800, trim_start_ms: 1700 },
-        { start_ms: 1400, end_ms: 2400, trim_start_ms: 2300 },
-      ] })] }),
-      child: manifest({
-        cuts: [cut([0, 1500], [3000, 5000])],
-        interactions: [1000, 3500].map(ms => button('skip-' + ms, ms, ms + 100, undefined, 'start')),
-      }),
-      query: 't=0.25',
-    });
-    const result = await run(async ({ play, advance, playing, share }) => {
-      await play();
-      advance(8);
-      return { playing: playing(), time: share().t };
-    });
-    assert.deepEqual(result, { playing: true, time: '1.05' });
+    assert.deepEqual(result.hold, { playing: false, time: '0.499', active: true });
+    assert.deepEqual(result.afterSkipped, { playing: true, time: '2.1' });
   });
 
   test('nested music crosses cuts only after the reading pause and resumes at master time', async t => {
@@ -569,7 +603,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     ]);
   });
 
-  test('boxed hotspot tracks moving visual during playback and reveal preserves playback unless playback:"pause"', async t => {
+  test('boxed hotspot tracks moving, scaled, and rotated visuals during playback and reveal preserves playback unless playback:"pause"', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({
         duration_ms: 6000,
@@ -582,6 +616,20 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             end_ms: 6000,
             box: { x: 0.1, y: 0.2, width: 0.4, height: 0.3 },
             motion: { keyframes: [{ at_ms: 0, x: 0, y: 0 }, { at_ms: 2000, x: 0.3, y: 0.2 }] },
+          },
+          {
+            id: 'scaled-card',
+            kind: 'svg',
+            src: 'slide.svg',
+            start_ms: 0,
+            end_ms: 6000,
+            box: { x: 0.35, y: 0.35, width: 0.3, height: 0.3 },
+            motion: {
+              keyframes: [
+                { at_ms: 0, scale: 1, rotation_deg: 0 },
+                { at_ms: 1400, scale: 2, rotation_deg: 20 },
+              ],
+            },
           },
         ],
         chapters: [chapter('ch1', 0, 6000, {
@@ -598,6 +646,15 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             visual: 'card',
             start_ms: 0,
             end_ms: 3000,
+            action: { kind: 'reveal', snippet: 'scale-code' },
+          },
+          {
+            id: 'whole-card',
+            kind: 'hotspot',
+            label: 'Scaled card',
+            visual: 'scaled-card',
+            start_ms: 1200,
+            end_ms: 1800,
             action: { kind: 'reveal', snippet: 'scale-code' },
           },
           {
@@ -643,9 +700,20 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         && Boolean(get('[data-snippet-id="scale-code"].wv-reveal-highlight'));
       const returnText = get('.wv-reveal-return')?.textContent?.trim() ?? '';
 
-      // Advance to scheduled reading pause at 1400ms
+      // Advance to scheduled reading pause at 1400ms and verify scale+rotation hotspot bounds
       advance(10);
       const hitScheduledPause = !playing() && Number(share().t) === 1.4;
+      const layers = [...get('#wv-stage-group').querySelectorAll('.wv-layer')];
+      const scaledLayer = layers[1];
+      const scaledBtn = get('[data-interaction-id="whole-card"] button.wv-inter-hotspot-attached');
+      const lr = scaledLayer.getBoundingClientRect();
+      const br = scaledBtn.getBoundingClientRect();
+      const hitScaledEdge = document.elementFromPoint(br.left + br.width * 0.85, br.top + br.height * 0.5);
+      const scaledTransformMatch = Math.abs(br.width - lr.width) < 2
+        && Math.abs(br.height - lr.height) < 2
+        && Math.abs(br.left - lr.left) < 2
+        && Math.abs(br.top - lr.top) < 2
+        && (hitScaledEdge === scaledBtn || scaledBtn.contains(hitScaledEdge));
 
       // Repeat clicking hotspot while paused -> stays paused (never auto-resumes)
       btn.click();
@@ -679,6 +747,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         revealedOpen,
         hasReturn: returnText.includes('Return'),
         hitScheduledPause,
+        scaledTransformMatch,
         stayedPausedOnReveal,
         playingBeforeOptIn,
         pointLabelUnclipped,
@@ -697,74 +766,13 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       revealedOpen: true,
       hasReturn: true,
       hitScheduledPause: true,
+      scaledTransformMatch: true,
       stayedPausedOnReveal: true,
       playingBeforeOptIn: true,
       pointLabelUnclipped: true,
       pausedAfterOptIn: true,
       playingAfterStageClick: true,
       pausedAfterSecondStageClick: true,
-    });
-  });
-
-  test('visual-attached hotspot follows visual scale and rotation transforms without drawing a box', async t => {
-    const run = await openPlayer(t, browser, {
-      video: manifest({
-        duration_ms: 4000,
-        visuals: [
-          {
-            id: 'scaled-card',
-            kind: 'svg',
-            src: 'slide.svg',
-            start_ms: 0,
-            end_ms: 4000,
-            box: { x: 0.35, y: 0.35, width: 0.3, height: 0.3 },
-            motion: {
-              keyframes: [
-                { at_ms: 0, scale: 1, rotation_deg: 0 },
-                { at_ms: 1000, scale: 2, rotation_deg: 20 },
-              ],
-            },
-          },
-        ],
-        chapters: [chapter('ch1', 0, 4000, { snippets: [{ id: 's1', kind: 'code', code: 'scale(2)' }] })],
-        interactions: [
-          {
-            id: 'whole-card',
-            kind: 'hotspot',
-            label: 'Scaled card',
-            visual: 'scaled-card',
-            start_ms: 0,
-            end_ms: 4000,
-            action: { kind: 'reveal', snippet: 's1' },
-          },
-        ],
-      }),
-      query: 't=1&panel=0',
-    });
-
-    const result = await run(async ({ play, get }) => {
-      await play();
-      const layer = get('#wv-stage-group .wv-layer');
-      const btn = get('[data-interaction-id="whole-card"] button.wv-inter-hotspot-attached');
-      const lr = layer.getBoundingClientRect();
-      const br = btn.getBoundingClientRect();
-      // Click near the scaled outer right edge (well outside the unscaled 0.3-wide box)
-      const hitEl = document.elementFromPoint(br.left + br.width * 0.85, br.top + br.height * 0.5);
-      return {
-        widthMatch: Math.abs(br.width - lr.width) < 2,
-        heightMatch: Math.abs(br.height - lr.height) < 2,
-        leftMatch: Math.abs(br.left - lr.left) < 2,
-        topMatch: Math.abs(br.top - lr.top) < 2,
-        edgeHitsHotspot: hitEl === btn || btn.contains(hitEl),
-      };
-    });
-
-    assert.deepEqual(result, {
-      widthMatch: true,
-      heightMatch: true,
-      leftMatch: true,
-      topMatch: true,
-      edgeHitsHotspot: true,
     });
   });
 
@@ -890,6 +898,8 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     });
 
     const result = await run(async ({ get }) => {
+      const rawTimeout = window.setTimeout.bind(window);
+      window.setTimeout = (fn, ms, ...args) => rawTimeout(fn, typeof ms === 'number' ? Math.max(1, Math.round(ms / 5)) : ms, ...args);
       const root = get('#webvideo-root');
       const fsBtn = get('#wv-fs-btn');
       const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -1006,7 +1016,11 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       advance(4);
       const pausedLiveText = pausedHud.textContent;
 
+      const session = { type: 'auto' };
+      Object.defineProperty(navigator, 'audioSession', { configurable: true, value: session });
+
       await play();
+      const audioSessionType = session.type;
       advance(6);
       const playingText = pausedHud.textContent;
 
@@ -1037,9 +1051,11 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         endedText,
         afterSwitchText,
         hiddenAfterDisable,
+        audioSessionType,
       };
     });
 
+    assert.equal(result.audioSessionType, 'playback');
     assert.equal(result.beforeHudExists, false);
     assert.equal(result.initialChecked, false);
     assert.equal(result.pausedHidden, false);
@@ -1054,20 +1070,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.hiddenAfterDisable, true);
   });
 
-  test('playback switches navigator.audioSession.type to playback when supported', async t => {
-    const run = await openPlayer(t, browser, {
-      video: manifest({ audio: [music()] }),
-    });
-    const sessionType = await run(async ({ play }) => {
-      const session = { type: 'auto' };
-      Object.defineProperty(navigator, 'audioSession', { configurable: true, value: session });
-      await play();
-      return session.type;
-    });
-    assert.equal(sessionType, 'playback');
-  });
-
-  test('play starts without waiting for deferred clips or slow music and joins music once decoded', async t => {
+  test('play starts without waiting for deferred clips or slow music and late-decoded continue_on_pause music joins during pause', async t => {
     const locales = [
       { lang: 'en', label: 'English', src: 'webvideo.json' },
       { lang: 'de', label: 'Deutsch', src: 'webvideo.json?locale=de' },
@@ -1077,15 +1080,16 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         duration_ms: 20000,
         lang: 'en',
         locales,
+        interactions: [button('hold', 300, 1200, undefined, 'start')],
         audio: [
           { id: 'open', kind: 'sfx', src: 'bed.wav?part=open', start_ms: 0, end_ms: 2000, duration_ms: 2000 },
-          { id: 'score', kind: 'music', src: 'bed.wav?part=score', duration_ms: 6000 },
+          music({ src: 'bed.wav?part=score' }),
           { id: 'later', kind: 'speech', src: 'bed.wav?part=later', start_ms: 12000, end_ms: 15000, duration_ms: 3000 },
         ],
       }),
     });
 
-    const result = await run(async ({ get, until, playing, audio }) => {
+    const result = await run(async ({ get, until, playing, advance, audio }) => {
       const realFetch = window.fetch.bind(window);
       let releaseScore;
       let releaseLater;
@@ -1111,144 +1115,132 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       const startDelayMs = performance.now() - t0;
       const startsBeforeScore = audio.starts.length;
 
-      releaseScore();
-      await until(() => audio.starts.length === 2);
-      const startsAfterScore = audio.starts.length;
-
-      releaseLater();
-      return { startDelayMs, startsBeforeScore, startsAfterScore };
-    });
-
-    assert.equal(result.startsBeforeScore, 1);
-    assert.equal(result.startsAfterScore, 2);
-    assert.ok(result.startDelayMs < 1000, `expected play to start promptly, got ${result.startDelayMs}ms`);
-  });
-
-  test('late-decoded continue_on_pause music starts during an active interaction pause', async t => {
-    const locales = [
-      { lang: 'en', label: 'English', src: 'webvideo.json' },
-      { lang: 'de', label: 'Deutsch', src: 'webvideo.json?locale=de' },
-    ];
-    const run = await openPlayer(t, browser, {
-      video: manifest({
-        duration_ms: 6000,
-        lang: 'en',
-        locales,
-        interactions: [button('hold', 200, 1200, undefined, 'start')],
-        audio: [
-          { id: 'open', kind: 'sfx', src: 'bed.wav?part=open', start_ms: 0, end_ms: 2000, duration_ms: 2000 },
-          music({ src: 'bed.wav?part=score' }),
-        ],
-      }),
-    });
-
-    const result = await run(async ({ get, until, play, playing, advance, audio }) => {
-      const realFetch = window.fetch.bind(window);
-      let releaseScore;
-      const scoreGate = new Promise(resolve => { releaseScore = resolve; });
-      let sawOpenFetch = false;
-      window.fetch = async (input, init) => {
-        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-        if (url.includes('part=open')) sawOpenFetch = true;
-        if (url.includes('part=score')) await scoreGate;
-        return realFetch(input, init);
-      };
-
-      const langSelect = get('#wv-lang-select');
-      langSelect.value = 'de';
-      langSelect.dispatchEvent(new Event('change', { bubbles: true }));
-      await until(() => sawOpenFetch);
-
-      await play();
-      // Advance into the scheduled interaction pause before score finishes decoding.
-      advance(3);
+      // Advance into the scheduled interaction pause before continue_on_pause music finishes decoding
+      advance(4);
       await until(() => !playing() && !!get('[data-interaction-id="hold"]'));
       const startsAtPause = audio.starts.length;
 
       releaseScore();
       await until(() => audio.starts.length === 2);
-      return {
-        startsAtPause,
-        startsAfterDecode: audio.starts.length,
-        stillPaused: !playing(),
-        joinedOffset: audio.starts[1],
-      };
+      const startsAfterScore = audio.starts.length;
+      const stillPaused = !playing();
+      const joinedOffset = audio.starts[1];
+
+      releaseLater();
+      return { startDelayMs, startsBeforeScore, startsAtPause, startsAfterScore, stillPaused, joinedOffset };
     });
 
+    assert.equal(result.startsBeforeScore, 1);
     assert.equal(result.startsAtPause, 1);
-    assert.equal(result.startsAfterDecode, 2);
+    assert.equal(result.startsAfterScore, 2);
     assert.equal(result.stillPaused, true);
-    assert.ok(result.joinedOffset >= 0.19 && result.joinedOffset <= 0.25, `unexpected offset ${result.joinedOffset}`);
+    assert.ok(result.joinedOffset >= 0.29 && result.joinedOffset <= 0.35, `unexpected offset ${result.joinedOffset}`);
+    assert.ok(result.startDelayMs < 1000, `expected play to start promptly, got ${result.startDelayMs}ms`);
   });
 
-  test('rolling audio window defers distant clips and paused music, reprioritizes on seek, and evicts out-of-window buffers', async t => {
+  test('rolling audio window warms deep links, defers distant clips and paused music, reprioritizes on seek, and evicts active/paused buffers', async t => {
     const locales = [
       { lang: 'en', label: 'English', src: 'webvideo.json' },
       { lang: 'de', label: 'Deutsch', src: 'webvideo.json?locale=de' },
     ];
     const run = await openPlayer(t, browser, {
+      query: 't=45',
       video: manifest({
         duration_ms: 120000,
         lang: 'en',
         locales,
+        interactions: [button('hold', 45300, 46200, undefined, 'start')],
         audio: [
           { id: 'c0', kind: 'speech', src: 'bed.wav?part=c0', start_ms: 0, end_ms: 4000, duration_ms: 4000 },
-          music({ src: 'bed.wav?part=score' }),
-          { id: 'c1', kind: 'speech', src: 'bed.wav?part=c1', start_ms: 10000, end_ms: 14000, duration_ms: 4000 },
-          { id: 'c2', kind: 'speech', src: 'bed.wav?part=c2', start_ms: 90000, end_ms: 94000, duration_ms: 4000 },
+          { id: 'c45', kind: 'speech', src: 'bed.wav?part=c45', start_ms: 45000, end_ms: 49000, duration_ms: 4000 },
+          music({ id: 'bed45', src: 'bed.wav?part=score', start_ms: 45000, end_ms: 52000, duration_ms: 6000 }),
+          { id: 'c55', kind: 'speech', src: 'bed.wav?part=c55', start_ms: 55000, end_ms: 59000, duration_ms: 4000 },
+          { id: 'c90', kind: 'speech', src: 'bed.wav?part=c90', start_ms: 90000, end_ms: 94000, duration_ms: 4000 },
         ],
       }),
     });
 
-    const result = await run(async ({ get, until, play, audio }) => {
+    const result = await run(async ({ get, until, play, advance, playing }) => {
+      // Initial paused deep link (?t=45) warms c45 without warming t=0 (c0)
+      const initialAudioUrls = () => performance.getEntriesByType('resource')
+        .map(e => e.name)
+        .filter(name => name.includes('bed.wav?part='));
+      await until(() => initialAudioUrls().some(u => u.includes('part=c45')));
+      await new Promise(r => setTimeout(r, 40));
+      const initialUrls = initialAudioUrls();
+      const warmedDeep = initialUrls.some(u => u.includes('part=c45'));
+      const warmedStart = initialUrls.some(u => u.includes('part=c0'));
+
       const realFetch = window.fetch.bind(window);
       const fetched = [];
+      const counts = { c0: 0, c45: 0, score: 0, c55: 0, c90: 0 };
       window.fetch = async (input, init) => {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-        const m = url.match(/part=(c\d|score)/);
-        if (m) fetched.push(m[1]);
+        const m = url.match(/part=(c0|c45|c55|c90|score)/);
+        if (m) {
+          fetched.push(m[1]);
+          counts[m[1]]++;
+        }
         return realFetch(input, init);
       };
 
+      const seekTo = ms => {
+        const scrub = get('.wv-scrub');
+        const rect = scrub.getBoundingClientRect();
+        const x = rect.left + (ms / 120000) * rect.width;
+        scrub.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
+        scrub.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
+      };
+
+      // Locale switch resets to t=0 paused: warms only c0 (defers c45, c90, and paused music)
       const langSelect = get('#wv-lang-select');
       langSelect.value = 'de';
       langSelect.dispatchEvent(new Event('change', { bubbles: true }));
-      await until(() => fetched.includes('c0'));
-      await new Promise(r => setTimeout(r, 80));
+      await until(() => counts.c0 === 1);
+      await new Promise(r => setTimeout(r, 40));
       const pausedFetched = [...fetched];
 
+      // Seek to 45s and play: warms c45, c55, and score; then single seek to 90s evicts active c45
+      seekTo(45000);
       await play();
-      await until(() => fetched.includes('c1') && fetched.includes('score'));
-      await new Promise(r => setTimeout(r, 80));
-      const playingEarlyFetched = [...fetched];
+      await until(() => counts.c45 >= 1 && counts.c55 >= 1 && counts.score >= 1);
+      const playingWindowFetched = [...new Set(fetched.filter(x => x !== 'c0'))].sort();
+      const c45BeforePlayingSeek = counts.c45;
+      seekTo(90000);
+      await until(() => counts.c90 >= 1);
+      seekTo(45000);
+      await until(() => counts.c45 > c45BeforePlayingSeek);
+      const evictedOnPlayingSeek = counts.c45 > c45BeforePlayingSeek;
 
-      // Seek to 90s: c2 is prioritized immediately and c0/c1 are evicted outside the retention window.
-      const scrub = get('.wv-scrub');
-      const rect = scrub.getBoundingClientRect();
-      const x90 = rect.left + (90000 / 120000) * rect.width;
-      scrub.dispatchEvent(new PointerEvent('pointerdown', { clientX: x90, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
-      scrub.dispatchEvent(new PointerEvent('pointerup', { clientX: x90, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
-      await until(() => fetched.includes('c2') && audio.starts.length >= 3);
-      const afterSeek90CountC0 = fetched.filter(x => x === 'c0').length;
-
-      // Seek back to 0s: evicted c0 must be re-fetched and played cleanly.
-      const x0 = rect.left + 1;
-      scrub.dispatchEvent(new PointerEvent('pointerdown', { clientX: x0, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
-      scrub.dispatchEvent(new PointerEvent('pointerup', { clientX: x0, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
-      await until(() => fetched.filter(x => x === 'c0').length > afterSeek90CountC0);
+      // Advance into interaction pause at 45.3s (score continues on pause), then single paused seek to 90s evicts score
+      advance(4);
+      await until(() => !playing() && !!get('[data-interaction-id="hold"]'));
+      const scoreBeforePausedSeek = counts.score;
+      seekTo(90000);
+      await new Promise(r => setTimeout(r, 40));
+      seekTo(45000);
+      await play();
+      await until(() => counts.score > scoreBeforePausedSeek);
+      const evictedOnPausedSeek = counts.score > scoreBeforePausedSeek;
 
       return {
+        warmedDeep,
+        warmedStart,
         pausedFetched,
-        playingEarlyFetched,
-        fetchedC2: fetched.includes('c2'),
-        refetchedC0AfterEviction: fetched.filter(x => x === 'c0').length > afterSeek90CountC0,
+        playingWindowFetched,
+        fetchedC90: counts.c90 >= 1,
+        evictedOnPlayingSeek,
+        evictedOnPausedSeek,
       };
     });
 
+    assert.equal(result.warmedDeep, true);
+    assert.equal(result.warmedStart, false);
     assert.deepEqual(result.pausedFetched, ['c0']);
-    assert.deepEqual([...new Set(result.playingEarlyFetched)].sort(), ['c0', 'c1', 'score']);
-    assert.equal(result.fetchedC2, true);
-    assert.equal(result.refetchedC0AfterEviction, true);
+    assert.deepEqual(result.playingWindowFetched, ['c45', 'c55', 'score']);
+    assert.equal(result.fetchedC90, true);
+    assert.equal(result.evictedOnPlayingSeek, true);
+    assert.equal(result.evictedOnPausedSeek, true);
   });
 
   test('nested stage window uses effective child rate without thrashing high-rate child buffers', async t => {
@@ -1286,7 +1278,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       // Advance >1s in parent time so parent maintainAudioWindow ticks repeatedly while child plays at 4x.
       for (let i = 0; i < 12; i++) {
         advance(1);
-        await new Promise(r => setTimeout(r, 15));
+        await new Promise(r => setTimeout(r, 10));
       }
       return { counts };
     });
@@ -1331,113 +1323,14 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
 
       await play();
       await until(() => fetched.has('seg2'));
-      await new Promise(r => setTimeout(r, 60));
+      await new Promise(r => setTimeout(r, 40));
       return { fetched: [...fetched].sort() };
     });
 
     assert.deepEqual(result.fetched, ['seg1', 'seg2']);
   });
 
-  test('paused deep link warms the resolved initial timestamp instead of t=0', async t => {
-    const run = await openPlayer(t, browser, {
-      query: 't=67',
-      video: manifest({
-        duration_ms: 100000,
-        audio: [
-          { id: 'start', kind: 'speech', src: 'bed.wav?part=start', start_ms: 0, end_ms: 4000, duration_ms: 4000 },
-          { id: 'deep', kind: 'speech', src: 'bed.wav?part=deep', start_ms: 66000, end_ms: 70000, duration_ms: 4000 },
-        ],
-      }),
-    });
-
-    const result = await run(async ({ until }) => {
-      const audioUrls = () => performance.getEntriesByType('resource')
-        .map(e => e.name)
-        .filter(name => name.includes('bed.wav?part='));
-      await until(() => audioUrls().some(u => u.includes('part=deep')));
-      await new Promise(r => setTimeout(r, 80));
-      const urls = audioUrls();
-      return {
-        warmedDeep: urls.some(u => u.includes('part=deep')),
-        warmedStart: urls.some(u => u.includes('part=start')),
-      };
-    });
-
-    assert.equal(result.warmedDeep, true);
-    assert.equal(result.warmedStart, false);
-  });
-
-  test('single seek evicts pre-seek active audio buffers immediately while playing or interaction-paused', async t => {
-    const locales = [
-      { lang: 'en', label: 'English', src: 'webvideo.json' },
-      { lang: 'de', label: 'Deutsch', src: 'webvideo.json?locale=de' },
-    ];
-    const run = await openPlayer(t, browser, {
-      video: manifest({
-        duration_ms: 120000,
-        lang: 'en',
-        locales,
-        interactions: [button('hold', 300, 1200, undefined, 'start')],
-        audio: [
-          { id: 'c0', kind: 'speech', src: 'bed.wav?part=c0', start_ms: 0, end_ms: 4000, duration_ms: 4000 },
-          music({ id: 'bed0', src: 'bed.wav?part=bed0', start_ms: 0, end_ms: 5000, duration_ms: 5000 }),
-          { id: 'c90', kind: 'speech', src: 'bed.wav?part=c90', start_ms: 90000, end_ms: 94000, duration_ms: 4000 },
-        ],
-      }),
-    });
-
-    const result = await run(async ({ get, until, play, advance, playing }) => {
-      const realFetch = window.fetch.bind(window);
-      const counts = { c0: 0, bed0: 0, c90: 0 };
-      window.fetch = async (input, init) => {
-        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-        const m = url.match(/part=(c0|bed0|c90)/);
-        if (m) counts[m[1]]++;
-        return realFetch(input, init);
-      };
-
-      const seekTo = ms => {
-        const scrub = get('.wv-scrub');
-        const rect = scrub.getBoundingClientRect();
-        const x = rect.left + (ms / 120000) * rect.width;
-        scrub.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
-        scrub.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: rect.top + rect.height / 2, bubbles: true, pointerId: 1 }));
-      };
-
-      const langSelect = get('#wv-lang-select');
-      langSelect.value = 'de';
-      langSelect.dispatchEvent(new Event('change', { bubbles: true }));
-      await until(() => counts.c0 === 1);
-
-      // 1. Playing: c0 is actively playing -> single seek to 90s must evict c0 immediately.
-      await play();
-      await until(() => counts.bed0 === 1);
-      const c0BeforePlayingSeek = counts.c0;
-      seekTo(90000);
-      await until(() => counts.c90 >= 1);
-      seekTo(0);
-      await until(() => counts.c0 > c0BeforePlayingSeek);
-      const evictedOnPlayingSeek = counts.c0 > c0BeforePlayingSeek;
-
-      // 2. Interaction pause: bed0 is actively continuing on pause -> single paused seek to 90s must evict bed0.
-      advance(3);
-      await until(() => !playing() && !!get('[data-interaction-id="hold"]'));
-      const bed0BeforePausedSeek = counts.bed0;
-      seekTo(90000);
-      await new Promise(r => setTimeout(r, 60));
-      seekTo(0);
-      await play();
-      await until(() => counts.bed0 > bed0BeforePausedSeek);
-      const evictedOnPausedSeek = counts.bed0 > bed0BeforePausedSeek;
-
-      return { evictedOnPlayingSeek, evictedOnPausedSeek };
-    });
-
-    assert.equal(result.evictedOnPlayingSeek, true);
-    assert.equal(result.evictedOnPausedSeek, true);
-  });
-
-  test('built-in stage interactions inherit Companion theme tokens and allow independent overrides', async t => {
+  test('built-in stage interactions inherit Companion theme tokens, allow overrides, and clamp inside compact stages', async t => {
     const run = await openPlayer(t, browser, {
       query: 't=0.5&panel=1',
       video: manifest({
@@ -1450,36 +1343,37 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             label: 'Choose your broth',
             start_ms: 0,
             end_ms: 2000,
-            point: { x: 0.5, y: 0.5 },
+            point: { x: 0.85, y: 0.5 },
             choices: [
               { id: 'c1', label: 'Tonkotsu', action: { kind: 'resume' } },
               { id: 'c2', label: 'Yuzu Shio', action: { kind: 'resume' } },
+              { id: 'c3', label: 'Spicy Miso', action: { kind: 'resume' } },
             ],
           },
           {
             id: 'cta1',
             kind: 'cta',
-            label: 'Done playing',
+            label: 'Done playing →',
             start_ms: 0,
             end_ms: 2000,
-            point: { x: 0.2, y: 0.8 },
+            point: { x: 0.875, y: 0.9 },
             action: { kind: 'resume' },
           },
           {
             id: 'hs1',
             kind: 'hotspot',
-            label: 'Inspect garnish',
+            label: 'Inspect right-bottom edge',
             start_ms: 0,
             end_ms: 2000,
-            point: { x: 0.8, y: 0.3 },
+            point: { x: 0.92, y: 0.92 },
             action: { kind: 'resume' },
           },
         ],
       }),
     });
 
-    const result = await run(async ({ get, until }) => {
-      await until(() => !!get('.wv-inter-choice') && !!get('.wv-inter-cta') && !!get('.wv-inter-hotspot span') && !!get('.wv-panel'));
+    const result = await run(async ({ get, until, advance }) => {
+      await until(() => !!get('.wv-inter-choice-title') && !!get('.wv-inter-cta') && !!get('.wv-inter-hotspot span') && !!get('.wv-panel'));
       const readColors = () => {
         const cs = el => getComputedStyle(el);
         return {
@@ -1512,78 +1406,8 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       await until(() => getComputedStyle(get('.wv-inter-choice')).backgroundColor === 'rgb(18, 52, 86)');
       const overridden = readColors();
 
-      return { dark, light, overridden };
-    });
-
-    // Dark theme: interactions inherit Companion ink and accent
-    assert.equal(result.dark.choiceInk, result.dark.panelInk);
-    assert.equal(result.dark.btnInk, result.dark.panelInk);
-    assert.equal(result.dark.hotspotLabelInk, result.dark.panelInk);
-    assert.equal(result.dark.ctaBg, 'rgb(255, 201, 120)');
-    assert.equal(result.dark.ctaInk, 'rgb(11, 15, 25)');
-
-    // Light theme: surface and ink flip together with Companion (not stuck dark)
-    assert.notEqual(result.light.panelBg, result.dark.panelBg);
-    assert.notEqual(result.light.choiceBg, result.dark.choiceBg);
-    assert.notEqual(result.light.btnBg, result.dark.btnBg);
-    assert.notEqual(result.light.hotspotLabelBg, result.dark.hotspotLabelBg);
-    assert.equal(result.light.choiceInk, result.light.panelInk);
-    assert.equal(result.light.btnInk, result.light.panelInk);
-    assert.equal(result.light.hotspotLabelInk, result.light.panelInk);
-
-    // Independent interaction token overrides affect stage interactions only, not Companion
-    assert.equal(result.overridden.panelBg, result.light.panelBg);
-    assert.equal(result.overridden.panelInk, result.light.panelInk);
-    assert.equal(result.overridden.choiceBg, 'rgb(18, 52, 86)');
-    assert.equal(result.overridden.choiceInk, 'rgb(250, 240, 230)');
-    assert.equal(result.overridden.hotspotLabelBg, 'rgb(18, 52, 86)');
-    assert.equal(result.overridden.ctaBg, 'rgb(220, 38, 38)');
-  });
-
-  test('compact stages keep question titles visible and clamp edge-placed interactions inside stage bounds', async t => {
-    const run = await openPlayer(t, browser, {
-      query: 't=0.5&panel=0',
-      video: manifest({
-        duration_ms: 4000,
-        interactions: [
-          {
-            id: 'edge-choice',
-            kind: 'choice',
-            label: 'Choose your broth',
-            start_ms: 0,
-            end_ms: 2000,
-            point: { x: 0.85, y: 0.5 },
-            choices: [
-              { id: 'c1', label: 'Tonkotsu', action: { kind: 'resume' } },
-              { id: 'c2', label: 'Yuzu Shio', action: { kind: 'resume' } },
-              { id: 'c3', label: 'Spicy Miso', action: { kind: 'resume' } },
-            ],
-          },
-          {
-            id: 'edge-cta',
-            kind: 'cta',
-            label: 'Done playing →',
-            start_ms: 0,
-            end_ms: 2000,
-            point: { x: 0.875, y: 0.9 },
-            action: { kind: 'resume' },
-          },
-          {
-            id: 'edge-hotspot',
-            kind: 'hotspot',
-            label: 'Inspect right-bottom edge',
-            start_ms: 0,
-            end_ms: 2000,
-            point: { x: 0.92, y: 0.92 },
-            action: { kind: 'resume' },
-          },
-        ],
-      }),
-    });
-
-    const result = await run(async ({ get, until, advance }) => {
-      await until(() => !!get('.wv-inter-choice-title') && !!get('.wv-inter-cta') && !!get('.wv-inter-hotspot span'));
-      // Simulate compact mobile stage width (390px wide) and flush ResizeObserver's rAF
+      // Close Companion and simulate compact mobile stage width (390px wide)
+      get('#wv-panel-btn').click();
       const root = get('#webvideo-root');
       root.style.width = '390px';
       root.style.height = '560px';
@@ -1606,7 +1430,11 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         r.right <= stage.right + 1 &&
         r.top >= stage.top - 1 &&
         r.bottom <= stage.bottom + 1;
+
       return {
+        dark,
+        light,
+        overridden,
         stageW: Math.round(stage.width),
         stageRect: { l: Math.round(stage.left), r: Math.round(stage.right), t: Math.round(stage.top), b: Math.round(stage.bottom) },
         choiceRect: { l: Math.round(choice.left), r: Math.round(choice.right), t: Math.round(choice.top), b: Math.round(choice.bottom) },
@@ -1618,6 +1446,27 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         labelPlacement: labelEl.dataset.placement ?? 'bottom',
       };
     });
+
+    assert.equal(result.dark.choiceInk, result.dark.panelInk);
+    assert.equal(result.dark.btnInk, result.dark.panelInk);
+    assert.equal(result.dark.hotspotLabelInk, result.dark.panelInk);
+    assert.equal(result.dark.ctaBg, 'rgb(255, 201, 120)');
+    assert.equal(result.dark.ctaInk, 'rgb(11, 15, 25)');
+
+    assert.notEqual(result.light.panelBg, result.dark.panelBg);
+    assert.notEqual(result.light.choiceBg, result.dark.choiceBg);
+    assert.notEqual(result.light.btnBg, result.dark.btnBg);
+    assert.notEqual(result.light.hotspotLabelBg, result.dark.hotspotLabelBg);
+    assert.equal(result.light.choiceInk, result.light.panelInk);
+    assert.equal(result.light.btnInk, result.light.panelInk);
+    assert.equal(result.light.hotspotLabelInk, result.light.panelInk);
+
+    assert.equal(result.overridden.panelBg, result.light.panelBg);
+    assert.equal(result.overridden.panelInk, result.light.panelInk);
+    assert.equal(result.overridden.choiceBg, 'rgb(18, 52, 86)');
+    assert.equal(result.overridden.choiceInk, 'rgb(250, 240, 230)');
+    assert.equal(result.overridden.hotspotLabelBg, 'rgb(18, 52, 86)');
+    assert.equal(result.overridden.ctaBg, 'rgb(220, 38, 38)');
 
     assert.ok(result.stageW <= 390, `expected compact stage width, got ${result.stageW}`);
     assert.notEqual(result.titleDisplay, 'none');
@@ -2139,7 +1988,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(afterLocale.ctx.shareUrl, `${afterLocale.origin}${afterLocale.pathname}?lang=de`);
   });
 
-  test('webvideo:context omits chapterId outside half-open [start_ms, end_ms) chapter intervals', async t => {
+  test('chapter gaps clear active chapter pill, host state, and webvideo:context chapterId without premature events', async t => {
     const viewHtml = `<!doctype html><meta charset="utf-8"><body><script>
       window.__contexts = [];
       window.addEventListener('message', e => {
@@ -2150,50 +1999,88 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
 
     const run = await openPlayer(t, browser, {
       video: manifest({
-        duration_ms: 5000,
+        duration_ms: 4000,
         chapters: [
           chapter('first', 1000, 2000),
           chapter('second', 3000, 4000),
         ],
         visuals: [
-          { id: 'v1', kind: 'html', src: 'views/gap/index.html', view: 'gap', start_ms: 0, end_ms: 5000 },
+          { id: 'v1', kind: 'html', src: 'views/gap/index.html', view: 'gap', start_ms: 0, end_ms: 4000 },
         ],
       }),
       files: { 'views/gap/index.html': viewHtml },
       embed: '',
     });
 
-    const sampled = await run(async ({ host, get, until }) => {
+    const result = await run(async ({ host, get, until, play, advance }) => {
       await until(() => get('.wv-layer iframe')?.contentWindow?.__contexts?.length > 0);
       const win = get('.wv-layer iframe').contentWindow;
-      const latest = () => {
+      const latestCtx = () => {
         const c = win.__contexts[win.__contexts.length - 1];
         return { hasChapterId: 'chapterId' in c, chapterId: c.chapterId };
       };
-      const results = { at0: latest() };
+      const chapterEvents = [];
+      host.addEventListener('webvideo:chapter', ev => chapterEvents.push(ev.detail.chapterId));
 
+      const at0 = latestCtx();
       const seekAndRead = async (ms, expectChapterId) => {
         host.seek(ms);
         await until(() => host.state.elapsedMs === ms && win.__contexts[win.__contexts.length - 1].chapterId === expectChapterId);
-        return latest();
+        return latestCtx();
       };
 
-      results.at1500 = await seekAndRead(1500, 'first');
-      results.at2000 = await seekAndRead(2000, undefined);
-      results.at2500 = await seekAndRead(2500, undefined);
-      results.at3500 = await seekAndRead(3500, 'second');
-      results.at4500 = await seekAndRead(4500, undefined);
-      return results;
+      const at1500 = await seekAndRead(1500, 'first');
+      const pillAtFirst = get('#wv-chapter-pill').textContent;
+      chapterEvents.length = 0;
+
+      // Play across 2000ms into gap [2000, 3000): clears pill, host.state.chapterId, and context chapterId without emitting 'second'
+      await play();
+      advance(7); // 1500 -> 2200ms
+      host.pause();
+      await until(() => host.state.status === 'paused' && win.__contexts[win.__contexts.length - 1].chapterId === undefined);
+      const pillInGap = get('#wv-chapter-pill').textContent;
+      const gapStateChapter = host.state.chapterId;
+      const at2200 = latestCtx();
+      const chaptersInGap = [...chapterEvents];
+
+      // Check exact half-open boundary at 2000ms, then re-enter 'first' and play 'second' through completion (4000ms)
+      const at2000 = await seekAndRead(2000, undefined);
+      await seekAndRead(1500, 'first');
+      const at3500 = await seekAndRead(3500, 'second');
+      host.play();
+      await until(() => host.state.status === 'playing');
+      advance(8);
+      await until(() => window.events.some(ev => ev.name === 'ended'));
+      const pillAtEnd = get('#wv-chapter-pill').textContent;
+
+      return {
+        at0,
+        at1500,
+        at2000,
+        at2200,
+        at3500,
+        pillAtFirst,
+        pillInGap,
+        gapStateChapter,
+        chaptersInGap,
+        pillAtEnd,
+        endChapterId: host.state.chapterId,
+        allChapters: [...chapterEvents],
+      };
     });
 
-    assert.deepEqual(sampled, {
-      at0: { hasChapterId: false },
-      at1500: { hasChapterId: true, chapterId: 'first' },
-      at2000: { hasChapterId: false },
-      at2500: { hasChapterId: false },
-      at3500: { hasChapterId: true, chapterId: 'second' },
-      at4500: { hasChapterId: false },
-    });
+    assert.deepEqual(result.at0, { hasChapterId: false });
+    assert.deepEqual(result.at1500, { hasChapterId: true, chapterId: 'first' });
+    assert.deepEqual(result.at2000, { hasChapterId: false });
+    assert.deepEqual(result.at2200, { hasChapterId: false });
+    assert.deepEqual(result.at3500, { hasChapterId: true, chapterId: 'second' });
+    assert.match(result.pillAtFirst, /01\/02/);
+    assert.equal(result.pillInGap, 'Chapters');
+    assert.equal(result.gapStateChapter, undefined);
+    assert.deepEqual(result.chaptersInGap, []);
+    assert.deepEqual(result.allChapters, ['first', 'second']);
+    assert.equal(result.endChapterId, 'second');
+    assert.match(result.pillAtEnd, /02\/02/);
   });
 
   test('share menu renders a live local SVG QR code, strips embed params, shows loopback hint, and hides on compact viewports', async t => {
@@ -3125,60 +3012,6 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.dismissedHidden, true);
   });
 
-  test('chapter gaps clear active chapter state without prematurely emitting final webvideo:chapter', async t => {
-    const run = await openPlayer(t, browser, {
-      video: manifest({
-        duration_ms: 3000,
-        chapters: [
-          chapter('first', 0, 1000),
-          chapter('second', 2000, 3000),
-        ],
-      }),
-      embed: '',
-    });
-
-    const result = await run(async ({ host, get, until, play, advance }) => {
-      const chapterEvents = [];
-      host.addEventListener('webvideo:chapter', ev => chapterEvents.push(ev.detail.chapterId));
-      const pillAtStart = get('#wv-chapter-pill').textContent;
-      await play();
-      advance(12); // 1200ms -> inside gap [1000, 2000)
-      host.pause();
-      await until(() => host.state.status === 'paused');
-      const pillInGap = get('#wv-chapter-pill').textContent;
-      const gapStateChapter = host.state.chapterId;
-      const chaptersBeforeEntry = [...chapterEvents];
-
-      // Re-enter 'first', then advance into 'second' and to completion (3000ms)
-      host.seek(500);
-      await until(() => host.state.elapsedMs === 500);
-      host.seek(2200);
-      await until(() => host.state.elapsedMs === 2200);
-      host.play();
-      await until(() => host.state.status === 'playing');
-      advance(12);
-      await until(() => window.events.some(ev => ev.name === 'ended'));
-      const pillAtEnd = get('#wv-chapter-pill').textContent;
-      return {
-        pillAtStart,
-        pillInGap,
-        gapStateChapter,
-        chaptersBeforeEntry,
-        pillAtEnd,
-        endChapterId: host.state.chapterId,
-        allChapters: [...chapterEvents],
-      };
-    });
-
-    assert.match(result.pillAtStart, /01\/02/);
-    assert.equal(result.pillInGap, 'Chapters');
-    assert.equal(result.gapStateChapter, undefined, 'chapterId must clear to undefined inside a chapter gap');
-    assert.deepEqual(result.chaptersBeforeEntry, [], 'gap must not prematurely emit final chapter');
-    assert.deepEqual(result.allChapters, ['first', 'second'], 're-entering first and entering second must each emit webvideo:chapter');
-    assert.equal(result.endChapterId, 'second', 'holding final visual frame at end keeps final chapter active');
-    assert.match(result.pillAtEnd, /02\/02/);
-  });
-
   test('animated layers route fractional motion offsets through GPU translate3d instead of pixel-snapped CSS left/top', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({
@@ -3758,6 +3591,13 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         return origLoad();
       };
 
+      const origWinSetTimeout = win.setTimeout.bind(win);
+      win.setTimeout = (fn, ms, ...args) => origWinSetTimeout(
+        fn,
+        typeof ms === 'number' && ms >= 400 ? Math.round(ms / 10) : ms,
+        ...args,
+      );
+
       host.play();
       vid.dispatchEvent(new win.Event('waiting'));
       vid.dispatchEvent(new win.Event('canplay'));
@@ -3773,11 +3613,12 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       const loadCountAtFail = loadAttempts;
 
       // Verify retries stopped (no unbounded loop)
-      await new Promise(resolve => setTimeout(resolve, 400));
+      await new Promise(resolve => setTimeout(resolve, 80));
       const seekCountAfterWait = seekAttempts.length;
       const loadCountAfterWait = loadAttempts;
 
       // Once healthy again, an explicit user seek clears the recoverable seek-stall error and resumes real playback
+      win.setTimeout = origWinSetTimeout;
       permanentlyStuck = false;
       delete vid.seeking;
       delete vid.readyState;
