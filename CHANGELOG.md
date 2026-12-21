@@ -1,5 +1,9 @@
 # WebVideo changelog
 
+## 1.9.6
+
+- Align Companion target and Auto-open docs across spec, guides, and READMEs (#164)
+
 ## 1.9.5
 
 - Composable actions[], unified Companion targets, Auto-open control, and non-intrusive fullscreen (#163)
