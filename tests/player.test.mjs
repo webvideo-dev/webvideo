@@ -3819,4 +3819,243 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.ok(result.recoveredCurrentTime >= 1.45);
     assert.equal(result.finalStatus, 'playing');
   });
+
+  test('stage fullscreen hides footer, starts with Companion closed, allows manual/reveal toggles while suppressing open cues, and restores prior Companion state', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 5000,
+        chapters: [chapter('One', 0, 5000, {
+          snippets: [{ id: 's1', kind: 'code', label: 'Config', language: 'json', code: '{"ok":true}' }],
+        })],
+        interactions: [
+          {
+            id: 'reveal-spot',
+            kind: 'hotspot',
+            label: 'Inspect config',
+            start_ms: 0,
+            end_ms: 5000,
+            point: { x: 0.5, y: 0.5 },
+            action: { kind: 'reveal', snippet: 's1' },
+          },
+        ],
+        companion: {
+          open: true,
+          cues: [
+            { at_ms: 150, open: true, snippet: 's1' },
+            { at_ms: 450, open: false },
+          ],
+        },
+      }),
+    });
+
+    const result = await run(async ({ get, play, advance, playing }) => {
+      const root = get('#webvideo-root');
+      const workspace = get('#wv-workspace');
+      const stageWrap = get('#wv-stage-wrap');
+      const footer = get('#wv-footer');
+      const divider = get('#wv-divider');
+      const companionHost = get('#wv-companion-host');
+      const fsExit = get('#wv-fs-exit');
+      const closeBtn = get('.wv-close');
+      const searchInput = get('.wv-search');
+      const isOpen = () => workspace.classList.contains('panel-open');
+      const isShown = el => getComputedStyle(el).display !== 'none';
+      const press = key => window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      const overlaps = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+
+      // Force pseudo-fullscreen fallback first so #wv-fs-exit layout and click behavior are exercised
+      Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => false });
+      Object.defineProperty(document, 'webkitFullscreenEnabled', { configurable: true, get: () => false });
+
+      const initiallyOpen = isOpen();
+      press('s');
+      advance(1);
+      const entryState = {
+        inStageFs: root.classList.contains('wv-stage-fullscreen') && root.classList.contains('wv-pseudo-fullscreen'),
+        footerHidden: !isShown(footer),
+        panelClosed: !isOpen() && !isShown(companionHost) && !isShown(divider),
+        fsExitVisibleInStageWrap: stageWrap.contains(fsExit) && isShown(fsExit),
+      };
+
+      // Authored cue with open: true must stay suppressed while in stage fullscreen
+      await play();
+      advance(2); // t=200ms crosses { at_ms: 150, open: true }
+      const suppressedOpenCue = !isOpen() && !isShown(companionHost);
+
+      // Pressing T opens Companion in resizable split alongside stage while #wv-footer stays hidden
+      press('t');
+      advance(1); // t=300ms
+      const stageRectOpen = stageWrap.getBoundingClientRect();
+      const compRectOpen = companionHost.getBoundingClientRect();
+      const fsExitRect = fsExit.getBoundingClientRect();
+      const closeRect = closeBtn.getBoundingClientRect();
+      const openedWithT = {
+        open: isOpen() && isShown(companionHost) && isShown(divider),
+        footerHidden: !isShown(footer),
+        splitSideBySide: stageRectOpen.width > 0 && compRectOpen.width > 0 && stageRectOpen.right <= compRectOpen.left + 8,
+        fsExitInsideStage: fsExitRect.right <= stageRectOpen.right + 1,
+        noExitCloseOverlap: !overlaps(fsExitRect, closeRect),
+      };
+
+      // Resizing divider adjusts split width cleanly in stage fullscreen
+      divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+      advance(1); // t=400ms
+      const resizedWider = companionHost.getBoundingClientRect().width > compRectOpen.width && !isShown(footer);
+
+      // Authored cue with open: false must not auto-close manually opened Companion in stage fullscreen
+      advance(1); // t=500ms crosses { at_ms: 450, open: false }
+      const suppressedCloseCue = isOpen() && isShown(companionHost);
+
+      // Pressing T again closes Companion back to pure stage fullscreen
+      press('t');
+      advance(1);
+      const closedWithT = !isOpen() && !isShown(companionHost) && !isShown(divider) && !isShown(footer);
+
+      // Pressing / opens Companion and focuses search; clicking Companion × closes it
+      press('/');
+      advance(1);
+      const openedWithSlash = isOpen() && document.activeElement === searchInput && !isShown(footer);
+      closeBtn.click();
+      advance(1);
+      const closedWithX = !isOpen() && !isShown(companionHost) && !companionHost.contains(document.activeElement);
+
+      // On-stage reveal interaction remains rendered and opens Companion in stage fullscreen
+      const spot = get('[data-interaction-id="reveal-spot"] button');
+      spot.click();
+      advance(1);
+      const openedWithReveal = isOpen()
+        && Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight'))
+        && !isShown(footer);
+
+      // Close in stage fullscreen, then exit via #wv-fs-exit while playing: restores prior open=true without pausing
+      press('t');
+      advance(1);
+      const playingBeforeExitClick = playing();
+      fsExit.click();
+      advance(1);
+      const restoredOpenAfterFsExit = {
+        exitedFs: !root.classList.contains('wv-stage-fullscreen') && !root.classList.contains('wv-pseudo-fullscreen'),
+        footerShown: isShown(footer),
+        restoredOpen: isOpen(),
+        stillPlaying: playingBeforeExitClick && playing(),
+      };
+
+      // Now close Companion in normal mode (prior state = closed), enter stage fullscreen, open Companion, and switch to F
+      press('t');
+      advance(1);
+      const closedBeforeStageFs = !isOpen();
+      press('s');
+      advance(1);
+      press('t');
+      advance(1);
+      const openDuringStageFs = isOpen();
+      press('f');
+      advance(1);
+      const restoredClosedOnSwitchToF = {
+        inFullPlayerFs: root.classList.contains('wv-pseudo-fullscreen') && !root.classList.contains('wv-stage-fullscreen'),
+        footerShown: isShown(footer),
+        restoredClosed: !isOpen(),
+      };
+
+      // Open Companion in full-player fullscreen (F), switch to stage fullscreen (S), then exit via Escape
+      press('t');
+      advance(1);
+      press('s');
+      advance(1);
+      const closedOnSwitchFromFToS = root.classList.contains('wv-stage-fullscreen') && !isOpen() && !isShown(footer);
+      press('Escape');
+      advance(1);
+      const restoredOpenAfterEscape = !root.classList.contains('wv-pseudo-fullscreen')
+        && !root.classList.contains('wv-stage-fullscreen')
+        && isOpen()
+        && isShown(footer);
+
+      // Also verify native Fullscreen API entry/exit via S restores prior open state
+      let fsEl = null;
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fsEl });
+      Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => true });
+      Object.defineProperty(root, 'requestFullscreen', {
+        configurable: true,
+        value: () => {
+          fsEl = root;
+          document.dispatchEvent(new Event('fullscreenchange'));
+          return Promise.resolve();
+        },
+      });
+      Object.defineProperty(document, 'exitFullscreen', {
+        configurable: true,
+        value: () => {
+          fsEl = null;
+          document.dispatchEvent(new Event('fullscreenchange'));
+          return Promise.resolve();
+        },
+      });
+      press('s');
+      advance(1);
+      const nativeStageEnteredClosed = fsEl === root && root.classList.contains('wv-stage-fullscreen') && !isOpen();
+      press('s');
+      advance(1);
+      const nativeStageExitedRestoredOpen = fsEl === null && !root.classList.contains('wv-stage-fullscreen') && isOpen();
+
+      return {
+        initiallyOpen,
+        entryState,
+        suppressedOpenCue,
+        openedWithT,
+        resizedWider,
+        suppressedCloseCue,
+        closedWithT,
+        openedWithSlash,
+        closedWithX,
+        openedWithReveal,
+        restoredOpenAfterFsExit,
+        closedBeforeStageFs,
+        openDuringStageFs,
+        restoredClosedOnSwitchToF,
+        closedOnSwitchFromFToS,
+        restoredOpenAfterEscape,
+        nativeStageEnteredClosed,
+        nativeStageExitedRestoredOpen,
+      };
+    });
+
+    assert.equal(result.initiallyOpen, true);
+    assert.deepEqual(result.entryState, {
+      inStageFs: true,
+      footerHidden: true,
+      panelClosed: true,
+      fsExitVisibleInStageWrap: true,
+    });
+    assert.equal(result.suppressedOpenCue, true);
+    assert.deepEqual(result.openedWithT, {
+      open: true,
+      footerHidden: true,
+      splitSideBySide: true,
+      fsExitInsideStage: true,
+      noExitCloseOverlap: true,
+    });
+    assert.equal(result.resizedWider, true);
+    assert.equal(result.suppressedCloseCue, true);
+    assert.equal(result.closedWithT, true);
+    assert.equal(result.openedWithSlash, true);
+    assert.equal(result.closedWithX, true);
+    assert.equal(result.openedWithReveal, true);
+    assert.deepEqual(result.restoredOpenAfterFsExit, {
+      exitedFs: true,
+      footerShown: true,
+      restoredOpen: true,
+      stillPlaying: true,
+    });
+    assert.equal(result.closedBeforeStageFs, true);
+    assert.equal(result.openDuringStageFs, true);
+    assert.deepEqual(result.restoredClosedOnSwitchToF, {
+      inFullPlayerFs: true,
+      footerShown: true,
+      restoredClosed: true,
+    });
+    assert.equal(result.closedOnSwitchFromFToS, true);
+    assert.equal(result.restoredOpenAfterEscape, true);
+    assert.equal(result.nativeStageEnteredClosed, true);
+    assert.equal(result.nativeStageExitedRestoredOpen, true);
+  });
 });
