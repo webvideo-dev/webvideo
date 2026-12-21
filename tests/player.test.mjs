@@ -4064,4 +4064,158 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.nativeStageEnteredClosed, true);
     assert.equal(result.nativeStageExitedRestoredOpen, true);
   });
+
+  test('Auto-open companion setting suppresses automatic companion open/close while preserving background cue sync and explicit viewer controls', async t => {
+    const locales = [
+      { lang: 'en', label: 'English', src: 'webvideo.json' },
+      { lang: 'de', label: 'Deutsch', src: 'webvideo.de.json' },
+    ];
+    const baseVideo = (lang, chapterTitle, snippetCode) => manifest({
+      duration_ms: 5000,
+      lang,
+      locales,
+      chapters: [chapter(chapterTitle, 0, 5000, {
+        id: 'ch-1',
+        snippets: [{ id: 's1', kind: 'code', label: 'Config', language: 'json', code: snippetCode }],
+        links: [{ id: 'l1', label: 'Docs', url: 'https://example.com/docs' }],
+      })],
+      interactions: [
+        {
+          id: 'reveal-spot',
+          kind: 'hotspot',
+          label: 'Inspect link',
+          start_ms: 0,
+          end_ms: 5000,
+          point: { x: 0.5, y: 0.5 },
+          action: { kind: 'reveal', link: 'l1' },
+        },
+      ],
+      companion: {
+        open: true,
+        cues: [
+          { at_ms: 150, open: true, snippet: 's1' },
+          { at_ms: 450, open: false },
+          { at_ms: 750, open: true, tab: 'links' },
+        ],
+      },
+    });
+    const run = await openPlayer(t, browser, {
+      video: baseVideo('en', 'One', '{"lang":"en"}'),
+      files: { 'webvideo.de.json': JSON.stringify(baseVideo('de', 'Eins', '{"lang":"de"}')) },
+    });
+
+    // 1. Default state: checked, manifest.companion.open=true opens Companion; unchecking persists to localStorage
+    const initial = await run(({ get }) => {
+      const check = get('#wv-auto-open-companion-check');
+      const workspace = get('#wv-workspace');
+      const defaultChecked = check.checked;
+      const openedByDefault = workspace.classList.contains('panel-open');
+      get('#wv-settings-btn').click();
+      check.click();
+      const stored = JSON.parse(localStorage.getItem('webvideo:prefs') || '{}');
+      return { defaultChecked, openedByDefault, uncheckedAfterClick: !check.checked, storedAutoOpen: stored.autoOpenCompanion };
+    });
+    assert.deepEqual(initial, {
+      defaultChecked: true,
+      openedByDefault: true,
+      uncheckedAfterClick: true,
+      storedAutoOpen: false,
+    });
+
+    // 2. Reload without ?panel=1: preference persists, manifest.companion.open=true is suppressed,
+    //    companion.cues open:true/false are suppressed while background tab/snippet sync and explicit controls work.
+    await run.reload('');
+    const afterReload = await run(async ({ get, play, advance, until }) => {
+      const check = get('#wv-auto-open-companion-check');
+      const workspace = get('#wv-workspace');
+      const panelBtn = get('#wv-panel-btn');
+      const searchInput = get('.wv-search');
+      const isOpen = () => workspace.classList.contains('panel-open');
+      const press = key => window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+      const persistedUnchecked = !check.checked;
+      const suppressedOnLoad = !isOpen();
+
+      // Cross { at_ms: 150, open: true, snippet: 's1' } -> panel stays closed, snippet revealed in background
+      await play();
+      advance(2); // t=200ms
+      const stayedClosedOnOpenCue = !isOpen();
+      const activeTabAfterCue = get('.wv-tab[aria-selected="true"]')?.dataset.tab;
+      const snippetHighlightedInBg = Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight'));
+
+      // Explicit T opens Companion (already on Code tab with snippet s1 highlighted), and crossing open: false does not auto-close it
+      press('t');
+      advance(1); // t=300ms
+      const openedWithT = isOpen();
+      advance(2); // t=500ms crosses { at_ms: 450, open: false }
+      const stayedOpenOnCloseCue = isOpen();
+
+      // Close via #wv-panel-btn, then cross { at_ms: 750, open: true, tab: 'links' } -> stays closed, tab updated in background
+      panelBtn.click();
+      advance(1); // t=600ms
+      const closedWithBtn = !isOpen();
+      advance(2); // t=800ms crosses { at_ms: 750, open: true, tab: 'links' }
+      const stayedClosedOnTabCue = !isOpen();
+      const tabUpdatedInBg = get('.wv-tab[aria-selected="true"]')?.dataset.tab;
+
+      // Explicit #wv-panel-btn, /, and on-stage reveal interaction all open Companion
+      panelBtn.click();
+      const openedWithBtn = isOpen();
+      panelBtn.click();
+      press('/');
+      const openedWithSlash = isOpen() && document.activeElement === searchInput;
+      press('t');
+      get('[data-interaction-id="reveal-spot"] button').click();
+      const openedWithReveal = isOpen() && Boolean(get('[data-link-id="l1"].wv-reveal-highlight'));
+
+      // Close Companion, switch locale -> preference stays unchecked and new manifest's companion.open: true is suppressed
+      press('t');
+      const langSelect = get('#wv-lang-select');
+      langSelect.value = 'de';
+      langSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      await until(() => get('#wv-chapter-pill').textContent.includes('Eins'));
+      const retainedAcrossLocale = !check.checked && !isOpen();
+
+      return {
+        persistedUnchecked,
+        suppressedOnLoad,
+        stayedClosedOnOpenCue,
+        activeTabAfterCue,
+        snippetHighlightedInBg,
+        openedWithT,
+        stayedOpenOnCloseCue,
+        closedWithBtn,
+        stayedClosedOnTabCue,
+        tabUpdatedInBg,
+        openedWithBtn,
+        openedWithSlash,
+        openedWithReveal,
+        retainedAcrossLocale,
+      };
+    });
+    assert.deepEqual(afterReload, {
+      persistedUnchecked: true,
+      suppressedOnLoad: true,
+      stayedClosedOnOpenCue: true,
+      activeTabAfterCue: 'code',
+      snippetHighlightedInBg: true,
+      openedWithT: true,
+      stayedOpenOnCloseCue: true,
+      closedWithBtn: true,
+      stayedClosedOnTabCue: true,
+      tabUpdatedInBg: 'links',
+      openedWithBtn: true,
+      openedWithSlash: true,
+      openedWithReveal: true,
+      retainedAcrossLocale: true,
+    });
+
+    // 3. Explicit ?panel=1 still opens Companion even when Auto-open companion is unchecked in webvideo:prefs
+    await run.reload('panel=1');
+    const explicitQuery = await run(({ get }) => ({
+      persistedUnchecked: !get('#wv-auto-open-companion-check').checked,
+      openedByQuery: get('#wv-workspace').classList.contains('panel-open'),
+    }));
+    assert.deepEqual(explicitQuery, { persistedUnchecked: true, openedByQuery: true });
+  });
 });

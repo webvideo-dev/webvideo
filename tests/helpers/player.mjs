@@ -72,6 +72,16 @@ export async function openPlayer(t, browser, { video, child, files, query = '', 
       features: [{ name: 'prefers-reduced-motion', value: enabled ? 'reduce' : 'no-preference' }],
     }, tab.sessionId);
   };
+  run.reload = async (nextQuery = query) => {
+    await evaluate('window.__wvBeforeReload = true');
+    const url = cli.url + (embed === undefined ? (nextQuery ? '?' + nextQuery : '') : 'host.html');
+    const navigation = await browser.send('Page.navigate', { url }, tab.sessionId);
+    if (navigation.errorText) throw new Error(navigation.errorText);
+    await waitFor(() => evaluate(embed === undefined
+      ? "!window.__wvBeforeReload && !!document.querySelector('#wv-play-btn')"
+      : "!window.__wvBeforeReload && window.events?.some(event => event.name === 'ready')"));
+    await evaluate(`(${setupPlayer})(${Boolean(child)})`);
+  };
   return run;
 }
 

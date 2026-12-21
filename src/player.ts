@@ -514,6 +514,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     <div id="wv-settings-menu" class="wv-menu" hidden>
       <button id="wv-restart-btn" type="button">Restart from beginning</button>
       <label><input id="wv-cinema-check" type="checkbox"> <span>Cinema mode</span></label>
+      <label><input id="wv-auto-open-companion-check" type="checkbox" checked> <span>Auto-open companion</span></label>
       <label><input id="wv-perf-check" type="checkbox"> <span>Performance HUD</span></label>
       <label>Theme <select id="wv-theme-select"><option value="dark">Dark</option><option value="light">Light</option></select></label>
       <label>Accent <input id="wv-accent-input" type="color" value="#60a5fa" aria-label="Accent color"></label>
@@ -600,6 +601,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const settingsMenu = root.querySelector('#wv-settings-menu') as HTMLElement;
   const restartBtn = root.querySelector('#wv-restart-btn') as HTMLButtonElement;
   const cinemaCheck = root.querySelector('#wv-cinema-check') as HTMLInputElement;
+  const autoOpenCompanionCheck = root.querySelector('#wv-auto-open-companion-check') as HTMLInputElement;
   const perfCheck = root.querySelector('#wv-perf-check') as HTMLInputElement;
   const perfHud = createPerfHud(stageWrap, getPerfContext);
   const themeSelect = root.querySelector('#wv-theme-select') as HTMLSelectElement;
@@ -667,6 +669,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     rate?: number;
     captions?: boolean;
     panelWidth?: number;
+    autoOpenCompanion?: boolean;
   }
   const loadPrefs = (): SavedPrefs => {
     try {
@@ -761,6 +764,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let idleTimer: number | undefined;
   let loop = query.loop ?? false;
   let captionsEnabled = query.captions ?? prefs.captions ?? false;
+  let autoOpenCompanion = typeof prefs.autoOpenCompanion === 'boolean' ? prefs.autoOpenCompanion : true;
   let selectedCaptionLang: string | undefined;
   const loadedVttCues = new Map<string, WebVideoCaptionCue[] | null>();
   const pendingVttLoads = new Set<string>();
@@ -793,6 +797,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   volumeInput.value = String(volume);
   musicVolInput.value = String(musicVolume);
   musicMuteCheck.checked = musicMuted;
+  autoOpenCompanionCheck.checked = autoOpenCompanion;
   muteBtn.classList.toggle('alt', muted);
   if (prefs.panelWidth && prefs.panelWidth >= 300) {
     workspace.style.setProperty('--wv-panel-width', `${prefs.panelWidth}px`);
@@ -1358,7 +1363,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     musicBtn.hidden = !(rootStage?.hasAudibleMusic() ?? false);
     triggeredCompanionCues.clear();
     lastCompanionPlayMs = undefined;
-    if (query.panel === undefined && typeof manifest.companion?.open === 'boolean') {
+    if (autoOpenCompanion && query.panel === undefined && typeof manifest.companion?.open === 'boolean') {
       if (activeStageFullscreen) {
         savedPanelBeforeStageFullscreen = manifest.companion.open;
       } else {
@@ -1523,7 +1528,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const crossed = collectCrossedCompanionCues(cues, startMs, endMs, triggeredCompanionCues, includeStart, excludeEnd);
     for (const item of crossed) {
       triggeredCompanionCues.add(item.index);
-      if (typeof item.cue.open === 'boolean') setPanelOpen(item.cue.open);
+      if (autoOpenCompanion && typeof item.cue.open === 'boolean') setPanelOpen(item.cue.open);
       if (item.cue.snippet || item.cue.link) {
         companion.reveal({
           snippet: item.cue.snippet,
@@ -2463,6 +2468,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     play();
   });
   cinemaCheck.addEventListener('change', () => setCinemaMode(cinemaCheck.checked));
+  autoOpenCompanionCheck.addEventListener('change', () => {
+    autoOpenCompanion = autoOpenCompanionCheck.checked;
+    savePrefs({ autoOpenCompanion });
+  });
   perfCheck.addEventListener('change', () => {
     perfHud.setEnabled(perfCheck.checked, getPerfContext());
   });
