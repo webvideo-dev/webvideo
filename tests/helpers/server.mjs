@@ -1,46 +1,52 @@
-import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { runPlayCli } from '../../dist/play.js';
 
 export function listen(server) {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolveListen, reject) => {
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve(server.address().port));
+    server.listen(0, '127.0.0.1', () => resolveListen(server.address().port));
   });
 }
 
+let cachedScripts;
+function loadPackagedScripts() {
+  if (!cachedScripts) {
+    cachedScripts = {
+      player: readFileSync(resolve('packages/player/player.js'), 'utf8'),
+      embed: readFileSync(resolve('packages/player/embed.js'), 'utf8'),
+    };
+  }
+  return cachedScripts;
+}
+
 export async function startPlayCli(target) {
-  const child = spawn(process.execPath, ['packages/play/play.js', target, '--host', '127.0.0.1', '--port', '0', '--no-open'], {
-    stdio: ['ignore', 'pipe', 'pipe'],
+  const ac = new AbortController();
+  let resolveReady;
+  let rejectReady;
+  const readyPromise = new Promise((res, rej) => {
+    resolveReady = res;
+    rejectReady = rej;
   });
-  const url = await new Promise((resolveUrl, rejectUrl) => {
-    let stdout = '';
-    let stderr = '';
-    const timer = setTimeout(() => rejectUrl(new Error(`CLI start timeout: ${stderr}`)), 8000);
-    timer.unref();
-    child.once('error', rejectUrl);
-    child.stdout.on('data', chunk => {
-      stdout += chunk.toString('utf8');
-      const m = stdout.match(/Open (http:\/\/[^\s]+) to play/);
-      if (m) {
-        clearTimeout(timer);
-        resolveUrl(m[1]);
-      }
-    });
-    child.stderr.on('data', chunk => { stderr += chunk.toString('utf8'); });
-    child.once('exit', code => {
-      clearTimeout(timer);
-      rejectUrl(new Error(`CLI exited early (${code}): ${stderr}`));
-    });
-  }).catch(error => {
-    child.kill();
-    throw error;
+
+  const serverPromise = runPlayCli([target, '--host', '127.0.0.1', '--port', '0', '--no-open'], {
+    loadScripts: loadPackagedScripts,
+    log: line => {
+      const m = line.match(/Open (http:\/\/[^\s]+) to play/);
+      if (m) resolveReady(m[1]);
+    },
+    warn: () => {},
+    signal: ac.signal,
+  }).catch(err => {
+    rejectReady(err);
   });
+
+  const url = await readyPromise;
   return {
     url,
     stop: async () => {
-      if (child.exitCode === null) {
-        child.kill('SIGTERM');
-        await new Promise(r => child.once('exit', r));
-      }
+      ac.abort();
+      await serverPromise;
     },
   };
 }

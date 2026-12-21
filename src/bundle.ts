@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { constants, copyFile, link, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, posix, relative, resolve } from 'node:path';
 import { validateWebVideoManifest, type WebVideoFileEntry, type WebVideoManifest } from './contracts.js';
 import { isWebVideoManifestFilename } from './urls.js';
@@ -964,7 +964,7 @@ export async function verifyBundle(
 export async function buildCleanOfflineBundle(
   manifestPathInput: string,
   destDirInput: string,
-  options: { includeLocales?: boolean; verifyIntegrity?: boolean } = {},
+  options: { includeLocales?: boolean; verifyIntegrity?: boolean; hardlink?: boolean } = {},
 ): Promise<{ copiedFiles: string[]; manifests: string[] }> {
   const manifestPath = resolve(manifestPathInput);
   const srcDir = dirname(manifestPath);
@@ -1021,7 +1021,19 @@ export async function buildCleanOfflineBundle(
         }
       }
       await mkdir(dirname(destFile), { recursive: true });
-      await copyFile(srcFile, destFile);
+      if (options.hardlink) {
+        try {
+          await link(srcFile, destFile);
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException)?.code === 'EXDEV') {
+            await copyFile(srcFile, destFile, constants.COPYFILE_FICLONE);
+          } else {
+            throw err;
+          }
+        }
+      } else {
+        await copyFile(srcFile, destFile);
+      }
       copiedFiles.add(bundleRel);
     }
   }

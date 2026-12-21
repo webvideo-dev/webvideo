@@ -1,10 +1,24 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { listen } from './helpers/server.mjs';
 import { findBrowser, launchCdp, waitFor } from './helpers/chromium.mjs';
+
+let sharedCdpPromise;
+async function getSharedCdp(browserPath) {
+  if (!sharedCdpPromise) {
+    sharedCdpPromise = launchCdp(browserPath);
+  }
+  return sharedCdpPromise;
+}
+after(async () => {
+  if (sharedCdpPromise) {
+    const cdp = await sharedCdpPromise.catch(() => undefined);
+    await cdp?.close();
+  }
+});
 
 test('bridge origin, command, state patch, and HTML view payload validation', async () => {
   const {
@@ -317,7 +331,7 @@ test('third-party HTML keeps publisher origin isolation and normal interactions 
     const playerOrigin = `http://player.localhost:${playerPort}`;
     const hostOrigin = `http://host.localhost:${hostPort}`;
 
-    cdp = await launchCdp(browserPath);
+    cdp = await getSharedCdp(browserPath);
 
     const { openTab, evaluate, attachFrame } = cdp;
 
@@ -422,13 +436,9 @@ test('third-party HTML keeps publisher origin isolation and normal interactions 
       await cdp.send('Target.disposeBrowserContext', { browserContextId: tab.browserContextId });
     }
   } finally {
-    try {
-      await cdp?.close();
-    } finally {
-      for (const s of [pubServer, playerServer, hostServer]) {
-        s.closeAllConnections?.();
-        s.close();
-      }
+    for (const s of [pubServer, playerServer, hostServer]) {
+      s.closeAllConnections?.();
+      s.close();
     }
   }
 });
@@ -557,7 +567,7 @@ test('host/player/view bridges allow controls, choices, and active geometry whil
     const playerOrigin = `http://player.localhost:${playerPort}`;
     const hostOrigin = `http://host.localhost:${hostPort}`;
 
-    cdp = await launchCdp(browserPath);
+    cdp = await getSharedCdp(browserPath);
     const { browserContextId, sessionId: hostSession } = await cdp.openTab(`${hostOrigin}/host.html`);
     const { evaluate: evalIn, attachFrame } = cdp;
 
@@ -600,13 +610,9 @@ test('host/player/view bridges allow controls, choices, and active geometry whil
 
     await cdp.send('Target.disposeBrowserContext', { browserContextId });
   } finally {
-    try {
-      await cdp?.close();
-    } finally {
-      for (const s of [pubServer, playerServer, hostServer]) {
-        s.closeAllConnections?.();
-        s.close();
-      }
+    for (const s of [pubServer, playerServer, hostServer]) {
+      s.closeAllConnections?.();
+      s.close();
     }
   }
 });
@@ -814,7 +820,7 @@ test('nested, localized, and mixed-origin fixtures preserve origin boundaries, e
     const playerOrigin = `http://player.localhost:${playerPort}`;
     const hostOrigin = `http://host.localhost:${hostPort}`;
 
-    cdp = await launchCdp(browserPath);
+    cdp = await getSharedCdp(browserPath);
     const { browserContextId, sessionId: hostSession } = await cdp.openTab(`${hostOrigin}/host.html`);
     const { evaluate: evalIn, attachFrame } = cdp;
 
@@ -895,13 +901,9 @@ test('nested, localized, and mixed-origin fixtures preserve origin boundaries, e
 
     await cdp.send('Target.disposeBrowserContext', { browserContextId });
   } finally {
-    try {
-      await cdp?.close();
-    } finally {
-      for (const s of [mediaServer, pubBServer, pubAServer, playerServer, hostServer]) {
-        s.closeAllConnections?.();
-        s.close();
-      }
+    for (const s of [mediaServer, pubBServer, pubAServer, playerServer, hostServer]) {
+      s.closeAllConnections?.();
+      s.close();
     }
   }
 });
@@ -1118,7 +1120,7 @@ test('same-origin deployment policy blocks cross-origin playback and redirects w
   const officialOrigin = `http://official.localhost:${officialPort}`;
   let cdp;
   try {
-    cdp = await launchCdp(browserPath);
+    cdp = await getSharedCdp(browserPath);
     const { browserContextId } = await cdp.send('Target.createBrowserContext');
 
     async function openAndEval(url, waitExpr, resultExpr) {
@@ -1219,13 +1221,9 @@ test('same-origin deployment policy blocks cross-origin playback and redirects w
 
     await cdp.send('Target.disposeBrowserContext', { browserContextId });
   } finally {
-    try {
-      await cdp?.close();
-    } finally {
-      for (const s of [officialServer, externalServer]) {
-        s.closeAllConnections?.();
-        s.close();
-      }
+    for (const s of [officialServer, externalServer]) {
+      s.closeAllConnections?.();
+      s.close();
     }
   }
 });
@@ -1523,7 +1521,7 @@ test('webvideo:context delivers sanitized same-origin URLs, omits shareUrl cross
     const hostOrigin = `http://host.localhost:${hostPort}`;
     const foreignOrigin = `http://foreign.localhost:${foreignPort}`;
 
-    cdp = await launchCdp(browserPath);
+    cdp = await getSharedCdp(browserPath);
     const { openTab, evaluate, attachFrame } = cdp;
 
     // 1. Cross-origin embed: hostOrigin -> playerOrigin -> pubOrigin view
@@ -1608,13 +1606,9 @@ test('webvideo:context delivers sanitized same-origin URLs, omits shareUrl cross
       await cdp.send('Target.disposeBrowserContext', { browserContextId: tab.browserContextId });
     }
   } finally {
-    try {
-      await cdp?.close();
-    } finally {
-      for (const s of [pubServer, playerServer, hostServer, foreignServer]) {
-        s.closeAllConnections?.();
-        s.close();
-      }
+    for (const s of [pubServer, playerServer, hostServer, foreignServer]) {
+      s.closeAllConnections?.();
+      s.close();
     }
   }
 });

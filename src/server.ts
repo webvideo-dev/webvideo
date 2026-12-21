@@ -16,6 +16,7 @@ export type WebVideoServeSource =
 
 export interface ServeWebVideoOptions {
   watch?: boolean;
+  watchDebounceMs?: number;
   signal?: AbortSignal;
   onWatchError?: (message: string) => void;
 }
@@ -606,7 +607,7 @@ export async function serveWebVideo(
         watchDebounceTimer = setTimeout(() => {
           watchDebounceTimer = undefined;
           void triggerReloadCheck();
-        }, WATCH_DEBOUNCE_MS);
+        }, options?.watchDebounceMs ?? WATCH_DEBOUNCE_MS);
         watchDebounceTimer.unref();
       };
 
