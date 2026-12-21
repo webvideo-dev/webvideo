@@ -16,7 +16,7 @@ import type {
   WebVideoSubVisual,
 } from './contracts.js';
 import { isWebVideoManifest, validateWebVideoManifest } from './contracts.js';
-import { findDisallowedManifestResource, resolveHttpUrl, resolveSameOriginHtmlUrl } from './urls.js';
+import { findDisallowedManifestResource, resolveHttpUrl, resolveSameOriginHtmlUrl, safeHref } from './urls.js';
 import {
   clamp,
   computeAudioClipBufferOffsetSec,
@@ -540,7 +540,8 @@ export interface WebVideoStageHost {
     inter: WebVideoInteraction,
     actions: readonly WebVideoAction[],
     choice?: WebVideoInteractionChoice,
-  ) => void;
+    handledByAnchor?: boolean,
+  ) => boolean | void;
   onPauseRequest?: (pauseAtMs?: number) => void;
   onNavigate?: (targetMs: number) => void;
   onShortcutKey?: (key: string) => void;
@@ -1012,7 +1013,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             return sub.gainNode;
           },
           getAudioState: host.getAudioState,
-          onInteractionAction: (inter, actions, choice) => {
+          onInteractionAction: (inter, actions, choice, handledByAnchor) => {
             const effectiveActions = choice?.actions ?? actions;
             const resolveChildChapterMs = (id: string): number | undefined => {
               const ch = (childManifest.chapters ?? []).find(c => c.id === id);
@@ -1045,7 +1046,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
               return mapped.length > 0 ? mapped : undefined;
             };
             const mappedActions = mapChildActions(effectiveActions);
-            if (!mappedActions) return;
+            if (!mappedActions) return false;
             const mappedEndMs = mapChildTimeToParent(v, inter.end_ms, sub.cutIntervals, lastRenderedNowMs) ?? v.end_ms;
             const mappedInter: WebVideoInteraction = { ...inter, end_ms: mappedEndMs };
             if (choice) {
@@ -1054,10 +1055,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
                 label: choice.label,
                 actions: mappedActions,
               };
-              host.onInteractionAction?.(mappedInter, mappedActions, mappedChoice);
-              return;
+              return host.onInteractionAction?.(mappedInter, mappedActions, mappedChoice, handledByAnchor);
             }
-            host.onInteractionAction?.(mappedInter, mappedActions);
+            return host.onInteractionAction?.(mappedInter, mappedActions, undefined, handledByAnchor);
           },
           onPauseRequest: childPauseAtMs => {
             const parentMs = childPauseAtMs !== undefined
@@ -2158,22 +2158,50 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       wrap.className = isAttached ? 'wv-inter-item wv-inter-item-attached' : 'wv-inter-item';
       wrap.dataset.interactionId = inter.id;
 
-      const runActions = (actions: readonly WebVideoAction[], choice?: WebVideoInteractionChoice) => {
-        host.onInteractionAction?.(inter, actions, choice);
+      const runActions = (
+        actions: readonly WebVideoAction[],
+        choice?: WebVideoInteractionChoice,
+        handledByAnchor?: boolean,
+      ): boolean | void => host.onInteractionAction?.(inter, actions, choice, handledByAnchor);
+
+      const createInteractiveTrigger = (
+        actions: readonly WebVideoAction[],
+        className: string,
+        choice?: WebVideoInteractionChoice,
+      ): HTMLElement => {
+        const linkAct = actions.find(a => a.kind === 'link');
+        const linkHref = linkAct ? safeHref(linkAct.url) : undefined;
+        let el: HTMLElement;
+        if (linkHref) {
+          const anchor = document.createElement('a');
+          anchor.href = linkHref;
+          anchor.target = '_blank';
+          anchor.rel = 'noopener noreferrer';
+          anchor.className = className;
+          el = anchor;
+        } else {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = className;
+          el = button;
+        }
+        el.addEventListener('click', e => {
+          e.stopPropagation();
+          const allowDefault = runActions(actions, choice, Boolean(linkHref));
+          if (linkHref && allowDefault === false) {
+            e.preventDefault();
+          }
+        });
+        return el;
       };
 
       let labelEl: HTMLElement | undefined;
       if (inter.kind === 'cta') {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'wv-inter-cta';
+        const btn = createInteractiveTrigger(inter.actions, 'wv-inter-cta');
         btn.textContent = inter.label || 'Continue';
-        btn.addEventListener('click', e => { e.stopPropagation(); runActions(inter.actions); });
         wrap.appendChild(btn);
       } else if (inter.kind === 'hotspot') {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = isAttached ? 'wv-inter-hotspot-attached' : 'wv-inter-hotspot';
+        const btn = createInteractiveTrigger(inter.actions, isAttached ? 'wv-inter-hotspot-attached' : 'wv-inter-hotspot');
         btn.setAttribute('aria-label', inter.label || 'Interactive hotspot');
         if (!isAttached && inter.label) {
           const lbl = document.createElement('span');
@@ -2181,7 +2209,6 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           btn.appendChild(lbl);
           labelEl = lbl;
         }
-        btn.addEventListener('click', e => { e.stopPropagation(); runActions(inter.actions); });
         wrap.appendChild(btn);
       } else if (inter.kind === 'choice') {
         const card = document.createElement('div');
@@ -2196,12 +2223,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         const list = document.createElement('div');
         list.className = 'wv-inter-choice-list';
         for (const ch of inter.choices ?? []) {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'wv-inter-choice-btn';
+          const btn = createInteractiveTrigger(ch.actions, 'wv-inter-choice-btn', ch);
           if (ch.id) btn.dataset.choiceId = ch.id;
           btn.textContent = ch.label;
-          btn.addEventListener('click', e => { e.stopPropagation(); runActions(ch.actions, ch); });
           list.appendChild(btn);
         }
         card.appendChild(list);
