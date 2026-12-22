@@ -42,6 +42,14 @@ Turn any existing MP4 into an interactive, multi-language video—without re-enc
 
 [Open the full player](/examples/elk-bugle/) · [Jump to the call](/examples/elk-bugle/?chapter=bugle) · [Inspect the manifest](/examples/elk-bugle/webvideo.json)
 
+## 13 Native Effects
+
+A kinetic 60-second showcase running all 13 native WebVideo attention effects back-to-back across real-world SaaS, IDE, cloud console, SLA, design-system, topology map, and release-board views. Every effect locks to live DOM geometry or vector coordinates on the master clock, syncs a copyable `effects[]` JSON snippet into the Companion `code` tab, stays interactive on pause, and dissolves directly from the release readiness board into a 2,400-drone Three.js WebGL finale.
+
+<Example src="/examples/all-effects/webvideo.json" title="13 Native Effects" featured />
+
+[Open the full player](/examples/all-effects/) · [Watch the new effects cut](/examples/all-effects/?cut=new-effects) · [Jump to the 2,400-drone morph](/examples/all-effects/?chapter=finale) · [Inspect the manifest](/examples/all-effects/webvideo.json)
+
 ## Totality
 
 Follow the Moon’s shadow across Earth. Procedural solar plasma and corona streamers run in a deterministic HTML view paired with a smooth Catmull-Rom SVG umbra marker, word-timed highlights, laser trace, spotlight, underline wipe, static chapter thumbnails, and cuts.

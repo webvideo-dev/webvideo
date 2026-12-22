@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebVideo 2,400-Drone Morph Finale</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #030712;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #f8fafc;
+    user-select: none;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  /* Ghost echo of Scene 13 Release Readiness Board that dissolves in the first 360ms */
+  .board-ghost {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 5.5% 7%;
+    gap: 28px;
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+  .ghost-header {
+    width: 100%;
+    max-width: 1080px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 22px;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+  }
+  .ghost-title { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; color: #f8fafc; }
+  .ghost-pill { font-size: 13px; font-weight: 700; color: #34d399; padding: 5px 12px; border-radius: 999px; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); }
+  .ghost-grid {
+    width: 100%;
+    max-width: 1080px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+  .ghost-card {
+    height: 250px;
+    border-radius: 18px;
+    padding: 24px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .ghost-card.c1 { border-color: rgba(16, 185, 129, 0.55); box-shadow: 0 0 28px rgba(16, 185, 129, 0.18); }
+  .ghost-card.c2 { border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 0 28px rgba(56, 189, 248, 0.18); }
+  .ghost-card.c3 { border-color: rgba(251, 191, 36, 0.55); box-shadow: 0 0 28px rgba(251, 191, 36, 0.18); }
+  .ghost-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: #94a3b8; }
+  .ghost-name { font-size: 26px; font-weight: 800; color: #f8fafc; margin-top: 6px; }
+  .ghost-meta { font-size: 14px; color: #cbd5e1; }
+  .tagline {
+    position: fixed;
+    left: 50%;
+    top: 64%;
+    transform: translate(-50%, -50%);
+    font-size: min(1.4vw, 2.5vh);
+    font-weight: 700;
+    letter-spacing: 0.34em;
+    text-transform: uppercase;
+    color: #cbd5e1;
+    white-space: nowrap;
+    text-shadow: 0 2px 18px rgba(3, 7, 18, 0.95), 0 0 24px rgba(56, 189, 248, 0.45);
+    opacity: 0;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="board-ghost" id="ghost">
+  <div class="ghost-header">
+    <div class="ghost-title">Release Readiness · v2.4.0</div>
+    <div class="ghost-pill">3 / 3 GATES CLEAR</div>
+  </div>
+  <div class="ghost-grid">
+    <div class="ghost-card c1">
+      <div><div class="ghost-label">Gate 01</div><div class="ghost-name">Build</div></div>
+      <div class="ghost-meta">14.2 kB gzip · 0 warnings</div>
+    </div>
+    <div class="ghost-card c2">
+      <div><div class="ghost-label">Gate 02</div><div class="ghost-name">Security</div></div>
+      <div class="ghost-meta">SBOM signed · 0 CVEs</div>
+    </div>
+    <div class="ghost-card c3">
+      <div><div class="ghost-label">Gate 03</div><div class="ghost-name">Release</div></div>
+      <div class="ghost-meta">Global edge rollout ready</div>
+    </div>
+  </div>
+</div>
+<canvas id="stage"></canvas>
+<div class="tagline" id="tagline">Open Format for Interactive Video</div>
+<script type="module">
+import * as THREE from './three.module.min.js';
+
+const VIEW_START_MS = 55000;
+const LOCK_DUR_MS = 2300;
+const DRONE_COUNT = 2400;
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(20261222);
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const smoothstep = (e0, e1, x) => {
+  const t = clamp01((x - e0) / (e1 - e0));
+  return t * t * (3 - 2 * t);
+};
+
+function sampleGrid(ctx, W, H, targetCount, group, rgb) {
+  const img = ctx.getImageData(0, 0, W, H).data;
+  let solid = 0;
+  for (let y = 0; y < H; y += 2) {
+    for (let x = 0; x < W; x += 2) {
+      if (img[(y * W + x) * 4 + 3] > 140) solid++;
+    }
+  }
+  const areaPerDrone = Math.max(4, (solid * 4) / Math.max(1, targetCount));
+  const step = Math.max(2, Math.sqrt(areaPerDrone));
+  const pts = [];
+  for (let y = step * 0.5; y < H; y += step) {
+    for (let x = step * 0.5; x < W; x += step) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      if (img[(iy * W + ix) * 4 + 3] > 140) {
+        const wx = ((x / W) - 0.5) * 44;
+        const wy = (0.5 - (y / H)) * 24 + 4.2;
+        const wz = group === 1 ? 0.9 : group === 0 ? 0.25 : 0.0;
+        pts.push({ x: wx, y: wy, z: wz, group, r: rgb[0], g: rgb[1], b: rgb[2] });
+      }
+    }
+  }
+  if (pts.length > targetCount) {
+    const out = [];
+    const ratio = pts.length / targetCount;
+    for (let i = 0; i < targetCount; i++) out.push(pts[Math.floor(i * ratio)]);
+    return out;
+  }
+  return pts;
+}
+
+function buildFormationTargets() {
+  const W = 1400;
+  const H = 760;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+
+  // Official WebVideo < > blue chevrons
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W / 2 - 220, 44);
+  ctx.scale(2.75, 2.75);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(2, 50); ctx.lineTo(43, 9); ctx.lineTo(56, 22);
+  ctx.lineTo(28, 50); ctx.lineTo(56, 78); ctx.lineTo(43, 91);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(158, 50); ctx.lineTo(117, 9); ctx.lineTo(104, 22);
+  ctx.lineTo(132, 50); ctx.lineTo(104, 78); ctx.lineTo(117, 91);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  const chevronPts = sampleGrid(ctx, W, H, 460, 0, [0.38, 0.68, 1.0]);
+
+  // Official WebVideo center emerald play triangle
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W / 2 - 220, 44);
+  ctx.scale(2.75, 2.75);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(64, 19); ctx.lineTo(115, 50); ctx.lineTo(64, 81);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  const playPts = sampleGrid(ctx, W, H, 240, 1, [0.06, 0.88, 0.60]);
+
+  // Wide-tracked "webvideo.dev"
+  const fontSpec = '800 150px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.font = fontSpec;
+  ctx.textBaseline = 'middle';
+  const chars = 'webvideo.dev'.split('');
+  const tracking = 13;
+  const widths = chars.map(ch => ctx.measureText(ch).width);
+  const totalW = widths.reduce((a, b) => a + b, 0) + tracking * (chars.length - 1);
+  const textStartX = (W - totalW) / 2;
+  const textY = 495;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = fontSpec;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  let cx = textStartX;
+  for (let i = 0; i < 8; i++) {
+    ctx.fillText(chars[i], cx, textY);
+    cx += widths[i] + tracking;
+  }
+  const webvideoPts = sampleGrid(ctx, W, H, 1180, 2, [0.97, 0.99, 1.0]);
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = fontSpec;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  for (let i = 8; i < chars.length; i++) {
+    ctx.fillText(chars[i], cx, textY);
+    cx += widths[i] + tracking;
+  }
+  const devPts = sampleGrid(ctx, W, H, 520, 2, [0.22, 0.82, 1.0]);
+
+  const all = [...chevronPts, ...playPts, ...webvideoPts, ...devPts];
+  while (all.length < DRONE_COUNT) {
+    const src = all[Math.floor(rand() * all.length)];
+    all.push({ ...src, x: src.x + (rand() - 0.5) * 0.1, y: src.y + (rand() - 0.5) * 0.1 });
+  }
+  return all.slice(0, DRONE_COUNT);
+}
+
+// Start positions mapped directly to Scene 13's 3 Release Readiness Board cards + header bar!
+function buildBoardOrigins(count) {
+  const origins = [];
+  // 3 cards: Build (emerald), Security (sky), Release (amber/gold) + header bar
+  const regions = [
+    { x0: -18.5, x1: -6.8, y0: -6.2, y1: 4.0, rgb: [0.06, 0.78, 0.52], share: 0.28 },
+    { x0: -5.8,  x1: 5.8,  y0: -6.2, y1: 4.0, rgb: [0.22, 0.74, 0.98], share: 0.28 },
+    { x0: 6.8,   x1: 18.5, y0: -6.2, y1: 4.0, rgb: [0.98, 0.75, 0.14], share: 0.28 },
+    { x0: -18.5, x1: 18.5, y0: 5.4,  y1: 7.8, rgb: [0.82, 0.88, 0.96], share: 0.16 },
+  ];
+  for (const reg of regions) {
+    const n = Math.round(count * reg.share);
+    for (let i = 0; i < n; i++) {
+      // Concentrate 45% on card perimeters for crisp card silhouette, 55% inside
+      let x, y;
+      if (rand() < 0.45) {
+        const edge = Math.floor(rand() * 4);
+        if (edge === 0) { x = reg.x0 + rand() * (reg.x1 - reg.x0); y = reg.y1; }
+        else if (edge === 1) { x = reg.x0 + rand() * (reg.x1 - reg.x0); y = reg.y0; }
+        else if (edge === 2) { x = reg.x0; y = reg.y0 + rand() * (reg.y1 - reg.y0); }
+        else { x = reg.x1; y = reg.y0 + rand() * (reg.y1 - reg.y0); }
+      } else {
+        x = reg.x0 + rand() * (reg.x1 - reg.x0);
+        y = reg.y0 + rand() * (reg.y1 - reg.y0);
+      }
+      origins.push({ x, y, z: (rand() - 0.5) * 0.4, r: reg.rgb[0], g: reg.rgb[1], b: reg.rgb[2] });
+    }
+  }
+  while (origins.length < count) origins.push(origins[origins.length % regions.length]);
+  // Deterministic shuffle so board cards scatter organically into all parts of the logo
+  for (let i = origins.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = origins[i]; origins[i] = origins[j]; origins[j] = tmp;
+  }
+  return origins.slice(0, count);
+}
+
+const canvas = document.getElementById('stage');
+const taglineEl = document.getElementById('tagline');
+const ghostEl = document.getElementById('ghost');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setClearColor(0x030712, 0);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x030712, 0.0085);
+const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 300);
+
+// Starfield
+const starMat = new THREE.PointsMaterial({ color: 0x94a3b8, size: 0.52, transparent: true, opacity: 0.0 });
+{
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(500 * 3);
+  for (let i = 0; i < 500; i++) {
+    const theta = rand() * Math.PI * 2;
+    const phi = rand() * Math.PI * 0.48;
+    const rad = 110 + rand() * 55;
+    starPos[i * 3] = rad * Math.sin(phi) * Math.cos(theta);
+    starPos[i * 3 + 1] = rad * Math.cos(phi) - 10;
+    starPos[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(theta);
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  scene.add(new THREE.Points(starGeo, starMat));
+}
+
+const grid = new THREE.GridHelper(90, 36, 0x1e3a8a, 0x0f172a);
+grid.position.y = -13.5;
+grid.material.transparent = true;
+grid.material.opacity = 0.0;
+scene.add(grid);
+
+const targets = buildFormationTargets();
+const origins = buildBoardOrigins(DRONE_COUNT);
+const positions = new Float32Array(DRONE_COUNT * 3);
+const colors = new Float32Array(DRONE_COUNT * 3);
+const sizes = new Float32Array(DRONE_COUNT);
+
+const drones = targets.map((t, i) => {
+  const o = origins[i];
+  const stagger = rand() * 0.24;
+  const phase = rand() * Math.PI * 2;
+  const liftZ = 6 + rand() * 14;
+  const swirlDir = i % 2 === 0 ? 1 : -1;
+  sizes[i] = t.group === 1 ? 0.68 : t.group === 0 ? 0.64 : 0.54;
+  return {
+    sx: o.x, sy: o.y, sz: o.z,
+    sr: o.r, sg: o.g, sb: o.b,
+    stagger, phase, liftZ, swirlDir,
+    tx: t.x, ty: t.y, tz: t.z,
+    tr: t.r, tg: t.g, tb: t.b,
+  };
+});
+
+const geometry = new THREE.BufferGeometry();
+geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+
+const material = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: { uPixelRatio: { value: renderer.getPixelRatio() }, uGain: { value: 1.0 } },
+  vertexShader: `
+    attribute vec3 aColor;
+    attribute float aSize;
+    varying vec3 vColor;
+    uniform float uPixelRatio;
+    void main() {
+      vColor = aColor;
+      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = aSize * uPixelRatio * (260.0 / max(10.0, -mvPosition.z));
+      gl_Position = projectionMatrix * mvPosition;
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vColor;
+    uniform float uGain;
+    void main() {
+      float d = length(gl_PointCoord - vec2(0.5));
+      if (d > 0.5) discard;
+      float core = exp(-d * d * 56.0);
+      float halo = exp(-d * d * 15.0) * 0.42;
+      float alpha = clamp((core + halo) * uGain, 0.0, 1.0);
+      vec3 col = vColor * (0.92 + core * 1.3) + vec3(core * 0.38);
+      gl_FragColor = vec4(col, alpha);
+    }
+  `,
+});
+scene.add(new THREE.Points(geometry, material));
+
+let lastMs = VIEW_START_MS;
+
+function resize() {
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  material.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+  renderAt(lastMs);
+}
+window.addEventListener('resize', resize);
+
+function renderAt(rawMs) {
+  lastMs = rawMs;
+  const localMs = Math.max(0, rawMs >= VIEW_START_MS ? rawMs - VIEW_START_MS : rawMs);
+  const sec = localMs * 0.001;
+
+  // Dissolve Scene 13 ghost board over first 380ms as drones lift off
+  const ghostFade = 1 - smoothstep(0, 380, localMs);
+  ghostEl.style.opacity = String(ghostFade);
+  ghostEl.style.transform = `scale(${1 + (1 - ghostFade) * 0.04})`;
+
+  // Fade in starfield + ground grid as 3D depth opens up
+  const spaceOpen = smoothstep(180, 1200, localMs);
+  starMat.opacity = 0.48 * spaceOpen;
+  grid.material.opacity = 0.45 * spaceOpen;
+  material.uniforms.uGain.value = 0.35 + 0.65 * smoothstep(0, 260, localMs);
+
+  const lockAll = clamp01(localMs / LOCK_DUR_MS);
+
+  for (let i = 0; i < DRONE_COUNT; i++) {
+    const d = drones[i];
+    const p = smoothstep(d.stagger, 1.0, lockAll);
+    const ease = 1 - Math.pow(1 - p, 3);
+    const arc = Math.sin(Math.PI * p); // peaks mid-flight
+
+    // Lift off the 2D board into 3D space with a graceful vortex swirl
+    const swirlAngle = arc * 2.1 * d.swirlDir;
+    const cs = Math.cos(swirlAngle);
+    const sn = Math.sin(swirlAngle);
+
+    const bx = d.sx + (d.tx - d.sx) * ease;
+    const by = d.sy + (d.ty - d.sy) * ease;
+    const bz = d.sz + (d.tz - d.sz) * ease + arc * d.liftZ;
+
+    const rx = bx * cs - bz * sn * 0.35;
+    const rz = bx * sn * 0.35 + bz * cs;
+    const breathe = ease * 0.06 * Math.sin(sec * 2.6 + d.phase);
+
+    positions[i * 3] = rx;
+    positions[i * 3 + 1] = by + breathe + arc * 1.4;
+    positions[i * 3 + 2] = rz;
+
+    // Color morph from Scene 13 card hues -> official WebVideo logo & wordmark hues
+    const colorMix = smoothstep(0.18, 0.88, p);
+    const shimmer = 0.92 + 0.14 * Math.sin(sec * 3.8 + d.phase);
+    colors[i * 3] = (d.sr + (d.tr - d.sr) * colorMix) * shimmer;
+    colors[i * 3 + 1] = (d.sg + (d.tg - d.sg) * colorMix) * shimmer;
+    colors[i * 3 + 2] = (d.sb + (d.tb - d.sb) * colorMix) * shimmer;
+  }
+  geometry.attributes.position.needsUpdate = true;
+  geometry.attributes.aColor.needsUpdate = true;
+
+  const camP = smoothstep(0, 2500, localMs);
+  camera.position.set(
+    Math.sin(sec * 0.42) * 1.25 * camP,
+    0.8 + camP * 1.3,
+    38.0 + (1 - camP) * 5.0
+  );
+  camera.lookAt(0, 1.3, 0);
+
+  taglineEl.style.opacity = String(smoothstep(1850, 2750, localMs));
+  renderer.render(scene, camera);
+}
+
+resize();
+
+let applied = false;
+window.addEventListener('message', async ({ source, data }) => {
+  if (source !== window.parent || !data) return;
+  if (data.type === 'webvideo:step' && Number.isFinite(data.elapsedMs)) {
+    renderAt(data.elapsedMs);
+    if (!applied) {
+      applied = true;
+      await document.fonts.ready;
+      parent.postMessage({ type: 'webvideo:applied', view: data.view, step: data.step }, '*');
+    }
+  } else if (data.type === 'webvideo:measure') {
+    await document.fonts.ready;
+    parent.postMessage({ type: 'webvideo:geometry', requestId: data.requestId, geometry: {} }, '*');
+  }
+});
+
+window.addEventListener('keydown', e => {
+  if ([' ', 'ArrowLeft', 'ArrowRight', '[', ']', 't', 'T', 'f', 'F', '/', 'm', 'M', 'c', 'C'].includes(e.key)) {
+    window.parent.postMessage({ type: 'webvideo:key', key: e.key, code: e.code }, '*');
+  }
+});
+</script>
+</body>
+</html>

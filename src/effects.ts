@@ -1354,8 +1354,6 @@ function paintWebVideoEffectsInternal(
         // Subdivide quadratic Bezier up to prog
         const qx = lerp(lerp(x1, cx, prog), lerp(cx, x2, prog), prog);
         const qy = lerp(lerp(y1, cy, prog), lerp(cy, y2, prog), prog);
-        const c1x = lerp(x1, cx, prog);
-        const c1y = lerp(y1, cy, prog);
 
         const scale = height / 720;
         const lw = Math.max(1.5, effect.width * scale);
@@ -1366,45 +1364,59 @@ function paintWebVideoEffectsInternal(
         const flowCount = flow?.count ?? 3;
         const flowColor = flow?.color ?? effect.color;
 
+        const arcLen = estimateQuadBezierLength(x1, y1, cx, cy, x2, y2);
+        const headScale = effect.draw_ms !== undefined && effect.draw_ms > 0
+          ? clamp(prog / 0.12, 0, 1)
+          : 1;
+        const headLen = Math.max(10, lw * 3.6) * headScale;
+        // Stop the shaft cleanly inside the arrowhead base so the stroke never protrudes past the sharp tip
+        const shaftTrim = headScale > 0 && arcLen > 0 ? Math.min(prog, (headLen * 0.65) / arcLen) : 0;
+        const shaftProg = Math.max(0, prog - shaftTrim);
+        const sqx = lerp(lerp(x1, cx, shaftProg), lerp(cx, x2, shaftProg), shaftProg);
+        const sqy = lerp(lerp(y1, cy, shaftProg), lerp(cy, y2, shaftProg), shaftProg);
+        const sc1x = lerp(x1, cx, shaftProg);
+        const sc1y = lerp(y1, cy, shaftProg);
+
         ctx.lineWidth = lw;
         ctx.lineCap = 'round';
 
-        if (flow && flowStyle === 'dash') {
-          // Faint continuous guide track beneath marching dashes
-          ctx.strokeStyle = hexToRgba(effect.color, baseAlpha * 0.25);
-          ctx.setLineDash([]);
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.quadraticCurveTo(c1x, c1y, qx, qy);
-          ctx.stroke();
+        if (shaftProg > 0) {
+          if (flow && flowStyle === 'dash') {
+            // Faint continuous guide track beneath marching dashes
+            ctx.strokeStyle = hexToRgba(effect.color, baseAlpha * 0.25);
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.quadraticCurveTo(sc1x, sc1y, sqx, sqy);
+            ctx.stroke();
 
-          const arcLen = estimateQuadBezierLength(x1, y1, cx, cy, x2, y2);
-          const period = Math.max(lw * 4, arcLen / Math.max(1, flowCount * 2));
-          const dashLen = period * 0.55;
-          const gapLen = period * 0.45;
-          const dtSec = Math.max(0, elapsedMs - effect.start_ms) / 1000;
-          ctx.strokeStyle = hexToRgba(flowColor, baseAlpha);
-          ctx.setLineDash([dashLen, gapLen]);
-          ctx.lineDashOffset = -(dtSec * flowSpeed * arcLen);
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.quadraticCurveTo(c1x, c1y, qx, qy);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.lineDashOffset = 0;
-        } else {
-          ctx.strokeStyle = hexToRgba(effect.color, baseAlpha);
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.quadraticCurveTo(c1x, c1y, qx, qy);
-          ctx.stroke();
+            const period = Math.max(lw * 4, arcLen / Math.max(1, flowCount * 2));
+            const dashLen = period * 0.55;
+            const gapLen = period * 0.45;
+            const dtSec = Math.max(0, elapsedMs - effect.start_ms) / 1000;
+            ctx.strokeStyle = hexToRgba(flowColor, baseAlpha);
+            ctx.setLineDash([dashLen, gapLen]);
+            ctx.lineDashOffset = -(dtSec * flowSpeed * arcLen);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.quadraticCurveTo(sc1x, sc1y, sqx, sqy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.lineDashOffset = 0;
+          } else {
+            ctx.strokeStyle = hexToRgba(effect.color, baseAlpha);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.quadraticCurveTo(sc1x, sc1y, sqx, sqy);
+            ctx.stroke();
+          }
         }
 
-        // Directional flow packets (dots / pulse) along Bezier up to prog
-        if (flow && (flowStyle === 'dots' || flowStyle === 'pulse')) {
-          const packets = evaluateArrowFlowPackets(flowCount, flowSpeed, elapsedMs, effect.start_ms, prog);
+        // Directional flow packets (dots / pulse) along Bezier up to shaftProg
+        if (flow && shaftProg > 0 && (flowStyle === 'dots' || flowStyle === 'pulse')) {
+          const packets = evaluateArrowFlowPackets(flowCount, flowSpeed, elapsedMs, effect.start_ms, shaftProg);
           for (const u of packets) {
-            const edgeFade = Math.min(clamp(u / 0.08, 0, 1), clamp((1 - u) / 0.08, 0, 1));
+            const edgeFade = Math.min(clamp(u / 0.08, 0, 1), clamp((shaftProg - u) / 0.08, 0, 1));
             const packetAlpha = baseAlpha * edgeFade;
             if (packetAlpha <= 0) continue;
 
@@ -1449,14 +1461,10 @@ function paintWebVideoEffectsInternal(
         }
 
         // Arrowhead tangent at prog
-        const headScale = effect.draw_ms !== undefined && effect.draw_ms > 0
-          ? clamp(prog / 0.12, 0, 1)
-          : 1;
         if (headScale > 0) {
           const tx = 2 * (1 - prog) * (cx - x1) + 2 * prog * (x2 - cx);
           const ty = 2 * (1 - prog) * (cy - y1) + 2 * prog * (y2 - cy);
           const angle = Math.atan2(ty, tx);
-          const headLen = Math.max(10, lw * 3.6) * headScale;
           ctx.fillStyle = hexToRgba(effect.color, baseAlpha);
           ctx.beginPath();
           ctx.moveTo(qx, qy);

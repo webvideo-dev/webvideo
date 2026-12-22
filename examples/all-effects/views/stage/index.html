@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>13 Native Effects</title>
+<link rel="stylesheet" href="./stage.css">
+</head>
+<body>
+
+<!-- Scene 0: Cold-Open Intro -->
+<section class="scene active" id="scene-intro" data-view="intro">
+  <div class="intro-grid"></div>
+  <div class="intro-kicker"><span class="intro-dot"></span>WEBVIDEO 1.0 · 60-SECOND SHOWCASE</div>
+  <div class="intro-hero">
+    <h1>13 Native Effects.<br>Live on the DOM.</h1>
+    <p>Master-clock synced · Resolution-independent · Zero burned-in pixels</p>
+  </div>
+  <div class="intro-pills" id="intro-pills">
+    <span class="effect-pill">spotlight</span>
+    <span class="effect-pill">outline</span>
+    <span class="effect-pill">highlight</span>
+    <span class="effect-pill">underline</span>
+    <span class="effect-pill">callout</span>
+    <span class="effect-pill">redact</span>
+    <span class="effect-pill">cursor</span>
+    <span class="effect-pill">keys</span>
+    <span class="effect-pill">arrow</span>
+    <span class="effect-pill">dimension</span>
+    <span class="effect-pill">loupe</span>
+    <span class="effect-pill">laser</span>
+    <span class="effect-pill">stamp</span>
+  </div>
+</section>
+
+<!-- Scene 1: Spotlight (Analytics Dashboard) -->
+<section class="scene" id="scene-spotlight" data-view="spotlight">
+  <div class="fx-name fx-name-spotlight" data-fx-name="spotlight">SPOTLIGHT</div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark"></span>PulseMetrics · Revenue Telemetry</div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button class="pill-btn" type="button" data-filter="30d">30 Days</button>
+        <button class="pill-btn active" id="filter-pill" type="button" data-filter="anomaly">Q4 · Anomaly Filter</button>
+        <button class="pill-btn" type="button" data-filter="export">Export CSV</button>
+      </div>
+    </header>
+    <div class="dash-body">
+      <aside class="dash-sidebar">
+        <div class="nav-item active">Overview</div>
+        <div class="nav-item">Cohorts</div>
+        <div class="nav-item">Anomalies</div>
+        <div class="nav-item">Billing</div>
+        <div class="nav-item">Alerts</div>
+      </aside>
+      <main class="dash-main">
+        <div class="kpi-row">
+          <div class="kpi-card hero" id="kpi-rev">
+            <div class="kpi-label">Net Revenue</div>
+            <div class="kpi-val">$4.82M</div>
+            <div class="kpi-delta">+38.4% vs Q3</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Active Orgs</div>
+            <div class="kpi-val">18,420</div>
+            <div class="kpi-delta">+14.2%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">p99 Latency</div>
+            <div class="kpi-val">41 ms</div>
+            <div class="kpi-delta" style="color:#38bdf8;">-9 ms</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Net Retention</div>
+            <div class="kpi-val">134%</div>
+            <div class="kpi-delta">+6 pts</div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-head">
+            <strong style="font-size:15px;">Hourly Revenue Velocity (USD)</strong>
+            <span class="mono" style="font-size:12px;color:#fb7185;">Spike detected · +218% at 14:20 UTC</span>
+          </div>
+          <div class="chart-wrap">
+            <svg viewBox="0 0 960 280" preserveAspectRatio="none" style="width:100%;height:100%;display:block;">
+              <defs>
+                <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.38"/>
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0"/>
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="70" x2="960" y2="70" stroke="#1e293b" stroke-width="1"/>
+              <line x1="0" y1="140" x2="960" y2="140" stroke="#1e293b" stroke-width="1"/>
+              <line x1="0" y1="210" x2="960" y2="210" stroke="#1e293b" stroke-width="1"/>
+              <path d="M0,220 L110,205 L220,192 L330,180 L440,168 L550,155 L630,142 L686,64 L760,126 L860,118 L960,104 L960,280 L0,280 Z" fill="url(#revFill)"/>
+              <polyline points="0,220 110,205 220,192 330,180 440,168 550,155 630,142 686,64 760,126 860,118 960,104" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linejoin="round"/>
+            </svg>
+            <div class="anomaly-dot" id="anomaly-pt" title="Revenue Anomaly Spike"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 2: Outline (Side-by-Side Code & Live Preview Diff) -->
+<section class="scene" id="scene-outline" data-view="outline">
+  <div class="fx-name fx-name-outline mono" data-fx-name="outline">[ OUTLINE ]</div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark"></span>Design Diff · PricingCard.tsx</div>
+      <span class="mono" style="font-size:12.5px;color:#34d399;">Zero dimming · Crisp vector framing</span>
+    </header>
+    <div class="split-workbench">
+      <div class="code-pane" id="code-diff">
+        <div class="pane-bar"><span>PricingCard.css</span><span class="mono">+3 / -2</span></div>
+        <div class="code-body mono">
+          <div class="code-line"><span class="ln">12</span><span>.billing-card {</span></div>
+          <div class="code-line del"><span class="ln">13</span><span>-  gap: 12px;</span></div>
+          <div class="code-line add"><span class="ln">13</span><span>+  gap: 16px;</span></div>
+          <div class="code-line"><span class="ln">14</span><span>   border-radius: 18px;</span></div>
+          <div class="code-line del"><span class="ln">15</span><span>-  border: 1px solid #1e293b;</span></div>
+          <div class="code-line add"><span class="ln">15</span><span>+  border: 1px solid #334155;</span></div>
+          <div class="code-line add"><span class="ln">16</span><span>+  box-shadow: 0 20px 50px rgb(0 0 0 / .45);</span></div>
+          <div class="code-line"><span class="ln">17</span><span>}</span></div>
+        </div>
+      </div>
+      <div class="preview-pane">
+        <div class="pane-bar"><span>Live Preview</span><span class="mono">2x Retina</span></div>
+        <div class="preview-stage">
+          <div class="billing-card" id="preview-card">
+            <span class="tier-badge" id="output-badge">Pro · $49/mo</span>
+            <h3 style="font-size:24px;font-weight:800;">Production Workspace</h3>
+            <p style="font-size:14px;color:#94a3b8;line-height:1.5;">Unlimited vector builds, global edge CDN, and deterministic master-clock playback.</p>
+            <button class="primary-btn" type="button">Upgrade Workspace</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 3: Highlight (Contract / SLA Documentation) -->
+<section class="scene" id="scene-highlight" data-view="highlight">
+  <div class="fx-name fx-name-highlight" data-fx-name="highlight">HIGHLIGHT</div>
+  <article class="sla-paper">
+    <div class="sla-meta">
+      <span>Enterprise Master Agreement · § 4.2</span>
+      <span>Effective Jan 1, 2026</span>
+    </div>
+    <h2>Service Level Commitments &amp; Remedies</h2>
+    <p class="sla-clause">
+      <strong>4.2.1 Availability.</strong> Provider warrants that the Production Control Plane shall maintain
+      <span class="sla-phrase" id="sla-uptime">99.99% monthly uptime availability</span>
+      measured across all active edge regions excluding scheduled maintenance windows.
+    </p>
+    <p class="sla-clause">
+      <strong>4.2.2 Incident Response.</strong> For Severity-1 production outages, engineering shall initiate
+      <span class="sla-phrase" id="sla-response">15-minute critical incident response</span>
+      with continuous 30-minute status updates until full service restoration.
+    </p>
+    <p class="sla-clause">
+      <strong>4.2.3 Financial Remedies.</strong> Any calendar month falling below the availability threshold triggers
+      <span class="sla-phrase" id="sla-credits">automatic 25% service fee credits</span>
+      applied directly to Customer’s next invoice without requiring a manual claim.
+    </p>
+    <div class="sla-cue-bar mono">
+      <span>WORD-CUE HIGHLIGHT · words[] SCHEDULE</span>
+      <span class="sla-cue-pill" id="sla-cue-status">Synced to master clock</span>
+    </div>
+  </article>
+</section>
+
+<!-- Scene 4: Underline (Release Notes & Financial Metrics) -->
+<section class="scene" id="scene-underline" data-view="underline">
+  <div class="fx-name fx-name-underline" data-fx-name="underline">UNDERLINE</div>
+  <div class="brief-card">
+    <div class="brief-kicker">Q4 Executive Release &amp; Financial Brief</div>
+    <div class="brief-headline">Platform Velocity &amp; Migration Schedule</div>
+    <div class="brief-rows">
+      <div class="brief-row">
+        <span class="brief-tag">Annualized Growth</span>
+        <span class="brief-val" id="metric-arr">+142% Net ARR Growth</span>
+      </div>
+      <div class="brief-row">
+        <span class="brief-tag">Breaking Change</span>
+        <span class="brief-val" id="breaking-note">v2 Webhook Signing Deprecation</span>
+      </div>
+      <div class="brief-row">
+        <span class="brief-tag">Rollout Milestone</span>
+        <span class="brief-val" id="ship-date">General Availability: Oct 14</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 5: Callout (Product Onboarding & Localized Changelog) -->
+<section class="scene" id="scene-callout" data-view="callout">
+  <div class="fx-name fx-name-callout" data-fx-name="callout">CALLOUT</div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark"></span>CloudShip · Release Console</div>
+      <span class="mono" id="callout-locale-badge" style="font-size:12.5px;color:#7dd3fc;">EN · Desktop Viewport</span>
+    </header>
+    <div class="deploy-stage">
+      <div class="deploy-card" id="deploy-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:12px;font-weight:700;color:#38bdf8;text-transform:uppercase;letter-spacing:0.1em;" id="deploy-kicker">Production Release</div>
+            <h2 style="font-size:26px;font-weight:800;margin-top:4px;" id="deploy-heading">Ready to promote build #4821</h2>
+          </div>
+          <span class="mono" style="font-size:13px;color:#34d399;">sha: 9f4e2b1</span>
+        </div>
+        <p style="font-size:15px;color:#94a3b8;line-height:1.55;" id="deploy-desc">All integration checks passed across 14 edge PoPs. Instant atomic rollback remains armed for 24 hours.</p>
+        <div class="deploy-footer">
+          <span class="mono" style="font-size:12.5px;color:#64748b;" id="deploy-env">env: prod-global</span>
+          <button class="primary-btn" id="deploy-btn" type="button">Deploy to Production</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 6: Redact (Live Cloud Console / Billing Portal) -->
+<section class="scene" id="scene-redact" data-view="redact">
+  <div class="fx-name fx-name-redact mono" data-fx-name="redact">REDACT</div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark"></span>Nimbus Cloud · IAM &amp; Billing</div>
+      <span class="mono" style="font-size:12.5px;color:#f43f5e;">Live DOM Redaction Active</span>
+    </header>
+    <div class="cloud-wrap">
+      <div class="cloud-scroll" id="cloud-scroll">
+        <div class="secret-row">
+          <div>
+            <div style="font-size:16px;font-weight:700;">Organization Workspace</div>
+            <div style="font-size:13px;color:#94a3b8;margin-top:2px;">Enterprise Tier · Multi-Region</div>
+          </div>
+          <span class="mono" style="color:#cbd5e1;font-size:14px;">org_acme_prod_01</span>
+        </div>
+        <div class="secret-row">
+          <div>
+            <div style="font-size:16px;font-weight:700;">Production API Secret Key</div>
+            <div style="font-size:13px;color:#94a3b8;margin-top:2px;">Full write scope · Rotated 12 days ago</div>
+          </div>
+          <span class="secret-val mono" id="api-key-val">sk_live_94f8a2c7e10b4d8e992a</span>
+        </div>
+        <div class="secret-row">
+          <div>
+            <div style="font-size:16px;font-weight:700;">Primary Billing Contact</div>
+            <div style="font-size:13px;color:#94a3b8;margin-top:2px;">Receives monthly PDF invoices &amp; tax receipts</div>
+          </div>
+          <span class="secret-val mono" id="billing-email">finance-ops@acme-corp.example</span>
+        </div>
+        <div class="secret-row">
+          <div>
+            <div style="font-size:16px;font-weight:700;">Current Cycle Estimate</div>
+            <div style="font-size:13px;color:#94a3b8;margin-top:2px;">Dec 1 – Dec 31 · Auto-pay enabled</div>
+          </div>
+          <span class="secret-val mono" id="cycle-amount" style="color:#34d399;font-size:18px;font-weight:800;">$12,480.00</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 7: Cursor (Self-Healing UI Tour) -->
+<section class="scene" id="scene-cursor" data-view="cursor">
+  <div class="fx-name fx-name-cursor" data-fx-name="cursor">CURSOR ↗</div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark"></span>Identity Settings · Self-Healing Tour</div>
+      <span class="mono" id="cursor-layout-tag" style="font-size:12.5px;color:#7dd3fc;">Layout A · Wide Desktop</span>
+    </header>
+    <div class="tour-stage">
+      <div class="tour-card" id="tour-card">
+        <div class="tour-head">
+          <div>
+            <div style="font-size:12px;font-weight:700;color:#38bdf8;text-transform:uppercase;letter-spacing:0.1em;">Security Policy</div>
+            <h2 style="font-size:28px;font-weight:800;margin-top:6px;">SAML 2.0 Single Sign-On</h2>
+            <p style="font-size:15px;color:#94a3b8;margin-top:8px;max-width:520px;line-height:1.55;">Enforce hardware-backed identity verification for every team member across all workspaces.</p>
+          </div>
+          <div class="tour-cta-slot-top">
+            <button class="primary-btn" id="primary-cta" type="button">Enable SSO</button>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:18px;border-top:1px solid #1e293b;">
+          <div class="tour-cta-slot-bottom" id="tour-bottom-slot"></div>
+          <span class="mono" id="sso-status" style="font-size:13px;color:#94a3b8;">Status: Ready to activate</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 8: Keys (IDE & Command Palette Workflow) -->
+<section class="scene" id="scene-keys" data-view="keys">
+  <div class="fx-name fx-name-keys mono" data-fx-name="keys"><span class="fx-keycap">K</span><span class="fx-keycap">E</span><span class="fx-keycap">Y</span><span class="fx-keycap">S</span></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark"></span>CodeBench IDE · timeline.ts</div>
+      <span class="mono" style="font-size:12.5px;color:#94a3b8;">TypeScript 6.0 · UTF-8</span>
+    </header>
+    <div class="ide-body">
+      <aside class="ide-tree mono">
+        <div style="color:#f8fafc;font-weight:700;">src/</div>
+        <div style="padding-left:12px;color:#38bdf8;">timeline.ts</div>
+        <div style="padding-left:12px;">effects.ts</div>
+        <div style="padding-left:12px;">stage.ts</div>
+        <div style="padding-left:12px;">contracts.ts</div>
+      </aside>
+      <div class="ide-editor mono" style="font-size:14px;line-height:1.8;color:#cbd5e1;">
+        <div class="ide-palette" id="ide-palette">
+          <div style="font-size:12px;color:#38bdf8;margin-bottom:8px;">&gt; Go to Symbol in Workspace...</div>
+          <div style="padding:8px 10px;border-radius:8px;background:rgba(56,189,248,0.16);color:#f8fafc;">resolveEffectTarget() — src/effects.ts:412</div>
+        </div>
+        <div><span style="color:#64748b;">408</span>  export function evaluateEffects(clockMs: number) {</div>
+        <div class="ide-def-line" id="ide-def-line"><span style="color:#64748b;">409</span>    const target = <span style="color:#38bdf8;font-weight:700;">resolveEffectTarget</span>(effect, geometry);</div>
+        <div><span style="color:#64748b;">410</span>    return projectToStage(target, viewport);</div>
+        <div><span style="color:#64748b;">411</span>  }</div>
+        <div class="ide-terminal" id="ide-terminal">
+          $ npm test<br>
+          ✓ 13 vector effect checks passed in 42 ms
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 9: Arrow (Microservice Request Trace) -->
+<section class="scene" id="scene-arrow" data-view="arrow">
+  <div class="fx-name fx-name-arrow" data-fx-name="arrow">ARROW ➔</div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark"></span>TraceMesh · Distributed Request Flow</div>
+      <span class="mono" style="font-size:12.5px;color:#34d399;">p50: 4.2 ms · 24.8k req/s</span>
+    </header>
+    <div class="trace-canvas">
+      <div class="svc-node" id="svc-client">
+        <h3>Edge Client</h3>
+        <p class="mono">GET /v1/checkout</p>
+      </div>
+      <div class="svc-node" id="svc-gateway">
+        <h3>API Gateway</h3>
+        <p class="mono">TLS 1.3 · JWT OK</p>
+      </div>
+      <div class="svc-node" id="svc-cache">
+        <h3>Redis Cache</h3>
+        <p class="mono">HIT · 0.6 ms</p>
+      </div>
+      <div class="svc-node" id="svc-db">
+        <h3>Primary DB</h3>
+        <p class="mono">REPLICA · 2.1 ms</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 10: Dimension (Design System Component Spec) -->
+<section class="scene" id="scene-dimension" data-view="dimension">
+  <div class="fx-name fx-name-dimension mono" data-fx-name="dimension">DIMENSION</div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark"></span>Foundry UI · Live Component Spec</div>
+      <span class="mono" id="gap-token" style="font-size:12.5px;color:#38bdf8;">Token: space-4 (16 px)</span>
+    </header>
+    <div class="spec-canvas">
+      <div class="spec-row" id="spec-row">
+        <div class="spec-card" id="card-a">
+          <div style="font-size:12px;font-weight:700;color:#94a3b8;text-transform:uppercase;">Card A</div>
+          <div style="font-size:22px;font-weight:800;margin-top:8px;">Starter Tier</div>
+          <p style="font-size:13.5px;color:#94a3b8;margin-top:6px;">8px grid · 16px inner padding</p>
+        </div>
+        <div class="spec-card" id="card-b">
+          <div style="font-size:12px;font-weight:700;color:#94a3b8;text-transform:uppercase;">Card B</div>
+          <div style="font-size:22px;font-weight:800;margin-top:8px;">Scale Tier</div>
+          <p style="font-size:13.5px;color:#94a3b8;margin-top:6px;">Responsive gap snaps live</p>
+        </div>
+      </div>
+      <button class="spec-btn" id="spec-btn" type="button">Primary Touch Target · 44 px</button>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 12: Laser (Hardware / Waveform Schematic) -->
+<section class="scene" id="scene-laser" data-view="laser">
+  <div class="fx-name fx-name-laser mono" data-fx-name="laser">LASER</div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark"></span>OscilloLab · Hardware Signal Bus</div>
+      <span class="mono" style="font-size:12.5px;color:#fb7185;">Thermal Failover Trace · 1.2 GHz</span>
+    </header>
+    <div class="hw-canvas">
+      <div class="hw-board">
+        <svg viewBox="0 0 1200 560" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;">
+          <path d="M160,260 L410,165 L690,245 L990,300" fill="none" stroke="#1e3a5f" stroke-width="5"/>
+          <path d="M410,165 L690,410 L990,300" fill="none" stroke="#065f46" stroke-width="5" stroke-dasharray="10 8"/>
+          <polyline points="40,500 140,500 180,450 220,530 260,460 300,500 520,500 560,440 600,540 640,465 680,500 1160,500" fill="none" stroke="#0ea5e9" stroke-width="2.5" stroke-opacity="0.55"/>
+        </svg>
+        <div class="hw-chip mono" id="node-adc">ADC-IN · 24-bit</div>
+        <div class="hw-chip mono" id="node-bus">BUS-A · 1.2 GHz</div>
+        <div class="hw-chip mono" id="node-bottleneck">VRM-02 · 94°C BOTTLENECK</div>
+        <div class="hw-chip mono" id="node-failover">FAILOVER-B · 41°C CLEAR</div>
+        <div class="hw-chip mono" id="node-out">DAC-OUT · LOCKED</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 13: Stamp (Release Readiness Board — exact match to Drone Finale origins!) -->
+<section class="scene" id="scene-stamp" data-view="stamp">
+  <div class="fx-name fx-name-stamp" data-fx-name="stamp">STAMP</div>
+  <div class="board-header">
+    <div style="font-size:20px;font-weight:700;letter-spacing:-0.01em;color:#f8fafc;">Release Readiness · v2.4.0</div>
+    <div style="font-size:13px;font-weight:700;color:#34d399;padding:5px 12px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);">3 / 3 GATES CLEAR</div>
+  </div>
+  <div class="board-grid">
+    <div class="gate-card" id="gate-build">
+      <div><div class="gate-kicker">Gate 01</div><div class="gate-title">Build</div></div>
+      <div class="gate-meta">14.2 kB gzip · 0 warnings</div>
+    </div>
+    <div class="gate-card" id="gate-security">
+      <div><div class="gate-kicker">Gate 02</div><div class="gate-title">Security</div></div>
+      <div class="gate-meta">SBOM signed · 0 CVEs</div>
+    </div>
+    <div class="gate-card" id="gate-release">
+      <div><div class="gate-kicker">Gate 03</div><div class="gate-title">Release</div></div>
+      <div class="gate-meta">Global edge rollout ready</div>
+    </div>
+  </div>
+</section>
+
+<script src="./stage.js"></script>
+</body>
+</html>

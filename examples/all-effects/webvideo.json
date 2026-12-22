@@ -1,0 +1,2743 @@
+{
+  "version": 1,
+  "title": "13 Native Effects",
+  "description": "A high-tempo 60-second showcase of all 13 native WebVideo attention effects across real-world UIs, culminating in a 2,400-drone WebGL morph finale.",
+  "lang": "en",
+  "poster": "assets/poster.svg",
+  "background": "#030712",
+  "accent": "#38bdf8",
+  "generated_at": "2026-12-22T20:15:00Z",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "duration_ms": 60000,
+  "companion": {
+    "cues": [
+      {
+        "at_ms": 5150,
+        "snippet": "snip-spotlight"
+      },
+      {
+        "at_ms": 8950,
+        "snippet": "snip-outline"
+      },
+      {
+        "at_ms": 12550,
+        "snippet": "snip-highlight"
+      },
+      {
+        "at_ms": 16050,
+        "snippet": "snip-underline"
+      },
+      {
+        "at_ms": 19550,
+        "snippet": "snip-callout"
+      },
+      {
+        "at_ms": 23650,
+        "snippet": "snip-redact"
+      },
+      {
+        "at_ms": 27550,
+        "snippet": "snip-cursor"
+      },
+      {
+        "at_ms": 31850,
+        "snippet": "snip-keys"
+      },
+      {
+        "at_ms": 35550,
+        "snippet": "snip-arrow"
+      },
+      {
+        "at_ms": 39650,
+        "snippet": "snip-dimension"
+      },
+      {
+        "at_ms": 43550,
+        "snippet": "snip-loupe"
+      },
+      {
+        "at_ms": 47850,
+        "snippet": "snip-laser"
+      },
+      {
+        "at_ms": 51550,
+        "snippet": "snip-stamp"
+      },
+      {
+        "at_ms": 57200,
+        "link": "link-home"
+      }
+    ]
+  },
+  "visuals": [
+    {
+      "id": "v-intro",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "Cold-Open Intro",
+      "view": "intro",
+      "steps": [
+        {
+          "at_ms": 0,
+          "step": 0
+        }
+      ],
+      "start_ms": 0,
+      "end_ms": 5000,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-spotlight",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "Analytics Dashboard (Spotlight)",
+      "view": "spotlight",
+      "steps": [
+        {
+          "at_ms": 5000,
+          "step": 0
+        }
+      ],
+      "start_ms": 5000,
+      "end_ms": 8800,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-outline",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "Code & Preview Diff (Outline)",
+      "view": "outline",
+      "steps": [
+        {
+          "at_ms": 8800,
+          "step": 0
+        }
+      ],
+      "start_ms": 8800,
+      "end_ms": 12400,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-highlight",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "SLA Contract (Highlight)",
+      "view": "highlight",
+      "steps": [
+        {
+          "at_ms": 12400,
+          "step": 0
+        }
+      ],
+      "start_ms": 12400,
+      "end_ms": 15900,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-underline",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "Release Metrics (Underline)",
+      "view": "underline",
+      "steps": [
+        {
+          "at_ms": 15900,
+          "step": 0
+        }
+      ],
+      "start_ms": 15900,
+      "end_ms": 19400,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-callout",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "Deploy Console (Callout)",
+      "view": "callout",
+      "steps": [
+        {
+          "at_ms": 19400,
+          "step": 0
+        },
+        {
+          "at_ms": 21200,
+          "step": 1
+        },
+        {
+          "at_ms": 22350,
+          "step": 2
+        }
+      ],
+      "start_ms": 19400,
+      "end_ms": 23500,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-redact",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "Cloud IAM & Billing (Redact)",
+      "view": "redact",
+      "steps": [
+        {
+          "at_ms": 23500,
+          "step": 0
+        },
+        {
+          "at_ms": 26100,
+          "step": 1
+        }
+      ],
+      "start_ms": 23500,
+      "end_ms": 27400,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-cursor",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "Self-Healing UI Tour (Cursor)",
+      "view": "cursor",
+      "steps": [
+        {
+          "at_ms": 27400,
+          "step": 0
+        },
+        {
+          "at_ms": 29500,
+          "step": 1
+        },
+        {
+          "at_ms": 30900,
+          "step": 2
+        }
+      ],
+      "start_ms": 27400,
+      "end_ms": 31700,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-keys",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "IDE Command Palette (Keys)",
+      "view": "keys",
+      "steps": [
+        {
+          "at_ms": 31700,
+          "step": 0
+        },
+        {
+          "at_ms": 32350,
+          "step": 1
+        },
+        {
+          "at_ms": 33350,
+          "step": 2
+        },
+        {
+          "at_ms": 34350,
+          "step": 3
+        }
+      ],
+      "start_ms": 31700,
+      "end_ms": 35400,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-arrow",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "Microservice Trace (Arrow)",
+      "view": "arrow",
+      "steps": [
+        {
+          "at_ms": 35400,
+          "step": 0
+        }
+      ],
+      "start_ms": 35400,
+      "end_ms": 39500,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-dimension",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "Design System Spec (Dimension)",
+      "view": "dimension",
+      "steps": [
+        {
+          "at_ms": 39500,
+          "step": 0
+        },
+        {
+          "at_ms": 42100,
+          "step": 1
+        }
+      ],
+      "start_ms": 39500,
+      "end_ms": 43400,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-loupe-map",
+      "kind": "svg",
+      "src": "assets/transit-map.svg",
+      "title": "Global edge and transit backbone topology map",
+      "start_ms": 43400,
+      "end_ms": 47700,
+      "fit": "cover"
+    },
+    {
+      "id": "v-loupe-title",
+      "kind": "svg",
+      "src": "assets/loupe-title.svg",
+      "title": "Loupe effect title badge",
+      "start_ms": 43450,
+      "end_ms": 47700,
+      "z": 30,
+      "space": "frame",
+      "box": {
+        "x": 0.7,
+        "y": 0.13,
+        "width": 0.27,
+        "height": 0.12
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 200,
+        "easing": "spring"
+      }
+    },
+    {
+      "id": "v-laser",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "Hardware Signal Bus (Laser)",
+      "view": "laser",
+      "steps": [
+        {
+          "at_ms": 47700,
+          "step": 0
+        }
+      ],
+      "start_ms": 47700,
+      "end_ms": 51400,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-stamp",
+      "kind": "html",
+      "src": "views/stage/index.html",
+      "title": "Release Readiness Board (Stamp)",
+      "view": "stamp",
+      "steps": [
+        {
+          "at_ms": 51400,
+          "step": 0
+        }
+      ],
+      "start_ms": 51400,
+      "end_ms": 55000,
+      "interactive_on_pause": true
+    },
+    {
+      "id": "v-drone-finale",
+      "kind": "html",
+      "src": "views/drone-finale/index.html",
+      "title": "2,400-Drone Morph Finale",
+      "view": "finale",
+      "steps": [
+        {
+          "at_ms": 55000,
+          "step": 0
+        }
+      ],
+      "start_ms": 55000,
+      "end_ms": 60000
+    },
+    {
+      "id": "v-webvideo-logo",
+      "kind": "svg",
+      "src": "assets/webvideo-badge.svg",
+      "title": "WebVideo logo badge",
+      "start_ms": 0,
+      "end_ms": 60000,
+      "z": 80,
+      "space": "frame",
+      "box": {
+        "x": 0.805,
+        "y": 0.905,
+        "width": 0.175,
+        "height": 0.068
+      }
+    }
+  ],
+  "audio": [
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "src": "assets/audio/music-bed.m4a",
+      "start_ms": 0,
+      "end_ms": 60000,
+      "duration_ms": 60000,
+      "volume": 0.56,
+      "fade_in_ms": 350,
+      "fade_out_ms": 1400,
+      "continue_on_pause": true,
+      "ducking": {
+        "gain": 0.34,
+        "attack_ms": 90,
+        "release_ms": 260
+      }
+    },
+    {
+      "id": "vo-00-intro",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-00-intro.m4a",
+      "start_ms": 150,
+      "end_ms": 3676,
+      "duration_ms": 3526,
+      "volume": 1,
+      "text": "Thirteen vector effects. Live on the DOM. Zero burned-in pixels. Let's go."
+    },
+    {
+      "id": "vo-01-spotlight",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-01-spotlight.m4a",
+      "start_ms": 5050,
+      "end_ms": 6011,
+      "duration_ms": 961,
+      "volume": 1,
+      "text": "Spotlight."
+    },
+    {
+      "id": "vo-02-outline",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-02-outline.m4a",
+      "start_ms": 8850,
+      "end_ms": 9781,
+      "duration_ms": 931,
+      "volume": 1,
+      "text": "Outline."
+    },
+    {
+      "id": "vo-03-highlight",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-03-highlight.m4a",
+      "start_ms": 12450,
+      "end_ms": 13415,
+      "duration_ms": 965,
+      "volume": 1,
+      "text": "Highlight."
+    },
+    {
+      "id": "vo-04-underline",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-04-underline.m4a",
+      "start_ms": 15950,
+      "end_ms": 16953,
+      "duration_ms": 1003,
+      "volume": 1,
+      "text": "Underline."
+    },
+    {
+      "id": "vo-05-callout",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-05-callout.m4a",
+      "start_ms": 19450,
+      "end_ms": 20137,
+      "duration_ms": 687,
+      "volume": 1,
+      "text": "Callout."
+    },
+    {
+      "id": "vo-06-redact",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-06-redact.m4a",
+      "start_ms": 23550,
+      "end_ms": 24303,
+      "duration_ms": 753,
+      "volume": 1,
+      "text": "Redact."
+    },
+    {
+      "id": "vo-07-cursor",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-07-cursor.m4a",
+      "start_ms": 27450,
+      "end_ms": 28460,
+      "duration_ms": 1010,
+      "volume": 1,
+      "text": "Cursor."
+    },
+    {
+      "id": "vo-08-keys",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-08-keys.m4a",
+      "start_ms": 31750,
+      "end_ms": 32696,
+      "duration_ms": 946,
+      "volume": 1,
+      "text": "Keys."
+    },
+    {
+      "id": "vo-09-arrow",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-09-arrow.m4a",
+      "start_ms": 35450,
+      "end_ms": 36008,
+      "duration_ms": 558,
+      "volume": 1,
+      "text": "Arrow."
+    },
+    {
+      "id": "vo-10-dimension",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-10-dimension.m4a",
+      "start_ms": 39550,
+      "end_ms": 40533,
+      "duration_ms": 983,
+      "volume": 1,
+      "text": "Dimension."
+    },
+    {
+      "id": "vo-11-loupe",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-11-loupe.m4a",
+      "start_ms": 43450,
+      "end_ms": 43979,
+      "duration_ms": 529,
+      "volume": 1,
+      "text": "Loupe."
+    },
+    {
+      "id": "vo-12-laser",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-12-laser.m4a",
+      "start_ms": 47750,
+      "end_ms": 48721,
+      "duration_ms": 971,
+      "volume": 1,
+      "text": "Laser."
+    },
+    {
+      "id": "vo-13-stamp",
+      "kind": "speech",
+      "speaker": "Narrator",
+      "src": "assets/audio/vo-13-stamp.m4a",
+      "start_ms": 51450,
+      "end_ms": 52206,
+      "duration_ms": 756,
+      "volume": 1,
+      "text": "Stamp."
+    },
+    {
+      "id": "sfx-drop-01",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-whoosh.m4a",
+      "start_ms": 4300,
+      "end_ms": 5500,
+      "duration_ms": 1200,
+      "volume": 0.65,
+      "pan": 0
+    },
+    {
+      "id": "sfx-sp-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 5700,
+      "end_ms": 5880,
+      "duration_ms": 180,
+      "volume": 0.68,
+      "pan": -0.25
+    },
+    {
+      "id": "sfx-sp-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 6750,
+      "end_ms": 6930,
+      "duration_ms": 180,
+      "volume": 0.72,
+      "pan": 0.15
+    },
+    {
+      "id": "sfx-sp-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-pop.m4a",
+      "start_ms": 7800,
+      "end_ms": 8000,
+      "duration_ms": 200,
+      "volume": 0.78,
+      "pan": 0.35
+    },
+    {
+      "id": "sfx-ol-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-wipe.m4a",
+      "start_ms": 9550,
+      "end_ms": 9790,
+      "duration_ms": 240,
+      "volume": 0.65,
+      "pan": -0.35
+    },
+    {
+      "id": "sfx-ol-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 10500,
+      "end_ms": 10680,
+      "duration_ms": 180,
+      "volume": 0.75,
+      "pan": 0.3
+    },
+    {
+      "id": "sfx-ol-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 11450,
+      "end_ms": 11630,
+      "duration_ms": 180,
+      "volume": 0.72,
+      "pan": 0.25
+    },
+    {
+      "id": "sfx-hl-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-wipe.m4a",
+      "start_ms": 13100,
+      "end_ms": 13340,
+      "duration_ms": 240,
+      "volume": 0.65,
+      "pan": -0.2
+    },
+    {
+      "id": "sfx-hl-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-wipe.m4a",
+      "start_ms": 14000,
+      "end_ms": 14240,
+      "duration_ms": 240,
+      "volume": 0.68,
+      "pan": 0
+    },
+    {
+      "id": "sfx-hl-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-wipe.m4a",
+      "start_ms": 14900,
+      "end_ms": 15140,
+      "duration_ms": 240,
+      "volume": 0.72,
+      "pan": 0.2
+    },
+    {
+      "id": "sfx-ul-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-wipe.m4a",
+      "start_ms": 16650,
+      "end_ms": 16890,
+      "duration_ms": 240,
+      "volume": 0.65,
+      "pan": -0.15
+    },
+    {
+      "id": "sfx-ul-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 17550,
+      "end_ms": 17730,
+      "duration_ms": 180,
+      "volume": 0.72,
+      "pan": 0.1
+    },
+    {
+      "id": "sfx-ul-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-wipe.m4a",
+      "start_ms": 18450,
+      "end_ms": 18690,
+      "duration_ms": 240,
+      "volume": 0.72,
+      "pan": 0.25
+    },
+    {
+      "id": "sfx-co-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-pop.m4a",
+      "start_ms": 20050,
+      "end_ms": 20250,
+      "duration_ms": 200,
+      "volume": 0.7,
+      "pan": -0.1
+    },
+    {
+      "id": "sfx-co-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 21200,
+      "end_ms": 21380,
+      "duration_ms": 180,
+      "volume": 0.72,
+      "pan": 0.3
+    },
+    {
+      "id": "sfx-co-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-pop.m4a",
+      "start_ms": 22350,
+      "end_ms": 22550,
+      "duration_ms": 200,
+      "volume": 0.74,
+      "pan": 0.3
+    },
+    {
+      "id": "sfx-rd-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 24200,
+      "end_ms": 24380,
+      "duration_ms": 180,
+      "volume": 0.72,
+      "pan": 0.2
+    },
+    {
+      "id": "sfx-rd-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-pop.m4a",
+      "start_ms": 25150,
+      "end_ms": 25350,
+      "duration_ms": 200,
+      "volume": 0.75,
+      "pan": 0.2
+    },
+    {
+      "id": "sfx-rd-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-wipe.m4a",
+      "start_ms": 26100,
+      "end_ms": 26340,
+      "duration_ms": 240,
+      "volume": 0.64,
+      "pan": 0
+    },
+    {
+      "id": "sfx-cu-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-click.m4a",
+      "start_ms": 28500,
+      "end_ms": 28610,
+      "duration_ms": 110,
+      "volume": 0.8,
+      "pan": 0.25
+    },
+    {
+      "id": "sfx-cu-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 29500,
+      "end_ms": 29680,
+      "duration_ms": 180,
+      "volume": 0.65,
+      "pan": -0.25
+    },
+    {
+      "id": "sfx-cu-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-click.m4a",
+      "start_ms": 30850,
+      "end_ms": 30960,
+      "duration_ms": 110,
+      "volume": 0.85,
+      "pan": -0.25
+    },
+    {
+      "id": "sfx-ky-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-click.m4a",
+      "start_ms": 32350,
+      "end_ms": 32460,
+      "duration_ms": 110,
+      "volume": 0.82,
+      "pan": -0.15
+    },
+    {
+      "id": "sfx-ky-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-click.m4a",
+      "start_ms": 33350,
+      "end_ms": 33460,
+      "duration_ms": 110,
+      "volume": 0.82,
+      "pan": 0
+    },
+    {
+      "id": "sfx-ky-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-pop.m4a",
+      "start_ms": 34350,
+      "end_ms": 34550,
+      "duration_ms": 200,
+      "volume": 0.76,
+      "pan": 0.15
+    },
+    {
+      "id": "sfx-ar-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-wipe.m4a",
+      "start_ms": 36100,
+      "end_ms": 36340,
+      "duration_ms": 240,
+      "volume": 0.68,
+      "pan": -0.3
+    },
+    {
+      "id": "sfx-ar-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 37150,
+      "end_ms": 37330,
+      "duration_ms": 180,
+      "volume": 0.72,
+      "pan": 0.2
+    },
+    {
+      "id": "sfx-ar-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 38200,
+      "end_ms": 38380,
+      "duration_ms": 180,
+      "volume": 0.74,
+      "pan": 0.3
+    },
+    {
+      "id": "sfx-dm-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 40150,
+      "end_ms": 40330,
+      "duration_ms": 180,
+      "volume": 0.72,
+      "pan": 0
+    },
+    {
+      "id": "sfx-dm-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 41100,
+      "end_ms": 41280,
+      "duration_ms": 180,
+      "volume": 0.74,
+      "pan": 0.15
+    },
+    {
+      "id": "sfx-dm-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-pop.m4a",
+      "start_ms": 42100,
+      "end_ms": 42300,
+      "duration_ms": 200,
+      "volume": 0.76,
+      "pan": 0
+    },
+    {
+      "id": "sfx-lp-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-pop.m4a",
+      "start_ms": 44000,
+      "end_ms": 44200,
+      "duration_ms": 200,
+      "volume": 0.7,
+      "pan": -0.2
+    },
+    {
+      "id": "sfx-lp-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-wipe.m4a",
+      "start_ms": 45300,
+      "end_ms": 45540,
+      "duration_ms": 240,
+      "volume": 0.65,
+      "pan": 0.1
+    },
+    {
+      "id": "sfx-lp-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 46500,
+      "end_ms": 46680,
+      "duration_ms": 180,
+      "volume": 0.72,
+      "pan": 0.25
+    },
+    {
+      "id": "sfx-ls-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-wipe.m4a",
+      "start_ms": 48350,
+      "end_ms": 48590,
+      "duration_ms": 240,
+      "volume": 0.68,
+      "pan": -0.3
+    },
+    {
+      "id": "sfx-ls-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-snap.m4a",
+      "start_ms": 49200,
+      "end_ms": 49380,
+      "duration_ms": 180,
+      "volume": 0.74,
+      "pan": 0
+    },
+    {
+      "id": "sfx-ls-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-wipe.m4a",
+      "start_ms": 49950,
+      "end_ms": 50190,
+      "duration_ms": 240,
+      "volume": 0.72,
+      "pan": 0.3
+    },
+    {
+      "id": "sfx-st-1",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-pop.m4a",
+      "start_ms": 52100,
+      "end_ms": 52300,
+      "duration_ms": 200,
+      "volume": 0.76,
+      "pan": -0.35
+    },
+    {
+      "id": "sfx-st-2",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-pop.m4a",
+      "start_ms": 53000,
+      "end_ms": 53200,
+      "duration_ms": 200,
+      "volume": 0.8,
+      "pan": 0
+    },
+    {
+      "id": "sfx-st-3",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-pop.m4a",
+      "start_ms": 53900,
+      "end_ms": 54100,
+      "duration_ms": 200,
+      "volume": 0.86,
+      "pan": 0.35
+    },
+    {
+      "id": "sfx-morph-lift",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-whoosh.m4a",
+      "start_ms": 54300,
+      "end_ms": 55500,
+      "duration_ms": 1200,
+      "volume": 0.74,
+      "pan": 0
+    },
+    {
+      "id": "sfx-drone-lock",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-lock.m4a",
+      "start_ms": 57100,
+      "end_ms": 58700,
+      "duration_ms": 1600,
+      "volume": 0.78,
+      "pan": 0
+    }
+  ],
+  "camera": [
+    {
+      "id": "cam-redact-zoom",
+      "start_ms": 26100,
+      "end_ms": 27360,
+      "visual": "v-redact",
+      "target": {
+        "box": {
+          "x": 0.14,
+          "y": 0.16,
+          "width": 0.78,
+          "height": 0.72
+        }
+      },
+      "transition_ms": 420,
+      "easing": "ease-in-out"
+    }
+  ],
+  "effects": [
+    {
+      "id": "fx-spotlight-1",
+      "kind": "spotlight",
+      "visual": "v-spotlight",
+      "start_ms": 5700,
+      "end_ms": 6750,
+      "in_ms": 140,
+      "out_ms": 80,
+      "targets": [
+        {
+          "selector": "#kpi-rev"
+        }
+      ],
+      "color": "#020617",
+      "opacity": 0.78,
+      "shape": "rounded-rect",
+      "radius": 16,
+      "softness": 18,
+      "padding": {
+        "x": 0.008,
+        "y": 0.012
+      }
+    },
+    {
+      "id": "fx-spotlight-2",
+      "kind": "spotlight",
+      "visual": "v-spotlight",
+      "start_ms": 6750,
+      "end_ms": 7800,
+      "in_ms": 100,
+      "out_ms": 80,
+      "targets": [
+        {
+          "selector": "#kpi-rev"
+        },
+        {
+          "selector": "#filter-pill"
+        }
+      ],
+      "color": "#020617",
+      "opacity": 0.78,
+      "shape": "rounded-rect",
+      "radius": 16,
+      "softness": 16,
+      "padding": {
+        "x": 0.008,
+        "y": 0.01
+      }
+    },
+    {
+      "id": "fx-spotlight-3",
+      "kind": "spotlight",
+      "visual": "v-spotlight",
+      "start_ms": 7800,
+      "end_ms": 8800,
+      "in_ms": 100,
+      "out_ms": 120,
+      "targets": [
+        {
+          "selector": "#anomaly-pt"
+        }
+      ],
+      "color": "#020617",
+      "opacity": 0.82,
+      "shape": "ellipse",
+      "softness": 20,
+      "padding": {
+        "x": 0.022,
+        "y": 0.036
+      }
+    },
+    {
+      "id": "fx-outline-1",
+      "kind": "outline",
+      "visual": "v-outline",
+      "start_ms": 9550,
+      "end_ms": 10500,
+      "in_ms": 120,
+      "out_ms": 100,
+      "target": {
+        "selector": "#code-diff"
+      },
+      "color": "#38bdf8",
+      "opacity": 0.96,
+      "width": 3.5,
+      "style": "solid",
+      "shape": "rounded-rect",
+      "radius": 16,
+      "padding": {
+        "x": 0.006,
+        "y": 0.01
+      },
+      "draw_ms": 360
+    },
+    {
+      "id": "fx-outline-2",
+      "kind": "outline",
+      "visual": "v-outline",
+      "start_ms": 10500,
+      "end_ms": 11450,
+      "in_ms": 100,
+      "out_ms": 100,
+      "target": {
+        "selector": "#preview-card"
+      },
+      "color": "#34d399",
+      "opacity": 0.98,
+      "width": 4,
+      "style": "brackets",
+      "radius": 18,
+      "padding": {
+        "x": 0.01,
+        "y": 0.015
+      }
+    },
+    {
+      "id": "fx-outline-3",
+      "kind": "outline",
+      "visual": "v-outline",
+      "start_ms": 11450,
+      "end_ms": 12400,
+      "in_ms": 100,
+      "out_ms": 100,
+      "target": {
+        "selector": "#output-badge"
+      },
+      "color": "#f59e0b",
+      "opacity": 0.98,
+      "width": 3,
+      "style": "dashed",
+      "radius": 20,
+      "padding": {
+        "x": 0.008,
+        "y": 0.01
+      }
+    },
+    {
+      "id": "fx-highlight-1",
+      "kind": "highlight",
+      "visual": "v-highlight",
+      "start_ms": 13100,
+      "end_ms": 15900,
+      "in_ms": 80,
+      "out_ms": 120,
+      "target": {
+        "selector": "#sla-uptime"
+      },
+      "color": "#facc15",
+      "opacity": 0.44,
+      "blend": "source-over",
+      "radius": 5,
+      "padding": {
+        "x": 0.004,
+        "y": 0.004
+      },
+      "bottom_border": {
+        "color": "#ca8a04",
+        "opacity": 0.95,
+        "height": 0.0045
+      },
+      "words": [
+        {
+          "index": 0,
+          "start_ms": 13100,
+          "end_ms": 15900
+        },
+        {
+          "index": 1,
+          "start_ms": 13280,
+          "end_ms": 15900
+        },
+        {
+          "index": 2,
+          "start_ms": 13460,
+          "end_ms": 15900
+        },
+        {
+          "index": 3,
+          "start_ms": 13640,
+          "end_ms": 15900
+        }
+      ]
+    },
+    {
+      "id": "fx-highlight-2-cue",
+      "kind": "highlight",
+      "visual": "v-highlight",
+      "start_ms": 14000,
+      "end_ms": 14840,
+      "in_ms": 60,
+      "out_ms": 60,
+      "target": {
+        "selector": "#sla-response"
+      },
+      "color": "#10b981",
+      "opacity": 0.48,
+      "blend": "source-over",
+      "radius": 5,
+      "padding": {
+        "x": 0.004,
+        "y": 0.004
+      },
+      "bottom_border": {
+        "color": "#047857",
+        "opacity": 0.98,
+        "height": 0.0055
+      },
+      "words": [
+        {
+          "index": 0,
+          "start_ms": 14000,
+          "end_ms": 14210
+        },
+        {
+          "index": 1,
+          "start_ms": 14210,
+          "end_ms": 14420
+        },
+        {
+          "index": 2,
+          "start_ms": 14420,
+          "end_ms": 14630
+        },
+        {
+          "index": 3,
+          "start_ms": 14630,
+          "end_ms": 14840
+        }
+      ]
+    },
+    {
+      "id": "fx-highlight-2-lock",
+      "kind": "highlight",
+      "visual": "v-highlight",
+      "start_ms": 14840,
+      "end_ms": 15900,
+      "in_ms": 80,
+      "out_ms": 120,
+      "target": {
+        "selector": "#sla-response"
+      },
+      "color": "#34d399",
+      "opacity": 0.34,
+      "blend": "source-over",
+      "radius": 5,
+      "padding": {
+        "x": 0.004,
+        "y": 0.004
+      },
+      "bottom_border": {
+        "color": "#059669",
+        "opacity": 0.9,
+        "height": 0.0045
+      }
+    },
+    {
+      "id": "fx-highlight-3",
+      "kind": "highlight",
+      "visual": "v-highlight",
+      "start_ms": 14900,
+      "end_ms": 15900,
+      "in_ms": 80,
+      "out_ms": 120,
+      "target": {
+        "selector": "#sla-credits"
+      },
+      "color": "#38bdf8",
+      "opacity": 0.42,
+      "blend": "source-over",
+      "radius": 5,
+      "padding": {
+        "x": 0.004,
+        "y": 0.004
+      },
+      "bottom_border": {
+        "color": "#0284c7",
+        "opacity": 0.95,
+        "height": 0.0045
+      },
+      "words": [
+        {
+          "index": 0,
+          "start_ms": 14900,
+          "end_ms": 15900
+        },
+        {
+          "index": 1,
+          "start_ms": 15060,
+          "end_ms": 15900
+        },
+        {
+          "index": 2,
+          "start_ms": 15220,
+          "end_ms": 15900
+        },
+        {
+          "index": 3,
+          "start_ms": 15380,
+          "end_ms": 15900
+        },
+        {
+          "index": 4,
+          "start_ms": 15540,
+          "end_ms": 15900
+        }
+      ]
+    },
+    {
+      "id": "fx-underline-1",
+      "kind": "underline",
+      "visual": "v-underline",
+      "start_ms": 16650,
+      "end_ms": 19400,
+      "in_ms": 120,
+      "out_ms": 120,
+      "target": {
+        "selector": "#metric-arr"
+      },
+      "color": "#38bdf8",
+      "opacity": 0.98,
+      "style": "solid",
+      "width": 4,
+      "offset": 4,
+      "words": [
+        {
+          "index": 0,
+          "start_ms": 16650,
+          "end_ms": 19400
+        },
+        {
+          "index": 1,
+          "start_ms": 16830,
+          "end_ms": 19400
+        },
+        {
+          "index": 2,
+          "start_ms": 16990,
+          "end_ms": 19400
+        },
+        {
+          "index": 3,
+          "start_ms": 17150,
+          "end_ms": 19400
+        }
+      ]
+    },
+    {
+      "id": "fx-underline-2",
+      "kind": "underline",
+      "visual": "v-underline",
+      "start_ms": 17550,
+      "end_ms": 19400,
+      "in_ms": 120,
+      "out_ms": 120,
+      "target": {
+        "selector": "#breaking-note"
+      },
+      "color": "#f59e0b",
+      "opacity": 0.98,
+      "style": "dashed",
+      "width": 3.5,
+      "offset": 4
+    },
+    {
+      "id": "fx-underline-3",
+      "kind": "underline",
+      "visual": "v-underline",
+      "start_ms": 18450,
+      "end_ms": 19400,
+      "in_ms": 120,
+      "out_ms": 120,
+      "target": {
+        "selector": "#ship-date"
+      },
+      "color": "#10b981",
+      "opacity": 0.98,
+      "style": "solid",
+      "width": 4,
+      "offset": 4
+    },
+    {
+      "id": "fx-callout-1",
+      "kind": "callout",
+      "visual": "v-callout",
+      "start_ms": 20050,
+      "end_ms": 21200,
+      "in_ms": 140,
+      "out_ms": 80,
+      "target": {
+        "selector": "#deploy-btn"
+      },
+      "anchor": "right",
+      "badge": "NEW",
+      "title": "Zero-downtime deploy",
+      "text": "Anchored to #deploy-btn with instant edge rollback.",
+      "placement": "right",
+      "offset": 34,
+      "max_width": 260,
+      "color": "#38bdf8",
+      "background": "#0f172a"
+    },
+    {
+      "id": "fx-callout-2",
+      "kind": "callout",
+      "visual": "v-callout",
+      "start_ms": 21200,
+      "end_ms": 22350,
+      "in_ms": 100,
+      "out_ms": 80,
+      "target": {
+        "selector": "#deploy-btn"
+      },
+      "anchor": "bottom",
+      "badge": "AUTO-FLIP",
+      "title": "Viewport clamped",
+      "text": "Compact layout repositions cleanly outside the card.",
+      "placement": "bottom",
+      "offset": 44,
+      "max_width": 270,
+      "color": "#34d399",
+      "background": "#0f172a"
+    },
+    {
+      "id": "fx-callout-3",
+      "kind": "callout",
+      "visual": "v-callout",
+      "start_ms": 22350,
+      "end_ms": 23500,
+      "in_ms": 100,
+      "out_ms": 100,
+      "target": {
+        "selector": "#deploy-btn"
+      },
+      "anchor": "left",
+      "badge": "DE",
+      "title": "Lokalisiertes Label",
+      "text": "Bleibt auch auf Deutsch exakt am Button verankert.",
+      "placement": "left",
+      "offset": 42,
+      "max_width": 270,
+      "color": "#fbbf24",
+      "background": "#0f172a"
+    },
+    {
+      "id": "fx-redact-1",
+      "kind": "redact",
+      "visual": "v-redact",
+      "start_ms": 24200,
+      "end_ms": 27400,
+      "in_ms": 100,
+      "out_ms": 80,
+      "targets": [
+        {
+          "selector": "#api-key-val"
+        }
+      ],
+      "mode": "blur",
+      "blur": 14,
+      "padding": {
+        "x": 0.006,
+        "y": 0.008
+      },
+      "radius": 8
+    },
+    {
+      "id": "fx-redact-2",
+      "kind": "redact",
+      "visual": "v-redact",
+      "start_ms": 25150,
+      "end_ms": 27400,
+      "in_ms": 100,
+      "out_ms": 80,
+      "targets": [
+        {
+          "selector": "#billing-email"
+        }
+      ],
+      "mode": "solid",
+      "color": "#020617",
+      "label": "REDACTED",
+      "padding": {
+        "x": 0.006,
+        "y": 0.008
+      },
+      "radius": 8
+    },
+    {
+      "id": "fx-redact-3",
+      "kind": "redact",
+      "visual": "v-redact",
+      "start_ms": 25950,
+      "end_ms": 27400,
+      "in_ms": 100,
+      "out_ms": 80,
+      "targets": [
+        {
+          "selector": "#cycle-amount"
+        }
+      ],
+      "mode": "pixelate",
+      "padding": {
+        "x": 0.006,
+        "y": 0.008
+      },
+      "radius": 8
+    },
+    {
+      "id": "fx-cursor-tour",
+      "kind": "cursor",
+      "visual": "v-cursor",
+      "start_ms": 27900,
+      "end_ms": 31700,
+      "in_ms": 120,
+      "out_ms": 120,
+      "color": "#38bdf8",
+      "samples": [
+        {
+          "at_ms": 27900,
+          "x": 0.42,
+          "y": 0.58
+        },
+        {
+          "at_ms": 28500,
+          "target": {
+            "selector": "#primary-cta"
+          },
+          "anchor": "center",
+          "click": true,
+          "click_duration_ms": 360
+        },
+        {
+          "at_ms": 29450,
+          "target": {
+            "selector": "#primary-cta"
+          },
+          "anchor": "center"
+        },
+        {
+          "at_ms": 30850,
+          "target": {
+            "selector": "#primary-cta"
+          },
+          "anchor": "center",
+          "click": true,
+          "click_duration_ms": 420
+        },
+        {
+          "at_ms": 31650,
+          "target": {
+            "selector": "#primary-cta"
+          },
+          "anchor": "center"
+        }
+      ]
+    },
+    {
+      "id": "fx-keys-ide",
+      "kind": "keys",
+      "visual": "v-keys",
+      "start_ms": 32350,
+      "end_ms": 35400,
+      "in_ms": 120,
+      "out_ms": 120,
+      "position": "bottom-center",
+      "scale": 1.18,
+      "color": "#f8fafc",
+      "background": "#0f172a",
+      "steps": [
+        {
+          "at_ms": 32350,
+          "keys": [
+            "Cmd",
+            "K"
+          ],
+          "label": "Open Command Palette"
+        },
+        {
+          "at_ms": 33350,
+          "keys": [
+            "g",
+            "d"
+          ],
+          "label": "Go to Definition"
+        },
+        {
+          "at_ms": 34350,
+          "keys": [
+            "Shift",
+            "Enter"
+          ],
+          "label": "Run Test Suite"
+        }
+      ]
+    },
+    {
+      "id": "fx-arrow-1",
+      "kind": "arrow",
+      "visual": "v-arrow",
+      "start_ms": 36100,
+      "end_ms": 39500,
+      "in_ms": 80,
+      "out_ms": 120,
+      "from": {
+        "target": {
+          "selector": "#svc-client"
+        },
+        "anchor": "right"
+      },
+      "to": {
+        "target": {
+          "selector": "#svc-gateway"
+        },
+        "anchor": "left"
+      },
+      "color": "#38bdf8",
+      "opacity": 0.98,
+      "width": 4,
+      "curve": -0.18,
+      "draw_ms": 460
+    },
+    {
+      "id": "fx-arrow-2",
+      "kind": "arrow",
+      "visual": "v-arrow",
+      "start_ms": 37150,
+      "end_ms": 39500,
+      "in_ms": 80,
+      "out_ms": 120,
+      "from": {
+        "target": {
+          "selector": "#svc-gateway"
+        },
+        "anchor": "right"
+      },
+      "to": {
+        "target": {
+          "selector": "#svc-cache"
+        },
+        "anchor": "left"
+      },
+      "color": "#34d399",
+      "opacity": 0.98,
+      "width": 4,
+      "curve": -0.22,
+      "draw_ms": 320,
+      "flow": {
+        "style": "dots",
+        "speed": 1.8,
+        "count": 4,
+        "color": "#a7f3d0"
+      }
+    },
+    {
+      "id": "fx-arrow-3",
+      "kind": "arrow",
+      "visual": "v-arrow",
+      "start_ms": 38200,
+      "end_ms": 39500,
+      "in_ms": 80,
+      "out_ms": 120,
+      "from": {
+        "target": {
+          "selector": "#svc-gateway"
+        },
+        "anchor": "right"
+      },
+      "to": {
+        "target": {
+          "selector": "#svc-db"
+        },
+        "anchor": "left"
+      },
+      "color": "#f59e0b",
+      "opacity": 0.98,
+      "width": 4,
+      "curve": 0.22,
+      "draw_ms": 320,
+      "flow": {
+        "style": "pulse",
+        "speed": 1.6,
+        "count": 3,
+        "color": "#fde68a"
+      }
+    },
+    {
+      "id": "fx-dim-gap-16",
+      "kind": "dimension",
+      "visual": "v-dimension",
+      "start_ms": 40150,
+      "end_ms": 42100,
+      "in_ms": 100,
+      "out_ms": 60,
+      "axis": "x",
+      "from": {
+        "target": {
+          "selector": "#card-a"
+        },
+        "anchor": "right"
+      },
+      "to": {
+        "target": {
+          "selector": "#card-b"
+        },
+        "anchor": "left"
+      },
+      "color": "#f43f5e",
+      "width": 2.5,
+      "label": "16 px",
+      "guide_lines": true,
+      "side": "top",
+      "offset": 20
+    },
+    {
+      "id": "fx-dim-touch-44",
+      "kind": "dimension",
+      "visual": "v-dimension",
+      "start_ms": 41100,
+      "end_ms": 43400,
+      "in_ms": 100,
+      "out_ms": 120,
+      "target": {
+        "selector": "#spec-btn"
+      },
+      "axis": "y",
+      "side": "right",
+      "color": "#38bdf8",
+      "width": 2.5,
+      "label": "44 px",
+      "guide_lines": true,
+      "offset": 18
+    },
+    {
+      "id": "fx-dim-gap-24",
+      "kind": "dimension",
+      "visual": "v-dimension",
+      "start_ms": 42100,
+      "end_ms": 43400,
+      "in_ms": 80,
+      "out_ms": 120,
+      "axis": "x",
+      "from": {
+        "target": {
+          "selector": "#card-a"
+        },
+        "anchor": "right"
+      },
+      "to": {
+        "target": {
+          "selector": "#card-b"
+        },
+        "anchor": "left"
+      },
+      "color": "#34d399",
+      "width": 2.5,
+      "label": "24 px",
+      "guide_lines": true,
+      "side": "top",
+      "offset": 20
+    },
+    {
+      "id": "fx-loupe-pan",
+      "kind": "loupe",
+      "visual": "v-loupe-map",
+      "start_ms": 44000,
+      "end_ms": 46500,
+      "in_ms": 140,
+      "out_ms": 60,
+      "zoom": 3,
+      "shape": "circle",
+      "radius": 108,
+      "border_color": "#38bdf8",
+      "border_width": 4,
+      "interpolation": "smooth",
+      "points": [
+        {
+          "x": 0.39,
+          "y": 0.44,
+          "dwell_ms": 1100
+        },
+        {
+          "x": 0.71,
+          "y": 0.52,
+          "dwell_ms": 400
+        }
+      ]
+    },
+    {
+      "id": "fx-loupe-offset",
+      "kind": "loupe",
+      "visual": "v-loupe-map",
+      "start_ms": 46500,
+      "end_ms": 47700,
+      "in_ms": 80,
+      "out_ms": 120,
+      "zoom": 3.2,
+      "shape": "circle",
+      "radius": 116,
+      "border_color": "#34d399",
+      "border_width": 4,
+      "lens_offset": {
+        "x": -0.18,
+        "y": -0.16
+      },
+      "points": [
+        {
+          "x": 0.71,
+          "y": 0.52
+        }
+      ]
+    },
+    {
+      "id": "fx-laser-bus",
+      "kind": "laser",
+      "visual": "v-laser",
+      "start_ms": 48350,
+      "end_ms": 51400,
+      "in_ms": 100,
+      "out_ms": 120,
+      "color": "#fb7185",
+      "opacity": 0.98,
+      "radius": 7,
+      "glow": 22,
+      "trail_ms": 480,
+      "interpolation": "smooth",
+      "points": [
+        {
+          "target": {
+            "selector": "#node-adc"
+          },
+          "anchor": "center"
+        },
+        {
+          "target": {
+            "selector": "#node-bus"
+          },
+          "anchor": "center"
+        },
+        {
+          "target": {
+            "selector": "#node-bottleneck"
+          },
+          "anchor": "center",
+          "dwell_ms": 560
+        },
+        {
+          "target": {
+            "selector": "#node-failover"
+          },
+          "anchor": "center"
+        },
+        {
+          "target": {
+            "selector": "#node-out"
+          },
+          "anchor": "center",
+          "dwell_ms": 350
+        }
+      ]
+    },
+    {
+      "id": "fx-stamp-build",
+      "kind": "stamp",
+      "visual": "v-stamp",
+      "start_ms": 52100,
+      "end_ms": 55000,
+      "in_ms": 140,
+      "out_ms": 80,
+      "target": {
+        "selector": "#gate-build"
+      },
+      "anchor": "top-right",
+      "icon": "check",
+      "text": "PASSED",
+      "color": "#10b981",
+      "background": "#064e3b",
+      "motion": "pop",
+      "rotation_deg": -8,
+      "scale": 1.08
+    },
+    {
+      "id": "fx-stamp-security",
+      "kind": "stamp",
+      "visual": "v-stamp",
+      "start_ms": 53000,
+      "end_ms": 55000,
+      "in_ms": 140,
+      "out_ms": 80,
+      "target": {
+        "selector": "#gate-security"
+      },
+      "anchor": "top-right",
+      "icon": "check",
+      "text": "VERIFIED",
+      "color": "#38bdf8",
+      "background": "#0c4a6e",
+      "motion": "pop",
+      "rotation_deg": 6,
+      "scale": 1.08
+    },
+    {
+      "id": "fx-stamp-release",
+      "kind": "stamp",
+      "visual": "v-stamp",
+      "start_ms": 53900,
+      "end_ms": 55000,
+      "in_ms": 140,
+      "out_ms": 80,
+      "target": {
+        "selector": "#gate-release"
+      },
+      "anchor": "top-right",
+      "icon": "star",
+      "text": "SHIP IT",
+      "color": "#fbbf24",
+      "background": "#78350f",
+      "motion": "pop",
+      "rotation_deg": -6,
+      "scale": 1.12
+    }
+  ],
+  "chapters": [
+    {
+      "id": "intro",
+      "index": 1,
+      "title": "0 · Cold Open",
+      "start_ms": 0,
+      "end_ms": 5000,
+      "transcript": [
+        {
+          "id": "tr-intro",
+          "start_ms": 150,
+          "end_ms": 3450,
+          "speaker": "Narrator",
+          "text": "Thirteen vector effects. Live on the DOM. Zero burned-in pixels. Let's go.",
+          "words": [
+            {
+              "text": "Thirteen",
+              "start_ms": 150,
+              "end_ms": 670
+            },
+            {
+              "text": "vector",
+              "start_ms": 410,
+              "end_ms": 950
+            },
+            {
+              "text": "effects.",
+              "start_ms": 670,
+              "end_ms": 1330
+            },
+            {
+              "text": "Live",
+              "start_ms": 950,
+              "end_ms": 1530
+            },
+            {
+              "text": "on",
+              "start_ms": 1330,
+              "end_ms": 1630
+            },
+            {
+              "text": "the",
+              "start_ms": 1530,
+              "end_ms": 1770
+            },
+            {
+              "text": "DOM.",
+              "start_ms": 1630,
+              "end_ms": 2230
+            },
+            {
+              "text": "Zero",
+              "start_ms": 2050,
+              "end_ms": 2450
+            },
+            {
+              "text": "burned-in",
+              "start_ms": 2230,
+              "end_ms": 2610
+            },
+            {
+              "text": "pixels.",
+              "start_ms": 2450,
+              "end_ms": 2830
+            },
+            {
+              "text": "Let's",
+              "start_ms": 2610,
+              "end_ms": 3330
+            },
+            {
+              "text": "go.",
+              "start_ms": 3190,
+              "end_ms": 3450
+            }
+          ]
+        }
+      ],
+      "snippets": [],
+      "links": [
+        {
+          "id": "link-spec",
+          "label": "WebVideo Effects Spec",
+          "url": "https://webvideo.dev/spec"
+        }
+      ]
+    },
+    {
+      "id": "spotlight",
+      "index": 2,
+      "title": "1 · Spotlight",
+      "start_ms": 5000,
+      "end_ms": 8800,
+      "transcript": [
+        {
+          "id": "tr-spotlight",
+          "start_ms": 5050,
+          "end_ms": 5530,
+          "speaker": "Narrator",
+          "text": "Spotlight.",
+          "words": [
+            {
+              "text": "Spotlight.",
+              "start_ms": 5050,
+              "end_ms": 5530
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-spotlight",
+          "kind": "code",
+          "label": "spotlight — dual & ellipse cutouts",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-spotlight-2\",\n  \"kind\": \"spotlight\",\n  \"visual\": \"v-spotlight\",\n  \"start_ms\": 6750,\n  \"end_ms\": 7800,\n  \"targets\": [\n    {\n      \"selector\": \"#kpi-rev\"\n    },\n    {\n      \"selector\": \"#filter-pill\"\n    }\n  ],\n  \"opacity\": 0.78,\n  \"shape\": \"rounded-rect\",\n  \"softness\": 16\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "outline",
+      "index": 3,
+      "title": "2 · Outline",
+      "start_ms": 8800,
+      "end_ms": 12400,
+      "transcript": [
+        {
+          "id": "tr-outline",
+          "start_ms": 8850,
+          "end_ms": 9510,
+          "speaker": "Narrator",
+          "text": "Outline.",
+          "words": [
+            {
+              "text": "Outline.",
+              "start_ms": 8850,
+              "end_ms": 9510
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-outline",
+          "kind": "code",
+          "label": "outline — solid, brackets & dashed",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-outline-2\",\n  \"kind\": \"outline\",\n  \"visual\": \"v-outline\",\n  \"start_ms\": 10500,\n  \"end_ms\": 11450,\n  \"target\": {\n    \"selector\": \"#preview-card\"\n  },\n  \"color\": \"#34d399\",\n  \"opacity\": 0.98,\n  \"width\": 4,\n  \"style\": \"brackets\"\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "highlight",
+      "index": 4,
+      "title": "3 · Highlight",
+      "start_ms": 12400,
+      "end_ms": 15900,
+      "transcript": [
+        {
+          "id": "tr-highlight",
+          "start_ms": 12450,
+          "end_ms": 12950,
+          "speaker": "Narrator",
+          "text": "Highlight.",
+          "words": [
+            {
+              "text": "Highlight.",
+              "start_ms": 12450,
+              "end_ms": 12950
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-highlight",
+          "kind": "code",
+          "label": "highlight — word-cue words[] marker",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-highlight-2-cue\",\n  \"kind\": \"highlight\",\n  \"visual\": \"v-highlight\",\n  \"start_ms\": 14000,\n  \"end_ms\": 14840,\n  \"target\": {\n    \"selector\": \"#sla-response\"\n  },\n  \"color\": \"#10b981\",\n  \"opacity\": 0.48,\n  \"bottom_border\": {\n    \"color\": \"#047857\",\n    \"height\": 0.0055\n  },\n  \"words\": [\n    {\n      \"index\": 0,\n      \"start_ms\": 14000,\n      \"end_ms\": 14210\n    },\n    {\n      \"index\": 1,\n      \"start_ms\": 14210,\n      \"end_ms\": 14420\n    },\n    {\n      \"index\": 2,\n      \"start_ms\": 14420,\n      \"end_ms\": 14630\n    },\n    {\n      \"index\": 3,\n      \"start_ms\": 14630,\n      \"end_ms\": 14840\n    }\n  ]\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "underline",
+      "index": 5,
+      "title": "4 · Underline",
+      "start_ms": 15900,
+      "end_ms": 19400,
+      "transcript": [
+        {
+          "id": "tr-underline",
+          "start_ms": 15950,
+          "end_ms": 16570,
+          "speaker": "Narrator",
+          "text": "Underline.",
+          "words": [
+            {
+              "text": "Underline.",
+              "start_ms": 15950,
+              "end_ms": 16570
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-underline",
+          "kind": "code",
+          "label": "underline — solid & dashed strokes",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-underline-2\",\n  \"kind\": \"underline\",\n  \"visual\": \"v-underline\",\n  \"start_ms\": 17550,\n  \"end_ms\": 19400,\n  \"target\": {\n    \"selector\": \"#breaking-note\"\n  },\n  \"color\": \"#f59e0b\",\n  \"opacity\": 0.98,\n  \"style\": \"dashed\",\n  \"width\": 3.5\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "callout",
+      "index": 6,
+      "title": "5 · Callout",
+      "start_ms": 19400,
+      "end_ms": 23500,
+      "transcript": [
+        {
+          "id": "tr-callout",
+          "start_ms": 19450,
+          "end_ms": 19850,
+          "speaker": "Narrator",
+          "text": "Callout.",
+          "words": [
+            {
+              "text": "Callout.",
+              "start_ms": 19450,
+              "end_ms": 19850
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-callout",
+          "kind": "code",
+          "label": "callout — auto-flip coachmark",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-callout-1\",\n  \"kind\": \"callout\",\n  \"visual\": \"v-callout\",\n  \"start_ms\": 20050,\n  \"end_ms\": 21200,\n  \"target\": {\n    \"selector\": \"#deploy-btn\"\n  },\n  \"anchor\": \"right\",\n  \"badge\": \"NEW\",\n  \"title\": \"Zero-downtime deploy\",\n  \"text\": \"Anchored to #deploy-btn with instant edge rollback.\",\n  \"placement\": \"right\",\n  \"offset\": 34,\n  \"color\": \"#38bdf8\"\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "redact",
+      "index": 7,
+      "title": "6 · Redact",
+      "start_ms": 23500,
+      "end_ms": 27400,
+      "transcript": [
+        {
+          "id": "tr-redact",
+          "start_ms": 23550,
+          "end_ms": 24270,
+          "speaker": "Narrator",
+          "text": "Redact.",
+          "words": [
+            {
+              "text": "Redact.",
+              "start_ms": 23550,
+              "end_ms": 24270
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-redact",
+          "kind": "code",
+          "label": "redact — blur & solid DOM masks",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-redact-1\",\n  \"kind\": \"redact\",\n  \"visual\": \"v-redact\",\n  \"start_ms\": 24200,\n  \"end_ms\": 27400,\n  \"targets\": [\n    {\n      \"selector\": \"#api-key-val\"\n    }\n  ],\n  \"mode\": \"blur\",\n  \"blur\": 14,\n  \"radius\": 8\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "cursor",
+      "index": 8,
+      "title": "7 · Cursor",
+      "start_ms": 27400,
+      "end_ms": 31700,
+      "transcript": [
+        {
+          "id": "tr-cursor",
+          "start_ms": 27450,
+          "end_ms": 28010,
+          "speaker": "Narrator",
+          "text": "Cursor.",
+          "words": [
+            {
+              "text": "Cursor.",
+              "start_ms": 27450,
+              "end_ms": 28010
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-cursor",
+          "kind": "code",
+          "label": "cursor — self-healing DOM waypoints",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-cursor-tour\",\n  \"kind\": \"cursor\",\n  \"visual\": \"v-cursor\",\n  \"start_ms\": 27900,\n  \"end_ms\": 31700,\n  \"samples\": [\n    {\n      \"at_ms\": 28500,\n      \"target\": {\n        \"selector\": \"#primary-cta\"\n      },\n      \"click\": true\n    },\n    {\n      \"at_ms\": 30850,\n      \"target\": {\n        \"selector\": \"#primary-cta\"\n      },\n      \"click\": true\n    }\n  ]\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "keys",
+      "index": 9,
+      "title": "8 · Keys",
+      "start_ms": 31700,
+      "end_ms": 35400,
+      "transcript": [
+        {
+          "id": "tr-keys",
+          "start_ms": 31750,
+          "end_ms": 32030,
+          "speaker": "Narrator",
+          "text": "Keys.",
+          "words": [
+            {
+              "text": "Keys.",
+              "start_ms": 31750,
+              "end_ms": 32030
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-keys",
+          "kind": "code",
+          "label": "keys — vector shortcut keycaps",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-keys-ide\",\n  \"kind\": \"keys\",\n  \"visual\": \"v-keys\",\n  \"start_ms\": 32350,\n  \"end_ms\": 35400,\n  \"position\": \"bottom-center\",\n  \"steps\": [\n    {\n      \"at_ms\": 32350,\n      \"keys\": [\n        \"Cmd\",\n        \"K\"\n      ],\n      \"label\": \"Open Command Palette\"\n    },\n    {\n      \"at_ms\": 33350,\n      \"keys\": [\n        \"g\",\n        \"d\"\n      ],\n      \"label\": \"Go to Definition\"\n    },\n    {\n      \"at_ms\": 34350,\n      \"keys\": [\n        \"Shift\",\n        \"Enter\"\n      ],\n      \"label\": \"Run Test Suite\"\n    }\n  ]\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "arrow",
+      "index": 10,
+      "title": "9 · Arrow",
+      "start_ms": 35400,
+      "end_ms": 39500,
+      "transcript": [
+        {
+          "id": "tr-arrow",
+          "start_ms": 35450,
+          "end_ms": 35710,
+          "speaker": "Narrator",
+          "text": "Arrow.",
+          "words": [
+            {
+              "text": "Arrow.",
+              "start_ms": 35450,
+              "end_ms": 35710
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-arrow",
+          "kind": "code",
+          "label": "arrow — draw_ms & flow packets",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-arrow-2\",\n  \"kind\": \"arrow\",\n  \"visual\": \"v-arrow\",\n  \"start_ms\": 37150,\n  \"end_ms\": 39500,\n  \"from\": {\n    \"target\": {\n      \"selector\": \"#svc-gateway\"\n    },\n    \"anchor\": \"right\"\n  },\n  \"to\": {\n    \"target\": {\n      \"selector\": \"#svc-cache\"\n    },\n    \"anchor\": \"left\"\n  },\n  \"color\": \"#34d399\",\n  \"opacity\": 0.98,\n  \"width\": 4,\n  \"draw_ms\": 320,\n  \"flow\": {\n    \"style\": \"dots\",\n    \"speed\": 1.8,\n    \"count\": 4\n  }\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "dimension",
+      "index": 11,
+      "title": "10 · Dimension",
+      "start_ms": 39500,
+      "end_ms": 43400,
+      "transcript": [
+        {
+          "id": "tr-dimension",
+          "start_ms": 39550,
+          "end_ms": 39890,
+          "speaker": "Narrator",
+          "text": "Dimension.",
+          "words": [
+            {
+              "text": "Dimension.",
+              "start_ms": 39550,
+              "end_ms": 39890
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-dimension",
+          "kind": "code",
+          "label": "dimension — live spacing & touch guides",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-dim-gap-16\",\n  \"kind\": \"dimension\",\n  \"visual\": \"v-dimension\",\n  \"start_ms\": 40150,\n  \"end_ms\": 42100,\n  \"axis\": \"x\",\n  \"from\": {\n    \"target\": {\n      \"selector\": \"#card-a\"\n    },\n    \"anchor\": \"right\"\n  },\n  \"to\": {\n    \"target\": {\n      \"selector\": \"#card-b\"\n    },\n    \"anchor\": \"left\"\n  },\n  \"color\": \"#f43f5e\",\n  \"label\": \"16 px\",\n  \"guide_lines\": true\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "loupe",
+      "index": 12,
+      "title": "11 · Loupe",
+      "start_ms": 43400,
+      "end_ms": 47700,
+      "transcript": [
+        {
+          "id": "tr-loupe",
+          "start_ms": 43450,
+          "end_ms": 43730,
+          "speaker": "Narrator",
+          "text": "Loupe.",
+          "words": [
+            {
+              "text": "Loupe.",
+              "start_ms": 43450,
+              "end_ms": 43730
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-loupe",
+          "kind": "code",
+          "label": "loupe — 3x inset magnifier & leader cone",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-loupe-offset\",\n  \"kind\": \"loupe\",\n  \"visual\": \"v-loupe-map\",\n  \"start_ms\": 46500,\n  \"end_ms\": 47700,\n  \"zoom\": 3.2,\n  \"shape\": \"circle\",\n  \"radius\": 116,\n  \"lens_offset\": {\n    \"x\": -0.18,\n    \"y\": -0.16\n  },\n  \"points\": [\n    {\n      \"x\": 0.71,\n      \"y\": 0.52\n    }\n  ]\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "laser",
+      "index": 13,
+      "title": "12 · Laser",
+      "start_ms": 47700,
+      "end_ms": 51400,
+      "transcript": [
+        {
+          "id": "tr-laser",
+          "start_ms": 47750,
+          "end_ms": 48130,
+          "speaker": "Narrator",
+          "text": "Laser.",
+          "words": [
+            {
+              "text": "Laser.",
+              "start_ms": 47750,
+              "end_ms": 48130
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-laser",
+          "kind": "code",
+          "label": "laser — comet trail & dwell path",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-laser-bus\",\n  \"kind\": \"laser\",\n  \"visual\": \"v-laser\",\n  \"start_ms\": 48350,\n  \"end_ms\": 51400,\n  \"color\": \"#fb7185\",\n  \"opacity\": 0.98,\n  \"radius\": 7,\n  \"glow\": 22,\n  \"trail_ms\": 480,\n  \"points\": [\n    {\n      \"target\": {\n        \"selector\": \"#node-adc\"\n      }\n    },\n    {\n      \"target\": {\n        \"selector\": \"#node-bottleneck\"\n      },\n      \"dwell_ms\": 560\n    },\n    {\n      \"target\": {\n        \"selector\": \"#node-out\"\n      }\n    }\n  ]\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "stamp",
+      "index": 14,
+      "title": "13 · Stamp",
+      "start_ms": 51400,
+      "end_ms": 55000,
+      "transcript": [
+        {
+          "id": "tr-stamp",
+          "start_ms": 51450,
+          "end_ms": 51830,
+          "speaker": "Narrator",
+          "text": "Stamp.",
+          "words": [
+            {
+              "text": "Stamp.",
+              "start_ms": 51450,
+              "end_ms": 51830
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "snip-stamp",
+          "kind": "code",
+          "label": "stamp — pop release readiness badge",
+          "language": "json",
+          "code": "{\n  \"id\": \"fx-stamp-release\",\n  \"kind\": \"stamp\",\n  \"visual\": \"v-stamp\",\n  \"start_ms\": 53900,\n  \"end_ms\": 55000,\n  \"target\": {\n    \"selector\": \"#gate-release\"\n  },\n  \"anchor\": \"top-right\",\n  \"icon\": \"star\",\n  \"text\": \"SHIP IT\",\n  \"color\": \"#fbbf24\",\n  \"motion\": \"pop\"\n}"
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "finale",
+      "index": 15,
+      "title": "14 · 2,400-Drone Finale",
+      "start_ms": 55000,
+      "end_ms": 60000,
+      "transcript": [],
+      "snippets": [],
+      "links": [
+        {
+          "id": "link-home",
+          "label": "webvideo.dev",
+          "url": "https://webvideo.dev/"
+        },
+        {
+          "id": "link-examples",
+          "label": "All Reference Examples",
+          "url": "https://webvideo.dev/examples.html"
+        }
+      ]
+    }
+  ],
+  "cuts": [
+    {
+      "id": "new-effects",
+      "label": "New Effects Highlight",
+      "segments": [
+        {
+          "chapter": "outline"
+        },
+        {
+          "chapter": "callout"
+        },
+        {
+          "chapter": "redact"
+        },
+        {
+          "chapter": "cursor"
+        },
+        {
+          "chapter": "keys"
+        },
+        {
+          "chapter": "arrow"
+        },
+        {
+          "chapter": "dimension"
+        },
+        {
+          "chapter": "loupe"
+        },
+        {
+          "chapter": "finale"
+        }
+      ]
+    }
+  ],
+  "captions": [
+    {
+      "lang": "en",
+      "label": "English",
+      "default": true,
+      "vtt": "assets/captions/en.vtt",
+      "cues": [
+        {
+          "index": 1,
+          "start_ms": 150,
+          "end_ms": 3450,
+          "text": "Thirteen vector effects. Live on the DOM. Zero burned-in pixels. Let's go."
+        },
+        {
+          "index": 2,
+          "start_ms": 5050,
+          "end_ms": 5530,
+          "text": "Spotlight."
+        },
+        {
+          "index": 3,
+          "start_ms": 8850,
+          "end_ms": 9510,
+          "text": "Outline."
+        },
+        {
+          "index": 4,
+          "start_ms": 12450,
+          "end_ms": 12950,
+          "text": "Highlight."
+        },
+        {
+          "index": 5,
+          "start_ms": 15950,
+          "end_ms": 16570,
+          "text": "Underline."
+        },
+        {
+          "index": 6,
+          "start_ms": 19450,
+          "end_ms": 19850,
+          "text": "Callout."
+        },
+        {
+          "index": 7,
+          "start_ms": 23550,
+          "end_ms": 24270,
+          "text": "Redact."
+        },
+        {
+          "index": 8,
+          "start_ms": 27450,
+          "end_ms": 28010,
+          "text": "Cursor."
+        },
+        {
+          "index": 9,
+          "start_ms": 31750,
+          "end_ms": 32030,
+          "text": "Keys."
+        },
+        {
+          "index": 10,
+          "start_ms": 35450,
+          "end_ms": 35710,
+          "text": "Arrow."
+        },
+        {
+          "index": 11,
+          "start_ms": 39550,
+          "end_ms": 39890,
+          "text": "Dimension."
+        },
+        {
+          "index": 12,
+          "start_ms": 43450,
+          "end_ms": 43730,
+          "text": "Loupe."
+        },
+        {
+          "index": 13,
+          "start_ms": 47750,
+          "end_ms": 48130,
+          "text": "Laser."
+        },
+        {
+          "index": 14,
+          "start_ms": 51450,
+          "end_ms": 51830,
+          "text": "Stamp."
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "assets/audio/music-bed.m4a",
+      "bytes": 972391,
+      "sha256": "bebd41456126d17c64a1db96cdfdc84b171892437a058774a47a5e17c3bb1620"
+    },
+    {
+      "path": "assets/audio/sfx-click.m4a",
+      "bytes": 1517,
+      "sha256": "2c2107a4d9dacb5ab98f12ab91d20284744c3e9585e298bce975bb7a1b30b50d"
+    },
+    {
+      "path": "assets/audio/sfx-lock.m4a",
+      "bytes": 23608,
+      "sha256": "ddca7f1ef9541ed17847a3604ea9ae8a8a8c0b761c71a32ba56f7e6c06b3c78a"
+    },
+    {
+      "path": "assets/audio/sfx-pop.m4a",
+      "bytes": 2580,
+      "sha256": "2e24e15c981aab47653ecf624c5ff86724c07ebc4bcb622acdc8e91845fd800b"
+    },
+    {
+      "path": "assets/audio/sfx-snap.m4a",
+      "bytes": 1769,
+      "sha256": "46ef0d90e68d96c0c5417c955c97491889645afbd7292ffe1f0df6dfe0daa1fd"
+    },
+    {
+      "path": "assets/audio/sfx-whoosh.m4a",
+      "bytes": 17439,
+      "sha256": "da291361c896dd1a619fba347929574b794cc99eca44fa3e988a53a42dd4aa69"
+    },
+    {
+      "path": "assets/audio/sfx-wipe.m4a",
+      "bytes": 4690,
+      "sha256": "8b2d8d03480d3e4a759393511ff13250808c62093e3ee63847a1c7ed71e1eaad"
+    },
+    {
+      "path": "assets/audio/vo-00-intro.m4a",
+      "bytes": 43954,
+      "sha256": "d0b54847f8bad2face786a349e90b0cade82ae1b4387e033ea29e16b12880f11"
+    },
+    {
+      "path": "assets/audio/vo-01-spotlight.m4a",
+      "bytes": 12666,
+      "sha256": "46bfc993ee33cf65fdbb555890e0cdb810a0adf1b670febc6013a36248e3cc34"
+    },
+    {
+      "path": "assets/audio/vo-02-outline.m4a",
+      "bytes": 12523,
+      "sha256": "75bd74440d74e52ca7f82bbca1c8890e8577507619eb10a4d158d625b97858fb"
+    },
+    {
+      "path": "assets/audio/vo-03-highlight.m4a",
+      "bytes": 13000,
+      "sha256": "5fd102d764a869edf9e957503c4f28735be7747225108a6680eb126cf6deba09"
+    },
+    {
+      "path": "assets/audio/vo-04-underline.m4a",
+      "bytes": 13496,
+      "sha256": "aeff69042f02c0a63ac8f5e4767fd34bdfefeb0f932ee80a6bb3a1704bc41d2c"
+    },
+    {
+      "path": "assets/audio/vo-05-callout.m4a",
+      "bytes": 9597,
+      "sha256": "e9381e0dd3aa07cd0b190f8ce5e344f119e159e98e5f4dd58fd9c582805d16e6"
+    },
+    {
+      "path": "assets/audio/vo-06-redact.m4a",
+      "bytes": 10208,
+      "sha256": "ddda1bcbf52000962185f550115e2e1c4b682f90a4c52727b5a2c988cbe099eb"
+    },
+    {
+      "path": "assets/audio/vo-07-cursor.m4a",
+      "bytes": 13613,
+      "sha256": "43080bf80fde0c448d7b31d098802ed0456cec9a909e469f1f5b04203423d311"
+    },
+    {
+      "path": "assets/audio/vo-08-keys.m4a",
+      "bytes": 12794,
+      "sha256": "0ec351c4951a5ff3044783a3199f7302e032deb849f878ff2390f75ead8ad99c"
+    },
+    {
+      "path": "assets/audio/vo-09-arrow.m4a",
+      "bytes": 7808,
+      "sha256": "b7856f36781e7d823dfa63e0eea7e0220a710b924a7b1de3b13ba6381fa88f20"
+    },
+    {
+      "path": "assets/audio/vo-10-dimension.m4a",
+      "bytes": 12767,
+      "sha256": "b93eb6fa713112098fc207811bb83008e5c86801e83a46fefe4f606baf60250c"
+    },
+    {
+      "path": "assets/audio/vo-11-loupe.m4a",
+      "bytes": 7720,
+      "sha256": "e22977c61f4532425bfa988e4773a053467e12fada2d851773aadd8331b0ad18"
+    },
+    {
+      "path": "assets/audio/vo-12-laser.m4a",
+      "bytes": 12233,
+      "sha256": "acb5410db8521476265628836779702cc1823a443c2cce91a64f6b5d839d9142"
+    },
+    {
+      "path": "assets/audio/vo-13-stamp.m4a",
+      "bytes": 10212,
+      "sha256": "54c6dc9bf09e8ad38c0048321801260488e7f33a9ff156d231747a69df9a2174"
+    },
+    {
+      "path": "assets/captions/en.vtt",
+      "bytes": 628,
+      "sha256": "a7d91ba4f8535ba78391ad76c70bcbab1eaa8ebc0ca8c9b77c9d4f9f2a7a61d3"
+    },
+    {
+      "path": "assets/loupe-title.svg",
+      "bytes": 880,
+      "sha256": "1a48e29e024f309d14a45aabe332ec8902650b80bcec2c0394854215487ba386"
+    },
+    {
+      "path": "assets/poster.svg",
+      "bytes": 3314,
+      "sha256": "34ef47178aa140bb6337b6890baadcdca1fe559fd6b2d52393762bb6eccddc79"
+    },
+    {
+      "path": "assets/transit-map.svg",
+      "bytes": 7891,
+      "sha256": "5cff3ace8915ed8df7b3212f45a01b99d0b926e2737cafe056c6e0155f23e90e"
+    },
+    {
+      "path": "assets/webvideo-badge.svg",
+      "bytes": 838,
+      "sha256": "0d378eb206bacfd5d731b2c47e715600c81e02f7b3c5e2dffc748869d0488019"
+    },
+    {
+      "path": "views/drone-finale/index.html",
+      "bytes": 16888,
+      "sha256": "dc4a1a5c838b87b4bdc99a7f81e78d0d444aaef456c748be0b795bfa5899c842"
+    },
+    {
+      "path": "views/drone-finale/three.core.min.js",
+      "bytes": 366322,
+      "sha256": "85c74c0fe8f35a348282bc1b2c099aa1e29a0ebf453c9df1c5ba68ea7d6d43f5"
+    },
+    {
+      "path": "views/drone-finale/three.module.min.js",
+      "bytes": 339437,
+      "sha256": "7700815c10cddde77e717bc9186f3f9b0fa64034c76622efc5f895459d2c305e"
+    },
+    {
+      "path": "views/stage/index.html",
+      "bytes": 22230,
+      "sha256": "8839f8df5fba9222cf16554271a9bae54ab0da80e289836e7cefb8603d3e7591"
+    },
+    {
+      "path": "views/stage/stage.css",
+      "bytes": 20996,
+      "sha256": "5a400d6c2e090d012d570c88ab6857af6dd2358241e959753e443c6a7b4a6ba6"
+    },
+    {
+      "path": "views/stage/stage.js",
+      "bytes": 11318,
+      "sha256": "26018819ddcaa4f33467f014972ccdd8b8400cf1e8d8f26a13e58f52c01a5ea4"
+    }
+  ]
+}

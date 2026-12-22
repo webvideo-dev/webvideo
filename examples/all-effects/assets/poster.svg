@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <radialGradient id="g1" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#030712" stop-opacity="1"/>
+    </radialGradient>
+    <linearGradient id="titleGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#bae6fd"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#38bdf8" stroke-opacity="0.09" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="720" fill="#030712"/>
+  <rect width="1280" height="720" fill="url(#g1)"/>
+  <rect width="1280" height="720" fill="url(#grid)"/>
+
+  <g transform="translate(640, 165)" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif">
+    <rect x="-250" y="-22" width="500" height="36" rx="18" fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.5"/>
+    <text y="1" fill="#7dd3fc" font-size="13" font-weight="800" letter-spacing="1.8">WEBVIDEO 1.0 · 60-SECOND SHOWCASE</text>
+  </g>
+
+  <g transform="translate(640, 315)" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif">
+    <text y="0" fill="url(#titleGrad)" font-size="76" font-weight="900" letter-spacing="-2">13 Native Effects</text>
+    <text y="56" fill="#94a3b8" font-size="24" font-weight="500">Live on the DOM · Master-Clock Synced · 2,400-Drone Finale</text>
+  </g>
+
+  <g transform="translate(154, 446)" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" font-weight="700">
+    <g fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.55">
+      <rect x="0" y="0" width="126" height="38" rx="10"/><rect x="140" y="0" width="112" height="38" rx="10"/>
+      <rect x="266" y="0" width="126" height="38" rx="10"/><rect x="406" y="0" width="126" height="38" rx="10"/>
+      <rect x="546" y="0" width="112" height="38" rx="10"/><rect x="672" y="0" width="106" height="38" rx="10"/>
+      <rect x="792" y="0" width="106" height="38" rx="10"/>
+    </g>
+    <g fill="#e2e8f0" text-anchor="middle">
+      <text x="63" y="24">spotlight</text><text x="196" y="24">outline</text>
+      <text x="329" y="24">highlight</text><text x="469" y="24">underline</text>
+      <text x="602" y="24">callout</text><text x="725" y="24">redact</text>
+      <text x="845" y="24">cursor</text>
+    </g>
+    <g transform="translate(68, 54)">
+      <g fill="#0f172a" stroke="#34d399" stroke-opacity="0.55">
+        <rect x="0" y="0" width="96" height="38" rx="10"/><rect x="110" y="0" width="104" height="38" rx="10"/>
+        <rect x="228" y="0" width="128" height="38" rx="10"/><rect x="370" y="0" width="104" height="38" rx="10"/>
+        <rect x="488" y="0" width="104" height="38" rx="10"/><rect x="606" y="0" width="106" height="38" rx="10"/>
+      </g>
+      <g fill="#e2e8f0" text-anchor="middle">
+        <text x="48" y="24">keys</text><text x="162" y="24">arrow</text>
+        <text x="292" y="24">dimension</text><text x="422" y="24">loupe</text>
+        <text x="540" y="24">laser</text><text x="659" y="24">stamp</text>
+      </g>
+    </g>
+  </g>
+</svg>
