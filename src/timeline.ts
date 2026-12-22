@@ -323,9 +323,9 @@ export function prepareTimeline(manifest: WebVideoManifest, manifestUrl: URL): P
       };
       if ('target' in eff) pushTarget(eff.id, eff.target);
       if ('targets' in eff) eff.targets.forEach((t, idx) => pushTarget(`${eff.id}:${idx}`, t));
-      if ('from' in eff && 'target' in eff.from) pushTarget(`${eff.id}:from`, eff.from.target);
-      if ('to' in eff && 'target' in eff.to) pushTarget(`${eff.id}:to`, eff.to.target);
-      if ('points' in eff) {
+      if ('from' in eff && eff.from && 'target' in eff.from) pushTarget(`${eff.id}:from`, eff.from.target);
+      if ('to' in eff && eff.to && 'target' in eff.to) pushTarget(`${eff.id}:to`, eff.to.target);
+      if ('points' in eff && eff.points) {
         eff.points.forEach((pt, idx) => {
           if ('target' in pt) pushTarget(`${eff.id}:pt:${idx}`, pt.target);
         });

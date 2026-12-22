@@ -622,3 +622,107 @@ test('outline, callout, and redact effects conform to both validators', () => {
   rejectBoth('redact with blur <= 0', m => { m.effects[3].blur = 0; });
   rejectBoth('redact with negative radius', m => { m.effects[3].radius = -2; });
 });
+
+test('keys, dimension, and loupe effects conform to both validators', () => {
+  const valid = manifest({
+    duration_ms: 5000,
+    effects: [
+      {
+        id: 'k-single',
+        kind: 'keys',
+        start_ms: 0,
+        end_ms: 1500,
+        keys: ['Cmd', 'K'],
+        label: 'Open palette',
+        position: 'bottom-center',
+        scale: 1.1,
+      },
+      {
+        id: 'k-steps',
+        kind: 'keys',
+        start_ms: 1500,
+        end_ms: 3500,
+        steps: [
+          { at_ms: 1500, keys: ['g'] },
+          { at_ms: 2300, keys: ['d'], label: 'Go to definition' },
+        ],
+        target: { selector: '#editor' },
+        anchor: 'bottom',
+      },
+      {
+        id: 'dim-target',
+        kind: 'dimension',
+        start_ms: 0,
+        end_ms: 3000,
+        target: { selector: '#card', box: { x: 0.2, y: 0.3, width: 0.3, height: 0.2 } },
+        axis: 'x',
+        side: 'top',
+        color: '#38bdf8',
+        unit: 'px',
+        guide_lines: true,
+        offset: 20,
+      },
+      {
+        id: 'dim-span',
+        kind: 'dimension',
+        start_ms: 1000,
+        end_ms: 4000,
+        from: { target: { selector: '#a' }, anchor: 'right' },
+        to: { target: { selector: '#b' }, anchor: 'left' },
+        color: '#22c55e',
+        label: '--space-4 (16px)',
+        width: 2,
+      },
+      {
+        id: 'lp-target',
+        kind: 'loupe',
+        start_ms: 0,
+        end_ms: 2500,
+        target: { box: { x: 0.4, y: 0.4, width: 0.2, height: 0.2 } },
+        zoom: 2.5,
+        shape: 'circle',
+        radius: 90,
+        lens_offset: { x: 0.15, y: -0.1 },
+        border_color: '#38bdf8',
+      },
+      {
+        id: 'lp-points',
+        kind: 'loupe',
+        start_ms: 2500,
+        end_ms: 5000,
+        points: [
+          { x: 0.2, y: 0.5, dwell_ms: 300 },
+          { x: 0.8, y: 0.5 },
+        ],
+        interpolation: 'smooth',
+        zoom: 3,
+        shape: 'rounded-rect',
+        size: { width: 0.28, height: 0.24 },
+      },
+    ],
+  });
+  assertValid(valid, 'keys + dimension + loupe effects');
+
+  const rejectBoth = (label, mutate) => {
+    const m = structuredClone(valid);
+    mutate(m);
+    assert.equal(validate(m), false, `Ajv should reject: ${label}`);
+    assert.notEqual(validateWebVideoManifest(m), null, `Runtime should reject: ${label}`);
+  };
+
+  rejectBoth('keys with both keys and steps', m => { m.effects[0].steps = [{ keys: ['Esc'] }]; });
+  rejectBoth('keys with neither keys nor steps', m => { delete m.effects[0].keys; });
+  rejectBoth('keys with empty keys array', m => { m.effects[0].keys = []; });
+  rejectBoth('keys with invalid position', m => { m.effects[0].position = 'middle'; });
+  rejectBoth('dimension mixing target and from', m => { m.effects[2].from = { x: 0.1, y: 0.1 }; });
+  rejectBoth('dimension missing to endpoint', m => { delete m.effects[3].to; });
+  rejectBoth('dimension with invalid axis', m => { m.effects[2].axis = 'z'; });
+  rejectBoth('dimension with invalid unit', m => { m.effects[2].unit = 'rem'; });
+  rejectBoth('dimension with negative offset', m => { m.effects[2].offset = -5; });
+  rejectBoth('loupe with both target and points', m => { m.effects[4].points = [{ x: 0.5, y: 0.5 }]; });
+  rejectBoth('loupe with neither target nor points', m => { delete m.effects[4].target; });
+  rejectBoth('loupe with zoom < 1.1', m => { m.effects[4].zoom = 1.0; });
+  rejectBoth('loupe with zoom > 10', m => { m.effects[4].zoom = 12; });
+  rejectBoth('loupe with invalid shape', m => { m.effects[4].shape = 'hex'; });
+  rejectBoth('loupe with out-of-range lens_offset', m => { m.effects[4].lens_offset = { x: 1.5, y: 0 }; });
+});

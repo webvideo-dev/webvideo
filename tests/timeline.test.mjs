@@ -8,6 +8,8 @@ import {
   evaluateArrowDrawProgress,
   evaluateArrowFlowPackets,
   evaluateOutlineDrawProgress,
+  formatDimensionLabel,
+  resolveActiveKeysStep,
   resolveRedactRects,
   sampleCursorPosition,
   sampleLaserPosition,
@@ -783,4 +785,88 @@ test('outline draw_ms, callout stage clamping, and zero-flash redact resolution 
   assert.equal(measuredRects.length, 1);
   assert.ok(Math.abs(measuredRects[0].x - (0.5 - 0.004)) < 1e-9);
   assert.equal(resolveRedactRects([rd], 2000, () => undefined).length, 0);
+});
+
+test('keys step resolution, dimension labels, and loupe/dimension target registration are deterministic', () => {
+  const m = manifest({
+    duration_ms: 4000,
+    visuals: [{ id: 'app', kind: 'html', src: 'app.html', start_ms: 0, end_ms: 4000 }],
+    effects: [
+      {
+        id: 'k1',
+        kind: 'keys',
+        visual: 'app',
+        start_ms: 0,
+        end_ms: 2000,
+        in_ms: 0,
+        out_ms: 0,
+        target: { selector: '#cmd' },
+        keys: ['Cmd', 'K'],
+        label: 'Search',
+      },
+      {
+        id: 'd1',
+        kind: 'dimension',
+        visual: 'app',
+        start_ms: 0,
+        end_ms: 2000,
+        in_ms: 0,
+        out_ms: 0,
+        from: { target: { selector: '#left' }, anchor: 'right' },
+        to: { target: { selector: '#right' }, anchor: 'left' },
+        color: '#38bdf8',
+      },
+      {
+        id: 'l1',
+        kind: 'loupe',
+        visual: 'app',
+        start_ms: 0,
+        end_ms: 2000,
+        in_ms: 0,
+        out_ms: 0,
+        points: [{ target: { selector: '#node-a' } }, { target: { selector: '#node-b' } }],
+        zoom: 2.5,
+      },
+    ],
+  });
+  const tl = prepareTimeline(m);
+  const targets = tl.measureTargetsByVisual.get('app') ?? [];
+  assert.deepEqual(
+    targets.map(t => t.id),
+    ['k1', 'd1:from', 'd1:to', 'l1:pt:0', 'l1:pt:1'],
+  );
+
+  // Single chord press progress + static key
+  const singleStart = resolveActiveKeysStep(m.effects[0], 70);
+  assert.deepEqual(singleStart?.keys, ['Cmd', 'K']);
+  assert.ok(singleStart && Math.abs(singleStart.pressProgress - 0.5) < 1e-9);
+  assert.equal(computeStaticEffectsKey([m.effects[0]], 70, 1280, 720, 1), null);
+  assert.notEqual(computeStaticEffectsKey([m.effects[0]], 300, 1280, 720, 1), null);
+
+  // Implicit-time multi-step sequence splits evenly across [start_ms, end_ms)
+  const seq = {
+    start_ms: 1000,
+    end_ms: 3000,
+    label: 'Navigate',
+    steps: [{ keys: ['g'] }, { keys: ['d'], label: 'Go to definition' }],
+  };
+  const s0 = resolveActiveKeysStep(seq, 1200);
+  assert.equal(s0?.stepIndex, 0);
+  assert.deepEqual(s0?.keys, ['g']);
+  assert.equal(s0?.label, 'Navigate');
+  const s1 = resolveActiveKeysStep(seq, 2070);
+  assert.equal(s1?.stepIndex, 1);
+  assert.deepEqual(s1?.keys, ['d']);
+  assert.equal(s1?.label, 'Go to definition');
+  assert.ok(Math.abs((s1?.pressProgress ?? 0) - 0.5) < 1e-9);
+
+  // Dimension label formatting
+  assert.equal(formatDimensionLabel(192.4, 0.15, undefined, 'px'), '192px');
+  assert.equal(formatDimensionLabel(192.4, 0.15, undefined, 'percent'), '15%');
+  assert.equal(formatDimensionLabel(192.4, 0.125, undefined, 'percent'), '12.5%');
+  assert.equal(formatDimensionLabel(192.4, 0.15, '--space-4', 'px'), '--space-4');
+
+  // Dimension is static once settled; loupe stays dynamic
+  assert.notEqual(computeStaticEffectsKey([m.effects[1]], 500, 1280, 720, 1), null);
+  assert.equal(computeStaticEffectsKey([m.effects[2]], 500, 1280, 720, 1), null);
 });

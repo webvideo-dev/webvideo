@@ -62,6 +62,7 @@ import {
   resolveRedactRects,
   type EffectTheme,
   type GeometryResolver,
+  type LoupeSourceResolver,
 } from './effects.js';
 import type { StagePerfSnapshot } from './perf-hud.js';
 import {
@@ -863,7 +864,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     entry.iframe.contentWindow?.postMessage(nextContext, entry.expectedOrigin);
   }
 
-  const hasCalloutEffects = (manifest.effects ?? []).some(e => e.kind === 'callout');
+  const hasThemeAwareEffects = (manifest.effects ?? []).some(e => e.kind === 'callout' || e.kind === 'keys');
 
   function syncHtmlContext(): void {
     if (destroyed) return;
@@ -873,7 +874,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         syncHtmlEntryContext(entry, chapterId, false);
       }
     }
-    if (hasCalloutEffects) renderEffectsOnly(lastRenderedNowMs);
+    if (hasThemeAwareEffects) renderEffectsOnly(lastRenderedNowMs);
     for (const sub of subVideos.values()) {
       if (sub.lastActive) sub.stage?.syncHtmlContext();
     }
@@ -1850,13 +1851,46 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     return false;
   }
 
+  const resolveLoupeSource: LoupeSourceResolver = visualId => {
+    const extractMedia = (item: MediaLayerEntry | undefined) => {
+      if (!item || item.dom.display === 'none') return undefined;
+      if (item.visual.kind === 'image' || item.visual.kind === 'svg') {
+        const img = item.el as HTMLImageElement;
+        if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+          return { source: img, width: img.naturalWidth, height: img.naturalHeight };
+        }
+      } else if (item.visual.kind === 'video') {
+        const vid = item.el as HTMLVideoElement;
+        if (vid.readyState >= 2 && vid.videoWidth > 0 && vid.videoHeight > 0) {
+          return { source: vid, width: vid.videoWidth, height: vid.videoHeight };
+        }
+      }
+      return undefined;
+    };
+    if (visualId) return extractMedia(mediaLayers.get(visualId));
+    const ordered = timeline.visualsOrdered;
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      const v = ordered[i].visual;
+      if ((v.space ?? 'stage') !== 'stage') continue;
+      if (v.kind !== 'image' && v.kind !== 'svg' && v.kind !== 'video') continue;
+      const hit = extractMedia(mediaLayers.get(v.id));
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+
   function renderEffectsOnly(nowMs: number): void {
     let cachedTheme: { theme: EffectTheme; key: string } | undefined;
     const getThemeFor = (list: readonly WebVideoEffect[]): { theme: EffectTheme | undefined; key: string } => {
-      if (!hasEffectKind(list, 'callout')) return { theme: undefined, key: '' };
+      if (!hasEffectKind(list, 'callout') && !hasEffectKind(list, 'keys')) return { theme: undefined, key: '' };
       if (!cachedTheme) cachedTheme = readEffectTheme();
       return cachedTheme;
     };
+    const makePaintOpts = (theme: EffectTheme | undefined) => ({
+      theme,
+      viewport: manifest.viewport,
+      resolveLoupeSource,
+    });
 
     // 1. Stage-level effects (pre-grouped at timeline preparation)
     const stageEffects = timeline.stageEffects;
@@ -1873,7 +1907,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       if (!staticKey || staticKey !== stageEffectsStaticKey || !stageEffectsDirty) {
         const sCtx = stageEffectsCanvas.getContext('2d');
         if (sCtx) {
-          const painted = effectRenderer.paint(sCtx, stageEffectsCanvas.width, stageEffectsCanvas.height, stageEffects, nowMs, resolveGeometry, tInfo.theme);
+          const painted = effectRenderer.paint(sCtx, stageEffectsCanvas.width, stageEffectsCanvas.height, stageEffects, nowMs, resolveGeometry, makePaintOpts(tInfo.theme));
           effectRepaints += 1;
           stageEffectsDirty = painted;
           stageEffectsStaticKey = painted && staticKey ? staticKey : '';
@@ -1909,7 +1943,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         if (!staticKey || staticKey !== entry.effectStaticKey || !entry.effectCanvasDirty) {
           const ctx = entry.effectCanvas.getContext('2d');
           if (ctx) {
-            const painted = effectRenderer.paint(ctx, entry.effectCanvas.width, entry.effectCanvas.height, list!, nowMs, resolveGeometry, tInfo.theme);
+            const painted = effectRenderer.paint(ctx, entry.effectCanvas.width, entry.effectCanvas.height, list!, nowMs, resolveGeometry, makePaintOpts(tInfo.theme));
             effectRepaints += 1;
             entry.effectCanvasDirty = painted;
             entry.effectStaticKey = painted && staticKey ? staticKey : '';
@@ -1942,7 +1976,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         if (!staticKey || staticKey !== item.effectStaticKey || !item.effectCanvasDirty) {
           const ctx = item.effectCanvas.getContext('2d');
           if (ctx) {
-            const painted = effectRenderer.paint(ctx, item.effectCanvas.width, item.effectCanvas.height, list!, nowMs, resolveGeometry, tInfo.theme);
+            const painted = effectRenderer.paint(ctx, item.effectCanvas.width, item.effectCanvas.height, list!, nowMs, resolveGeometry, makePaintOpts(tInfo.theme));
             effectRepaints += 1;
             item.effectCanvasDirty = painted;
             item.effectStaticKey = painted && staticKey ? staticKey : '';
@@ -1975,7 +2009,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         if (!staticKey || staticKey !== sub.effectStaticKey || !sub.effectCanvasDirty) {
           const ctx = sub.effectCanvas.getContext('2d');
           if (ctx) {
-            const painted = effectRenderer.paint(ctx, sub.effectCanvas.width, sub.effectCanvas.height, list!, nowMs, resolveGeometry, tInfo.theme);
+            const painted = effectRenderer.paint(ctx, sub.effectCanvas.width, sub.effectCanvas.height, list!, nowMs, resolveGeometry, makePaintOpts(tInfo.theme));
             effectRepaints += 1;
             sub.effectCanvasDirty = painted;
             sub.effectStaticKey = painted && staticKey ? staticKey : '';

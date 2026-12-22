@@ -1,7 +1,9 @@
 import type {
   CalloutPlacement,
+  DimensionUnit,
   EffectEndpoint,
   EffectTarget,
+  KeysPosition,
   NormalizedBox,
   RedactMode,
   StampIcon,
@@ -19,6 +21,20 @@ export interface EffectTheme {
   accentInk: string;
   font: string;
   isLight?: boolean;
+}
+
+export interface LoupeSource {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+}
+
+export type LoupeSourceResolver = (visualId?: string) => LoupeSource | undefined;
+
+export interface EffectPaintOptions {
+  theme?: EffectTheme;
+  viewport?: { width: number; height: number };
+  resolveLoupeSource?: LoupeSourceResolver;
 }
 
 export const DEFAULT_EFFECT_THEME: EffectTheme = {
@@ -491,6 +507,69 @@ function wrapCanvasText(ctx: CanvasRenderingContext2D, text: string, maxWidth: n
   return lines;
 }
 
+export interface ActiveKeysStep {
+  keys: string[];
+  label?: string;
+  stepIndex: number;
+  pressProgress: number;
+}
+
+export function resolveActiveKeysStep(
+  effect: Pick<Extract<WebVideoEffect, { kind: 'keys' }>, 'start_ms' | 'end_ms' | 'keys' | 'steps' | 'label'>,
+  elapsedMs: number,
+): ActiveKeysStep | undefined {
+  if (effect.steps && effect.steps.length > 0) {
+    const steps = effect.steps;
+    const totalDur = Math.max(1, effect.end_ms - effect.start_ms);
+    const hasExplicitTimes = steps.some(s => s.at_ms !== undefined);
+    let idx = 0;
+    let stepStartMs = effect.start_ms;
+    if (hasExplicitTimes) {
+      for (let i = 0; i < steps.length; i++) {
+        const t = steps[i].at_ms ?? (effect.start_ms + (i * totalDur) / steps.length);
+        if (elapsedMs >= t) {
+          idx = i;
+          stepStartMs = t;
+        }
+      }
+    } else {
+      const slot = totalDur / steps.length;
+      idx = clamp(Math.floor((elapsedMs - effect.start_ms) / slot), 0, steps.length - 1);
+      stepStartMs = effect.start_ms + idx * slot;
+    }
+    const step = steps[idx];
+    return {
+      keys: step.keys,
+      label: step.label ?? effect.label,
+      stepIndex: idx,
+      pressProgress: clamp((elapsedMs - stepStartMs) / 140, 0, 1),
+    };
+  }
+  if (effect.keys && effect.keys.length > 0) {
+    return {
+      keys: effect.keys,
+      label: effect.label,
+      stepIndex: 0,
+      pressProgress: clamp((elapsedMs - effect.start_ms) / 140, 0, 1),
+    };
+  }
+  return undefined;
+}
+
+export function formatDimensionLabel(
+  spanPx: number,
+  spanNorm: number,
+  label?: string,
+  unit: DimensionUnit = 'px',
+): string {
+  if (label) return label;
+  if (unit === 'percent') {
+    const pct = (spanNorm * 100).toFixed(1).replace(/\.0$/, '');
+    return `${pct}%`;
+  }
+  return `${Math.round(spanPx)}px`;
+}
+
 function evalQuadBezier(
   x1: number,
   y1: number,
@@ -607,7 +686,13 @@ export function computeStaticEffectsKey(
     switch (effect.kind) {
       case 'spotlight':
       case 'callout':
+      case 'dimension':
         break;
+      case 'keys': {
+        if (effect.steps && effect.steps.length > 1) return null;
+        if (elapsedMs < effect.start_ms + 140) return null;
+        break;
+      }
       case 'outline': {
         if (effect.draw_ms && effect.draw_ms > 0 && elapsedMs < effect.start_ms + effect.draw_ms) {
           return null;
@@ -645,6 +730,7 @@ export function computeStaticEffectsKey(
       }
       case 'laser':
       case 'cursor':
+      case 'loupe':
         return null;
     }
     key += `|${effect.id}`;
@@ -660,7 +746,7 @@ export interface EffectRenderer {
     effects: readonly WebVideoEffect[],
     elapsedMs: number,
     resolveGeometry: GeometryResolver,
-    theme?: EffectTheme,
+    options?: EffectPaintOptions,
   ): boolean;
   clearCaches(): void;
   destroy(): void;
@@ -797,9 +883,9 @@ class WebVideoEffectRenderer implements EffectRenderer {
     effects: readonly WebVideoEffect[],
     elapsedMs: number,
     resolveGeometry: GeometryResolver,
-    theme?: EffectTheme,
+    options?: EffectPaintOptions,
   ): boolean {
-    return paintWebVideoEffectsInternal(ctx, width, height, effects, elapsedMs, resolveGeometry, this, theme);
+    return paintWebVideoEffectsInternal(ctx, width, height, effects, elapsedMs, resolveGeometry, this, options);
   }
 
   clearCaches(): void {
@@ -830,9 +916,9 @@ export function paintWebVideoEffects(
   effects: readonly WebVideoEffect[],
   elapsedMs: number,
   resolveGeometry: GeometryResolver,
-  theme?: EffectTheme,
+  options?: EffectPaintOptions,
 ): boolean {
-  return paintWebVideoEffectsInternal(ctx, width, height, effects, elapsedMs, resolveGeometry, undefined, theme);
+  return paintWebVideoEffectsInternal(ctx, width, height, effects, elapsedMs, resolveGeometry, undefined, options);
 }
 
 function paintWebVideoEffectsInternal(
@@ -843,9 +929,13 @@ function paintWebVideoEffectsInternal(
   elapsedMs: number,
   resolveGeometry: GeometryResolver,
   renderer?: WebVideoEffectRenderer,
-  theme: EffectTheme = DEFAULT_EFFECT_THEME,
+  options?: EffectPaintOptions,
 ): boolean {
   if (effects.length === 0 || width <= 0 || height <= 0) return false;
+  const theme = options?.theme ?? DEFAULT_EFFECT_THEME;
+  const viewportW = options?.viewport?.width ?? 1280;
+  const viewportH = options?.viewport?.height ?? 720;
+  const resolveLoupeSource = options?.resolveLoupeSource;
   ctx.clearRect(0, 0, width, height);
   let painted = false;
 
@@ -1364,6 +1454,414 @@ function paintWebVideoEffectsInternal(
         break;
       }
 
+      case 'keys': {
+        const active = resolveActiveKeysStep(effect, elapsedMs);
+        if (!active || active.keys.length === 0) break;
+
+        const baseScale = (effect.scale ?? 1) * (height / 720);
+        const fontFamily = theme.font || DEFAULT_EFFECT_THEME.font;
+        const keyFontSize = Math.max(11, Math.round(14 * baseScale));
+        const labelFontSize = Math.max(10, Math.round(13 * baseScale));
+        const keyPadX = 11 * baseScale;
+        const keyH = 30 * baseScale;
+        const keyMinW = 30 * baseScale;
+        const plusW = 14 * baseScale;
+        const padX = 12 * baseScale;
+        const padY = 9 * baseScale;
+        const labelGap = active.label ? 12 * baseScale : 0;
+
+        ctx.font = `700 ${keyFontSize}px ${fontFamily}`;
+        const keyWidths = active.keys.map(k => Math.max(keyMinW, ctx.measureText(k).width + keyPadX * 2));
+        let keysTotalW = 0;
+        for (let i = 0; i < keyWidths.length; i++) {
+          if (i > 0) keysTotalW += plusW;
+          keysTotalW += keyWidths[i];
+        }
+
+        let labelW = 0;
+        if (active.label) {
+          ctx.font = `500 ${labelFontSize}px ${fontFamily}`;
+          labelW = ctx.measureText(active.label).width;
+        }
+
+        const pillW = Math.min(width - 24 * baseScale, padX * 2 + keysTotalW + labelGap + labelW);
+        const pillH = padY * 2 + keyH;
+        const margin = 16 * baseScale;
+
+        let cx = width / 2;
+        let cy = height - 68 * baseScale;
+        if (effect.target) {
+          const { boxes } = resolveBoxes(effect.id, effect.target, effect.visual, resolveGeometry);
+          if (boxes.length > 0) {
+            const pt = anchorPoint(boxes[0], effect.anchor ?? 'bottom');
+            cx = pt.x * width;
+            cy = pt.y * height + pillH / 2 + 14 * baseScale;
+          }
+        } else {
+          const pos: KeysPosition = effect.position ?? 'bottom-center';
+          if (pos === 'bottom-left') { cx = margin + pillW / 2; cy = height - 68 * baseScale; }
+          else if (pos === 'bottom-right') { cx = width - margin - pillW / 2; cy = height - 68 * baseScale; }
+          else if (pos === 'top-left') { cx = margin + pillW / 2; cy = margin + pillH / 2; }
+          else if (pos === 'top-right') { cx = width - margin - pillW / 2; cy = margin + pillH / 2; }
+          else if (pos === 'top-center') { cx = width / 2; cy = margin + pillH / 2; }
+        }
+
+        const x = clamp(cx - pillW / 2, margin, Math.max(margin, width - margin - pillW));
+        const y = clamp(cy - pillH / 2, margin, Math.max(margin, height - margin - pillH));
+        const alpha = clamp((effect.opacity ?? 1) * env, 0, 1);
+        const bgFill = effect.background ?? theme.surface;
+        const inkColor = effect.color ?? theme.ink;
+        const pressOffset = (1 - applyEasing(active.pressProgress, 'ease-out')) * 2.5 * baseScale;
+
+        ctx.globalAlpha = alpha;
+        ctx.save();
+        ctx.shadowColor = theme.isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(0, 0, 0, 0.42)';
+        ctx.shadowBlur = 16 * baseScale;
+        ctx.shadowOffsetY = 5 * baseScale;
+        roundedRectPath(ctx, x, y, pillW, pillH, 12 * baseScale);
+        ctx.fillStyle = bgFill;
+        ctx.fill();
+        ctx.restore();
+
+        roundedRectPath(ctx, x, y, pillW, pillH, 12 * baseScale);
+        ctx.strokeStyle = theme.border;
+        ctx.lineWidth = Math.max(1, 1.2 * baseScale);
+        ctx.stroke();
+
+        // Draw keycaps and optional label clipped inside pill bounds
+        ctx.save();
+        roundedRectPath(ctx, x, y, pillW, pillH, 12 * baseScale);
+        ctx.clip();
+        let curX = x + padX;
+        const keyBaseY = y + padY;
+        const capR = 6 * baseScale;
+        for (let i = 0; i < active.keys.length; i++) {
+          if (i > 0) {
+            ctx.font = `600 ${Math.max(10, Math.round(12 * baseScale))}px ${fontFamily}`;
+            ctx.fillStyle = theme.inkMuted;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('+', curX + plusW / 2, keyBaseY + keyH / 2);
+            curX += plusW;
+          }
+          const kw = keyWidths[i];
+          const ky = keyBaseY + pressOffset;
+          // 3D bottom lip
+          roundedRectPath(ctx, curX, keyBaseY + 2 * baseScale, kw, keyH, capR);
+          ctx.fillStyle = theme.isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(0, 0, 0, 0.55)';
+          ctx.fill();
+          // Keycap face
+          roundedRectPath(ctx, curX, ky, kw, keyH - 2 * baseScale, capR);
+          ctx.fillStyle = theme.isLight ? 'rgba(241, 245, 249, 0.96)' : 'rgba(30, 41, 59, 0.96)';
+          ctx.fill();
+          ctx.strokeStyle = effect.color ? hexToRgba(effect.color, 0.55) : theme.border;
+          ctx.lineWidth = Math.max(1, 1.1 * baseScale);
+          ctx.stroke();
+
+          ctx.font = `700 ${keyFontSize}px ${fontFamily}`;
+          ctx.fillStyle = inkColor;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(active.keys[i], curX + kw / 2, ky + (keyH - 2 * baseScale) / 2 + 0.5 * baseScale);
+          curX += kw;
+        }
+
+        if (active.label) {
+          curX += labelGap;
+          ctx.font = `500 ${labelFontSize}px ${fontFamily}`;
+          ctx.fillStyle = effect.color ?? theme.inkMuted;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(active.label, curX, keyBaseY + keyH / 2);
+        }
+        ctx.restore();
+        break;
+      }
+
+      case 'dimension': {
+        const scale = height / 720;
+        const lw = Math.max(1.2, (effect.width ?? 2) * scale);
+        const alpha = clamp((effect.opacity ?? 0.95) * env, 0, 1);
+        const guideLines = effect.guide_lines ?? true;
+        const offsetPx = (effect.offset ?? 18) * scale;
+
+        let x1 = 0;
+        let y1 = 0;
+        let x2 = 0;
+        let y2 = 0;
+        let g1x = 0;
+        let g1y = 0;
+        let g2x = 0;
+        let g2y = 0;
+        let spanNorm = 0;
+        let spanPx = 0;
+
+        if (effect.target) {
+          const { boxes } = resolveBoxes(effect.id, effect.target, effect.visual, resolveGeometry);
+          if (boxes.length === 0) break;
+          const b = boxes[0];
+          const axis = effect.axis ?? 'x';
+          if (axis === 'x') {
+            const side = effect.side === 'bottom' ? 'bottom' : 'top';
+            const bx1 = b.x * width;
+            const bx2 = (b.x + b.width) * width;
+            const edgeY = side === 'bottom' ? (b.y + b.height) * height : b.y * height;
+            const barY = clamp(side === 'bottom' ? edgeY + offsetPx : edgeY - offsetPx, 14 * scale, height - 14 * scale);
+            x1 = bx1; y1 = barY;
+            x2 = bx2; y2 = barY;
+            g1x = bx1; g1y = edgeY;
+            g2x = bx2; g2y = edgeY;
+            spanNorm = b.width;
+            spanPx = b.width * viewportW;
+          } else {
+            const side = effect.side === 'left' ? 'left' : 'right';
+            const by1 = b.y * height;
+            const by2 = (b.y + b.height) * height;
+            const edgeX = side === 'left' ? b.x * width : (b.x + b.width) * width;
+            const barX = clamp(side === 'left' ? edgeX - offsetPx : edgeX + offsetPx, 14 * scale, width - 14 * scale);
+            x1 = barX; y1 = by1;
+            x2 = barX; y2 = by2;
+            g1x = edgeX; g1y = by1;
+            g2x = edgeX; g2y = by2;
+            spanNorm = b.height;
+            spanPx = b.height * viewportH;
+          }
+        } else if (effect.from && effect.to) {
+          const pFrom = resolveEndpoint(`${effect.id}:from`, effect.from, effect.visual, resolveGeometry);
+          const pTo = resolveEndpoint(`${effect.id}:to`, effect.to, effect.visual, resolveGeometry);
+          if (!pFrom || !pTo) break;
+          if (effect.axis === 'x') {
+            const midY = ((pFrom.y + pTo.y) / 2) * height;
+            x1 = pFrom.x * width; y1 = midY;
+            x2 = pTo.x * width; y2 = midY;
+            g1x = pFrom.x * width; g1y = pFrom.y * height;
+            g2x = pTo.x * width; g2y = pTo.y * height;
+            spanNorm = Math.abs(pTo.x - pFrom.x);
+            spanPx = spanNorm * viewportW;
+          } else if (effect.axis === 'y') {
+            const midX = ((pFrom.x + pTo.x) / 2) * width;
+            x1 = midX; y1 = pFrom.y * height;
+            x2 = midX; y2 = pTo.y * height;
+            g1x = pFrom.x * width; g1y = pFrom.y * height;
+            g2x = pTo.x * width; g2y = pTo.y * height;
+            spanNorm = Math.abs(pTo.y - pFrom.y);
+            spanPx = spanNorm * viewportH;
+          } else {
+            x1 = pFrom.x * width; y1 = pFrom.y * height;
+            x2 = pTo.x * width; y2 = pTo.y * height;
+            g1x = x1; g1y = y1;
+            g2x = x2; g2y = y2;
+            const dxNorm = pTo.x - pFrom.x;
+            const dyNorm = pTo.y - pFrom.y;
+            spanNorm = Math.hypot(dxNorm, dyNorm);
+            spanPx = Math.hypot(dxNorm * viewportW, dyNorm * viewportH);
+          }
+        } else {
+          break;
+        }
+
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 1) break;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const tickHalf = Math.max(5 * scale, lw * 3);
+
+        // Optional dashed extension guide lines
+        if (guideLines) {
+          ctx.strokeStyle = hexToRgba(effect.color, alpha * 0.55);
+          ctx.lineWidth = Math.max(1, lw * 0.75);
+          ctx.setLineDash([4 * scale, 4 * scale]);
+          if (Math.hypot(x1 - g1x, y1 - g1y) > 1) {
+            ctx.beginPath();
+            ctx.moveTo(g1x, g1y);
+            ctx.lineTo(x1, y1);
+            ctx.stroke();
+          }
+          if (Math.hypot(x2 - g2x, y2 - g2y) > 1) {
+            ctx.beginPath();
+            ctx.moveTo(g2x, g2y);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+        }
+
+        // Main dimension bar + perpendicular end ticks
+        ctx.strokeStyle = hexToRgba(effect.color, alpha);
+        ctx.lineWidth = lw;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.moveTo(x1 - nx * tickHalf, y1 - ny * tickHalf);
+        ctx.lineTo(x1 + nx * tickHalf, y1 + ny * tickHalf);
+        ctx.moveTo(x2 - nx * tickHalf, y2 - ny * tickHalf);
+        ctx.lineTo(x2 + nx * tickHalf, y2 + ny * tickHalf);
+        ctx.stroke();
+
+        // Centered measurement pill
+        const text = formatDimensionLabel(spanPx, spanNorm, effect.label, effect.unit ?? 'px');
+        const fontSize = Math.max(10, Math.round(12 * scale));
+        ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+        const textW = ctx.measureText(text).width;
+        const pillPadX = 7 * scale;
+        const pillW = textW + pillPadX * 2;
+        const pillH = fontSize * 1.55;
+        const mx = clamp((x1 + x2) / 2, pillW / 2 + 4, width - pillW / 2 - 4);
+        const my = clamp((y1 + y2) / 2, pillH / 2 + 4, height - pillH / 2 - 4);
+
+        roundedRectPath(ctx, mx - pillW / 2, my - pillH / 2, pillW, pillH, pillH / 2);
+        ctx.fillStyle = hexToRgba(effect.color, alpha);
+        ctx.fill();
+        ctx.fillStyle = '#0b0f19';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, mx, my + 0.5 * scale);
+        break;
+      }
+
+      case 'loupe': {
+        let focal: { x: number; y: number } | undefined;
+        if (effect.points && effect.points.length > 0) {
+          const resolvedPts: ResolvedLaserPoint[] = [];
+          effect.points.forEach((pt, idx) => {
+            const coord = resolveEndpoint(`${effect.id}:pt:${idx}`, pt, effect.visual, resolveGeometry);
+            if (coord) resolvedPts.push({ x: coord.x, y: coord.y, dwell_ms: pt.dwell_ms ?? 0 });
+          });
+          if (resolvedPts.length > 0) {
+            focal = sampleLaserPosition(resolvedPts, effect.start_ms, effect.end_ms, elapsedMs, effect.interpolation ?? 'linear');
+          }
+        } else if (effect.target) {
+          const { boxes } = resolveBoxes(effect.id, effect.target, effect.visual, resolveGeometry);
+          if (boxes.length > 0) focal = anchorPoint(boxes[0], 'center');
+        }
+        if (!focal) break;
+
+        const scale = height / 720;
+        const shape = effect.shape ?? 'circle';
+        const zoom = clamp(effect.zoom, 1.1, 10);
+        const defaultR = (effect.radius ?? 84) * scale;
+        const lensW = shape === 'rounded-rect' && effect.size ? effect.size.width * width : defaultR * 2;
+        const lensH = shape === 'rounded-rect' && effect.size ? effect.size.height * height : defaultR * 2;
+        const halfW = lensW / 2;
+        const halfH = lensH / 2;
+
+        const fx = focal.x * width;
+        const fy = focal.y * height;
+        const offX = (effect.lens_offset?.x ?? 0) * width;
+        const offY = (effect.lens_offset?.y ?? 0) * height;
+        const margin = 10 * scale;
+        const lcx = clamp(fx + offX, margin + halfW, Math.max(margin + halfW, width - margin - halfW));
+        const lcy = clamp(fy + offY, margin + halfH, Math.max(margin + halfH, height - margin - halfH));
+        const borderColor = effect.border_color ?? '#38bdf8';
+        const borderW = Math.max(1.5, (effect.border_width ?? 3) * scale);
+        const alpha = clamp((effect.opacity ?? 1) * env, 0, 1);
+
+        ctx.globalAlpha = alpha;
+
+        // When lens is offset from focal point, draw focal reticle + leader cone
+        const dist = Math.hypot(lcx - fx, lcy - fy);
+        if (dist > 4 * scale) {
+          const reticleR = Math.max(8 * scale, Math.min(halfW, halfH) / zoom);
+          ctx.strokeStyle = hexToRgba(borderColor, 0.85);
+          ctx.lineWidth = Math.max(1.2, 1.8 * scale);
+          ctx.beginPath();
+          ctx.arc(fx, fy, reticleR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Subtle translucent leader cone
+          const ang = Math.atan2(lcy - fy, lcx - fx);
+          const perp = ang + Math.PI / 2;
+          const lensAnchorR = Math.min(halfW, halfH) * 0.65;
+          ctx.fillStyle = hexToRgba(borderColor, 0.14);
+          ctx.beginPath();
+          ctx.moveTo(fx + Math.cos(perp) * reticleR, fy + Math.sin(perp) * reticleR);
+          ctx.lineTo(lcx + Math.cos(perp) * lensAnchorR, lcy + Math.sin(perp) * lensAnchorR);
+          ctx.lineTo(lcx - Math.cos(perp) * lensAnchorR, lcy - Math.sin(perp) * lensAnchorR);
+          ctx.lineTo(fx - Math.cos(perp) * reticleR, fy - Math.sin(perp) * reticleR);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        const traceLensPath = () => {
+          if (shape === 'rounded-rect') {
+            roundedRectPath(ctx, lcx - halfW, lcy - halfH, lensW, lensH, Math.min(16 * scale, halfW, halfH));
+          } else {
+            ctx.beginPath();
+            ctx.arc(lcx, lcy, Math.min(halfW, halfH), 0, Math.PI * 2);
+          }
+        };
+
+        // Drop shadow + backdrop
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+        ctx.shadowBlur = 20 * scale;
+        ctx.shadowOffsetY = 6 * scale;
+        traceLensPath();
+        ctx.fillStyle = '#0b0f19';
+        ctx.fill();
+        ctx.restore();
+
+        // Clipped magnified drawImage from image/svg/video source (or clean reticle fallback for html/cross-origin)
+        ctx.save();
+        traceLensPath();
+        ctx.clip();
+
+        const loupeSrc = resolveLoupeSource?.(effect.visual);
+        let drewSource = false;
+        if (loupeSrc && loupeSrc.width > 0 && loupeSrc.height > 0) {
+          const srcCropW = (lensW / width) * loupeSrc.width / zoom;
+          const srcCropH = (lensH / height) * loupeSrc.height / zoom;
+          const sx = focal.x * loupeSrc.width - srcCropW / 2;
+          const sy = focal.y * loupeSrc.height - srcCropH / 2;
+          try {
+            ctx.drawImage(loupeSrc.source, sx, sy, srcCropW, srcCropH, lcx - halfW, lcy - halfH, lensW, lensH);
+            drewSource = true;
+          } catch {
+            drewSource = false;
+          }
+        }
+        if (!drewSource) {
+          // Clean deterministic fallback reticle when source is HTML iframe or cross-origin tainted
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.fillRect(lcx - halfW, lcy - halfH, lensW, lensH);
+          ctx.strokeStyle = hexToRgba(borderColor, 0.45);
+          ctx.lineWidth = Math.max(1, 1.5 * scale);
+          const cross = Math.min(halfW, halfH) * 0.35;
+          ctx.beginPath();
+          ctx.moveTo(lcx - cross, lcy);
+          ctx.lineTo(lcx + cross, lcy);
+          ctx.moveTo(lcx, lcy - cross);
+          ctx.lineTo(lcx, lcy + cross);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Crisp lens border + zoom badge
+        traceLensPath();
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = borderW;
+        ctx.stroke();
+
+        const zoomLabel = `${Number(zoom.toFixed(1))}×`;
+        const badgeFont = Math.max(9, Math.round(11 * scale));
+        ctx.font = `700 ${badgeFont}px system-ui, -apple-system, sans-serif`;
+        const bw = ctx.measureText(zoomLabel).width + 10 * scale;
+        const bh = badgeFont * 1.55;
+        const bx = lcx - bw / 2;
+        const by = lcy + halfH - bh / 2;
+        roundedRectPath(ctx, bx, by, bw, bh, bh / 2);
+        ctx.fillStyle = borderColor;
+        ctx.fill();
+        ctx.fillStyle = '#0b0f19';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(zoomLabel, lcx, by + bh / 2 + 0.5 * scale);
+        break;
+      }
+
       case 'outline': {
         const { boxes } = resolveBoxes(effect.id, effect.target, effect.visual, resolveGeometry);
         if (boxes.length === 0) break;
@@ -1643,6 +2141,414 @@ function paintWebVideoEffectsInternal(
           }
         }
         ctx.restore();
+        break;
+      }
+
+      case 'keys': {
+        const active = resolveActiveKeysStep(effect, elapsedMs);
+        if (!active || active.keys.length === 0) break;
+
+        const baseScale = (effect.scale ?? 1) * (height / 720);
+        const fontFamily = theme.font || DEFAULT_EFFECT_THEME.font;
+        const keyFontSize = Math.max(11, Math.round(14 * baseScale));
+        const labelFontSize = Math.max(10, Math.round(13 * baseScale));
+        const keyPadX = 11 * baseScale;
+        const keyH = 30 * baseScale;
+        const keyMinW = 30 * baseScale;
+        const plusW = 14 * baseScale;
+        const padX = 12 * baseScale;
+        const padY = 9 * baseScale;
+        const labelGap = active.label ? 12 * baseScale : 0;
+
+        ctx.font = `700 ${keyFontSize}px ${fontFamily}`;
+        const keyWidths = active.keys.map(k => Math.max(keyMinW, ctx.measureText(k).width + keyPadX * 2));
+        let keysTotalW = 0;
+        for (let i = 0; i < keyWidths.length; i++) {
+          if (i > 0) keysTotalW += plusW;
+          keysTotalW += keyWidths[i];
+        }
+
+        let labelW = 0;
+        if (active.label) {
+          ctx.font = `500 ${labelFontSize}px ${fontFamily}`;
+          labelW = ctx.measureText(active.label).width;
+        }
+
+        const pillW = Math.min(width - 24 * baseScale, padX * 2 + keysTotalW + labelGap + labelW);
+        const pillH = padY * 2 + keyH;
+        const margin = 16 * baseScale;
+
+        let cx = width / 2;
+        let cy = height - 68 * baseScale;
+        if (effect.target) {
+          const { boxes } = resolveBoxes(effect.id, effect.target, effect.visual, resolveGeometry);
+          if (boxes.length > 0) {
+            const pt = anchorPoint(boxes[0], effect.anchor ?? 'bottom');
+            cx = pt.x * width;
+            cy = pt.y * height + pillH / 2 + 14 * baseScale;
+          }
+        } else {
+          const pos: KeysPosition = effect.position ?? 'bottom-center';
+          if (pos === 'bottom-left') { cx = margin + pillW / 2; cy = height - 68 * baseScale; }
+          else if (pos === 'bottom-right') { cx = width - margin - pillW / 2; cy = height - 68 * baseScale; }
+          else if (pos === 'top-left') { cx = margin + pillW / 2; cy = margin + pillH / 2; }
+          else if (pos === 'top-right') { cx = width - margin - pillW / 2; cy = margin + pillH / 2; }
+          else if (pos === 'top-center') { cx = width / 2; cy = margin + pillH / 2; }
+        }
+
+        const x = clamp(cx - pillW / 2, margin, Math.max(margin, width - margin - pillW));
+        const y = clamp(cy - pillH / 2, margin, Math.max(margin, height - margin - pillH));
+        const alpha = clamp((effect.opacity ?? 1) * env, 0, 1);
+        const bgFill = effect.background ?? theme.surface;
+        const inkColor = effect.color ?? theme.ink;
+        const pressOffset = (1 - applyEasing(active.pressProgress, 'ease-out')) * 2.5 * baseScale;
+
+        ctx.globalAlpha = alpha;
+        ctx.save();
+        ctx.shadowColor = theme.isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(0, 0, 0, 0.42)';
+        ctx.shadowBlur = 16 * baseScale;
+        ctx.shadowOffsetY = 5 * baseScale;
+        roundedRectPath(ctx, x, y, pillW, pillH, 12 * baseScale);
+        ctx.fillStyle = bgFill;
+        ctx.fill();
+        ctx.restore();
+
+        roundedRectPath(ctx, x, y, pillW, pillH, 12 * baseScale);
+        ctx.strokeStyle = theme.border;
+        ctx.lineWidth = Math.max(1, 1.2 * baseScale);
+        ctx.stroke();
+
+        // Draw keycaps and optional label clipped inside pill bounds
+        ctx.save();
+        roundedRectPath(ctx, x, y, pillW, pillH, 12 * baseScale);
+        ctx.clip();
+        let curX = x + padX;
+        const keyBaseY = y + padY;
+        const capR = 6 * baseScale;
+        for (let i = 0; i < active.keys.length; i++) {
+          if (i > 0) {
+            ctx.font = `600 ${Math.max(10, Math.round(12 * baseScale))}px ${fontFamily}`;
+            ctx.fillStyle = theme.inkMuted;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('+', curX + plusW / 2, keyBaseY + keyH / 2);
+            curX += plusW;
+          }
+          const kw = keyWidths[i];
+          const ky = keyBaseY + pressOffset;
+          // 3D bottom lip
+          roundedRectPath(ctx, curX, keyBaseY + 2 * baseScale, kw, keyH, capR);
+          ctx.fillStyle = theme.isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(0, 0, 0, 0.55)';
+          ctx.fill();
+          // Keycap face
+          roundedRectPath(ctx, curX, ky, kw, keyH - 2 * baseScale, capR);
+          ctx.fillStyle = theme.isLight ? 'rgba(241, 245, 249, 0.96)' : 'rgba(30, 41, 59, 0.96)';
+          ctx.fill();
+          ctx.strokeStyle = effect.color ? hexToRgba(effect.color, 0.55) : theme.border;
+          ctx.lineWidth = Math.max(1, 1.1 * baseScale);
+          ctx.stroke();
+
+          ctx.font = `700 ${keyFontSize}px ${fontFamily}`;
+          ctx.fillStyle = inkColor;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(active.keys[i], curX + kw / 2, ky + (keyH - 2 * baseScale) / 2 + 0.5 * baseScale);
+          curX += kw;
+        }
+
+        if (active.label) {
+          curX += labelGap;
+          ctx.font = `500 ${labelFontSize}px ${fontFamily}`;
+          ctx.fillStyle = effect.color ?? theme.inkMuted;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(active.label, curX, keyBaseY + keyH / 2);
+        }
+        ctx.restore();
+        break;
+      }
+
+      case 'dimension': {
+        const scale = height / 720;
+        const lw = Math.max(1.2, (effect.width ?? 2) * scale);
+        const alpha = clamp((effect.opacity ?? 0.95) * env, 0, 1);
+        const guideLines = effect.guide_lines ?? true;
+        const offsetPx = (effect.offset ?? 18) * scale;
+
+        let x1 = 0;
+        let y1 = 0;
+        let x2 = 0;
+        let y2 = 0;
+        let g1x = 0;
+        let g1y = 0;
+        let g2x = 0;
+        let g2y = 0;
+        let spanNorm = 0;
+        let spanPx = 0;
+
+        if (effect.target) {
+          const { boxes } = resolveBoxes(effect.id, effect.target, effect.visual, resolveGeometry);
+          if (boxes.length === 0) break;
+          const b = boxes[0];
+          const axis = effect.axis ?? 'x';
+          if (axis === 'x') {
+            const side = effect.side === 'bottom' ? 'bottom' : 'top';
+            const bx1 = b.x * width;
+            const bx2 = (b.x + b.width) * width;
+            const edgeY = side === 'bottom' ? (b.y + b.height) * height : b.y * height;
+            const barY = clamp(side === 'bottom' ? edgeY + offsetPx : edgeY - offsetPx, 14 * scale, height - 14 * scale);
+            x1 = bx1; y1 = barY;
+            x2 = bx2; y2 = barY;
+            g1x = bx1; g1y = edgeY;
+            g2x = bx2; g2y = edgeY;
+            spanNorm = b.width;
+            spanPx = b.width * viewportW;
+          } else {
+            const side = effect.side === 'left' ? 'left' : 'right';
+            const by1 = b.y * height;
+            const by2 = (b.y + b.height) * height;
+            const edgeX = side === 'left' ? b.x * width : (b.x + b.width) * width;
+            const barX = clamp(side === 'left' ? edgeX - offsetPx : edgeX + offsetPx, 14 * scale, width - 14 * scale);
+            x1 = barX; y1 = by1;
+            x2 = barX; y2 = by2;
+            g1x = edgeX; g1y = by1;
+            g2x = edgeX; g2y = by2;
+            spanNorm = b.height;
+            spanPx = b.height * viewportH;
+          }
+        } else if (effect.from && effect.to) {
+          const pFrom = resolveEndpoint(`${effect.id}:from`, effect.from, effect.visual, resolveGeometry);
+          const pTo = resolveEndpoint(`${effect.id}:to`, effect.to, effect.visual, resolveGeometry);
+          if (!pFrom || !pTo) break;
+          if (effect.axis === 'x') {
+            const midY = ((pFrom.y + pTo.y) / 2) * height;
+            x1 = pFrom.x * width; y1 = midY;
+            x2 = pTo.x * width; y2 = midY;
+            g1x = pFrom.x * width; g1y = pFrom.y * height;
+            g2x = pTo.x * width; g2y = pTo.y * height;
+            spanNorm = Math.abs(pTo.x - pFrom.x);
+            spanPx = spanNorm * viewportW;
+          } else if (effect.axis === 'y') {
+            const midX = ((pFrom.x + pTo.x) / 2) * width;
+            x1 = midX; y1 = pFrom.y * height;
+            x2 = midX; y2 = pTo.y * height;
+            g1x = pFrom.x * width; g1y = pFrom.y * height;
+            g2x = pTo.x * width; g2y = pTo.y * height;
+            spanNorm = Math.abs(pTo.y - pFrom.y);
+            spanPx = spanNorm * viewportH;
+          } else {
+            x1 = pFrom.x * width; y1 = pFrom.y * height;
+            x2 = pTo.x * width; y2 = pTo.y * height;
+            g1x = x1; g1y = y1;
+            g2x = x2; g2y = y2;
+            const dxNorm = pTo.x - pFrom.x;
+            const dyNorm = pTo.y - pFrom.y;
+            spanNorm = Math.hypot(dxNorm, dyNorm);
+            spanPx = Math.hypot(dxNorm * viewportW, dyNorm * viewportH);
+          }
+        } else {
+          break;
+        }
+
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 1) break;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const tickHalf = Math.max(5 * scale, lw * 3);
+
+        // Optional dashed extension guide lines
+        if (guideLines) {
+          ctx.strokeStyle = hexToRgba(effect.color, alpha * 0.55);
+          ctx.lineWidth = Math.max(1, lw * 0.75);
+          ctx.setLineDash([4 * scale, 4 * scale]);
+          if (Math.hypot(x1 - g1x, y1 - g1y) > 1) {
+            ctx.beginPath();
+            ctx.moveTo(g1x, g1y);
+            ctx.lineTo(x1, y1);
+            ctx.stroke();
+          }
+          if (Math.hypot(x2 - g2x, y2 - g2y) > 1) {
+            ctx.beginPath();
+            ctx.moveTo(g2x, g2y);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+        }
+
+        // Main dimension bar + perpendicular end ticks
+        ctx.strokeStyle = hexToRgba(effect.color, alpha);
+        ctx.lineWidth = lw;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.moveTo(x1 - nx * tickHalf, y1 - ny * tickHalf);
+        ctx.lineTo(x1 + nx * tickHalf, y1 + ny * tickHalf);
+        ctx.moveTo(x2 - nx * tickHalf, y2 - ny * tickHalf);
+        ctx.lineTo(x2 + nx * tickHalf, y2 + ny * tickHalf);
+        ctx.stroke();
+
+        // Centered measurement pill
+        const text = formatDimensionLabel(spanPx, spanNorm, effect.label, effect.unit ?? 'px');
+        const fontSize = Math.max(10, Math.round(12 * scale));
+        ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+        const textW = ctx.measureText(text).width;
+        const pillPadX = 7 * scale;
+        const pillW = textW + pillPadX * 2;
+        const pillH = fontSize * 1.55;
+        const mx = clamp((x1 + x2) / 2, pillW / 2 + 4, width - pillW / 2 - 4);
+        const my = clamp((y1 + y2) / 2, pillH / 2 + 4, height - pillH / 2 - 4);
+
+        roundedRectPath(ctx, mx - pillW / 2, my - pillH / 2, pillW, pillH, pillH / 2);
+        ctx.fillStyle = hexToRgba(effect.color, alpha);
+        ctx.fill();
+        ctx.fillStyle = '#0b0f19';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, mx, my + 0.5 * scale);
+        break;
+      }
+
+      case 'loupe': {
+        let focal: { x: number; y: number } | undefined;
+        if (effect.points && effect.points.length > 0) {
+          const resolvedPts: ResolvedLaserPoint[] = [];
+          effect.points.forEach((pt, idx) => {
+            const coord = resolveEndpoint(`${effect.id}:pt:${idx}`, pt, effect.visual, resolveGeometry);
+            if (coord) resolvedPts.push({ x: coord.x, y: coord.y, dwell_ms: pt.dwell_ms ?? 0 });
+          });
+          if (resolvedPts.length > 0) {
+            focal = sampleLaserPosition(resolvedPts, effect.start_ms, effect.end_ms, elapsedMs, effect.interpolation ?? 'linear');
+          }
+        } else if (effect.target) {
+          const { boxes } = resolveBoxes(effect.id, effect.target, effect.visual, resolveGeometry);
+          if (boxes.length > 0) focal = anchorPoint(boxes[0], 'center');
+        }
+        if (!focal) break;
+
+        const scale = height / 720;
+        const shape = effect.shape ?? 'circle';
+        const zoom = clamp(effect.zoom, 1.1, 10);
+        const defaultR = (effect.radius ?? 84) * scale;
+        const lensW = shape === 'rounded-rect' && effect.size ? effect.size.width * width : defaultR * 2;
+        const lensH = shape === 'rounded-rect' && effect.size ? effect.size.height * height : defaultR * 2;
+        const halfW = lensW / 2;
+        const halfH = lensH / 2;
+
+        const fx = focal.x * width;
+        const fy = focal.y * height;
+        const offX = (effect.lens_offset?.x ?? 0) * width;
+        const offY = (effect.lens_offset?.y ?? 0) * height;
+        const margin = 10 * scale;
+        const lcx = clamp(fx + offX, margin + halfW, Math.max(margin + halfW, width - margin - halfW));
+        const lcy = clamp(fy + offY, margin + halfH, Math.max(margin + halfH, height - margin - halfH));
+        const borderColor = effect.border_color ?? '#38bdf8';
+        const borderW = Math.max(1.5, (effect.border_width ?? 3) * scale);
+        const alpha = clamp((effect.opacity ?? 1) * env, 0, 1);
+
+        ctx.globalAlpha = alpha;
+
+        // When lens is offset from focal point, draw focal reticle + leader cone
+        const dist = Math.hypot(lcx - fx, lcy - fy);
+        if (dist > 4 * scale) {
+          const reticleR = Math.max(8 * scale, Math.min(halfW, halfH) / zoom);
+          ctx.strokeStyle = hexToRgba(borderColor, 0.85);
+          ctx.lineWidth = Math.max(1.2, 1.8 * scale);
+          ctx.beginPath();
+          ctx.arc(fx, fy, reticleR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Subtle translucent leader cone
+          const ang = Math.atan2(lcy - fy, lcx - fx);
+          const perp = ang + Math.PI / 2;
+          const lensAnchorR = Math.min(halfW, halfH) * 0.65;
+          ctx.fillStyle = hexToRgba(borderColor, 0.14);
+          ctx.beginPath();
+          ctx.moveTo(fx + Math.cos(perp) * reticleR, fy + Math.sin(perp) * reticleR);
+          ctx.lineTo(lcx + Math.cos(perp) * lensAnchorR, lcy + Math.sin(perp) * lensAnchorR);
+          ctx.lineTo(lcx - Math.cos(perp) * lensAnchorR, lcy - Math.sin(perp) * lensAnchorR);
+          ctx.lineTo(fx - Math.cos(perp) * reticleR, fy - Math.sin(perp) * reticleR);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        const traceLensPath = () => {
+          if (shape === 'rounded-rect') {
+            roundedRectPath(ctx, lcx - halfW, lcy - halfH, lensW, lensH, Math.min(16 * scale, halfW, halfH));
+          } else {
+            ctx.beginPath();
+            ctx.arc(lcx, lcy, Math.min(halfW, halfH), 0, Math.PI * 2);
+          }
+        };
+
+        // Drop shadow + backdrop
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+        ctx.shadowBlur = 20 * scale;
+        ctx.shadowOffsetY = 6 * scale;
+        traceLensPath();
+        ctx.fillStyle = '#0b0f19';
+        ctx.fill();
+        ctx.restore();
+
+        // Clipped magnified drawImage from image/svg/video source (or clean reticle fallback for html/cross-origin)
+        ctx.save();
+        traceLensPath();
+        ctx.clip();
+
+        const loupeSrc = resolveLoupeSource?.(effect.visual);
+        let drewSource = false;
+        if (loupeSrc && loupeSrc.width > 0 && loupeSrc.height > 0) {
+          const srcCropW = (lensW / width) * loupeSrc.width / zoom;
+          const srcCropH = (lensH / height) * loupeSrc.height / zoom;
+          const sx = focal.x * loupeSrc.width - srcCropW / 2;
+          const sy = focal.y * loupeSrc.height - srcCropH / 2;
+          try {
+            ctx.drawImage(loupeSrc.source, sx, sy, srcCropW, srcCropH, lcx - halfW, lcy - halfH, lensW, lensH);
+            drewSource = true;
+          } catch {
+            drewSource = false;
+          }
+        }
+        if (!drewSource) {
+          // Clean deterministic fallback reticle when source is HTML iframe or cross-origin tainted
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.fillRect(lcx - halfW, lcy - halfH, lensW, lensH);
+          ctx.strokeStyle = hexToRgba(borderColor, 0.45);
+          ctx.lineWidth = Math.max(1, 1.5 * scale);
+          const cross = Math.min(halfW, halfH) * 0.35;
+          ctx.beginPath();
+          ctx.moveTo(lcx - cross, lcy);
+          ctx.lineTo(lcx + cross, lcy);
+          ctx.moveTo(lcx, lcy - cross);
+          ctx.lineTo(lcx, lcy + cross);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Crisp lens border + zoom badge
+        traceLensPath();
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = borderW;
+        ctx.stroke();
+
+        const zoomLabel = `${Number(zoom.toFixed(1))}×`;
+        const badgeFont = Math.max(9, Math.round(11 * scale));
+        ctx.font = `700 ${badgeFont}px system-ui, -apple-system, sans-serif`;
+        const bw = ctx.measureText(zoomLabel).width + 10 * scale;
+        const bh = badgeFont * 1.55;
+        const bx = lcx - bw / 2;
+        const by = lcy + halfH - bh / 2;
+        roundedRectPath(ctx, bx, by, bw, bh, bh / 2);
+        ctx.fillStyle = borderColor;
+        ctx.fill();
+        ctx.fillStyle = '#0b0f19';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(zoomLabel, lcx, by + bh / 2 + 0.5 * scale);
         break;
       }
     }

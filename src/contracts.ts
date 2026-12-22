@@ -320,6 +320,17 @@ export type StampIcon = 'check' | 'cross' | 'warning' | 'star' | 'info' | 'arrow
 export type OutlineStyle = 'solid' | 'dashed' | 'brackets';
 export type CalloutPlacement = 'auto' | 'top' | 'bottom' | 'left' | 'right';
 export type RedactMode = 'blur' | 'solid' | 'pixelate';
+export type KeysPosition = 'bottom-center' | 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right' | 'top-center';
+export type DimensionAxis = 'x' | 'y';
+export type DimensionSide = 'top' | 'bottom' | 'left' | 'right';
+export type DimensionUnit = 'px' | 'percent';
+export type LoupeShape = 'circle' | 'rounded-rect';
+
+export interface KeysStep {
+  at_ms?: number;
+  keys: string[];
+  label?: string;
+}
 
 export type WebVideoEffect =
   | (EffectBase & {
@@ -429,6 +440,48 @@ export type WebVideoEffect =
       label?: string;
       padding?: { x: number; y: number };
       radius?: number;
+      opacity?: number;
+    })
+  | (EffectBase & {
+      kind: 'keys';
+      keys?: string[];
+      steps?: KeysStep[];
+      label?: string;
+      target?: EffectTarget;
+      anchor?: string;
+      position?: KeysPosition;
+      color?: string;
+      background?: string;
+      opacity?: number;
+      scale?: number;
+    })
+  | (EffectBase & {
+      kind: 'dimension';
+      target?: EffectTarget;
+      axis?: DimensionAxis;
+      side?: DimensionSide;
+      from?: EffectEndpoint;
+      to?: EffectEndpoint;
+      color: string;
+      opacity?: number;
+      width?: number;
+      label?: string;
+      unit?: DimensionUnit;
+      guide_lines?: boolean;
+      offset?: number;
+    })
+  | (EffectBase & {
+      kind: 'loupe';
+      target?: EffectTarget;
+      points?: EffectPoint[];
+      interpolation?: 'linear' | 'smooth';
+      zoom: number;
+      radius?: number;
+      size?: { width: number; height: number };
+      shape?: LoupeShape;
+      lens_offset?: { x: number; y: number };
+      border_color?: string;
+      border_width?: number;
       opacity?: number;
     });
 
@@ -806,6 +859,24 @@ const VALID_OUTLINE_STYLES = new Set<string>(['solid', 'dashed', 'brackets']);
 const VALID_OUTLINE_SHAPES = new Set<string>(['rounded-rect', 'ellipse']);
 const VALID_CALLOUT_PLACEMENTS = new Set<string>(['auto', 'top', 'bottom', 'left', 'right']);
 const VALID_REDACT_MODES = new Set<string>(['blur', 'solid', 'pixelate']);
+const VALID_KEYS_POSITIONS = new Set<string>(['bottom-center', 'bottom-left', 'bottom-right', 'top-left', 'top-right', 'top-center']);
+const VALID_DIMENSION_AXES = new Set<string>(['x', 'y']);
+const VALID_DIMENSION_SIDES = new Set<string>(['top', 'bottom', 'left', 'right']);
+const VALID_DIMENSION_UNITS = new Set<string>(['px', 'percent']);
+const VALID_LOUPE_SHAPES = new Set<string>(['circle', 'rounded-rect']);
+
+function isNonEmptyStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length > 0 && value.every(isNonEmptyString);
+}
+
+function isValidKeysStep(value: unknown): value is KeysStep {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const s = value as Record<string, unknown>;
+  if (!isNonEmptyStringArray(s.keys)) return false;
+  if (s.at_ms !== undefined && (!isFiniteNumber(s.at_ms) || s.at_ms < 0)) return false;
+  if (s.label !== undefined && !isNonEmptyString(s.label)) return false;
+  return true;
+}
 
 function isValidArrowFlow(value: unknown): value is ArrowFlow {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -991,6 +1062,107 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
         return `${label} (redact) opacity must be in [0, 1]`;
       }
       return null;
+    case 'keys': {
+      const hasKeys = e.keys !== undefined;
+      const hasSteps = e.steps !== undefined;
+      if (hasKeys === hasSteps) return `${label} (keys) requires either keys or steps (not both)`;
+      if (hasKeys && !isNonEmptyStringArray(e.keys)) return `${label} (keys) keys must be a non-empty string array`;
+      if (hasSteps && (!Array.isArray(e.steps) || e.steps.length === 0 || !e.steps.every(isValidKeysStep))) {
+        return `${label} (keys) steps must be a non-empty array of valid key steps`;
+      }
+      if (e.label !== undefined && !isNonEmptyString(e.label)) return `${label} (keys) label must be a non-empty string`;
+      if (e.target !== undefined && !isValidEffectTarget(e.target)) return `${label} (keys) target must be a valid EffectTarget`;
+      if (e.position !== undefined && (typeof e.position !== 'string' || !VALID_KEYS_POSITIONS.has(e.position))) {
+        return `${label} (keys) has an unsupported position`;
+      }
+      if (e.opacity !== undefined && (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1)) {
+        return `${label} (keys) opacity must be in [0, 1]`;
+      }
+      if (e.scale !== undefined && (!isFiniteNumber(e.scale) || e.scale <= 0)) {
+        return `${label} (keys) scale must be > 0`;
+      }
+      return null;
+    }
+    case 'dimension': {
+      const hasTarget = e.target !== undefined;
+      const hasFrom = e.from !== undefined;
+      const hasTo = e.to !== undefined;
+      if (hasTarget) {
+        if (hasFrom || hasTo) return `${label} (dimension) cannot combine target with from/to`;
+        if (!isValidEffectTarget(e.target)) return `${label} (dimension) requires a valid target`;
+      } else {
+        if (!isValidEffectEndpoint(e.from) || !isValidEffectEndpoint(e.to)) {
+          return `${label} (dimension) requires either target or valid from and to endpoints`;
+        }
+      }
+      if (!isNonEmptyString(e.color)) return `${label} (dimension) requires a color`;
+      if (e.axis !== undefined && (typeof e.axis !== 'string' || !VALID_DIMENSION_AXES.has(e.axis))) {
+        return `${label} (dimension) axis must be x or y`;
+      }
+      if (e.side !== undefined && (typeof e.side !== 'string' || !VALID_DIMENSION_SIDES.has(e.side))) {
+        return `${label} (dimension) side must be top, bottom, left, or right`;
+      }
+      if (e.unit !== undefined && (typeof e.unit !== 'string' || !VALID_DIMENSION_UNITS.has(e.unit))) {
+        return `${label} (dimension) unit must be px or percent`;
+      }
+      if (e.opacity !== undefined && (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1)) {
+        return `${label} (dimension) opacity must be in [0, 1]`;
+      }
+      if (e.width !== undefined && (!isFiniteNumber(e.width) || e.width <= 0)) {
+        return `${label} (dimension) width must be > 0`;
+      }
+      if (e.label !== undefined && !isNonEmptyString(e.label)) {
+        return `${label} (dimension) label must be a non-empty string`;
+      }
+      if (e.guide_lines !== undefined && typeof e.guide_lines !== 'boolean') {
+        return `${label} (dimension) guide_lines must be a boolean`;
+      }
+      if (e.offset !== undefined && (!isFiniteNumber(e.offset) || e.offset < 0)) {
+        return `${label} (dimension) offset must be >= 0`;
+      }
+      return null;
+    }
+    case 'loupe': {
+      const hasTarget = e.target !== undefined;
+      const hasPoints = e.points !== undefined;
+      if (hasTarget === hasPoints) return `${label} (loupe) requires either target or points (not both)`;
+      if (hasTarget && !isValidEffectTarget(e.target)) return `${label} (loupe) requires a valid target`;
+      if (hasPoints && (!Array.isArray(e.points) || e.points.length === 0 || !e.points.every(isValidEffectPoint))) {
+        return `${label} (loupe) requires a non-empty points array`;
+      }
+      if (!isFiniteNumber(e.zoom) || e.zoom < 1.1 || e.zoom > 10) {
+        return `${label} (loupe) requires zoom in [1.1, 10]`;
+      }
+      if (e.radius !== undefined && (!isFiniteNumber(e.radius) || e.radius <= 0)) {
+        return `${label} (loupe) radius must be > 0`;
+      }
+      if (e.size !== undefined) {
+        if (!e.size || typeof e.size !== 'object' || Array.isArray(e.size)) return `${label} (loupe) size must be an object`;
+        const sz = e.size as Record<string, unknown>;
+        if (!isFiniteNumber(sz.width) || sz.width <= 0 || sz.width > 1 || !isFiniteNumber(sz.height) || sz.height <= 0 || sz.height > 1) {
+          return `${label} (loupe) size width and height must be in (0, 1]`;
+        }
+      }
+      if (e.shape !== undefined && (typeof e.shape !== 'string' || !VALID_LOUPE_SHAPES.has(e.shape))) {
+        return `${label} (loupe) shape must be circle or rounded-rect`;
+      }
+      if (e.lens_offset !== undefined) {
+        if (!e.lens_offset || typeof e.lens_offset !== 'object' || Array.isArray(e.lens_offset)) {
+          return `${label} (loupe) lens_offset must be an object`;
+        }
+        const lo = e.lens_offset as Record<string, unknown>;
+        if (!isFiniteNumber(lo.x) || lo.x < -1 || lo.x > 1 || !isFiniteNumber(lo.y) || lo.y < -1 || lo.y > 1) {
+          return `${label} (loupe) lens_offset x and y must be in [-1, 1]`;
+        }
+      }
+      if (e.border_width !== undefined && (!isFiniteNumber(e.border_width) || e.border_width <= 0)) {
+        return `${label} (loupe) border_width must be > 0`;
+      }
+      if (e.opacity !== undefined && (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1)) {
+        return `${label} (loupe) opacity must be in [0, 1]`;
+      }
+      return null;
+    }
     default:
       return `${label} has unsupported kind "${String(e.kind)}"`;
   }
