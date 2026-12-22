@@ -534,6 +534,12 @@
     "EffectTarget": {
       "type": "object",
       "additionalProperties": false,
+      "anyOf": [
+        { "required": ["selector"] },
+        { "required": ["text"] },
+        { "required": ["box"] },
+        { "required": ["boxes"] }
+      ],
       "properties": {
         "selector": { "type": "string", "minLength": 1 },
         "text": { "type": "string", "minLength": 1 },
@@ -622,6 +628,70 @@
             "target": { "$ref": "#/definitions/EffectTarget" },
             "anchor": { "type": "string" },
             "dwell_ms": { "type": "number", "minimum": 0 }
+          }
+        }
+      ]
+    },
+    "ArrowFlow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "style": { "type": "string", "enum": ["dots", "dash", "pulse"] },
+        "speed": { "type": "number", "exclusiveMinimum": 0 },
+        "count": { "type": "integer", "minimum": 1 },
+        "color": { "$ref": "#/definitions/HexColor" }
+      }
+    },
+    "CursorSample": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at_ms", "x", "y"],
+          "properties": {
+            "at_ms": { "type": "number", "minimum": 0 },
+            "x": { "type": "number", "minimum": 0, "maximum": 1 },
+            "y": { "type": "number", "minimum": 0, "maximum": 1 },
+            "click": { "type": "boolean" },
+            "click_duration_ms": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at_ms", "target"],
+          "properties": {
+            "at_ms": { "type": "number", "minimum": 0 },
+            "target": { "$ref": "#/definitions/EffectTarget" },
+            "anchor": { "type": "string" },
+            "click": { "type": "boolean" },
+            "click_duration_ms": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      ]
+    },
+    "CursorClick": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at_ms", "x", "y"],
+          "properties": {
+            "at_ms": { "type": "number", "minimum": 0 },
+            "x": { "type": "number", "minimum": 0, "maximum": 1 },
+            "y": { "type": "number", "minimum": 0, "maximum": 1 },
+            "duration_ms": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at_ms", "target"],
+          "properties": {
+            "at_ms": { "type": "number", "minimum": 0 },
+            "target": { "$ref": "#/definitions/EffectTarget" },
+            "anchor": { "type": "string" },
+            "duration_ms": { "type": "number", "exclusiveMinimum": 0 }
           }
         }
       ]
@@ -754,7 +824,9 @@
             "color": { "$ref": "#/definitions/HexColor" },
             "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
             "width": { "type": "number", "exclusiveMinimum": 0 },
-            "curve": { "type": "number" }
+            "curve": { "type": "number" },
+            "draw_ms": { "type": "number", "minimum": 0 },
+            "flow": { "$ref": "#/definitions/ArrowFlow" }
           }
         },
         {
@@ -800,30 +872,11 @@
             "samples": {
               "type": "array",
               "minItems": 1,
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["at_ms", "x", "y"],
-                "properties": {
-                  "at_ms": { "type": "number", "minimum": 0 },
-                  "x": { "type": "number", "minimum": 0, "maximum": 1 },
-                  "y": { "type": "number", "minimum": 0, "maximum": 1 }
-                }
-              }
+              "items": { "$ref": "#/definitions/CursorSample" }
             },
             "clicks": {
               "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["at_ms", "x", "y"],
-                "properties": {
-                  "at_ms": { "type": "number", "minimum": 0 },
-                  "x": { "type": "number", "minimum": 0, "maximum": 1 },
-                  "y": { "type": "number", "minimum": 0, "maximum": 1 },
-                  "duration_ms": { "type": "number", "exclusiveMinimum": 0 }
-                }
-              }
+              "items": { "$ref": "#/definitions/CursorClick" }
             }
           }
         }

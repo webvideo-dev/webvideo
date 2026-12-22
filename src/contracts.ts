@@ -298,6 +298,23 @@ export type EffectEndpoint =
   | { x: number; y: number }
   | { target: EffectTarget; anchor?: string };
 
+export type ArrowFlowStyle = 'dots' | 'dash' | 'pulse';
+
+export interface ArrowFlow {
+  style?: ArrowFlowStyle;
+  speed?: number;
+  count?: number;
+  color?: string;
+}
+
+export type CursorSample =
+  | { at_ms: number; x: number; y: number; click?: boolean; click_duration_ms?: number }
+  | { at_ms: number; target: EffectTarget; anchor?: string; click?: boolean; click_duration_ms?: number };
+
+export type CursorClick =
+  | { at_ms: number; x: number; y: number; duration_ms?: number }
+  | { at_ms: number; target: EffectTarget; anchor?: string; duration_ms?: number };
+
 export type StampIcon = 'check' | 'cross' | 'warning' | 'star' | 'info' | 'arrow-right';
 
 export type WebVideoEffect =
@@ -351,6 +368,8 @@ export type WebVideoEffect =
       opacity: number;
       width: number;
       curve?: number;
+      draw_ms?: number;
+      flow?: ArrowFlow;
     })
   | (EffectBase & {
       kind: 'stamp';
@@ -368,8 +387,8 @@ export type WebVideoEffect =
   | (EffectBase & {
       kind: 'cursor';
       color?: string;
-      samples: Array<{ at_ms: number; x: number; y: number }>;
-      clicks?: Array<{ at_ms: number; x: number; y: number; duration_ms?: number }>;
+      samples: CursorSample[];
+      clicks?: CursorClick[];
     });
 
 export interface WebVideoTranscriptWord {
@@ -732,9 +751,42 @@ function isValidEffectEndpoint(value: unknown): value is EffectEndpoint {
   if (!value || typeof value !== 'object') return false;
   const ep = value as Record<string, unknown>;
   if ('x' in ep || 'y' in ep) {
-    return isFiniteNumber(ep.x) && isFiniteNumber(ep.y);
+    if ('target' in ep || 'anchor' in ep) return false;
+    return isFiniteNumber(ep.x) && ep.x >= 0 && ep.x <= 1
+      && isFiniteNumber(ep.y) && ep.y >= 0 && ep.y <= 1;
   }
-  return 'target' in ep && isValidEffectTarget(ep.target);
+  if (!('target' in ep) || !isValidEffectTarget(ep.target)) return false;
+  if (ep.anchor !== undefined && typeof ep.anchor !== 'string') return false;
+  return true;
+}
+
+const VALID_ARROW_FLOW_STYLES = new Set<string>(['dots', 'dash', 'pulse']);
+
+function isValidArrowFlow(value: unknown): value is ArrowFlow {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const f = value as Record<string, unknown>;
+  if (f.style !== undefined && (typeof f.style !== 'string' || !VALID_ARROW_FLOW_STYLES.has(f.style))) return false;
+  if (f.speed !== undefined && (!isFiniteNumber(f.speed) || f.speed <= 0)) return false;
+  if (f.count !== undefined && (!isFiniteNumber(f.count) || !Number.isInteger(f.count) || f.count < 1)) return false;
+  if (f.color !== undefined && !isNonEmptyString(f.color)) return false;
+  return true;
+}
+
+function isValidCursorSample(value: unknown): value is CursorSample {
+  if (!isValidEffectEndpoint(value)) return false;
+  const s = value as Record<string, unknown>;
+  if (!isFiniteNumber(s.at_ms) || s.at_ms < 0) return false;
+  if (s.click !== undefined && typeof s.click !== 'boolean') return false;
+  if (s.click_duration_ms !== undefined && (!isFiniteNumber(s.click_duration_ms) || s.click_duration_ms <= 0)) return false;
+  return true;
+}
+
+function isValidCursorClick(value: unknown): value is CursorClick {
+  if (!isValidEffectEndpoint(value)) return false;
+  const c = value as Record<string, unknown>;
+  if (!isFiniteNumber(c.at_ms) || c.at_ms < 0) return false;
+  if (c.duration_ms !== undefined && (!isFiniteNumber(c.duration_ms) || c.duration_ms <= 0)) return false;
+  return true;
 }
 
 function isValidEffectPoint(value: unknown): value is EffectPoint {
@@ -809,6 +861,12 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
       if (!isNonEmptyString(e.color)) return `${label} (arrow) requires a color`;
       if (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1) return `${label} (arrow) requires opacity in [0, 1]`;
       if (!isFiniteNumber(e.width) || e.width <= 0) return `${label} (arrow) requires width > 0`;
+      if (e.draw_ms !== undefined && (!isFiniteNumber(e.draw_ms) || e.draw_ms < 0)) {
+        return `${label} (arrow) draw_ms must be >= 0`;
+      }
+      if (e.flow !== undefined && !isValidArrowFlow(e.flow)) {
+        return `${label} (arrow) flow must be a valid flow configuration`;
+      }
       return null;
     case 'stamp':
       if (!isValidEffectTarget(e.target)) return `${label} (stamp) requires a valid target`;
@@ -819,17 +877,15 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
         return `${label} (cursor) requires a non-empty samples array`;
       }
       for (let i = 0; i < e.samples.length; i++) {
-        const s = e.samples[i] as Record<string, unknown> | null;
-        if (!s || typeof s !== 'object' || !isFiniteNumber(s.at_ms) || !isFiniteNumber(s.x) || !isFiniteNumber(s.y)) {
-          return `${label} (cursor) sample[${i}] requires numeric at_ms, x, y`;
+        if (!isValidCursorSample(e.samples[i])) {
+          return `${label} (cursor) sample[${i}] requires at_ms >= 0 and a valid endpoint`;
         }
       }
       if (e.clicks !== undefined) {
         if (!Array.isArray(e.clicks)) return `${label} (cursor) clicks must be an array`;
         for (let i = 0; i < e.clicks.length; i++) {
-          const c = e.clicks[i] as Record<string, unknown> | null;
-          if (!c || typeof c !== 'object' || !isFiniteNumber(c.at_ms) || !isFiniteNumber(c.x) || !isFiniteNumber(c.y)) {
-            return `${label} (cursor) click[${i}] requires numeric at_ms, x, y`;
+          if (!isValidCursorClick(e.clicks[i])) {
+            return `${label} (cursor) click[${i}] requires at_ms >= 0 and a valid endpoint`;
           }
         }
       }

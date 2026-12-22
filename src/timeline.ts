@@ -330,6 +330,14 @@ export function prepareTimeline(manifest: WebVideoManifest, manifestUrl: URL): P
           if ('target' in pt) pushTarget(`${eff.id}:pt:${idx}`, pt.target);
         });
       }
+      if (eff.kind === 'cursor') {
+        eff.samples.forEach((s, idx) => {
+          if ('target' in s) pushTarget(`${eff.id}:sample:${idx}`, s.target);
+        });
+        eff.clicks?.forEach((c, idx) => {
+          if ('target' in c) pushTarget(`${eff.id}:click:${idx}`, c.target);
+        });
+      }
     } else {
       stageEffects.push(eff);
     }
