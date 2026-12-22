@@ -445,14 +445,36 @@ export function resolveRedactRects(
   return out;
 }
 
+function splitOversizedWord(ctx: CanvasRenderingContext2D, word: string, maxWidth: number): string[] {
+  if (ctx.measureText(word).width <= maxWidth) return [word];
+  const chars = Array.from(word);
+  const parts: string[] = [];
+  let cur = '';
+  for (const ch of chars) {
+    const next = cur + ch;
+    if (cur && ctx.measureText(next).width > maxWidth) {
+      parts.push(cur);
+      cur = ch;
+    } else {
+      cur = next;
+    }
+  }
+  if (cur) parts.push(cur);
+  return parts.length > 0 ? parts : [word];
+}
+
 function wrapCanvasText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const paragraphs = text.split('\n');
   const lines: string[] = [];
   for (const para of paragraphs) {
-    const words = para.split(/\s+/).filter(Boolean);
-    if (words.length === 0) {
+    const rawWords = para.split(/\s+/).filter(Boolean);
+    if (rawWords.length === 0) {
       lines.push('');
       continue;
+    }
+    const words: string[] = [];
+    for (const w of rawWords) {
+      words.push(...splitOversizedWord(ctx, w, maxWidth));
     }
     let line = words[0];
     for (let i = 1; i < words.length; i++) {
@@ -1568,9 +1590,9 @@ function paintWebVideoEffectsInternal(
         ctx.clip();
 
         const maxContentBottom = layout.y + layout.height - padY;
-        const truncateToWidth = (line: string, maxW: number): string => {
-          if (ctx.measureText(line).width <= maxW) return line;
-          let trimmed = line;
+        const truncateWithEllipsis = (line: string, maxW: number): string => {
+          let trimmed = line.trimEnd();
+          if (ctx.measureText(`${trimmed}…`).width <= maxW) return `${trimmed}…`;
           while (trimmed.length > 1 && ctx.measureText(`${trimmed}…`).width > maxW) {
             trimmed = trimmed.slice(0, -1).trimEnd();
           }
@@ -1602,7 +1624,7 @@ function paintWebVideoEffectsInternal(
           const visibleTitleRows = Math.min(titleLines.length, maxTitleRows);
           for (let i = 0; i < visibleTitleRows; i++) {
             const isTruncated = i === visibleTitleRows - 1 && visibleTitleRows < titleLines.length;
-            const text = isTruncated ? truncateToWidth(`${titleLines[i]}…`, availTitleW) : titleLines[i];
+            const text = isTruncated ? truncateWithEllipsis(titleLines[i], availTitleW) : titleLines[i];
             ctx.fillText(text, tx, curY + i * titleLineH);
           }
           curY += Math.max(badgeH, visibleTitleRows * titleLineH) + sectionGap;
@@ -1616,7 +1638,7 @@ function paintWebVideoEffectsInternal(
           const visibleBodyRows = Math.min(bodyLines.length, maxBodyRows);
           for (let i = 0; i < visibleBodyRows; i++) {
             const isTruncated = i === visibleBodyRows - 1 && visibleBodyRows < bodyLines.length;
-            const text = isTruncated ? truncateToWidth(`${bodyLines[i]}…`, availBodyW) : bodyLines[i];
+            const text = isTruncated ? truncateWithEllipsis(bodyLines[i], availBodyW) : bodyLines[i];
             ctx.fillText(text, bx, curY + i * bodyLineH);
           }
         }
