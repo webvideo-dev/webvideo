@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160" width="3840" height="2160">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#040914"/>
+      <stop offset="55%" stop-color="#0a1326"/>
+      <stop offset="100%" stop-color="#050b18"/>
+    </linearGradient>
+    <pattern id="grid" width="120" height="120" patternUnits="userSpaceOnUse">
+      <path d="M 120 0 L 0 0 0 120" fill="none" stroke="#1e293b" stroke-width="1.5" stroke-opacity="0.45"/>
+    </pattern>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="3840" height="2160" fill="url(#bg)"/>
+  <rect width="3840" height="2160" fill="url(#grid)"/>
+
+  <!-- Header Bar -->
+  <g transform="translate(120, 96)">
+    <rect width="3600" height="116" rx="20" fill="#0f172a" fill-opacity="0.88" stroke="#1e293b" stroke-width="3"/>
+    <circle cx="58" cy="58" r="14" fill="#34d399"/>
+    <text x="96" y="70" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="38" font-weight="800" letter-spacing="1">GLOBAL EDGE &amp; TRANSIT TOPOLOGY · LIVE BACKBONE MAP</text>
+    <text x="3540" y="70" text-anchor="end" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, monospace" font-size="30" font-weight="700">128 PoPs · 4.8 Tbps · 99.999% SLA</text>
+  </g>
+
+  <!-- Subtle Continental Silhouettes (stylized vector polygons) -->
+  <g fill="#0f1c34" stroke="#1e3a5f" stroke-width="3" opacity="0.85">
+    <!-- Americas -->
+    <path d="M 420 520 L 820 430 L 1060 560 L 1010 860 L 860 1080 L 980 1260 L 920 1620 L 760 1740 L 660 1420 L 560 1120 L 420 840 Z"/>
+    <!-- Europe / Africa -->
+    <path d="M 1340 440 L 1840 380 L 2040 540 L 1960 880 L 2060 1180 L 1860 1620 L 1640 1660 L 1520 1260 L 1380 960 L 1280 680 Z"/>
+    <!-- Asia / Pacific -->
+    <path d="M 2060 440 L 2980 420 L 3280 680 L 3140 1080 L 2840 1240 L 2520 1160 L 2220 980 L 2080 740 Z"/>
+    <!-- Oceania -->
+    <path d="M 2780 1380 L 3160 1360 L 3280 1580 L 3120 1720 L 2820 1660 Z"/>
+  </g>
+
+  <!-- Primary Fiber Trunk Lines -->
+  <g fill="none" stroke-linecap="round">
+    <!-- Blue Atlantic & Euro-Asian Trunk -->
+    <path d="M 760 760 Q 1120 620 1382 950" stroke="#38bdf8" stroke-width="10" stroke-opacity="0.85" filter="url(#glow)"/>
+    <path d="M 1382 950 Q 1980 680 2611 1123" stroke="#38bdf8" stroke-width="10" stroke-opacity="0.9" filter="url(#glow)"/>
+    <!-- Emerald Southern Subsea Trunk -->
+    <path d="M 760 760 Q 1240 1220 1720 1160 T 2611 1123" stroke="#10b981" stroke-width="8" stroke-opacity="0.78"/>
+    <!-- Amber Express Ring -->
+    <path d="M 1382 950 Q 1780 940 2180 860 T 2611 1123" stroke="#f59e0b" stroke-width="7" stroke-dasharray="22 14" stroke-opacity="0.85"/>
+    <!-- Pacific & Regional Spurs -->
+    <path d="M 2611 1123 Q 3020 1240 3020 1520" stroke="#a78bfa" stroke-width="7" stroke-opacity="0.75"/>
+    <path d="M 760 760 L 820 1360" stroke="#38bdf8" stroke-width="6" stroke-opacity="0.6"/>
+  </g>
+
+  <!-- Secondary Nodes -->
+  <g font-family="ui-monospace, SFMono-Regular, monospace">
+    <circle cx="760" cy="760" r="22" fill="#0f172a" stroke="#38bdf8" stroke-width="7"/>
+    <text x="760" y="718" text-anchor="middle" fill="#cbd5e1" font-size="24" font-weight="700">US-EAST-01 · 1.4ms</text>
+
+    <circle cx="820" cy="1360" r="16" fill="#0f172a" stroke="#38bdf8" stroke-width="5"/>
+    <text x="820" y="1410" text-anchor="middle" fill="#94a3b8" font-size="20">SA-GRU-03 · 4.1ms</text>
+
+    <circle cx="1720" cy="1160" r="16" fill="#0f172a" stroke="#10b981" stroke-width="5"/>
+    <text x="1720" y="1210" text-anchor="middle" fill="#94a3b8" font-size="20">ME-DXB-07 · 2.3ms</text>
+
+    <circle cx="2180" cy="860" r="16" fill="#0f172a" stroke="#f59e0b" stroke-width="5"/>
+    <text x="2180" y="824" text-anchor="middle" fill="#94a3b8" font-size="20">IN-BOM-09 · 1.9ms</text>
+
+    <circle cx="3020" cy="1520" r="18" fill="#0f172a" stroke="#a78bfa" stroke-width="5"/>
+    <text x="3020" y="1572" text-anchor="middle" fill="#94a3b8" font-size="20">AU-SYD-02 · 2.6ms</text>
+  </g>
+
+  <!-- FINE-PRINT HERO NODE 1: Core-EU-04 at normalized (0.36, 0.44) => (1382.4, 950.4) -->
+  <g transform="translate(1382, 950)">
+    <circle r="44" fill="#38bdf8" fill-opacity="0.16"/>
+    <circle r="24" fill="#0c4a6e" stroke="#38bdf8" stroke-width="7"/>
+    <circle r="8" fill="#f8fafc"/>
+    <!-- Micro-print telemetry card designed to shine at 3x loupe magnification -->
+    <g transform="translate(36, -64)">
+      <rect width="236" height="128" rx="12" fill="#020617" fill-opacity="0.94" stroke="#38bdf8" stroke-width="3"/>
+      <text x="14" y="28" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, monospace" font-size="18" font-weight="800">CORE-EU-04 (FRA)</text>
+      <text x="14" y="52" fill="#f8fafc" font-family="ui-monospace, SFMono-Regular, monospace" font-size="15">RTT: 1.18 ms · Jitter: 0.04 ms</text>
+      <text x="14" y="74" fill="#34d399" font-family="ui-monospace, SFMono-Regular, monospace" font-size="15">LINK: 400GbE · 62% LOAD</text>
+      <text x="14" y="96" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14">BGP ASN 64512 · 0 PACKET LOSS</text>
+      <rect x="14" y="106" width="208" height="8" rx="4" fill="#1e293b"/>
+      <rect x="14" y="106" width="130" height="8" rx="4" fill="#38bdf8"/>
+    </g>
+  </g>
+
+  <!-- FINE-PRINT HERO NODE 2: Edge-JP-12 at normalized (0.68, 0.52) => (2611.2, 1123.2) -->
+  <g transform="translate(2611, 1123)">
+    <circle r="44" fill="#10b981" fill-opacity="0.16"/>
+    <circle r="24" fill="#064e3b" stroke="#34d399" stroke-width="7"/>
+    <circle r="8" fill="#f8fafc"/>
+    <!-- Micro-print telemetry card designed to shine at 3x loupe magnification -->
+    <g transform="translate(36, -64)">
+      <rect width="246" height="128" rx="12" fill="#020617" fill-opacity="0.94" stroke="#34d399" stroke-width="3"/>
+      <text x="14" y="28" fill="#34d399" font-family="ui-monospace, SFMono-Regular, monospace" font-size="18" font-weight="800">EDGE-JP-12 (NRT)</text>
+      <text x="14" y="52" fill="#f8fafc" font-family="ui-monospace, SFMono-Regular, monospace" font-size="15">RTT: 0.84 ms · Jitter: 0.02 ms</text>
+      <text x="14" y="74" fill="#fbbf24" font-family="ui-monospace, SFMono-Regular, monospace" font-size="15">LINK: 800GbE · 48% LOAD</text>
+      <text x="14" y="96" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14">FAILOVER: ARMED · 142 PEERS</text>
+      <rect x="14" y="106" width="218" height="8" rx="4" fill="#1e293b"/>
+      <rect x="14" y="106" width="105" height="8" rx="4" fill="#34d399"/>
+    </g>
+  </g>
+
+  <!-- Full Map Legend (stays visible while loupe inspects fine-print nodes!) -->
+  <g transform="translate(120, 1740)">
+    <rect width="1120" height="300" rx="22" fill="#0f172a" fill-opacity="0.92" stroke="#334155" stroke-width="3"/>
+    <text x="42" y="64" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="800" letter-spacing="1.5">TRANSIT LEGEND</text>
+    <g transform="translate(42, 114)" font-family="system-ui, -apple-system, sans-serif" font-size="26" fill="#cbd5e1">
+      <line x1="0" y1="0" x2="64" y2="0" stroke="#38bdf8" stroke-width="10" stroke-linecap="round"/>
+      <text x="88" y="9">Primary 400G/800G Trans-Continental Trunk</text>
+
+      <line x1="0" y1="56" x2="64" y2="56" stroke="#10b981" stroke-width="10" stroke-linecap="round"/>
+      <text x="88" y="65">Subsea Redundant Ring (Auto-Failover)</text>
+
+      <line x1="0" y1="112" x2="64" y2="112" stroke="#f59e0b" stroke-width="8" stroke-dasharray="18 12" stroke-linecap="round"/>
+      <text x="88" y="121">Low-Latency Express Peering Corridor</text>
+    </g>
+  </g>
+</svg>
