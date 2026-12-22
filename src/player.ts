@@ -29,7 +29,7 @@ import { createWebVideoStage, type StagePauseReason, type TriggeredPausesSnapsho
 import { createPerfHud, type PerfHudContext } from './perf-hud.js';
 import { prepareTimeline } from './timeline.js';
 import { asDomElement, isAllowedMessageOrigin, isEditableOrModalEvent, parseExpectedOrigin, parseHostCommand } from './bridge.js';
-import { companionCss, copyText, formatTimeMs, mountCompanionPanel, mountScrubber, type CompanionController, type CompanionTab, type ScrubberController } from './companion.js';
+import { companionCss, copyText, formatTimeMs, mountCompanionPanel, mountScrubber, type CompanionController, type CompanionTab, type ScrubberController, type ScrubberPauseMarker } from './companion.js';
 import { findDisallowedManifestResource, normalizeHexColor, parsePlaybackQuery, resolveHttpUrl, safeHref } from './urls.js';
 import { buildShareUrl, isLoopbackUrl, renderQrSvg } from './share.js';
 
@@ -178,6 +178,12 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 }
 #wv-chapter-pill { max-width:22vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600 }
 #wv-time { font:12px/1 ui-monospace,monospace; font-variant-numeric:tabular-nums; opacity:.85; white-space:nowrap; margin:0 4px }
+#wv-footer #wv-interaction-pill { display:inline-flex; align-items:center; gap:6px; flex:none; min-height:26px; height:26px; padding:0 10px; margin:0 2px; border-radius:var(--wv-radius-pill); border:1px solid color-mix(in srgb,var(--wv-accent) 42%,transparent); background:color-mix(in srgb,var(--wv-accent) 16%,transparent); color:var(--wv-ink); font:600 12px/1 var(--wv-font); white-space:nowrap; transition:background .14s ease, border-color .14s ease }
+#wv-footer #wv-interaction-pill[hidden] { display:none }
+#wv-footer #wv-interaction-pill:hover { background:color-mix(in srgb,var(--wv-accent) 26%,transparent); border-color:color-mix(in srgb,var(--wv-accent) 68%,transparent) }
+#wv-footer #wv-interaction-pill:focus-visible { outline:2px solid var(--wv-accent); outline-offset:2px }
+.wv-interaction-dot { width:7px; height:7px; border-radius:50%; background:var(--wv-accent); flex:none; box-shadow:0 0 0 0 color-mix(in srgb,var(--wv-accent) 55%,transparent); animation:wv-interaction-pulse 1.8s ease-in-out infinite }
+@keyframes wv-interaction-pulse { 0%,100% { box-shadow:0 0 0 0 color-mix(in srgb,var(--wv-accent) 55%,transparent); opacity:1 } 50% { box-shadow:0 0 0 4px color-mix(in srgb,var(--wv-accent) 0%,transparent); opacity:.68 } }
 #wv-volume { width:72px; accent-color:var(--wv-accent); vertical-align:middle }
 .wv-select-pill { background:#8596ad1f!important; font-size:12px!important; padding:0 6px!important; max-width:130px }
 .wv-menu { position:absolute; right:12px; bottom:52px; width:min(280px,calc(100vw - 24px)); max-height:calc(100vh - 64px); overflow-y:auto; background:var(--wv-surface); color:var(--wv-ink); border:1px solid var(--wv-line); border-radius:12px; padding:10px; box-shadow:0 12px 36px rgba(0,0,0,0.45); z-index:70; display:flex; flex-direction:column; gap:6px }
@@ -234,6 +240,8 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
   #wv-bar { gap:2px }
   #wv-bar .wv-select-pill { min-width:44px; max-width:76px; flex:1 }
   #wv-footer :is(button, select) { padding:0 5px }
+  #wv-footer #wv-interaction-pill { width:26px; padding:0; justify-content:center }
+  #wv-interaction-pill .wv-interaction-label { display:none }
   #wv-prev-btn, #wv-next-btn, #wv-fs-stage-btn { display:none }
 }
 @media (max-width:560px), (hover:none) and (pointer:coarse) {
@@ -263,8 +271,8 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
   }
 }
 @media (prefers-reduced-motion:reduce) {
-  .wv-inter-hotspot, #wv-buffering::before { animation:none }
-  .wv-inter-cta, .wv-inter-choice-btn, .wv-inter-hotspot, .wv-inter-hotspot::before { transition:none }
+  .wv-inter-hotspot, #wv-buffering::before, .wv-interaction-dot { animation:none }
+  .wv-inter-cta, .wv-inter-choice-btn, .wv-inter-hotspot, .wv-inter-hotspot::before, #wv-footer #wv-interaction-pill { transition:none }
 }
 ${companionCss}
 `;
@@ -528,6 +536,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           <button id="wv-chapter-pill" type="button" title="Open chapters">Chapters</button>
           <button id="wv-next-btn" type="button" title="Next chapter (])" aria-label="Next chapter">${iconSvg('next')}</button>
           <span id="wv-time">0:00 / 0:00</span>
+          <button id="wv-interaction-pill" type="button" title="Resume playback (Space)" aria-label="Paused for interaction — resume playback" hidden><span class="wv-interaction-dot" aria-hidden="true"></span><span class="wv-interaction-label">Paused · Interact</span></button>
           <span class="wv-spacer"></span>
           <select id="wv-lang-select" class="wv-select-pill" aria-label="Language" hidden></select>
           <button id="wv-music-btn" type="button" title="Background music" aria-label="Background music" aria-expanded="false" hidden>${iconSvg('music')}</button>
@@ -626,6 +635,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const nextBtn = root.querySelector('#wv-next-btn') as HTMLButtonElement;
   const chapterPill = root.querySelector('#wv-chapter-pill') as HTMLButtonElement;
   const timeLabel = root.querySelector('#wv-time') as HTMLElement;
+  const interactionPill = root.querySelector('#wv-interaction-pill') as HTMLButtonElement;
   const langSelect = root.querySelector('#wv-lang-select') as HTMLSelectElement;
   const musicBtn = root.querySelector('#wv-music-btn') as HTMLButtonElement;
   const musicMenu = root.querySelector('#wv-music-menu') as HTMLElement;
@@ -802,6 +812,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       delete root.dataset.buffering;
     }
   };
+  const updateInteractionPauseUi = (): void => {
+    interactionPill.hidden = !(!playing && pauseReason === 'interaction');
+  };
   const showMediaError = (message: string): void => {
     mediaErrorTextEl.textContent = message;
     mediaErrorEl.hidden = false;
@@ -847,7 +860,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const loadedVttCues = new Map<string, WebVideoCaptionCue[] | null>();
   const pendingVttLoads = new Set<string>();
   let activeCut: WebVideoCut | undefined;
+  interface PlayerPauseMarker extends ScrubberPauseMarker {
+    readonly triggered: TriggeredPausesSnapshot;
+  }
   let activeCutIntervals: CutInterval[] = [];
+  let activePauseMarkers: PlayerPauseMarker[] = [];
   let navigableChapters: readonly WebVideoChapter[] = [];
   const cutChapters = new Map<string, { position: number; startMs: number }>();
   let savedReturnPauses: TriggeredPausesSnapshot | undefined;
@@ -1070,7 +1087,13 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       startPlaybackLoopSchedule();
     }
   };
-  const scrubber: ScrubberController = mountScrubber(scrubHost, ms => seek(ms), resolveChapterThumbnail, setScrubDragging);
+  const scrubber: ScrubberController = mountScrubber(
+    scrubHost,
+    ms => seek(ms),
+    resolveChapterThumbnail,
+    setScrubDragging,
+    marker => jumpToInteractionPause(marker as PlayerPauseMarker),
+  );
   const companion: CompanionController = mountCompanionPanel(companionHost, {
     onSeek: ms => seek(ms, { fromCompanion: true }),
     onReturn: ms => {
@@ -1457,6 +1480,45 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     lastCaptionText = captionsEl.textContent ?? '';
   }
 
+  function mergeTriggeredPausesSnapshots(
+    target: TriggeredPausesSnapshot,
+    incoming: TriggeredPausesSnapshot,
+  ): void {
+    for (const key of incoming.own) {
+      if (!target.own.includes(key)) target.own.push(key);
+    }
+    for (const [childId, childSnap] of Object.entries(incoming.children)) {
+      const existing = target.children[childId];
+      if (existing) {
+        mergeTriggeredPausesSnapshots(existing, childSnap);
+      } else {
+        const cloned: TriggeredPausesSnapshot = { own: [], children: {} };
+        mergeTriggeredPausesSnapshots(cloned, childSnap);
+        target.children[childId] = cloned;
+      }
+    }
+  }
+
+  function refreshPauseMarkers(): void {
+    const markersByRoundedMs = new Map<number, { displayMs: number; sourceMs: number; triggered: TriggeredPausesSnapshot; label?: string }>();
+    for (const point of rootStage?.collectInteractionPausePoints() ?? []) {
+      const pauseAtMs = point.sourceMs;
+      if (activeCutIntervals.length > 0 && !isTimeInCutIntervals(activeCutIntervals, pauseAtMs)) continue;
+      const displayMs = activeCutIntervals.length > 0 ? sourceToCutTime(activeCutIntervals, pauseAtMs) : pauseAtMs;
+      const rounded = Math.round(displayMs);
+      const existing = markersByRoundedMs.get(rounded);
+      if (existing) {
+        mergeTriggeredPausesSnapshots(existing.triggered, point.triggered);
+        if (!existing.label && point.label) existing.label = point.label;
+      } else {
+        const triggered: TriggeredPausesSnapshot = { own: [], children: {} };
+        mergeTriggeredPausesSnapshots(triggered, point.triggered);
+        markersByRoundedMs.set(rounded, { displayMs, sourceMs: pauseAtMs, triggered, label: point.label });
+      }
+    }
+    activePauseMarkers = [...markersByRoundedMs.values()].sort((a, b) => a.displayMs - b.displayMs);
+  }
+
   function applyCut(cutId: string | undefined): void {
     const cuts = manifest.cuts ?? [];
     activeCut = cuts.find(c => c.id === cutId);
@@ -1474,6 +1536,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       navigableChapters = included;
     }
     companion.setCuts(cuts, activeCut?.id);
+    refreshPauseMarkers();
   }
 
   function buildLayers(cutId: string | undefined): void {
@@ -1684,6 +1747,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         onSubStageLoaded: () => {
           if (buildRev !== revisionId) return;
           musicBtn.hidden = !(rootStage?.hasAudibleMusic() ?? false);
+          refreshPauseMarkers();
           renderFrame(elapsedMs, true);
         },
       },
@@ -1973,7 +2037,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     if (wasPlaying && !playing) return;
     if (wasWaitingForVideo && waitingForVideo) rootStage?.holdForBuffering();
     renderCaptions(visualNowMs);
-    scrubber.update(nowMs, manifest.duration_ms, manifest.chapters, activeCutIntervals);
+    scrubber.update(nowMs, manifest.duration_ms, manifest.chapters, activeCutIntervals, activePauseMarkers);
     companion.setActiveTime(visualNowMs, mediaPlaying && !waitingForVideo);
     if (!waitingForAudio && !waitingForVideo && !scrubDragging) syncCompanionCues(nowMs, isSeek);
     const displayElapsedMs = activeCutIntervals.length > 0 ? sourceToCutTime(activeCutIntervals, nowMs) : nowMs;
@@ -2199,9 +2263,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     scrubDragging = false;
     playing = true;
     posterImg.hidden = true;
-    const heroWasFocused = typeof document !== 'undefined' && document.activeElement === heroBtn;
+    const hiddenControlFocused = typeof document !== 'undefined'
+      && (document.activeElement === heroBtn || document.activeElement === interactionPill);
     heroBtn.hidden = true;
-    if (heroWasFocused) stageEl.focus({ preventScroll: true });
+    updateInteractionPauseUi();
+    if (hiddenControlFocused) stageEl.focus({ preventScroll: true });
     playBtn.classList.add('alt');
     playBtn.setAttribute('aria-label', 'Pause');
     ensureAudioContext();
@@ -2255,6 +2321,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     playBtn.setAttribute('aria-label', 'Play');
     stopPlaybackLoop();
     updateBufferingUi();
+    updateInteractionPauseUi();
     if (reason === 'interaction') {
       syncAudio(elapsedMs, false);
     } else {
@@ -2315,6 +2382,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       rootStage?.maintainAudioWindow(elapsedMs, playing && !waitingForVideo && !scrubDragging, playbackRate, true);
     }
     updateBufferingUi();
+    updateInteractionPauseUi();
     if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
     emitState(currentPlaybackStatus());
   }
@@ -2354,6 +2422,15 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     return cutChapters.get(chapterId)?.startMs
       ?? preparedTimeline.chaptersById.get(chapterId)?.chapter.start_ms
       ?? preparedTimeline.rawVisualsById.get(chapterId)?.start_ms;
+  }
+
+  function jumpToInteractionPause(marker: PlayerPauseMarker): void {
+    closeMenus();
+    heroBtn.hidden = true;
+    seek(marker.sourceMs, {
+      restoreInteractionPauses: marker.triggered,
+    });
+    pause('interaction');
   }
 
   function jumpToChapter(chapterId: string): void {
@@ -2416,6 +2493,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     playing = false;
     stopPlaybackLoop();
     updateBufferingUi();
+    updateInteractionPauseUi();
     clearMediaErrors();
     stopAllAudio();
 
@@ -2509,6 +2587,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     else play();
   });
   playBtn.addEventListener('click', () => (playing ? pause() : play()));
+  interactionPill.addEventListener('click', () => {
+    closeMenus();
+    play();
+  });
   prevBtn.addEventListener('click', () => stepChapter(-1));
   nextBtn.addEventListener('click', () => stepChapter(1));
   chapterPill.addEventListener('click', () => {
@@ -3209,6 +3291,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     scrubDragging = false;
     stopPlaybackLoop();
     updateBufferingUi();
+    updateInteractionPauseUi();
     clearMediaErrors();
     if (resizeRafId !== undefined) {
       cancelAnimationFrame(resizeRafId);

@@ -590,6 +590,12 @@ export interface TriggeredPausesSnapshot {
   children: Record<string, TriggeredPausesSnapshot>;
 }
 
+export interface StageInteractionPausePoint {
+  readonly sourceMs: number;
+  readonly triggered: TriggeredPausesSnapshot;
+  readonly label?: string;
+}
+
 export interface PauseCandidate {
   pauseAtMs: number;
   markTriggered: () => void;
@@ -636,6 +642,7 @@ export interface WebVideoStage {
   getProjectedSpeechWindows: () => readonly SpeechWindow[];
   flushInteractionPauseBefore: (endExclusiveMs: number, startMsOverride?: number, includeStartOverride?: boolean) => number | undefined;
   findEarliestInteractionPause: (limitMs: number, startMsOverride?: number, includeStartOverride?: boolean) => PauseCandidate | undefined;
+  collectInteractionPausePoints: () => StageInteractionPausePoint[];
   setInteractionClock: (ms: number, includeStart?: boolean) => void;
   getTriggeredPauses: () => TriggeredPausesSnapshot;
   restoreTriggeredPauses: (snapshot: TriggeredPausesSnapshot) => void;
@@ -2251,6 +2258,68 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
 
     return best;
+  }
+
+  function collectInteractionPausePoints(): StageInteractionPausePoint[] {
+    const points: StageInteractionPausePoint[] = [];
+    for (const inter of surfaceInteractions) {
+      if (!inter.pause) continue;
+      const pauseAtMs = inter.pause === 'start' ? inter.start_ms : Math.max(inter.start_ms, inter.end_ms - 1);
+      points.push({
+        sourceMs: pauseAtMs,
+        triggered: { own: [`${inter.id}:${inter.pause}`], children: {} },
+        label: inter.label,
+      });
+    }
+
+    for (const sub of subVideos.values()) {
+      if (!sub.stage) continue;
+      const childPoints = sub.stage.collectInteractionPausePoints();
+      if (childPoints.length === 0) continue;
+      const v = sub.visual;
+      const playbackSegs = sub.prepared.segments && sub.prepared.segments.length > 0
+        ? sub.prepared.segments
+        : [{ start_ms: v.start_ms, end_ms: v.end_ms }];
+      for (const pSeg of playbackSegs) {
+        const segLo = Math.max(v.start_ms, pSeg.start_ms);
+        const segEndExclusive = Math.min(v.end_ms, pSeg.end_ms);
+        const segHi = beforeEnd(segEndExclusive);
+        if (segHi < segLo) continue;
+        const startClock = evaluatePreparedSubVideoClock(sub.prepared, segLo, true, 1, sub.stage.manifest.duration_ms, sub.cutIntervals);
+        const endClock = evaluatePreparedSubVideoClock(sub.prepared, segHi, true, 1, sub.stage.manifest.duration_ms, sub.cutIntervals);
+        if (startClock.ended) continue;
+        let childRanges: Array<{ start: number; end: number }> = [];
+        if (sub.cutIntervals && sub.cutIntervals.length > 0) {
+          const sIdx = sub.cutIntervals.findIndex(seg => startClock.timeMs >= seg.startMs && startClock.timeMs < seg.endMs);
+          const eIdx = !endClock.ended
+            ? sub.cutIntervals.findIndex(seg => endClock.timeMs >= seg.startMs && endClock.timeMs < seg.endMs)
+            : sub.cutIntervals.length - 1;
+          if (sIdx >= 0 && eIdx >= sIdx) {
+            for (let k = sIdx; k <= eIdx; k++) {
+              const seg = sub.cutIntervals[k];
+              const segStart = k === sIdx ? startClock.timeMs : seg.startMs;
+              const segEnd = k === eIdx && !endClock.ended ? endClock.timeMs : beforeEnd(seg.endMs);
+              if (segEnd >= segStart) childRanges.push({ start: segStart, end: segEnd });
+            }
+          }
+        } else {
+          childRanges = [{ start: startClock.timeMs, end: endClock.timeMs }];
+        }
+        if (childRanges.length === 0) continue;
+        for (const cp of childPoints) {
+          if (!childRanges.some(r => cp.sourceMs >= r.start && cp.sourceMs <= r.end)) continue;
+          const parentMs = mapChildTimeToParent(v, cp.sourceMs, sub.cutIntervals, segLo);
+          if (parentMs === undefined || parentMs < segLo || parentMs > segHi) continue;
+          points.push({
+            sourceMs: parentMs,
+            triggered: { own: [], children: { [v.id]: cp.triggered } },
+            label: cp.label,
+          });
+        }
+      }
+    }
+
+    return points;
   }
 
   function flushInteractionPauseBefore(
@@ -5115,6 +5184,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     getProjectedSpeechWindows,
     flushInteractionPauseBefore,
     findEarliestInteractionPause,
+    collectInteractionPausePoints,
     setInteractionClock,
     getTriggeredPauses,
     restoreTriggeredPauses,
