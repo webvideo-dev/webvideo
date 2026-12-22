@@ -93,7 +93,7 @@ Only `version`, `viewport`, `duration_ms` and `visuals` are required. This field
 | `audio[]` | No | Unified `"speech"`, `"sfx"`, and `"music"` clips with fades, keyframed `gain[]`, stereo `pan`, looping, speech-triggered `ducking`, and optional `continue_on_pause`. See [Audio, ducking & captions](/audio). |
 | `captions[]` | No | [Subtitle tracks](/audio#multi-track-captions-captions) with inline `cues[]` for the reference player. |
 | `camera[]` | No | Smooth stage pans and zooms across `space: "stage"` layers. See [Camera, effects & interactions](/effects). |
-| `effects[]` | No | Seven vector attention overlays (`highlight`, `underline`, `spotlight`, `laser`, `arrow`, `stamp`, `cursor`). |
+| `effects[]` | No | Thirteen vector and masking overlays (`highlight`, `underline`, `spotlight`, `laser`, `arrow`, `stamp`, `cursor`, `outline`, `callout`, `redact`, `keys`, `dimension`, `loupe`). |
 | `chapters[]` | No | [Navigable timeline segments](/navigation) with optional `index`, `thumbnail`, word-timed `transcript[]`, copyable `snippets[]` (with optional `id`), and `links[]` (with optional `id`). |
 | `cuts[]` | No | Named sub-timeline edits (`segments[]` of `{ chapter }` or `{ start_ms, end_ms }`) sharing the same manifest. |
 | `interactions[]` | No | Timed clickable `cta`, `hotspot`, and branching `choice` overlays sharing one composable `kind`-discriminated `actions[]` model (`resume`, `pause`, `seek`, `reveal`, `link`) with optional auto-pause. |

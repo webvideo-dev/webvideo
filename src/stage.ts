@@ -59,9 +59,12 @@ import {
   computeStaticEffectsKey,
   createEffectRenderer,
   DEFAULT_EFFECT_THEME,
+  invertVisualPoint,
   resolveRedactRects,
   type EffectTheme,
   type GeometryResolver,
+  type LoupeSourceResolver,
+  type ResolvedRedactRect,
 } from './effects.js';
 import type { StagePerfSnapshot } from './perf-hud.js';
 import {
@@ -863,7 +866,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     entry.iframe.contentWindow?.postMessage(nextContext, entry.expectedOrigin);
   }
 
-  const hasCalloutEffects = (manifest.effects ?? []).some(e => e.kind === 'callout');
+  const hasThemeAwareEffects = (manifest.effects ?? []).some(e => e.kind === 'callout' || e.kind === 'keys');
+  const hasLoupeEffects = (manifest.effects ?? []).some(e => e.kind === 'loupe');
 
   function syncHtmlContext(): void {
     if (destroyed) return;
@@ -873,7 +877,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         syncHtmlEntryContext(entry, chapterId, false);
       }
     }
-    if (hasCalloutEffects) renderEffectsOnly(lastRenderedNowMs);
+    if (hasThemeAwareEffects) renderEffectsOnly(currentVisualNowMs());
     for (const sub of subVideos.values()) {
       if (sub.lastActive) sub.stage?.syncHtmlContext();
     }
@@ -1298,6 +1302,13 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       img.alt = v.title ?? v.id;
       img.decoding = 'async';
       img.style.objectFit = v.fit ?? 'contain';
+      if (hasLoupeEffects) {
+        img.addEventListener('load', () => {
+          if (!destroyed && !host.getAudioState().playing) {
+            renderEffectsOnly(currentVisualNowMs());
+          }
+        });
+      }
       if (v.kind === 'svg') img.src = assetUrl(v.src);
       else if (v.src) img.src = assetUrl(v.src);
       else if (pv.imageFrames && pv.imageFrames.length > 0) img.src = pv.imageFrames[0].url;
@@ -1345,6 +1356,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
                 entry.videoError = undefined;
                 entry.videoErrorRecoverableOnSeek = false;
               }
+            }
+            if (hasLoupeEffects && !host.getAudioState().playing) {
+              renderEffectsOnly(currentVisualNowMs());
             }
           }
           syncVideoSeekWatchdog(entry, vid);
@@ -1850,12 +1864,155 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     return false;
   }
 
+  const resolveLoupeSource: LoupeSourceResolver = (visualId, focal) => {
+    const nowMs = currentVisualNowMs();
+    const extractMedia = (
+      item: MediaLayerEntry | undefined,
+      visualBox: { x: number; y: number; width: number; height: number },
+      scale = 1,
+      rotationDeg = 0,
+    ) => {
+      if (!item || item.dom.display === 'none') return undefined;
+      const fit = item.visual.fit ?? 'contain';
+      const crop = evaluatePreparedVisualState(timeline, item.prepared, nowMs).crop;
+      if (item.visual.kind === 'image' || item.visual.kind === 'svg') {
+        const img = item.el as HTMLImageElement;
+        if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+          return {
+            source: img,
+            naturalWidth: img.naturalWidth,
+            naturalHeight: img.naturalHeight,
+            visualBox,
+            fit,
+            crop,
+            scale,
+            rotationDeg,
+          };
+        }
+      } else if (item.visual.kind === 'video') {
+        const vid = item.el as HTMLVideoElement;
+        if (vid.readyState >= 2 && vid.videoWidth > 0 && vid.videoHeight > 0) {
+          return {
+            source: vid,
+            naturalWidth: vid.videoWidth,
+            naturalHeight: vid.videoHeight,
+            visualBox,
+            fit,
+            crop,
+            scale,
+            rotationDeg,
+          };
+        }
+      }
+      return undefined;
+    };
+    if (visualId) {
+      return extractMedia(mediaLayers.get(visualId), { x: 0, y: 0, width: 1, height: 1 }, 1, 0);
+    }
+    const refW = stageEffectsCanvas.width || manifest.viewport.width || 1280;
+    const refH = stageEffectsCanvas.height || manifest.viewport.height || 720;
+    const ordered = timeline.visualsOrdered;
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      const pv = ordered[i];
+      const v = pv.visual;
+      if ((v.space ?? 'stage') !== 'stage') continue;
+      if (nowMs < v.start_ms || nowMs >= v.end_ms) continue;
+      const st = evaluatePreparedVisualState(timeline, pv, nowMs);
+      if (st.opacity <= 0.01) continue;
+      const offsetBox = {
+        x: st.box.x + st.offsetX,
+        y: st.box.y + st.offsetY,
+        width: st.box.width,
+        height: st.box.height,
+      };
+      const inv = invertVisualPoint(focal, refW, refH, offsetBox, st.scale, st.rotationDeg);
+      if (!inv || inv.localX < 0 || inv.localX > 1 || inv.localY < 0 || inv.localY > 1) {
+        continue;
+      }
+      // Do not peek through foreground HTML or nested WebVideo layers
+      if (v.kind === 'html' || v.kind === 'webvideo') return undefined;
+      const hit = extractMedia(mediaLayers.get(v.id), offsetBox, st.scale, st.rotationDeg);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+
+  function collectActiveRedactionsFor(
+    nowMs: number,
+    visualBox?: { x: number; y: number; width: number; height: number },
+    visualEffects?: readonly WebVideoEffect[],
+  ): ResolvedRedactRect[] | undefined {
+    const out: ResolvedRedactRect[] = [];
+    if (visualEffects && hasEffectKind(visualEffects, 'redact')) {
+      out.push(...resolveRedactRects(visualEffects, nowMs, resolveGeometry));
+    }
+    if (hasEffectKind(timeline.stageEffects, 'redact')) {
+      const stageReds = resolveRedactRects(timeline.stageEffects, nowMs, resolveGeometry);
+      if (!visualBox) {
+        out.push(...stageReds);
+      } else if (visualBox.width > 0 && visualBox.height > 0) {
+        for (const r of stageReds) {
+          out.push({
+            ...r,
+            x: (r.x - visualBox.x) / visualBox.width,
+            y: (r.y - visualBox.y) / visualBox.height,
+            width: r.width / visualBox.width,
+            height: r.height / visualBox.height,
+          });
+        }
+      }
+    }
+    if (!visualBox) {
+      // Stage-level loupe: also project any active visual-bound redactions into stage coordinates
+      for (const [vid, list] of timeline.effectsByVisual.entries()) {
+        if (!hasEffectKind(list, 'redact')) continue;
+        const pv = timeline.visualsOrdered.find(p => p.visual.id === vid);
+        if (!pv || nowMs < pv.visual.start_ms || nowMs >= pv.visual.end_ms) continue;
+        const vb = evaluatePreparedVisualState(timeline, pv, nowMs).box;
+        const visReds = resolveRedactRects(list, nowMs, resolveGeometry);
+        for (const r of visReds) {
+          out.push({
+            ...r,
+            x: vb.x + r.x * vb.width,
+            y: vb.y + r.y * vb.height,
+            width: r.width * vb.width,
+            height: r.height * vb.height,
+          });
+        }
+      }
+    }
+    return out.length > 0 ? out : undefined;
+  }
+
   function renderEffectsOnly(nowMs: number): void {
     let cachedTheme: { theme: EffectTheme; key: string } | undefined;
     const getThemeFor = (list: readonly WebVideoEffect[]): { theme: EffectTheme | undefined; key: string } => {
-      if (!hasEffectKind(list, 'callout')) return { theme: undefined, key: '' };
+      if (!hasEffectKind(list, 'callout') && !hasEffectKind(list, 'keys')) return { theme: undefined, key: '' };
       if (!cachedTheme) cachedTheme = readEffectTheme();
       return cachedTheme;
+    };
+    const makePaintOpts = (
+      theme: EffectTheme | undefined,
+      list: readonly WebVideoEffect[],
+      pv?: PreparedVisual,
+    ) => {
+      const visualBox = pv ? evaluatePreparedVisualState(timeline, pv, nowMs).box : undefined;
+      const logicalSize = visualBox
+        ? {
+            width: visualBox.width * manifest.viewport.width,
+            height: visualBox.height * manifest.viewport.height,
+          }
+        : manifest.viewport;
+      const activeRedactions = hasEffectKind(list, 'loupe')
+        ? collectActiveRedactionsFor(nowMs, visualBox, pv ? list : undefined)
+        : undefined;
+      return {
+        theme,
+        viewport: manifest.viewport,
+        logicalSize,
+        resolveLoupeSource,
+        activeRedactions,
+      };
     };
 
     // 1. Stage-level effects (pre-grouped at timeline preparation)
@@ -1873,7 +2030,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       if (!staticKey || staticKey !== stageEffectsStaticKey || !stageEffectsDirty) {
         const sCtx = stageEffectsCanvas.getContext('2d');
         if (sCtx) {
-          const painted = effectRenderer.paint(sCtx, stageEffectsCanvas.width, stageEffectsCanvas.height, stageEffects, nowMs, resolveGeometry, tInfo.theme);
+          const painted = effectRenderer.paint(sCtx, stageEffectsCanvas.width, stageEffectsCanvas.height, stageEffects, nowMs, resolveGeometry, makePaintOpts(tInfo.theme, stageEffects));
           effectRepaints += 1;
           stageEffectsDirty = painted;
           stageEffectsStaticKey = painted && staticKey ? staticKey : '';
@@ -1909,7 +2066,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         if (!staticKey || staticKey !== entry.effectStaticKey || !entry.effectCanvasDirty) {
           const ctx = entry.effectCanvas.getContext('2d');
           if (ctx) {
-            const painted = effectRenderer.paint(ctx, entry.effectCanvas.width, entry.effectCanvas.height, list!, nowMs, resolveGeometry, tInfo.theme);
+            const pv = timeline.visualsOrdered.find(p => p.visual.id === vid);
+            const painted = effectRenderer.paint(ctx, entry.effectCanvas.width, entry.effectCanvas.height, list!, nowMs, resolveGeometry, makePaintOpts(tInfo.theme, list!, pv));
             effectRepaints += 1;
             entry.effectCanvasDirty = painted;
             entry.effectStaticKey = painted && staticKey ? staticKey : '';
@@ -1942,7 +2100,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         if (!staticKey || staticKey !== item.effectStaticKey || !item.effectCanvasDirty) {
           const ctx = item.effectCanvas.getContext('2d');
           if (ctx) {
-            const painted = effectRenderer.paint(ctx, item.effectCanvas.width, item.effectCanvas.height, list!, nowMs, resolveGeometry, tInfo.theme);
+            const painted = effectRenderer.paint(ctx, item.effectCanvas.width, item.effectCanvas.height, list!, nowMs, resolveGeometry, makePaintOpts(tInfo.theme, list!, item.prepared));
             effectRepaints += 1;
             item.effectCanvasDirty = painted;
             item.effectStaticKey = painted && staticKey ? staticKey : '';
@@ -1975,7 +2133,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         if (!staticKey || staticKey !== sub.effectStaticKey || !sub.effectCanvasDirty) {
           const ctx = sub.effectCanvas.getContext('2d');
           if (ctx) {
-            const painted = effectRenderer.paint(ctx, sub.effectCanvas.width, sub.effectCanvas.height, list!, nowMs, resolveGeometry, tInfo.theme);
+            const painted = effectRenderer.paint(ctx, sub.effectCanvas.width, sub.effectCanvas.height, list!, nowMs, resolveGeometry, makePaintOpts(tInfo.theme, list!, sub.prepared));
             effectRepaints += 1;
             sub.effectCanvasDirty = painted;
             sub.effectStaticKey = painted && staticKey ? staticKey : '';

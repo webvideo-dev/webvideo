@@ -4896,4 +4896,177 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.notEqual(result.calloutDarkHash, result.calloutLightHash, 'Switching theme while paused must repaint callout colors immediately');
     assert.equal(result.redactHiddenAfterEnd, true, 'Redact layer should hide once end_ms is reached');
   });
+
+  test('keys HUD, dimension guides, and SVG-sampling loupe render deterministically in Chromium', async t => {
+    const svgDiagram = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+      <rect width="1280" height="720" fill="#0f172a"/>
+      <rect x="256" y="252" width="160" height="160" fill="#ef4444"/>
+      <rect x="864" y="252" width="160" height="160" fill="#22c55e"/>
+    </svg>`;
+
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 4000,
+        visuals: [
+          { id: 'diag', kind: 'svg', src: 'assets/diag.svg', start_ms: 0, end_ms: 4000 },
+        ],
+        effects: [
+          {
+            id: 'hud-keys',
+            kind: 'keys',
+            start_ms: 0,
+            end_ms: 2000,
+            in_ms: 0,
+            out_ms: 0,
+            steps: [
+              { at_ms: 0, keys: ['Cmd', 'K'], label: 'Search' },
+              { at_ms: 1000, keys: ['Enter'], label: 'Confirm' },
+            ],
+            position: 'bottom-center',
+          },
+          {
+            id: 'dim-box',
+            kind: 'dimension',
+            visual: 'diag',
+            start_ms: 0,
+            end_ms: 2000,
+            in_ms: 0,
+            out_ms: 0,
+            target: { box: { x: 0.2, y: 0.35, width: 0.2, height: 0.2 } },
+            axis: 'x',
+            side: 'top',
+            color: '#38bdf8',
+            unit: 'px',
+          },
+          {
+            id: 'svg-loupe',
+            kind: 'loupe',
+            visual: 'diag',
+            start_ms: 2000,
+            end_ms: 4000,
+            in_ms: 0,
+            out_ms: 0,
+            points: [
+              { x: 0.26, y: 0.46, dwell_ms: 500 },
+              { x: 0.74, y: 0.46, dwell_ms: 500 },
+            ],
+            zoom: 2.5,
+            shape: 'circle',
+            radius: 75,
+            lens_offset: { x: 0.0, y: -0.22 },
+            border_color: '#38bdf8',
+          },
+          {
+            id: 'redact-green',
+            kind: 'redact',
+            visual: 'diag',
+            start_ms: 3800,
+            end_ms: 4000,
+            targets: [{ box: { x: 0.65, y: 0.32, width: 0.2, height: 0.28 } }],
+            mode: 'solid',
+            color: '#0f172a',
+          },
+        ],
+      }),
+      files: { 'assets/diag.svg': svgDiagram },
+    });
+
+    const result = await run(async ({ win, get, until }) => {
+      const ctrl = await win.__webvideoReady;
+      const getStageCanvas = () => get('#wv-stage-effects');
+      const getVisualCanvas = () => get('#wv-stage-group > canvas.wv-effect-canvas');
+      const samplePixel = (canvas, nx, ny) => {
+        const ctx = canvas.getContext('2d');
+        const x = Math.round(nx * canvas.width);
+        const y = Math.round(ny * canvas.height);
+        const d = ctx.getImageData(x, y, 1, 1).data;
+        return { r: d[0], g: d[1], b: d[2], a: d[3] };
+      };
+      const alphaSum = (canvas, nx, ny, radius = 24) => {
+        const ctx = canvas.getContext('2d');
+        const cx = Math.round(nx * canvas.width);
+        const cy = Math.round(ny * canvas.height);
+        const x0 = Math.max(0, cx - radius);
+        const y0 = Math.max(0, cy - radius);
+        const w = Math.min(canvas.width - x0, radius * 2);
+        const h = Math.min(canvas.height - y0, radius * 2);
+        const data = ctx.getImageData(x0, y0, w, h).data;
+        let sum = 0;
+        for (let i = 3; i < data.length; i += 4) sum += data[i];
+        return sum;
+      };
+      const hashRegion = (c, nx, ny, radius = 40) => {
+        const ctx = c.getContext('2d');
+        const cx = Math.round(nx * c.width);
+        const cy = Math.round(ny * c.height);
+        const x0 = Math.max(0, cx - radius);
+        const y0 = Math.max(0, cy - radius);
+        const w = Math.min(c.width - x0, radius * 2);
+        const h = Math.min(c.height - y0, radius * 2);
+        const data = ctx.getImageData(x0, y0, w, h).data;
+        let hash = 2166136261;
+        for (let i = 0; i < data.length; i += 4) {
+          hash = Math.imul(hash ^ data[i] ^ (data[i + 1] << 8) ^ (data[i + 2] << 16), 16777619);
+        }
+        return hash >>> 0;
+      };
+
+      // 1. Seek to 300ms: keys HUD at bottom-center (~0.5, 0.90) and dimension bar above box (~0.3, 0.32)
+      ctrl.seek(300);
+      await until(() => {
+        const sc = getStageCanvas();
+        const vc = getVisualCanvas();
+        return sc && vc && alphaSum(sc, 0.5, 0.9, 36) > 0 && alphaSum(vc, 0.3, 0.32, 24) > 0;
+      });
+      const sc = getStageCanvas();
+      const vc = getVisualCanvas();
+      const keysStep0Hash = hashRegion(sc, 0.5, 0.9, 48);
+      const dimPainted = alphaSum(vc, 0.3, 0.32, 24);
+
+      // 2. Switch theme while paused -> keys HUD repaints immediately
+      const themeSel = get('#wv-theme-select');
+      themeSel.value = 'light';
+      themeSel.dispatchEvent(new win.Event('change', { bubbles: true }));
+      const keysLightHash = hashRegion(sc, 0.5, 0.9, 48);
+      themeSel.value = 'dark';
+      themeSel.dispatchEvent(new win.Event('change', { bubbles: true }));
+
+      // 3. Seek to 1300ms: second chord step ("Enter") updates HUD deterministically
+      ctrl.seek(1300);
+      await until(() => hashRegion(sc, 0.5, 0.9, 48) !== keysStep0Hash);
+      const keysStep1Hash = hashRegion(sc, 0.5, 0.9, 48);
+
+      // 4. Seek to 2200ms: loupe dwells over red square (0.26, 0.46) -> offset lens at (0.26, 0.24) samples red pixels!
+      ctrl.seek(2200);
+      await until(() => samplePixel(vc, 0.26, 0.24).r > 180);
+      const loupeRedPx = samplePixel(vc, 0.26, 0.24);
+
+      // 5. Seek to 3700ms: loupe dwells over green square (0.74, 0.46) -> offset lens at (0.74, 0.24) samples green pixels!
+      ctrl.seek(3700);
+      await until(() => samplePixel(vc, 0.74, 0.24).g > 150);
+      const loupeGreenPx = samplePixel(vc, 0.74, 0.24);
+
+      // 6. Seek to 3850ms: active redact over green square must prevent green pixels from leaking into the loupe!
+      ctrl.seek(3850);
+      await until(() => samplePixel(vc, 0.74, 0.24).g < 80);
+      const loupeRedactedPx = samplePixel(vc, 0.74, 0.24);
+
+      return {
+        keysStep0Hash,
+        keysLightHash,
+        keysStep1Hash,
+        dimPainted,
+        loupeRedPx,
+        loupeGreenPx,
+        loupeRedactedPx,
+      };
+    });
+
+    assert.ok(result.dimPainted > 0, 'Dimension bar and label pill should render above target box');
+    assert.notEqual(result.keysStep0Hash, result.keysLightHash, 'Switching theme while paused must repaint keys HUD');
+    assert.notEqual(result.keysStep0Hash, result.keysStep1Hash, 'Keys HUD should update between sequential steps');
+    assert.ok(result.loupeRedPx.r > 180 && result.loupeRedPx.g < 100, `Expected magnified red pixels in offset loupe, got ${JSON.stringify(result.loupeRedPx)}`);
+    assert.ok(result.loupeGreenPx.g > 150 && result.loupeGreenPx.r < 100, `Expected magnified green pixels in panned loupe, got ${JSON.stringify(result.loupeGreenPx)}`);
+    assert.ok(result.loupeRedactedPx.g < 80, `Active redact must mask pixels inside loupe, got ${JSON.stringify(result.loupeRedactedPx)}`);
+  });
 });

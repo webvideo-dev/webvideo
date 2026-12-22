@@ -1,6 +1,6 @@
 ---
 title: Camera, Effects & Interactions
-description: Direct viewer focus with smooth camera-to-camera handoffs, seven vector attention effects, stage interactions and Companion cues.
+description: Direct viewer focus with smooth camera-to-camera handoffs, thirteen vector and masking effects, stage interactions and Companion cues.
 ---
 
 # Camera, effects & interactions
@@ -36,7 +36,7 @@ Each move eases in over `transition_ms` and holds until `end_ms`. When a camera 
 
 ## Vector attention effects (`effects[]`)
 
-Ten built-in vector and masking effects render cleanly at any display DPI without baking overlays into media:
+Thirteen built-in vector and masking effects render cleanly at any display DPI without baking overlays into media:
 
 - **`highlight`** — Use `bottom_border.height` for the border and `words[]` entries with `index`, `start_ms` and `end_ms` for word timing.
 - **`underline`** — Set `width` and choose `solid` or `dashed`. The same indexed word schedule controls the wipe.
@@ -48,6 +48,9 @@ Ten built-in vector and masking effects render cleanly at any display DPI withou
 - **`outline`** — Crisp undimmed border (`solid`, `dashed`, or HUD corner `brackets`) in `rounded-rect` or `ellipse` shape around `target`, with optional progressive `draw_ms` wipe. Leaves both the target interior and surrounding context untouched.
 - **`callout`** — Theme-aware coachmark card (`title` and/or `text`, optional step `badge`) connected by a vector leader line to `target`, automatically flipped and clamped inside stage bounds without blocking `interactive_on_pause` clicks.
 - **`redact`** — Live DOM and region privacy masking over `targets[]` using `mode: "blur"` (`backdrop-filter: blur(...)`), `"solid"` (opaque bar with optional `label`), or `"pixelate"` (deterministic mosaic). Defaults to zero-ms fades and applies fallback `box` immediately before measurement completes.
+- **`keys`** — Theme-aware vector keycap HUD for single shortcuts (`keys: ["Cmd", "K"]`) or timed multi-chord sequences (`steps[]`) with an optional localized `label`, placed at a HUD `position` or anchored near a `target`.
+- **`dimension`** — Live spacing and measurement guides (`target` with `axis`/`side` or span between `from` and `to`) with dashed extension `guide_lines` and either an explicit `label` or automatic `px`/`percent` readout.
+- **`loupe`** — Inset magnifier (`zoom`, `circle` or `rounded-rect`, optional `lens_offset` with leader cone) inspecting a `target` or panning along `points[]` over `image`, `svg`, and `video` layers without zooming the whole stage (renders a clean reticle fallback on `html` iframes and cross-origin media).
 
 See the [core seven-effect conformance example](/spec#effect-conformance-example).
 
@@ -168,6 +171,62 @@ Combine `outline` (undimmed framing), `callout` (self-localizing leader-line too
       "text": "Pick the cluster closest to your users before copying the webhook URL.",
       "placement": "auto",
       "max_width": 260
+    }
+  ]
+}
+```
+
+### Keycap HUDs, live spacing guides, and inset magnification
+
+Combine `keys`, `dimension`, and `loupe` for shortcut tutorials, design-system redlines, and dense diagram inspection:
+
+```json
+{
+  "version": 1,
+  "viewport": { "width": 1280, "height": 720 },
+  "duration_ms": 5000,
+  "visuals": [
+    { "id": "diagram", "kind": "svg", "src": "assets/intro.svg", "start_ms": 0, "end_ms": 5000 }
+  ],
+  "effects": [
+    {
+      "id": "shortcut",
+      "kind": "keys",
+      "start_ms": 0,
+      "end_ms": 2400,
+      "steps": [
+        { "at_ms": 0, "keys": ["Cmd", "K"], "label": "Open command palette" },
+        { "at_ms": 1200, "keys": ["Enter"], "label": "Run selected command" }
+      ],
+      "position": "bottom-center"
+    },
+    {
+      "id": "spacing",
+      "kind": "dimension",
+      "visual": "diagram",
+      "start_ms": 1000,
+      "end_ms": 4000,
+      "target": { "box": { "x": 0.2, "y": 0.35, "width": 0.3, "height": 0.2 } },
+      "axis": "x",
+      "side": "top",
+      "color": "#38bdf8",
+      "unit": "px"
+    },
+    {
+      "id": "inspect",
+      "kind": "loupe",
+      "visual": "diagram",
+      "start_ms": 2200,
+      "end_ms": 5000,
+      "points": [
+        { "x": 0.3, "y": 0.45, "dwell_ms": 400 },
+        { "x": 0.65, "y": 0.45 }
+      ],
+      "zoom": 2.5,
+      "shape": "circle",
+      "radius": 88,
+      "lens_offset": { "x": 0.14, "y": -0.14 },
+      "border_color": "#38bdf8"
     }
   ]
 }
