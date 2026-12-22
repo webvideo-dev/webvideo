@@ -863,6 +863,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     entry.iframe.contentWindow?.postMessage(nextContext, entry.expectedOrigin);
   }
 
+  const hasCalloutEffects = (manifest.effects ?? []).some(e => e.kind === 'callout');
+
   function syncHtmlContext(): void {
     if (destroyed) return;
     const chapterId = resolveChapterIdAt(currentVisualNowMs());
@@ -871,6 +873,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         syncHtmlEntryContext(entry, chapterId, false);
       }
     }
+    if (hasCalloutEffects) renderEffectsOnly(lastRenderedNowMs);
     for (const sub of subVideos.values()) {
       if (sub.lastActive) sub.stage?.syncHtmlContext();
     }
@@ -1699,9 +1702,13 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
 
   function makePixelateBackground(hexColor: string, cellPx: number): string {
     const clean = hexColor.replace('#', '');
-    const r = parseInt(clean.slice(0, 2), 16) || 15;
-    const g = parseInt(clean.slice(2, 4), 16) || 23;
-    const b = parseInt(clean.slice(4, 6), 16) || 42;
+    const parseChannel = (hex: string, fallback: number): number => {
+      const parsed = parseInt(hex, 16);
+      return Number.isNaN(parsed) ? fallback : parsed;
+    };
+    const r = parseChannel(clean.slice(0, 2), 15);
+    const g = parseChannel(clean.slice(2, 4), 23);
+    const b = parseChannel(clean.slice(4, 6), 42);
     const c1 = `rgb(${r},${g},${b})`;
     const c2 = `rgb(${Math.min(255, r + 26)},${Math.min(255, g + 30)},${Math.min(255, b + 38)})`;
     const c3 = `rgb(${Math.max(0, r - 12)},${Math.max(0, g - 12)},${Math.max(0, b - 12)})`;
@@ -1749,6 +1756,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
 
     const host = entry.host;
+    if (canvas.parentElement && (host.parentElement !== canvas.parentElement || host.nextSibling !== canvas)) {
+      canvas.parentElement.insertBefore(host, canvas);
+    }
     host.style.display = 'block';
     host.style.zIndex = canvas.style.zIndex;
     if (isStageLevel) {
@@ -1832,6 +1842,14 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     return false;
   }
 
+  function hasActiveCanvasEffect(list: readonly WebVideoEffect[], nowMs: number): boolean {
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (e.kind !== 'redact' && nowMs >= e.start_ms && nowMs < e.end_ms) return true;
+    }
+    return false;
+  }
+
   function renderEffectsOnly(nowMs: number): void {
     let cachedTheme: { theme: EffectTheme; key: string } | undefined;
     const getThemeFor = (list: readonly WebVideoEffect[]): { theme: EffectTheme | undefined; key: string } => {
@@ -1842,9 +1860,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
 
     // 1. Stage-level effects (pre-grouped at timeline preparation)
     const stageEffects = timeline.stageEffects;
-    const stageActive = stageEffects.length > 0 && hasActiveEffect(stageEffects, nowMs);
-    syncRedactLayer(stageEffectsCanvas, stageActive ? stageEffects : undefined, nowMs, true);
-    if (stageActive) {
+    const stageAnyActive = stageEffects.length > 0 && hasActiveEffect(stageEffects, nowMs);
+    const stageCanvasActive = stageAnyActive && hasActiveCanvasEffect(stageEffects, nowMs);
+    syncRedactLayer(stageEffectsCanvas, stageAnyActive ? stageEffects : undefined, nowMs, true);
+    if (stageCanvasActive) {
       if (!stageEffectsVisible) {
         stageEffectsCanvas.style.display = 'block';
         stageEffectsVisible = true;
@@ -1877,9 +1896,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     for (const entry of htmlPool) {
       const vid = entry.assignedVisualId;
       const list = vid ? byVisual.get(vid) : undefined;
-      const active = Boolean(list && list.length > 0 && hasActiveEffect(list, nowMs));
-      syncRedactLayer(entry.effectCanvas, active ? list : undefined, nowMs, false);
-      if (active) {
+      const anyActive = Boolean(list && list.length > 0 && hasActiveEffect(list, nowMs));
+      const canvasActive = anyActive && hasActiveCanvasEffect(list!, nowMs);
+      syncRedactLayer(entry.effectCanvas, anyActive ? list : undefined, nowMs, false);
+      if (canvasActive) {
         if (!entry.effectCanvasVisible) {
           entry.effectCanvas.style.display = 'block';
           entry.effectCanvasVisible = true;
@@ -1909,9 +1929,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
     for (const [vid, item] of mediaLayers.entries()) {
       const list = byVisual.get(vid);
-      const active = Boolean(list && list.length > 0 && item.dom.display !== 'none' && hasActiveEffect(list, nowMs));
-      syncRedactLayer(item.effectCanvas, active ? list : undefined, nowMs, false);
-      if (active) {
+      const anyActive = Boolean(list && list.length > 0 && item.dom.display !== 'none' && hasActiveEffect(list, nowMs));
+      const canvasActive = anyActive && hasActiveCanvasEffect(list!, nowMs);
+      syncRedactLayer(item.effectCanvas, anyActive ? list : undefined, nowMs, false);
+      if (canvasActive) {
         if (!item.effectCanvasVisible) {
           item.effectCanvas.style.display = 'block';
           item.effectCanvasVisible = true;
@@ -1941,9 +1962,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
     for (const [vid, sub] of subVideos.entries()) {
       const list = byVisual.get(vid);
-      const active = Boolean(list && list.length > 0 && sub.dom.display !== 'none' && hasActiveEffect(list, nowMs));
-      syncRedactLayer(sub.effectCanvas, active ? list : undefined, nowMs, false);
-      if (active) {
+      const anyActive = Boolean(list && list.length > 0 && sub.dom.display !== 'none' && hasActiveEffect(list, nowMs));
+      const canvasActive = anyActive && hasActiveCanvasEffect(list!, nowMs);
+      syncRedactLayer(sub.effectCanvas, anyActive ? list : undefined, nowMs, false);
+      if (canvasActive) {
         if (!sub.effectCanvasVisible) {
           sub.effectCanvas.style.display = 'block';
           sub.effectCanvasVisible = true;

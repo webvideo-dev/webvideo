@@ -210,7 +210,7 @@ When `visual` is set, coordinates and selectors are local (`0..1`) to that visua
 
 Effect fades default to 180 ms at each end (except `redact`, which defaults to 0 ms at each end for zero-flash masking). Highlight and underline accept `blend` (`source-over` or `darken`) and `words: [{ index, start_ms, end_ms }]`. Each zero-based index addresses a measured word box. Without measured words, reveal the fallback span in proportion to the number of words started.
 
-Padding is `{ x, y }` in fractions of the target canvas. Highlight, redact, outline, and spotlight default to 0.004, 0.004, 0.008, and 0.012 per axis, with radii of 6, 6, 8, and 14 respectively. Underline width and offset, arrow width, outline width, callout offset and `max_width`, redact `blur` and `radius`, and laser radius and glow use a 720-pixel reference height. Laser glow defaults to 14 and trail duration to 260 ms. Anchors are `center`, `top`, `bottom`, `left`, `right` or a corner such as `top-right`. Stamps default to `top-right` and other endpoints to `center`.
+Padding is `{ x, y }` in fractions of the target canvas. Highlight, redact, outline, and spotlight default to 0.004, 0.004, 0.008, and 0.012 per axis, with radii of 6, 6, 8, and 14 respectively. Underline width and offset, arrow width, outline width and radius, callout offset and `max_width`, redact `blur` and `radius`, and laser radius and glow use a 720-pixel reference height. Laser glow defaults to 14 and trail duration to 260 ms. Anchors are `center`, `top`, `bottom`, `left`, `right` or a corner such as `top-right`. Stamps default to `top-right` and other endpoints to `center`.
 
 ### Effect conformance example
 

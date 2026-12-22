@@ -4784,6 +4784,16 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             blur: 14,
             label: 'REDACTED',
           },
+          {
+            id: 'rd-pix-black',
+            kind: 'redact',
+            visual: 'console',
+            start_ms: 0,
+            end_ms: 2500,
+            targets: [{ box: { x: 0.05, y: 0.85, width: 0.15, height: 0.06 } }],
+            mode: 'pixelate',
+            color: '#000000',
+          },
         ],
       }),
       files: { 'views/console/index.html': consoleHtml },
@@ -4820,6 +4830,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       // 2. Verify live DOM redact box tracks .api-key (left ~51.6%, top ~69.6%), uses backdrop-filter blur, and pointer-events: none
       const rb = get('.wv-redact-box[data-effect-id="rd-live"]');
       const rbStyle = getComputedStyle(rb);
+      const pix = get('.wv-redact-box[data-effect-id="rd-pix-black"]');
       const redactInfo = {
         leftPct: parseFloat(rb.style.left),
         topPct: parseFloat(rb.style.top),
@@ -4827,22 +4838,47 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         label: rb.textContent,
         pointerEvents: rbStyle.pointerEvents,
         hasBackdropBlur: (rbStyle.backdropFilter || '').includes('blur('),
+        pixelateHasBlackChannel: decodeURIComponent(pix?.style.backgroundImage || '').includes('rgb(0,0,0)'),
       };
 
       // 3. Seek to 2600ms -> redact is hidden (end_ms=2500), callout is visible near #edge-btn (0.91, 0.14) and clamped inside canvas
+      const hashRegion = (c, nx, ny, radius = 40) => {
+        const ctx = c.getContext('2d');
+        const cx = Math.round(nx * c.width);
+        const cy = Math.round(ny * c.height);
+        const x0 = Math.max(0, cx - radius);
+        const y0 = Math.max(0, cy - radius);
+        const w = Math.min(c.width - x0, radius * 2);
+        const h = Math.min(c.height - y0, radius * 2);
+        const data = ctx.getImageData(x0, y0, w, h).data;
+        let hash = 2166136261;
+        for (let i = 0; i < data.length; i += 4) {
+          hash = Math.imul(hash ^ data[i] ^ (data[i + 1] << 8) ^ (data[i + 2] << 16), 16777619);
+        }
+        return hash >>> 0;
+      };
       ctrl.seek(2600);
       await until(() => {
         const layer = get('.wv-redact-layer');
         return layer && layer.style.display === 'none' && alphaSum(canvas, 0.85, 0.24, 40) > 0;
       });
       const calloutPainted = alphaSum(canvas, 0.85, 0.24, 40);
+      const calloutDarkHash = hashRegion(canvas, 0.85, 0.24, 40);
       const redactHiddenAfterEnd = get('.wv-redact-layer')?.style.display === 'none';
+
+      // 4. Switch theme while paused -> callout must repaint immediately without seeking or playing
+      const themeSel = get('#wv-theme-select');
+      themeSel.value = 'light';
+      themeSel.dispatchEvent(new win.Event('change', { bubbles: true }));
+      const calloutLightHash = hashRegion(canvas, 0.85, 0.24, 40);
 
       return {
         outlineCornerAlpha,
         outlineInteriorAlpha,
         redactInfo,
         calloutPainted,
+        calloutDarkHash,
+        calloutLightHash,
         redactHiddenAfterEnd,
       };
     });
@@ -4853,9 +4889,11 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.redactInfo.label, 'REDACTED');
     assert.equal(result.redactInfo.pointerEvents, 'none');
     assert.equal(result.redactInfo.hasBackdropBlur, true);
+    assert.equal(result.redactInfo.pixelateHasBlackChannel, true, 'Pixelate #000000 must preserve zero RGB channels');
     assert.ok(result.redactInfo.leftPct > 50 && result.redactInfo.leftPct < 54, `Expected measured left ~51.6%, got ${result.redactInfo.leftPct}`);
     assert.ok(result.redactInfo.topPct > 68 && result.redactInfo.topPct < 72, `Expected measured top ~69.6%, got ${result.redactInfo.topPct}`);
     assert.ok(result.calloutPainted > 0, 'Callout card and leader line should render clamped inside stage');
+    assert.notEqual(result.calloutDarkHash, result.calloutLightHash, 'Switching theme while paused must repaint callout colors immediately');
     assert.equal(result.redactHiddenAfterEnd, true, 'Redact layer should hide once end_ms is reached');
   });
 });

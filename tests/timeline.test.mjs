@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chapter, manifest } from './helpers/fixtures.mjs';
 import {
+  buildDashedRevealPattern,
   computeCalloutLayout,
   computeStaticEffectsKey,
   evaluateArrowDrawProgress,
@@ -744,7 +745,7 @@ test('outline draw_ms, callout stage clamping, and zero-flash redact resolution 
     ['ol', 'co', 'rd:0'],
   );
 
-  // 2. Outline draw progress & static cache key
+  // 2. Outline draw progress, dashed reveal suppression, & static cache key
   const ol = { ...m.effects[0], in_ms: 0, out_ms: 0 };
   assert.equal(evaluateOutlineDrawProgress(ol, 0), 0);
   const midOl = evaluateOutlineDrawProgress(ol, 200);
@@ -752,6 +753,14 @@ test('outline draw_ms, callout stage clamping, and zero-flash redact resolution 
   assert.equal(evaluateOutlineDrawProgress(ol, 400), 1);
   assert.equal(computeStaticEffectsKey([ol], 200, 1280, 720, 1), null);
   assert.notEqual(computeStaticEffectsKey([ol], 500, 1280, 720, 1), null);
+
+  // Dashed reveal ending inside a gap must still suppress the full unrevealed perimeter
+  const trailingGap = buildDashedRevealPattern(13.5, 9, 20, 1000);
+  assert.equal(trailingGap.length % 2, 0);
+  assert.equal(trailingGap[0], 13.5);
+  assert.ok(trailingGap[1] >= 1000, `Expected trailing gap >= perimeter (1000), got ${trailingGap[1]}`);
+  const trailingDash = buildDashedRevealPattern(13.5, 9, 10, 1000);
+  assert.deepEqual(trailingDash, [10, 1000]);
 
   // 3. Callout flips & clamps inside bounds near corners
   const topEdge = computeCalloutLayout(640, 20, 260, 90, 1280, 720, 'top', 24, 12);

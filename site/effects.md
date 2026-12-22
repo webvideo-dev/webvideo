@@ -49,7 +49,7 @@ Ten built-in vector and masking effects render cleanly at any display DPI withou
 - **`callout`** — Theme-aware coachmark card (`title` and/or `text`, optional step `badge`) connected by a vector leader line to `target`, automatically flipped and clamped inside stage bounds without blocking `interactive_on_pause` clicks.
 - **`redact`** — Live DOM and region privacy masking over `targets[]` using `mode: "blur"` (`backdrop-filter: blur(...)`), `"solid"` (opaque bar with optional `label`), or `"pixelate"` (deterministic mosaic). Defaults to zero-ms fades and applies fallback `box` immediately before measurement completes.
 
-See the [complete seven-effect example](/spec#effect-conformance-example).
+See the [core seven-effect conformance example](/spec#effect-conformance-example).
 
 ### DOM-targeted cursor and animated flow arrows
 

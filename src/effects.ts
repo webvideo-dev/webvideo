@@ -284,6 +284,34 @@ export function evaluateOutlineDrawProgress(
   return applyEasing(clamp((elapsedMs - effect.start_ms) / effect.draw_ms, 0, 1), 'ease-out');
 }
 
+export function buildDashedRevealPattern(
+  dash: number,
+  gap: number,
+  revealed: number,
+  perimeter: number,
+): number[] {
+  const safePerimeter = Math.max(1, perimeter);
+  if (revealed <= 0) return [0, safePerimeter];
+  const pattern: number[] = [];
+  let acc = 0;
+  while (acc < revealed) {
+    const d = Math.min(dash, revealed - acc);
+    pattern.push(d);
+    acc += d;
+    if (acc >= revealed) break;
+    const g = Math.min(gap, revealed - acc);
+    pattern.push(g);
+    acc += g;
+  }
+  const remainder = Math.max(safePerimeter, safePerimeter - revealed);
+  if (pattern.length % 2 === 1) {
+    pattern.push(remainder);
+  } else if (pattern.length > 0) {
+    pattern[pattern.length - 1] += remainder;
+  }
+  return pattern;
+}
+
 export interface CalloutLayout {
   side: 'top' | 'bottom' | 'left' | 'right';
   x: number;
@@ -1402,26 +1430,7 @@ function paintWebVideoEffectsInternal(
               roundedRectPath(ctx, x, y, w, h, r);
               if (style === 'dashed') {
                 if (prog < 1) {
-                  // Clip dash array to revealed perimeter length
-                  const dash = lw * 3;
-                  const gap = lw * 2;
-                  const revealed = perimeter * prog;
-                  const pattern: number[] = [];
-                  let acc = 0;
-                  while (acc < revealed) {
-                    const d = Math.min(dash, revealed - acc);
-                    pattern.push(d);
-                    acc += d;
-                    if (acc >= revealed) {
-                      pattern.push(perimeter);
-                      break;
-                    }
-                    const g = Math.min(gap, revealed - acc);
-                    pattern.push(g);
-                    acc += g;
-                  }
-                  if (pattern.length % 2 === 1) pattern.push(perimeter);
-                  ctx.setLineDash(pattern);
+                  ctx.setLineDash(buildDashedRevealPattern(lw * 3, lw * 2, perimeter * prog, perimeter));
                 } else {
                   ctx.setLineDash([lw * 3, lw * 2]);
                 }
@@ -1553,10 +1562,24 @@ function paintWebVideoEffectsInternal(
         ctx.lineWidth = Math.max(1, 1.2 * scale);
         ctx.stroke();
 
-        // Badge + Title + Text
+        // Badge + Title + Text (clipped to clamped card bounds and truncated if height-constrained)
+        ctx.save();
+        roundedRectPath(ctx, layout.x, layout.y, layout.width, layout.height, cardRadius);
+        ctx.clip();
+
+        const maxContentBottom = layout.y + layout.height - padY;
+        const truncateToWidth = (line: string, maxW: number): string => {
+          if (ctx.measureText(line).width <= maxW) return line;
+          let trimmed = line;
+          while (trimmed.length > 1 && ctx.measureText(`${trimmed}…`).width > maxW) {
+            trimmed = trimmed.slice(0, -1).trimEnd();
+          }
+          return `${trimmed}…`;
+        };
+
         let curY = layout.y + padY;
         const leftX = layout.x + padX;
-        if (badgeText) {
+        if (badgeText && curY < maxContentBottom) {
           const badgeY = curY;
           roundedRectPath(ctx, leftX, badgeY, badgeW, badgeH, badgeH / 2);
           ctx.fillStyle = accentColor;
@@ -1570,23 +1593,34 @@ function paintWebVideoEffectsInternal(
 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        if (titleLines.length > 0) {
+        if (titleLines.length > 0 && curY < maxContentBottom) {
           ctx.font = `700 ${titleSize}px ${fontFamily}`;
           ctx.fillStyle = inkColor;
           const tx = leftX + badgeW + badgeGap;
-          titleLines.forEach((line, i) => {
-            ctx.fillText(line, tx, curY + i * titleLineH);
-          });
-          curY += titleBlockH + sectionGap;
+          const availTitleW = Math.max(24, layout.width - padX * 2 - badgeW - badgeGap);
+          const maxTitleRows = Math.max(1, Math.floor((maxContentBottom - curY) / titleLineH));
+          const visibleTitleRows = Math.min(titleLines.length, maxTitleRows);
+          for (let i = 0; i < visibleTitleRows; i++) {
+            const isTruncated = i === visibleTitleRows - 1 && visibleTitleRows < titleLines.length;
+            const text = isTruncated ? truncateToWidth(`${titleLines[i]}…`, availTitleW) : titleLines[i];
+            ctx.fillText(text, tx, curY + i * titleLineH);
+          }
+          curY += Math.max(badgeH, visibleTitleRows * titleLineH) + sectionGap;
         }
-        if (bodyLines.length > 0) {
+        if (bodyLines.length > 0 && curY + bodySize * 0.8 <= maxContentBottom) {
           ctx.font = `500 ${bodySize}px ${fontFamily}`;
           ctx.fillStyle = bodyColor;
           const bx = !effect.title && badgeText ? leftX + badgeW + badgeGap : leftX;
-          bodyLines.forEach((line, i) => {
-            ctx.fillText(line, bx, curY + i * bodyLineH);
-          });
+          const availBodyW = Math.max(24, layout.width - padX * 2 - (!effect.title && badgeText ? badgeW + badgeGap : 0));
+          const maxBodyRows = Math.max(1, Math.floor((maxContentBottom - curY) / bodyLineH));
+          const visibleBodyRows = Math.min(bodyLines.length, maxBodyRows);
+          for (let i = 0; i < visibleBodyRows; i++) {
+            const isTruncated = i === visibleBodyRows - 1 && visibleBodyRows < bodyLines.length;
+            const text = isTruncated ? truncateToWidth(`${bodyLines[i]}…`, availBodyW) : bodyLines[i];
+            ctx.fillText(text, bx, curY + i * bodyLineH);
+          }
         }
+        ctx.restore();
         break;
       }
     }
