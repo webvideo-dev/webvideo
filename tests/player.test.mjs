@@ -5069,4 +5069,136 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.ok(result.loupeGreenPx.g > 150 && result.loupeGreenPx.r < 100, `Expected magnified green pixels in panned loupe, got ${JSON.stringify(result.loupeGreenPx)}`);
     assert.ok(result.loupeRedactedPx.g < 80, `Active redact must mask pixels inside loupe, got ${JSON.stringify(result.loupeRedactedPx)}`);
   });
+
+  test('control bar shows "Paused for interaction" pill only during interaction pauses, resumes on click, collapses on compact viewports, and marks pause points on scrubber', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 4000,
+        chapters: [chapter('intro', 0, 2000), chapter('explore', 2000, 4000)],
+        cuts: [cut([1000, 3500])],
+        interactions: [
+          button('pause-start', 500, 900, undefined, 'start'),
+          button('pause-end', 1500, 2000, undefined, 'end'),
+          button('no-pause', 2500, 2800),
+        ],
+      }),
+      embed: '',
+    });
+
+    const result = await run(async ({ host, win, get, play, playing, advance, until }) => {
+      const iframe = host.shadowRoot.querySelector('iframe');
+      const pill = get('#wv-interaction-pill');
+      const label = pill.querySelector('.wv-interaction-label');
+      const markers = () => [...get('#wv-scrub-host').querySelectorAll('.wv-scrub-marker')].map(el => ({
+        ms: Number(el.dataset.ms),
+        left: el.style.left,
+      }));
+      const pressSpace = () => win.dispatchEvent(new win.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+
+      // 1. Initial state: pill hidden; scrub bar has markers for pause:start (500ms) and pause:end (1999ms) only
+      const initialHidden = pill.hidden;
+      const fullMarkers = markers();
+
+      // 2. Start playback and advance into pause-start (500ms)
+      await play();
+      const hiddenWhilePlaying = pill.hidden;
+      advance(6); // 0 -> 600ms crosses 500ms interaction pause
+      await until(() => !playing() && !pill.hidden && host.state.pauseReason === 'interaction');
+      const onInteractionPause = {
+        hidden: pill.hidden,
+        text: pill.textContent?.trim(),
+        title: pill.title,
+        pauseReason: host.state.pauseReason,
+      };
+
+      // 3. Compact viewport (< 560px) collapses text label while keeping pill visible without bar overflow
+      iframe.style.width = '480px';
+      await until(() => win.getComputedStyle(label).display === 'none');
+      const bar = get('#wv-bar');
+      const compactState = {
+        pillHidden: pill.hidden,
+        labelDisplay: win.getComputedStyle(label).display,
+        pillWidth: Math.round(pill.getBoundingClientRect().width),
+        noOverflow: bar.scrollWidth <= bar.clientWidth + 1,
+      };
+
+      // 4. Click pill to resume playback -> immediately hides pill
+      pill.click();
+      await until(() => playing() && pill.hidden);
+      const afterPillClick = { playing: playing(), hidden: pill.hidden };
+
+      // Restore desktop width
+      iframe.style.width = '';
+      await until(() => win.getComputedStyle(label).display !== 'none');
+
+      // 5. Manual Space pause (pauseReason === 'user') must NOT show the pill
+      pressSpace();
+      await until(() => !playing() && host.state.pauseReason === 'user');
+      const onManualPause = {
+        playing: playing(),
+        pauseReason: host.state.pauseReason,
+        hidden: pill.hidden,
+      };
+
+      // 6. Resume into pause-end (1999ms), then seek away -> seek dismisses the pill
+      pressSpace();
+      await until(() => playing());
+      advance(16); // 500 -> 2100ms crosses 1999ms
+      await until(() => !playing() && !pill.hidden && host.state.pauseReason === 'interaction');
+      const onSecondInteractionPause = !pill.hidden && host.state.pauseReason === 'interaction';
+      host.seek(2600);
+      await until(() => pill.hidden && host.state.elapsedMs === 2600);
+      const afterSeek = { hidden: pill.hidden, pauseReason: host.state.pauseReason };
+
+      // 7. Play to ended (pauseReason === 'ended') -> pill stays hidden
+      await play();
+      advance(15); // 2600 -> 4100ms ended
+      await until(() => !playing() && host.state.pauseReason === 'ended');
+      const onEnded = { hidden: pill.hidden, pauseReason: host.state.pauseReason };
+
+      // 8. Switching to a cut [1000, 3500] filters out 500ms and projects 1999ms to 999ms
+      host.setCut('cut');
+      await until(() => host.state.cutId === 'cut');
+      const cutMarkers = markers();
+
+      return {
+        initialHidden,
+        fullMarkers,
+        hiddenWhilePlaying,
+        onInteractionPause,
+        compactState,
+        afterPillClick,
+        onManualPause,
+        onSecondInteractionPause,
+        afterSeek,
+        onEnded,
+        cutMarkers,
+      };
+    });
+
+    assert.equal(result.initialHidden, true, 'pill starts hidden');
+    assert.equal(result.hiddenWhilePlaying, true, 'pill stays hidden while playing');
+    assert.deepEqual(result.fullMarkers, [
+      { ms: 500, left: '12.5%' },
+      { ms: 1999, left: '49.98%' },
+    ], 'scrubber renders markers only for interactions with pause');
+    assert.deepEqual(result.onInteractionPause, {
+      hidden: false,
+      text: 'Paused for interaction',
+      title: 'Resume playback (Space)',
+      pauseReason: 'interaction',
+    });
+    assert.equal(result.compactState.pillHidden, false, 'pill stays visible on compact viewport');
+    assert.equal(result.compactState.labelDisplay, 'none', 'label collapses on <560px viewport');
+    assert.ok(result.compactState.pillWidth <= 30, `compact pill should collapse to icon/dot width, got ${result.compactState.pillWidth}`);
+    assert.equal(result.compactState.noOverflow, true, 'control bar does not overflow on compact viewport');
+    assert.deepEqual(result.afterPillClick, { playing: true, hidden: true });
+    assert.deepEqual(result.onManualPause, { playing: false, pauseReason: 'user', hidden: true });
+    assert.equal(result.onSecondInteractionPause, true, 'pill appears on pause:end interaction');
+    assert.deepEqual(result.afterSeek, { hidden: true, pauseReason: 'user' });
+    assert.deepEqual(result.onEnded, { hidden: true, pauseReason: 'ended' });
+    assert.deepEqual(result.cutMarkers, [
+      { ms: 999, left: '39.96%' },
+    ], 'cut filters excluded pauses and projects included pause timestamps');
+  });
 });

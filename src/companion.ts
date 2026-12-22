@@ -65,6 +65,7 @@ export interface ScrubberController {
     durationMs: number,
     chapters?: WebVideoChapter[],
     cutIntervals?: readonly CutInterval[],
+    pauseMarkersMs?: readonly number[],
   ): void;
   isDragging(): boolean;
 }
@@ -182,6 +183,9 @@ export const companionCss = `
 .wv-scrub-seg { position:relative; flex:1 0 0; height:100%; border-radius:999px; background:#8596ad40; overflow:hidden; transition:background .12s }
 .wv-scrub-seg.active { background:#8596ad66 }
 .wv-scrub-fill { position:absolute; inset:0 auto 0 0; width:0%; border-radius:999px; background:var(--wv-accent, #60a5fa) }
+.wv-scrub-markers { position:absolute; inset:0; pointer-events:none; z-index:1 }
+.wv-scrub-marker { position:absolute; top:50%; width:6px; height:6px; border-radius:50%; background:var(--wv-accent, #60a5fa); box-shadow:0 0 0 1.5px var(--wv-surface, #151d28); transform:translate(-50%,-50%); opacity:.85; transition:transform .12s, opacity .12s }
+.wv-scrub:hover .wv-scrub-marker, .wv-scrub.dragging .wv-scrub-marker { transform:translate(-50%,-50%) scale(1.2); opacity:1 }
 .wv-scrub-thumb { position:absolute; top:50%; left:0%; width:13px; height:13px; border-radius:50%; background:var(--wv-accent, #60a5fa); transform:translate(-50%,-50%) scale(0.85); transition:transform .12s; box-shadow:0 0 0 2px var(--wv-surface, #151d28); pointer-events:none; z-index:2 }
 .wv-scrub:hover .wv-scrub-thumb, .wv-scrub.dragging .wv-scrub-thumb { transform:translate(-50%,-50%) scale(1.12) }
 .wv-reveal-highlight { outline:2px solid var(--wv-accent, #60a5fa); outline-offset:2px; border-radius:10px; box-shadow:0 0 0 4px color-mix(in srgb, var(--wv-accent, #60a5fa) 22%, transparent) }
@@ -277,11 +281,13 @@ export function mountScrubber(
 ): ScrubberController {
   host.innerHTML = `<div class="wv-scrub" role="slider" tabindex="0" aria-label="Seek timeline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0:00 of 0:00">
     <div class="wv-scrub-segs"></div>
+    <div class="wv-scrub-markers" aria-hidden="true"></div>
     <div class="wv-scrub-thumb"></div>
     <div class="wv-scrub-tip" aria-hidden="true"><img class="wv-scrub-tip-img" alt="" hidden><div class="wv-scrub-tip-row"><span class="wv-scrub-tip-title"></span><span class="wv-scrub-tip-time"></span></div></div>
   </div>`;
   const scrub = host.querySelector('.wv-scrub') as HTMLElement;
   const segsHost = host.querySelector('.wv-scrub-segs') as HTMLElement;
+  const markersHost = host.querySelector('.wv-scrub-markers') as HTMLElement;
   const thumb = host.querySelector('.wv-scrub-thumb') as HTMLElement;
   const tip = host.querySelector('.wv-scrub-tip') as HTMLElement;
   const tipImg = host.querySelector('.wv-scrub-tip-img') as HTMLImageElement;
@@ -298,6 +304,8 @@ export function mountScrubber(
   let lastChaptersRef: WebVideoChapter[] | undefined;
   let lastCutIntervalsRef: readonly CutInterval[] | undefined;
   let lastDurationForSegs = -1;
+  let lastMarkersRef: readonly number[] | undefined;
+  let lastDurationForMarkers = -1;
   let lastSegSig = '';
   let lastThumbLeft = '';
   let lastAriaNow = '';
@@ -540,12 +548,35 @@ export function mountScrubber(
     }
   }
 
+  function rebuildMarkers(
+    durationMs: number,
+    pauseMarkersMs?: readonly number[],
+  ): void {
+    const list = pauseMarkersMs ?? [];
+    if (list === lastMarkersRef && durationMs === lastDurationForMarkers) return;
+    lastMarkersRef = list;
+    lastDurationForMarkers = durationMs;
+    markersHost.innerHTML = '';
+    if (list.length === 0 || durationMs <= 0) return;
+    const frag = document.createDocumentFragment();
+    for (const ms of list) {
+      const pct = Math.max(0, Math.min(100, (ms / durationMs) * 100));
+      const dot = document.createElement('span');
+      dot.className = 'wv-scrub-marker';
+      dot.dataset.ms = String(Math.round(ms));
+      dot.style.left = `${Math.round(pct * 100) / 100}%`;
+      frag.appendChild(dot);
+    }
+    markersHost.appendChild(frag);
+  }
+
   return {
     update(
       elapsedMs: number,
       durationMs: number,
       chapters?: WebVideoChapter[],
       cutIntervals?: readonly CutInterval[],
+      pauseMarkersMs?: readonly number[],
     ) {
       currentCutIntervals = cutIntervals ?? [];
       const hasCut = currentCutIntervals.length > 0;
@@ -556,6 +587,7 @@ export function mountScrubber(
       currentElapsed = displayElapsed;
       currentChapters = chapters ?? [];
       rebuildSegments(displayDuration, chapters, currentCutIntervals);
+      rebuildMarkers(displayDuration, pauseMarkersMs);
 
       const pct = Math.max(0, Math.min(100, (displayElapsed / displayDuration) * 100));
       const thumbLeft = `${pct}%`;

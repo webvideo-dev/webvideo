@@ -364,7 +364,7 @@ function buildEqualPowerFadeIn(toGain: number): Float32Array {
   return curve;
 }
 
-function filterInteractionForSurface(
+export function filterInteractionForSurface(
   inter: WebVideoInteraction,
   allowReveal: boolean,
 ): WebVideoInteraction | undefined {
