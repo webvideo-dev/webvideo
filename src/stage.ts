@@ -284,6 +284,7 @@ interface SubVideoEntry {
   gainNode?: GainNode;
   targetGain: number;
   lastActive?: boolean;
+  lastRenderedParentMs?: number;
   lastRenderedChildMs?: number;
   lastAudioParentMs?: number;
   lastAudioChildMs?: number;
@@ -736,6 +737,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   const pendingAudioDecodes = new Map<string, Promise<void>>();
   const activeAudioSources = new Map<string, ActiveAudioSource>();
   const endedDuringPauseIds = new Set<string>();
+  const endedPlaybackIds = new Set<string>();
   const fadingAudioSources = new Set<FadingAudioSource>();
   let measureSeq = 0;
   let layoutGen = 0;
@@ -1898,9 +1900,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       const v = sub.visual;
       if (ms >= v.start_ms && ms < v.end_ms) {
         const subClock = evaluatePreparedSubVideoClock(sub.prepared, ms, true, 1, sub.stage.manifest.duration_ms, sub.cutIntervals);
+        sub.lastRenderedParentMs = ms;
         sub.lastRenderedChildMs = subClock.timeMs;
         sub.stage.setInteractionClock(subClock.timeMs, includeStart);
       } else {
+        sub.lastRenderedParentMs = undefined;
         sub.lastRenderedChildMs = undefined;
         sub.stage.resetInteractionClock();
       }
@@ -1921,6 +1925,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     lastInteractionPlayMs = undefined;
     includeInteractionStartNext = false;
     for (const [subId, sub] of subVideos.entries()) {
+      sub.lastRenderedParentMs = undefined;
       sub.lastRenderedChildMs = undefined;
       const childSnap = snapshot.children[subId];
       if (sub.stage && childSnap) sub.stage.restoreTriggeredPauses(childSnap);
@@ -2618,6 +2623,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           sub.stage.suspendMedia();
         }
         sub.lastActive = false;
+        sub.lastRenderedParentMs = undefined;
         sub.lastRenderedChildMs = undefined;
         sub.lastAudioParentMs = undefined;
         sub.lastAudioChildMs = undefined;
@@ -2668,10 +2674,14 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             ? sub.cutIntervals.findIndex(seg => subClock.timeMs >= seg.startMs && subClock.timeMs < seg.endMs)
             : -1;
           if (prevSegIdx !== nextSegIdx) childJump = true;
-        } else if (subClock.timeMs - sub.lastRenderedChildMs > Math.max(150, 250 * subClock.rate)) {
-          childJump = true;
+        } else if (sub.lastRenderedParentMs !== undefined) {
+          const expectedMs = sub.lastRenderedChildMs + (visualNowMs - sub.lastRenderedParentMs) * (subClock.rate / playbackRate);
+          if (Math.abs(subClock.timeMs - expectedMs) > 1e-3) {
+            childJump = true;
+          }
         }
       }
+      sub.lastRenderedParentMs = subClock.playing ? visualNowMs : undefined;
       sub.lastRenderedChildMs = subClock.playing ? subClock.timeMs : undefined;
       sub.stage.renderFrame(
         subClock.timeMs,
@@ -3033,6 +3043,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       active.panner?.disconnect();
     }
     activeAudioSources.clear();
+    endedPlaybackIds.clear();
     if (!preserveEndedPause) endedDuringPauseIds.clear();
     stopFadingSources();
     for (const sub of subVideos.values()) {
@@ -3051,6 +3062,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       active.panner?.disconnect();
       activeAudioSources.delete(clipId);
     }
+    endedPlaybackIds.clear();
     stopFadingSources();
     for (const sub of subVideos.values()) {
       sub.stage?.stopNonContinuingAudio();
@@ -3748,8 +3760,12 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     src.onended = () => {
       const current = activeAudioSources.get(pc.clip.id);
       if (current?.source === src) {
-        if (current.pausedContinue && !pc.loop) {
-          endedDuringPauseIds.add(pc.clip.id);
+        if (!pc.loop) {
+          if (current.pausedContinue) {
+            endedDuringPauseIds.add(pc.clip.id);
+          } else {
+            endedPlaybackIds.add(pc.clip.id);
+          }
         }
         activeAudioSources.delete(pc.clip.id);
       }
@@ -3885,6 +3901,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       const inWindow = nowMs >= pc.startMs && nowMs < pc.endMs;
       const existing = activeAudioSources.get(clip.id);
       if (!inWindow) {
+        endedPlaybackIds.delete(clip.id);
         if (existing) stopSingleActiveSource(clip.id);
         continue;
       }
@@ -3948,6 +3965,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       }
 
       if (!existing) {
+        if (endedPlaybackIds.has(clip.id)) continue;
         const buf = audioBufferCache.get(withCacheBust(pc.url));
         if (!buf) continue;
         const offsetSec = computeAudioClipBufferOffsetSec(clip, nowMs, buf.duration, manifest.duration_ms);
@@ -4094,6 +4112,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     lastInteractionPlayMs = undefined;
     includeInteractionStartNext = false;
     for (const sub of subVideos.values()) {
+      sub.lastRenderedParentMs = undefined;
       sub.lastRenderedChildMs = undefined;
       sub.stage?.resetInteractionClock();
     }
@@ -4104,6 +4123,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     lastInteractionPlayMs = undefined;
     includeInteractionStartNext = false;
     for (const sub of subVideos.values()) {
+      sub.lastRenderedParentMs = undefined;
       sub.lastRenderedChildMs = undefined;
       sub.stage?.resetInteractionPauses();
     }

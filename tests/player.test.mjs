@@ -4316,4 +4316,210 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     const panelNoneShareRowHidden = await run(({ get }) => Boolean(get('#wv-share-panel')?.closest('label')?.hidden));
     assert.equal(panelNoneShareRowHidden, true);
   });
+
+  test('rAF stalls during embedded video + Web Audio playback stay monotonic without backward seeks or audio restarts', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 4000,
+        visuals: [{ id: 'v', kind: 'video', src: 'clip.webm', start_ms: 0, end_ms: 4000, muted: true }],
+        audio: [
+          { id: 'speech', kind: 'speech', src: 'bed.wav', start_ms: 0, end_ms: 900, duration_ms: 900 },
+          music({ id: 'bgm', duration_ms: 4000 }),
+        ],
+      }),
+      files: { 'clip.webm': makeTestWebm(4) },
+      embed: '',
+      audioSeconds: 2,
+      realClock: true,
+    });
+    const result = await run(async ({ host, win, get, until, play, audio }) => {
+      const ctrl = await win.__webvideoReady;
+      const vid = get('video');
+      await play();
+      await until(() => !vid.paused && vid.readyState >= 3 && vid.currentTime > 0.05 && audio.starts.length >= 2);
+
+      const startsBeforeStall = audio.starts.length;
+      const stopsBeforeStall = audio.stops;
+      const seekingTimes = [];
+      vid.addEventListener('seeking', () => seekingTimes.push(vid.currentTime));
+
+      const elapsedSamples = [ctrl.getElapsedMs()];
+      const origRaf = win.requestAnimationFrame.bind(win);
+      const origCancel = win.cancelAnimationFrame.bind(win);
+      let stalled = true;
+      let queued = new Map();
+      let nextId = 1;
+      win.requestAnimationFrame = fn => {
+        if (!stalled) return origRaf(fn);
+        const id = nextId++;
+        queued.set(id, fn);
+        return id;
+      };
+      win.cancelAnimationFrame = id => {
+        queued.delete(id);
+        origCancel(id);
+      };
+
+      const flushQueuedRaf = () => {
+        const batch = [...queued.values()];
+        queued.clear();
+        const now = win.performance.now();
+        for (const fn of batch) fn(now);
+        elapsedSamples.push(ctrl.getElapsedMs());
+      };
+
+      // Stall rAF for 600ms, deliver one throttled rAF, then stall another 700ms across speech end (900ms)
+      await new Promise(r => setTimeout(r, 600));
+      flushQueuedRaf();
+      await new Promise(r => setTimeout(r, 700));
+      stalled = false;
+      flushQueuedRaf();
+      await new Promise(r => setTimeout(r, 150));
+      elapsedSamples.push(ctrl.getElapsedMs());
+
+      const finalElapsedMs = ctrl.getElapsedMs();
+      const finalVideoMs = vid.currentTime * 1000;
+      const monotonic = elapsedSamples.every((v, i) => i === 0 || v >= elapsedSamples[i - 1]);
+      return {
+        monotonic,
+        finalElapsedMs,
+        finalVideoMs,
+        driftMs: Math.abs(finalElapsedMs - finalVideoMs),
+        seekingTimes,
+        newAudioStarts: audio.starts.length - startsBeforeStall,
+        newAudioStops: audio.stops - stopsBeforeStall,
+        status: host.state.status,
+      };
+    });
+    assert.equal(result.monotonic, true, 'elapsedMs must advance monotonically across rAF stalls');
+    assert.equal(result.status, 'playing');
+    assert.deepEqual(result.seekingTimes, [], 'rAF stalls must not trigger backward <video> seeks');
+    assert.equal(result.newAudioStops, 0, 'Active Web Audio clips must not stop mid-clip');
+    assert.equal(result.newAudioStarts, 0, 'Finished speech clip must not replay its tail');
+    assert.ok(result.finalElapsedMs >= 1200, `Expected elapsedMs >= 1200, got ${result.finalElapsedMs}`);
+    assert.ok(result.driftMs < 350, `Expected elapsedMs in lockstep with video, drift=${result.driftMs}ms`);
+  });
+
+  test('multi-second rAF suspension in a hidden standalone player advances pure Web Audio without tail replays', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 4000,
+        audio: [
+          { id: 'speech-1', kind: 'speech', src: 'bed.wav', start_ms: 0, end_ms: 600, duration_ms: 600 },
+          { id: 'speech-2', kind: 'speech', src: 'bed.wav', start_ms: 1000, end_ms: 2400, duration_ms: 1400 },
+        ],
+      }),
+      audioSeconds: 2,
+      realClock: true,
+    });
+    const result = await run(async ({ win, until, play, audio }) => {
+      const ctrl = await win.__webvideoReady;
+      await play();
+      await until(() => audio.starts.length === 1);
+
+      // Simulate backgrounded / occluded tab: document.hidden = true and 0 Hz rAF
+      let hidden = true;
+      Object.defineProperty(win.document, 'hidden', { configurable: true, get: () => hidden });
+      Object.defineProperty(win.document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+      win.document.dispatchEvent(new win.Event('visibilitychange'));
+
+      const origRaf = win.requestAnimationFrame.bind(win);
+      const origCancel = win.cancelAnimationFrame.bind(win);
+      const queued = new Map();
+      let nextId = 1;
+      let suspended = true;
+      win.requestAnimationFrame = fn => {
+        if (!suspended) return origRaf(fn);
+        const id = nextId++;
+        queued.set(id, fn);
+        return id;
+      };
+      win.cancelAnimationFrame = id => {
+        queued.delete(id);
+        origCancel(id);
+      };
+
+      // While rAF is completely suspended, fallback timer must keep playback advancing and start speech-2 on time
+      await until(() => audio.starts.length >= 2 && ctrl.getElapsedMs() >= 1250);
+      const midElapsedMs = ctrl.getElapsedMs();
+      const midStarts = audio.starts.length;
+
+      // Return to foreground: release rAF and verify elapsedMs never jumps backwards
+      hidden = false;
+      suspended = false;
+      win.document.dispatchEvent(new win.Event('visibilitychange'));
+      const batch = [...queued.values()];
+      queued.clear();
+      const now = win.performance.now();
+      for (const fn of batch) fn(now);
+      await new Promise(r => setTimeout(r, 150));
+
+      const afterResumeElapsedMs = ctrl.getElapsedMs();
+      return {
+        midElapsedMs,
+        afterResumeElapsedMs,
+        midStarts,
+        finalStarts: audio.starts.length,
+        stops: audio.stops,
+        playing: ctrl.isPlaying(),
+      };
+    });
+    assert.equal(result.playing, true);
+    assert.ok(result.midElapsedMs >= 1250, `Expected fallback timer to advance elapsedMs >= 1250, got ${result.midElapsedMs}`);
+    assert.ok(result.afterResumeElapsedMs >= result.midElapsedMs, 'Returning to tab must not seek elapsedMs backwards');
+    assert.equal(result.midStarts, 2, 'speech-1 must not replay its tail and speech-2 must start on time');
+    assert.equal(result.finalStarts, 2, 'Returning to tab must not restart speech-2');
+    assert.equal(result.stops, 0, 'Active Web Audio clips must not be stopped during rAF suspension');
+  });
+
+  test('cut jumps, Companion cues, auto-pausing interactions, rate changes, and end boundary remain deterministic under suspended rAF', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 4000,
+        chapters: [
+          chapter('One', 0, 1000, { snippets: [{ id: 's1', kind: 'code', code: 'demo()' }] }),
+          chapter('Two', 2000, 3000),
+        ],
+        cuts: [cut([0, 450], [2000, 2700])],
+        companion: { open: false, cues: [{ at_ms: 200, open: true, snippet: 's1' }] },
+        interactions: [button('gate', 2200, 2400, [{ kind: 'resume' }], 'start')],
+      }),
+      embed: 'cut="cut"',
+      realClock: true,
+    });
+    const result = await run(async ({ host, win, get, until, play }) => {
+      const ctrl = await win.__webvideoReady;
+      await play();
+
+      // Suspend rAF completely (0 Hz) right after playback begins
+      win.requestAnimationFrame = () => 1;
+      win.cancelAnimationFrame = () => {};
+
+      // Change rate to 1.5x mid-playback before cut jump, then let fallback timer cross cue (200ms), cut (450->2000ms), and interaction pause (2200ms)
+      ctrl.setRate(1.5);
+      await until(() => host.state.status === 'paused' && host.state.pauseReason === 'interaction');
+      const atPause = {
+        elapsedMs: host.state.elapsedMs,
+        panelOpen: get('#wv-workspace').classList.contains('panel-open'),
+        snippetHighlighted: Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight')),
+      };
+
+      // Resume from interaction while rAF remains suspended -> reaches cut end (2700ms) cleanly
+      get('[data-interaction-id="gate"] button').click();
+      await until(() => window.events.some(e => e.name === 'ended'));
+      const endedEvent = window.events.find(e => e.name === 'ended');
+      return {
+        atPause,
+        endedElapsedMs: endedEvent?.elapsedMs,
+        finalStatus: host.state.status,
+      };
+    });
+    assert.deepEqual(result.atPause, {
+      elapsedMs: 2200,
+      panelOpen: true,
+      snippetHighlighted: true,
+    });
+    assert.equal(result.endedElapsedMs, 2700);
+    assert.equal(result.finalStatus, 'paused');
+  });
 });

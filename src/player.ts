@@ -772,7 +772,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let waitingForAudio = false;
   let waitingForVideo = false;
   let scrubDragging = false;
-  let scrubDragStartTs = 0;
   let bufferingPillTimer: ReturnType<typeof setTimeout> | undefined;
   const clearBufferingPillTimer = (): void => {
     if (bufferingPillTimer !== undefined) {
@@ -780,6 +779,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       bufferingPillTimer = undefined;
     }
   };
+  const isActivelyPlaying = (): boolean => playing && !waitingForAudio && !waitingForVideo && !scrubDragging && !destroyed;
   const isBuffering = (): boolean => playing && !scrubDragging && (waitingForAudio || waitingForVideo);
   const currentPlaybackStatus = (): 'playing' | 'buffering' | 'paused' => (
     playing ? (!scrubDragging && (waitingForAudio || waitingForVideo) ? 'buffering' : 'playing') : 'paused'
@@ -862,9 +862,19 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let lastNextDisabled: boolean | undefined;
   let lastCaptionHidden = true;
   let lastCaptionText = '';
+  type PlaybackClockSource = 'audio' | 'perf';
+  interface PlaybackClockAnchor {
+    elapsedMs: number;
+    timeSec: number;
+    source: PlaybackClockSource;
+  }
+  const FALLBACK_TIMER_INTERVAL_MS = 200;
+  const FALLBACK_RAF_STALE_MS = 150;
   let readyEmitted = false;
   let rafId = 0;
-  let lastTickTs = 0;
+  let fallbackTimer: ReturnType<typeof setInterval> | undefined;
+  let lastStepPerfMs = 0;
+  let clockAnchor: PlaybackClockAnchor | undefined;
   let playSessionId = 0;
   let revisionId = 1;
   let reloadSeq = 0;
@@ -929,6 +939,73 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     return audioCtx;
   }
 
+  function readRunningAudioClockSec(): number | undefined {
+    if (audioCtx && audioCtx.state === 'running' && audioCtx.currentTime > 0) {
+      return audioCtx.currentTime;
+    }
+    return undefined;
+  }
+
+  function anchorPlaybackClock(atMs: number, nowPerfMs = performance.now()): void {
+    const audioSec = readRunningAudioClockSec();
+    if (audioSec !== undefined) {
+      clockAnchor = { elapsedMs: atMs, timeSec: audioSec, source: 'audio' };
+    } else {
+      clockAnchor = { elapsedMs: atMs, timeSec: nowPerfMs / 1000, source: 'perf' };
+    }
+  }
+
+  function samplePlaybackClock(rate: number, nowPerfMs = performance.now()): number {
+    if (!clockAnchor) return elapsedMs;
+    const audioSec = readRunningAudioClockSec();
+    if (clockAnchor.source === 'audio') {
+      if (audioSec !== undefined) {
+        return clockAnchor.elapsedMs + Math.max(0, audioSec - clockAnchor.timeSec) * 1000 * rate;
+      }
+      const finalAudioSec = audioCtx ? audioCtx.currentTime : clockAnchor.timeSec;
+      const handedOffMs = clockAnchor.elapsedMs + Math.max(0, finalAudioSec - clockAnchor.timeSec) * 1000 * rate;
+      clockAnchor = { elapsedMs: handedOffMs, timeSec: nowPerfMs / 1000, source: 'perf' };
+      return handedOffMs;
+    }
+    const perfSec = nowPerfMs / 1000;
+    const currentMs = clockAnchor.elapsedMs + Math.max(0, perfSec - clockAnchor.timeSec) * 1000 * rate;
+    if (audioSec !== undefined) {
+      clockAnchor = { elapsedMs: currentMs, timeSec: audioSec, source: 'audio' };
+    }
+    return currentMs;
+  }
+
+  function stopPlaybackLoop(): void {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    if (fallbackTimer !== undefined) {
+      clearInterval(fallbackTimer);
+      fallbackTimer = undefined;
+    }
+    clockAnchor = undefined;
+  }
+
+  function onFallbackTimer(): void {
+    if (!isActivelyPlaying()) {
+      stopPlaybackLoop();
+      return;
+    }
+    const nowPerf = performance.now();
+    if (nowPerf - lastStepPerfMs < FALLBACK_RAF_STALE_MS) return;
+    stepPlayback(nowPerf, false);
+  }
+
+  function startPlaybackLoopSchedule(): void {
+    stopPlaybackLoop();
+    if (!isActivelyPlaying()) return;
+    anchorPlaybackClock(elapsedMs);
+    lastStepPerfMs = performance.now();
+    rafId = requestAnimationFrame(tick);
+    fallbackTimer = setInterval(onFallbackTimer, FALLBACK_TIMER_INTERVAL_MS);
+  }
+
   let lastAudioMs: number | undefined;
 
   function stopAllAudio(): void {
@@ -975,10 +1052,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     if (scrubDragging === active || destroyed) return;
     scrubDragging = active;
     if (active) {
-      scrubDragStartTs = performance.now();
       if (playing) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
+        stopPlaybackLoop();
         waitingForVideo = false;
         stopAllAudio();
         updateBufferingUi();
@@ -986,17 +1061,13 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       return;
     }
     if (playing && !waitingForAudio) {
-      if (performance.now() - scrubDragStartTs >= 16) {
-        lastTickTs = performance.now();
-      }
       renderFrame(elapsedMs, false);
       if (!playing || waitingForVideo || scrubDragging || destroyed) return;
       syncAudio(elapsedMs, true);
       updateBufferingUi();
       if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
       emitState(currentPlaybackStatus());
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(tick);
+      startPlaybackLoopSchedule();
     }
   };
   const scrubber: ScrubberController = mountScrubber(scrubHost, ms => seek(ms), resolveChapterThumbnail, setScrubDragging);
@@ -1462,8 +1533,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
             if (!playing || scrubDragging) return;
             const changed = !waitingForVideo;
             waitingForVideo = true;
-            cancelAnimationFrame(rafId);
-            rafId = 0;
+            stopPlaybackLoop();
             stopAllAudio();
             rootStage?.holdForBuffering();
             updateBufferingUi();
@@ -1475,14 +1545,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           waitingForVideo = false;
           updateBufferingUi();
           if (playing && !waitingForAudio && !scrubDragging) {
-            lastTickTs = performance.now();
             renderFrame(elapsedMs, false);
             if (!playing || waitingForVideo || scrubDragging || buildRev !== revisionId) return;
             syncAudio(elapsedMs, true);
             if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
             emitState('playing');
-            cancelAnimationFrame(rafId);
-            rafId = requestAnimationFrame(tick);
+            startPlaybackLoopSchedule();
           } else if (perfHud.isEnabled()) {
             perfHud.refresh(getPerfContext(), true);
           }
@@ -1986,15 +2054,19 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function tick(ts: number): void {
-    if (!playing || waitingForAudio || waitingForVideo || scrubDragging) return;
+    rafId = 0;
+    if (!isActivelyPlaying()) return;
+    stepPlayback(ts, true);
+  }
+
+  function stepPlayback(ts: number, fromRaf: boolean): void {
+    if (!isActivelyPlaying()) return;
+    lastStepPerfMs = performance.now();
     const prevElapsedMs = elapsedMs;
-    if (lastTickTs > 0) {
-      const delta = Math.max(0, Math.min(100, ts - lastTickTs)) * playbackRate;
-      elapsedMs += delta;
-    }
-    lastTickTs = ts;
+    elapsedMs = Math.max(prevElapsedMs, samplePlaybackClock(playbackRate, ts));
 
     let forceAudioRestart = false;
+    let reanchorClock = false;
 
     if (activeCutIntervals.length > 0) {
       const prevSegIdx = activeCutIntervals.findIndex(seg => prevElapsedMs >= seg.startMs && prevElapsedMs < seg.endMs);
@@ -2026,6 +2098,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           lastCompanionPlayMs = undefined;
           syncDeterministicCompanionTarget(elapsedMs);
           forceAudioRestart = true;
+          reanchorClock = true;
         } else {
           const lastEnd = activeCutIntervals[activeCutIntervals.length - 1].endMs;
           elapsedMs = lastEnd;
@@ -2060,6 +2133,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           rootStage?.resetInteractionClock();
           lastCompanionPlayMs = undefined;
           includeCompanionStartNext = false;
+          reanchorClock = true;
         } else if (nextSegIdx >= 0) {
           const nextSeg = activeCutIntervals[nextSegIdx];
           rootStage?.setInteractionClock(nextSeg.startMs, true);
@@ -2078,6 +2152,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         lastCompanionPlayMs = undefined;
         syncDeterministicCompanionTarget(0);
         forceAudioRestart = true;
+        reanchorClock = true;
       } else {
         elapsedMs = manifest.duration_ms;
         renderFrame(elapsedMs, false);
@@ -2088,13 +2163,19 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       }
     }
 
-    const hudActive = perfHud.isEnabled();
+    if (reanchorClock) {
+      anchorPlaybackClock(elapsedMs, ts);
+    }
+
+    const hudActive = fromRaf && perfHud.isEnabled();
     const frameStart = hudActive ? performance.now() : 0;
     renderFrame(elapsedMs, false);
-    if (!playing || waitingForVideo) return;
+    if (!isActivelyPlaying()) return;
     syncAudio(elapsedMs, forceAudioRestart);
     if (hudActive) perfHud.recordFrame(ts, performance.now() - frameStart, getPerfContext());
-    rafId = requestAnimationFrame(tick);
+    if (fromRaf && !rafId) {
+      rafId = requestAnimationFrame(tick);
+    }
   }
 
   function play(): void {
@@ -2128,7 +2209,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       if (!playing || session !== playSessionId) return;
       waitingForAudio = false;
       waitingForVideo = false;
-      lastTickTs = performance.now();
       renderFrame(elapsedMs, false);
       if (!playing || session !== playSessionId) return;
       if (!waitingForVideo && rootStage?.isVideoBuffering()) {
@@ -2137,6 +2217,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       }
       updateBufferingUi();
       if (waitingForVideo) {
+        stopPlaybackLoop();
         stopAllAudio();
         if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
         emitState('buffering');
@@ -2147,10 +2228,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
       emitState('playing');
       hideChromeImmediatelyIfEligible();
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(tick);
+      startPlaybackLoopSchedule();
     };
     if (rootStage && !rootStage.isAudioReady(elapsedMs)) {
+      stopPlaybackLoop();
       waitingForAudio = true;
       updateBufferingUi();
       if (perfHud.isEnabled()) perfHud.refresh(getPerfContext(), true);
@@ -2172,8 +2253,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     lastCompanionPlayMs = undefined;
     playBtn.classList.remove('alt');
     playBtn.setAttribute('aria-label', 'Play');
-    cancelAnimationFrame(rafId);
-    rafId = 0;
+    stopPlaybackLoop();
     updateBufferingUi();
     if (reason === 'interaction') {
       syncAudio(elapsedMs, false);
@@ -2226,8 +2306,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       syncDeterministicCompanionTarget(elapsedMs);
     }
     renderFrame(elapsedMs, true);
-    if (playing && !waitingForAudio && !waitingForVideo && !scrubDragging) {
+    if (isActivelyPlaying()) {
       syncAudio(elapsedMs, true);
+      anchorPlaybackClock(elapsedMs);
     } else {
       if (!playing) pauseReason = 'user';
       stopAllAudio();
@@ -2239,6 +2320,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function setRate(rate: number): void {
+    if (isActivelyPlaying()) {
+      const currentMs = samplePlaybackClock(playbackRate);
+      anchorPlaybackClock(currentMs);
+    }
     playbackRate = clamp(rate, 0.25, 4);
     rateSelect.value = String(playbackRate);
     savePrefs({ rate: playbackRate });
@@ -2329,8 +2414,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     waitingForVideo = false;
     scrubDragging = false;
     playing = false;
-    cancelAnimationFrame(rafId);
-    rafId = 0;
+    stopPlaybackLoop();
     updateBufferingUi();
     clearMediaErrors();
     stopAllAudio();
@@ -3123,8 +3207,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     waitingForAudio = false;
     waitingForVideo = false;
     scrubDragging = false;
-    cancelAnimationFrame(rafId);
-    rafId = 0;
+    stopPlaybackLoop();
     updateBufferingUi();
     clearMediaErrors();
     if (resizeRafId !== undefined) {
