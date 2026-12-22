@@ -4956,6 +4956,16 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
             lens_offset: { x: 0.0, y: -0.22 },
             border_color: '#38bdf8',
           },
+          {
+            id: 'redact-green',
+            kind: 'redact',
+            visual: 'diag',
+            start_ms: 3800,
+            end_ms: 4000,
+            targets: [{ box: { x: 0.65, y: 0.32, width: 0.2, height: 0.28 } }],
+            mode: 'solid',
+            color: '#0f172a',
+          },
         ],
       }),
       files: { 'assets/diag.svg': svgDiagram },
@@ -5036,6 +5046,11 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       await until(() => samplePixel(vc, 0.74, 0.24).g > 150);
       const loupeGreenPx = samplePixel(vc, 0.74, 0.24);
 
+      // 6. Seek to 3850ms: active redact over green square must prevent green pixels from leaking into the loupe!
+      ctrl.seek(3850);
+      await until(() => samplePixel(vc, 0.74, 0.24).g < 80);
+      const loupeRedactedPx = samplePixel(vc, 0.74, 0.24);
+
       return {
         keysStep0Hash,
         keysLightHash,
@@ -5043,6 +5058,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         dimPainted,
         loupeRedPx,
         loupeGreenPx,
+        loupeRedactedPx,
       };
     });
 
@@ -5051,5 +5067,6 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.notEqual(result.keysStep0Hash, result.keysStep1Hash, 'Keys HUD should update between sequential steps');
     assert.ok(result.loupeRedPx.r > 180 && result.loupeRedPx.g < 100, `Expected magnified red pixels in offset loupe, got ${JSON.stringify(result.loupeRedPx)}`);
     assert.ok(result.loupeGreenPx.g > 150 && result.loupeGreenPx.r < 100, `Expected magnified green pixels in panned loupe, got ${JSON.stringify(result.loupeGreenPx)}`);
+    assert.ok(result.loupeRedactedPx.g < 80, `Active redact must mask pixels inside loupe, got ${JSON.stringify(result.loupeRedactedPx)}`);
   });
 });

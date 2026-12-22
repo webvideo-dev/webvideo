@@ -864,6 +864,12 @@ const VALID_DIMENSION_AXES = new Set<string>(['x', 'y']);
 const VALID_DIMENSION_SIDES = new Set<string>(['top', 'bottom', 'left', 'right']);
 const VALID_DIMENSION_UNITS = new Set<string>(['px', 'percent']);
 const VALID_LOUPE_SHAPES = new Set<string>(['circle', 'rounded-rect']);
+const VALID_INTERPOLATIONS = new Set<string>(['linear', 'smooth']);
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function isHexColor(value: unknown): value is string {
+  return typeof value === 'string' && HEX_COLOR_RE.test(value);
+}
 
 function isNonEmptyStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.length > 0 && value.every(isNonEmptyString);
@@ -1072,9 +1078,12 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
       }
       if (e.label !== undefined && !isNonEmptyString(e.label)) return `${label} (keys) label must be a non-empty string`;
       if (e.target !== undefined && !isValidEffectTarget(e.target)) return `${label} (keys) target must be a valid EffectTarget`;
+      if (e.anchor !== undefined && typeof e.anchor !== 'string') return `${label} (keys) anchor must be a string`;
       if (e.position !== undefined && (typeof e.position !== 'string' || !VALID_KEYS_POSITIONS.has(e.position))) {
         return `${label} (keys) has an unsupported position`;
       }
+      if (e.color !== undefined && !isHexColor(e.color)) return `${label} (keys) color must be a #rrggbb hex color`;
+      if (e.background !== undefined && !isHexColor(e.background)) return `${label} (keys) background must be a #rrggbb hex color`;
       if (e.opacity !== undefined && (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1)) {
         return `${label} (keys) opacity must be in [0, 1]`;
       }
@@ -1095,7 +1104,7 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
           return `${label} (dimension) requires either target or valid from and to endpoints`;
         }
       }
-      if (!isNonEmptyString(e.color)) return `${label} (dimension) requires a color`;
+      if (!isHexColor(e.color)) return `${label} (dimension) requires a #rrggbb hex color`;
       if (e.axis !== undefined && (typeof e.axis !== 'string' || !VALID_DIMENSION_AXES.has(e.axis))) {
         return `${label} (dimension) axis must be x or y`;
       }
@@ -1130,6 +1139,9 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
       if (hasPoints && (!Array.isArray(e.points) || e.points.length === 0 || !e.points.every(isValidEffectPoint))) {
         return `${label} (loupe) requires a non-empty points array`;
       }
+      if (e.interpolation !== undefined && (typeof e.interpolation !== 'string' || !VALID_INTERPOLATIONS.has(e.interpolation))) {
+        return `${label} (loupe) interpolation must be linear or smooth`;
+      }
       if (!isFiniteNumber(e.zoom) || e.zoom < 1.1 || e.zoom > 10) {
         return `${label} (loupe) requires zoom in [1.1, 10]`;
       }
@@ -1154,6 +1166,9 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
         if (!isFiniteNumber(lo.x) || lo.x < -1 || lo.x > 1 || !isFiniteNumber(lo.y) || lo.y < -1 || lo.y > 1) {
           return `${label} (loupe) lens_offset x and y must be in [-1, 1]`;
         }
+      }
+      if (e.border_color !== undefined && !isHexColor(e.border_color)) {
+        return `${label} (loupe) border_color must be a #rrggbb hex color`;
       }
       if (e.border_width !== undefined && (!isFiniteNumber(e.border_width) || e.border_width <= 0)) {
         return `${label} (loupe) border_width must be > 0`;

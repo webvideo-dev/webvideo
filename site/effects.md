@@ -1,6 +1,6 @@
 ---
 title: Camera, Effects & Interactions
-description: Direct viewer focus with smooth camera-to-camera handoffs, seven vector attention effects, stage interactions and Companion cues.
+description: Direct viewer focus with smooth camera-to-camera handoffs, thirteen vector and masking effects, stage interactions and Companion cues.
 ---
 
 # Camera, effects & interactions

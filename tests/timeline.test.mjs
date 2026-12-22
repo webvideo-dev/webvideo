@@ -4,11 +4,13 @@ import { chapter, manifest } from './helpers/fixtures.mjs';
 import {
   buildDashedRevealPattern,
   computeCalloutLayout,
+  computeLoupeDrawRects,
   computeStaticEffectsKey,
   evaluateArrowDrawProgress,
   evaluateArrowFlowPackets,
   evaluateOutlineDrawProgress,
   formatDimensionLabel,
+  invertVisualPoint,
   resolveActiveKeysStep,
   resolveRedactRects,
   sampleCursorPosition,
@@ -869,4 +871,97 @@ test('keys step resolution, dimension labels, and loupe/dimension target registr
   // Dimension is static once settled; loupe stays dynamic
   assert.notEqual(computeStaticEffectsKey([m.effects[1]], 500, 1280, 720, 1), null);
   assert.equal(computeStaticEffectsKey([m.effects[2]], 500, 1280, 720, 1), null);
+
+  // Delayed single-step keys effect stays hidden before at_ms and invalidates cache during its press window
+  const delayedKeys = {
+    id: 'kd',
+    kind: 'keys',
+    start_ms: 1000,
+    end_ms: 2500,
+    in_ms: 0,
+    out_ms: 0,
+    steps: [{ at_ms: 1500, keys: ['K'] }],
+  };
+  assert.equal(resolveActiveKeysStep(delayedKeys, 1200), undefined);
+  assert.equal(computeStaticEffectsKey([delayedKeys], 1550, 1280, 720, 1), null);
+  assert.notEqual(computeStaticEffectsKey([delayedKeys], 1700, 1280, 720, 1), null);
+
+  // Loupe draw rect mapping respects object-fit: contain, sub-stage visualBox, and edge clamping
+  const containSquare = computeLoupeDrawRects(
+    1280,
+    720,
+    { x: 0.5, y: 0.5 },
+    { x: 540, y: 260, width: 200, height: 200 },
+    2,
+    { naturalWidth: 500, naturalHeight: 500, visualBox: { x: 0, y: 0, width: 1, height: 1 }, fit: 'contain' },
+  );
+  assert.ok(containSquare);
+  // Square image fitted to 720px height -> 100px canvas sample = 100*(500/720) source px on BOTH axes (no distortion)
+  assert.ok(Math.abs(containSquare.sw - containSquare.sh) < 1e-6);
+  assert.ok(Math.abs(containSquare.sx + containSquare.sw / 2 - 250) < 1e-6);
+
+  const edgeClamped = computeLoupeDrawRects(
+    1280,
+    720,
+    { x: 0.01, y: 0.5 },
+    { x: 0, y: 260, width: 200, height: 200 },
+    2,
+    { naturalWidth: 1280, naturalHeight: 720, visualBox: { x: 0, y: 0, width: 1, height: 1 }, fit: 'fill' },
+  );
+  assert.ok(edgeClamped);
+  assert.equal(edgeClamped.sx, 0, 'Source crop must clamp to >= 0 at left edge');
+  assert.ok(edgeClamped.dx > 0, 'Destination x must shift proportionally when source crop is clamped');
+
+  // Fit-then-crop order matches stage.ts: 2000x1000 image in 1000x1000 box with contain + crop {0,0,0.5,1} -> focal y=0.375 samples source y=250
+  const fitThenCrop = computeLoupeDrawRects(
+    1000,
+    1000,
+    { x: 0.25, y: 0.375 },
+    { x: 400, y: 400, width: 200, height: 200 },
+    2,
+    {
+      naturalWidth: 2000,
+      naturalHeight: 1000,
+      visualBox: { x: 0, y: 0, width: 1, height: 1 },
+      fit: 'contain',
+      crop: { x: 0, y: 0, width: 0.5, height: 1 },
+    },
+  );
+  assert.ok(fitThenCrop);
+  assert.ok(Math.abs(fitThenCrop.sy + fitThenCrop.sh / 2 - 250) < 1e-6, `Expected center sy=250, got ${fitThenCrop.sy + fitThenCrop.sh / 2}`);
+  assert.ok(Math.abs(fitThenCrop.sh - 200) < 1e-6, `Expected sh=200, got ${fitThenCrop.sh}`);
+
+  // Stage-level loupe with visual motion offset, scale=2, and rotationDeg=90
+  const invRot = invertVisualPoint(
+    { x: 0.7, y: 0.5 },
+    1000,
+    1000,
+    { x: 0.1, y: 0, width: 1, height: 1 },
+    2,
+    90,
+  );
+  assert.ok(invRot);
+  // Center is (0.6, 0.5); +100px right rotated by -90deg -> (0, -100px) / scale 2 = (0, -50px) -> local (0.5, 0.45)
+  assert.ok(Math.abs(invRot.localX - 0.5) < 1e-6);
+  assert.ok(Math.abs(invRot.localY - 0.45) < 1e-6);
+
+  const scaledLoupe = computeLoupeDrawRects(
+    1000,
+    1000,
+    { x: 0.6, y: 0.5 },
+    { x: 400, y: 400, width: 200, height: 200 },
+    2,
+    {
+      naturalWidth: 1000,
+      naturalHeight: 1000,
+      visualBox: { x: 0.1, y: 0, width: 1, height: 1 },
+      fit: 'fill',
+      scale: 2,
+      rotationDeg: 0,
+    },
+  );
+  assert.ok(scaledLoupe);
+  // 200px lens at zoom=2 over scale=2 visual samples 200/(2*2) = 50 source px centered at (500, 500)
+  assert.ok(Math.abs(scaledLoupe.sw - 50) < 1e-6);
+  assert.ok(Math.abs(scaledLoupe.sx + scaledLoupe.sw / 2 - 500) < 1e-6);
 });

@@ -725,4 +725,9 @@ test('keys, dimension, and loupe effects conform to both validators', () => {
   rejectBoth('loupe with zoom > 10', m => { m.effects[4].zoom = 12; });
   rejectBoth('loupe with invalid shape', m => { m.effects[4].shape = 'hex'; });
   rejectBoth('loupe with out-of-range lens_offset', m => { m.effects[4].lens_offset = { x: 1.5, y: 0 }; });
+  rejectBoth('loupe with invalid interpolation', m => { m.effects[5].interpolation = 'cubic'; });
+  rejectBoth('loupe with non-hex border_color', m => { m.effects[4].border_color = 'cyan'; });
+  rejectBoth('keys with non-hex color', m => { m.effects[0].color = 'white'; });
+  rejectBoth('keys with non-string anchor', m => { m.effects[1].anchor = 42; });
+  rejectBoth('dimension with non-hex color', m => { m.effects[2].color = 'blue'; });
 });
