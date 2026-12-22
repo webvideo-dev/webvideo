@@ -518,3 +518,107 @@ test('DOM-targeted cursor waypoints and animated arrow draw_ms/flow conform to b
     m.effects[1].flow.count = 1.5;
   });
 });
+
+test('outline, callout, and redact effects conform to both validators', () => {
+  const valid = manifest({
+    duration_ms: 5000,
+    effects: [
+      {
+        id: 'ol',
+        kind: 'outline',
+        start_ms: 0,
+        end_ms: 2500,
+        target: { selector: '#panel', box: { x: 0.1, y: 0.2, width: 0.3, height: 0.4 } },
+        color: '#38bdf8',
+        opacity: 1,
+        width: 3,
+        style: 'brackets',
+        shape: 'rounded-rect',
+        radius: 8,
+        padding: { x: 0.01, y: 0.01 },
+        draw_ms: 400,
+      },
+      {
+        id: 'co',
+        kind: 'callout',
+        start_ms: 500,
+        end_ms: 3500,
+        target: { selector: '#webhook' },
+        anchor: 'right',
+        badge: '1',
+        title: 'Copy endpoint',
+        text: 'Paste this URL into your webhook settings.',
+        placement: 'auto',
+        offset: 24,
+        max_width: 260,
+        color: '#f8fafc',
+        background: '#0f172a',
+        opacity: 0.96,
+      },
+      {
+        id: 'co-text-only',
+        kind: 'callout',
+        start_ms: 1000,
+        end_ms: 3000,
+        target: { box: { x: 0.4, y: 0.4, width: 0.2, height: 0.1 } },
+        text: 'Standalone note',
+      },
+      {
+        id: 'rd-blur',
+        kind: 'redact',
+        start_ms: 0,
+        end_ms: 5000,
+        targets: [
+          { selector: '.api-key', box: { x: 0.1, y: 0.7, width: 0.3, height: 0.06 } },
+        ],
+        mode: 'blur',
+        blur: 14,
+        padding: { x: 0.005, y: 0.005 },
+        radius: 6,
+      },
+      {
+        id: 'rd-solid',
+        kind: 'redact',
+        start_ms: 0,
+        end_ms: 5000,
+        targets: [{ box: { x: 0.5, y: 0.7, width: 0.25, height: 0.06 } }],
+        mode: 'solid',
+        color: '#0f172a',
+        label: 'REDACTED',
+        opacity: 1,
+      },
+      {
+        id: 'rd-pixelate',
+        kind: 'redact',
+        start_ms: 0,
+        end_ms: 5000,
+        targets: [{ box: { x: 0.5, y: 0.8, width: 0.25, height: 0.06 } }],
+        mode: 'pixelate',
+      },
+    ],
+  });
+  assertValid(valid, 'outline + callout + redact effects');
+
+  const rejectBoth = (label, mutate) => {
+    const m = structuredClone(valid);
+    mutate(m);
+    assert.equal(validate(m), false, `Ajv should reject: ${label}`);
+    assert.notEqual(validateWebVideoManifest(m), null, `Runtime should reject: ${label}`);
+  };
+
+  rejectBoth('outline with invalid style', m => { m.effects[0].style = 'dotted'; });
+  rejectBoth('outline with invalid shape', m => { m.effects[0].shape = 'circle'; });
+  rejectBoth('outline with negative draw_ms', m => { m.effects[0].draw_ms = -10; });
+  rejectBoth('outline with width <= 0', m => { m.effects[0].width = 0; });
+  rejectBoth('callout missing both title and text', m => {
+    delete m.effects[1].title;
+    delete m.effects[1].text;
+  });
+  rejectBoth('callout with invalid placement', m => { m.effects[1].placement = 'diagonal'; });
+  rejectBoth('callout with max_width <= 0', m => { m.effects[1].max_width = 0; });
+  rejectBoth('callout with negative offset', m => { m.effects[1].offset = -4; });
+  rejectBoth('redact with empty targets', m => { m.effects[3].targets = []; });
+  rejectBoth('redact with invalid mode', m => { m.effects[3].mode = 'mosaic'; });
+  rejectBoth('redact with blur <= 0', m => { m.effects[3].blur = 0; });
+  rejectBoth('redact with negative radius', m => { m.effects[3].radius = -2; });
+});

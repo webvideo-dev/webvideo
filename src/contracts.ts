@@ -317,6 +317,10 @@ export type CursorClick =
 
 export type StampIcon = 'check' | 'cross' | 'warning' | 'star' | 'info' | 'arrow-right';
 
+export type OutlineStyle = 'solid' | 'dashed' | 'brackets';
+export type CalloutPlacement = 'auto' | 'top' | 'bottom' | 'left' | 'right';
+export type RedactMode = 'blur' | 'solid' | 'pixelate';
+
 export type WebVideoEffect =
   | (EffectBase & {
       kind: 'highlight';
@@ -389,6 +393,43 @@ export type WebVideoEffect =
       color?: string;
       samples: CursorSample[];
       clicks?: CursorClick[];
+    })
+  | (EffectBase & {
+      kind: 'outline';
+      target: EffectTarget;
+      color: string;
+      opacity: number;
+      width: number;
+      style?: OutlineStyle;
+      shape?: 'rounded-rect' | 'ellipse';
+      radius?: number;
+      padding?: { x: number; y: number };
+      draw_ms?: number;
+    })
+  | (EffectBase & {
+      kind: 'callout';
+      target: EffectTarget;
+      anchor?: string;
+      title?: string;
+      text?: string;
+      badge?: string;
+      placement?: CalloutPlacement;
+      offset?: number;
+      max_width?: number;
+      color?: string;
+      background?: string;
+      opacity?: number;
+    })
+  | (EffectBase & {
+      kind: 'redact';
+      targets: EffectTarget[];
+      mode?: RedactMode;
+      blur?: number;
+      color?: string;
+      label?: string;
+      padding?: { x: number; y: number };
+      radius?: number;
+      opacity?: number;
     });
 
 export interface WebVideoTranscriptWord {
@@ -761,6 +802,10 @@ function isValidEffectEndpoint(value: unknown): value is EffectEndpoint {
 }
 
 const VALID_ARROW_FLOW_STYLES = new Set<string>(['dots', 'dash', 'pulse']);
+const VALID_OUTLINE_STYLES = new Set<string>(['solid', 'dashed', 'brackets']);
+const VALID_OUTLINE_SHAPES = new Set<string>(['rounded-rect', 'ellipse']);
+const VALID_CALLOUT_PLACEMENTS = new Set<string>(['auto', 'top', 'bottom', 'left', 'right']);
+const VALID_REDACT_MODES = new Set<string>(['blur', 'solid', 'pixelate']);
 
 function isValidArrowFlow(value: unknown): value is ArrowFlow {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -888,6 +933,62 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
             return `${label} (cursor) click[${i}] requires at_ms >= 0 and a valid endpoint`;
           }
         }
+      }
+      return null;
+    case 'outline':
+      if (!isValidEffectTarget(e.target)) return `${label} (outline) requires a valid target`;
+      if (!isNonEmptyString(e.color)) return `${label} (outline) requires a color`;
+      if (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1) return `${label} (outline) requires opacity in [0, 1]`;
+      if (!isFiniteNumber(e.width) || e.width <= 0) return `${label} (outline) requires width > 0`;
+      if (e.style !== undefined && (typeof e.style !== 'string' || !VALID_OUTLINE_STYLES.has(e.style))) {
+        return `${label} (outline) style must be solid, dashed, or brackets`;
+      }
+      if (e.shape !== undefined && (typeof e.shape !== 'string' || !VALID_OUTLINE_SHAPES.has(e.shape))) {
+        return `${label} (outline) shape must be rounded-rect or ellipse`;
+      }
+      if (e.radius !== undefined && (!isFiniteNumber(e.radius) || e.radius < 0)) {
+        return `${label} (outline) radius must be >= 0`;
+      }
+      if (e.draw_ms !== undefined && (!isFiniteNumber(e.draw_ms) || e.draw_ms < 0)) {
+        return `${label} (outline) draw_ms must be >= 0`;
+      }
+      return null;
+    case 'callout':
+      if (!isValidEffectTarget(e.target)) return `${label} (callout) requires a valid target`;
+      if (!isNonEmptyString(e.title) && !isNonEmptyString(e.text)) {
+        return `${label} (callout) requires a non-empty title or text`;
+      }
+      if (e.title !== undefined && !isNonEmptyString(e.title)) return `${label} (callout) title must be a non-empty string`;
+      if (e.text !== undefined && !isNonEmptyString(e.text)) return `${label} (callout) text must be a non-empty string`;
+      if (e.badge !== undefined && !isNonEmptyString(e.badge)) return `${label} (callout) badge must be a non-empty string`;
+      if (e.placement !== undefined && (typeof e.placement !== 'string' || !VALID_CALLOUT_PLACEMENTS.has(e.placement))) {
+        return `${label} (callout) placement must be auto, top, bottom, left, or right`;
+      }
+      if (e.offset !== undefined && (!isFiniteNumber(e.offset) || e.offset < 0)) {
+        return `${label} (callout) offset must be >= 0`;
+      }
+      if (e.max_width !== undefined && (!isFiniteNumber(e.max_width) || e.max_width <= 0)) {
+        return `${label} (callout) max_width must be > 0`;
+      }
+      if (e.opacity !== undefined && (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1)) {
+        return `${label} (callout) opacity must be in [0, 1]`;
+      }
+      return null;
+    case 'redact':
+      if (!Array.isArray(e.targets) || e.targets.length === 0 || !e.targets.every(isValidEffectTarget)) {
+        return `${label} (redact) requires a non-empty targets array`;
+      }
+      if (e.mode !== undefined && (typeof e.mode !== 'string' || !VALID_REDACT_MODES.has(e.mode))) {
+        return `${label} (redact) mode must be blur, solid, or pixelate`;
+      }
+      if (e.blur !== undefined && (!isFiniteNumber(e.blur) || e.blur <= 0)) {
+        return `${label} (redact) blur must be > 0`;
+      }
+      if (e.radius !== undefined && (!isFiniteNumber(e.radius) || e.radius < 0)) {
+        return `${label} (redact) radius must be >= 0`;
+      }
+      if (e.opacity !== undefined && (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1)) {
+        return `${label} (redact) opacity must be in [0, 1]`;
       }
       return null;
     default:

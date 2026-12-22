@@ -2,9 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chapter, manifest } from './helpers/fixtures.mjs';
 import {
+  buildDashedRevealPattern,
+  computeCalloutLayout,
   computeStaticEffectsKey,
   evaluateArrowDrawProgress,
   evaluateArrowFlowPackets,
+  evaluateOutlineDrawProgress,
+  resolveRedactRects,
   sampleCursorPosition,
   sampleLaserPosition,
 } from '../dist/effects.js';
@@ -721,4 +725,62 @@ test('cursor sampling and arrow draw_ms/flow helpers are deterministic across se
     evaluateArrowFlowPackets(3, 1, 1500, 1000, 0.4).map(u => Number(u.toFixed(4))),
     [0.1667],
   );
+});
+
+test('outline draw_ms, callout stage clamping, and zero-flash redact resolution are deterministic', () => {
+  // 1. Timeline registers DOM targets for outline, callout, and redact
+  const m = manifest({
+    duration_ms: 4000,
+    visuals: [{ id: 'app', kind: 'html', src: 'app.html', start_ms: 0, end_ms: 4000 }],
+    effects: [
+      { id: 'ol', kind: 'outline', visual: 'app', start_ms: 0, end_ms: 2000, target: { selector: '#card' }, color: '#38bdf8', opacity: 1, width: 3, draw_ms: 400 },
+      { id: 'co', kind: 'callout', visual: 'app', start_ms: 0, end_ms: 2000, target: { selector: '#btn' }, title: 'Step 1' },
+      { id: 'rd', kind: 'redact', visual: 'app', start_ms: 0, end_ms: 2000, targets: [{ selector: '.secret', box: { x: 0.1, y: 0.2, width: 0.2, height: 0.05 } }] },
+    ],
+  });
+  const tl = prepareTimeline(m);
+  const targets = tl.measureTargetsByVisual.get('app') ?? [];
+  assert.deepEqual(
+    targets.map(t => t.id),
+    ['ol', 'co', 'rd:0'],
+  );
+
+  // 2. Outline draw progress, dashed reveal suppression, & static cache key
+  const ol = { ...m.effects[0], in_ms: 0, out_ms: 0 };
+  assert.equal(evaluateOutlineDrawProgress(ol, 0), 0);
+  const midOl = evaluateOutlineDrawProgress(ol, 200);
+  assert.ok(midOl > 0.5 && midOl < 1);
+  assert.equal(evaluateOutlineDrawProgress(ol, 400), 1);
+  assert.equal(computeStaticEffectsKey([ol], 200, 1280, 720, 1), null);
+  assert.notEqual(computeStaticEffectsKey([ol], 500, 1280, 720, 1), null);
+
+  // Dashed reveal ending inside a gap must still suppress the full unrevealed perimeter
+  const trailingGap = buildDashedRevealPattern(13.5, 9, 20, 1000);
+  assert.equal(trailingGap.length % 2, 0);
+  assert.equal(trailingGap[0], 13.5);
+  assert.ok(trailingGap[1] >= 1000, `Expected trailing gap >= perimeter (1000), got ${trailingGap[1]}`);
+  const trailingDash = buildDashedRevealPattern(13.5, 9, 10, 1000);
+  assert.deepEqual(trailingDash, [10, 1000]);
+
+  // 3. Callout flips & clamps inside bounds near corners
+  const topEdge = computeCalloutLayout(640, 20, 260, 90, 1280, 720, 'top', 24, 12);
+  assert.equal(topEdge.side, 'bottom', 'Top-edge callout should flip to bottom');
+  assert.ok(topEdge.y >= 12 && topEdge.y + topEdge.height <= 708);
+  const rightCorner = computeCalloutLayout(1260, 40, 260, 90, 1280, 720, 'auto', 24, 12);
+  assert.ok(rightCorner.x >= 12 && rightCorner.x + rightCorner.width <= 1268);
+  assert.ok(rightCorner.y >= 12 && rightCorner.y + rightCorner.height <= 708);
+
+  // 4. Redact zero-flash fail-safe: applies fallback box immediately at start_ms (opacity=1) and upgrades to measured geometry
+  const rd = m.effects[2];
+  const fallbackRects = resolveRedactRects([rd], 0, () => undefined);
+  assert.equal(fallbackRects.length, 1);
+  assert.equal(fallbackRects[0].opacity, 1);
+  assert.ok(Math.abs(fallbackRects[0].x - (0.1 - 0.004)) < 1e-9);
+
+  const measuredRects = resolveRedactRects([rd], 0, id =>
+    id === 'rd:0' ? { box: { x: 0.5, y: 0.6, width: 0.2, height: 0.05 } } : undefined,
+  );
+  assert.equal(measuredRects.length, 1);
+  assert.ok(Math.abs(measuredRects[0].x - (0.5 - 0.004)) < 1e-9);
+  assert.equal(resolveRedactRects([rd], 2000, () => undefined).length, 0);
 });

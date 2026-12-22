@@ -1,12 +1,36 @@
 import type {
+  CalloutPlacement,
   EffectEndpoint,
   EffectTarget,
   NormalizedBox,
+  RedactMode,
   StampIcon,
   WebVideoEffect,
   WebVideoMeasuredGeometry,
 } from './contracts.js';
 import { applyEasing, catmullRom, clamp, lerp } from './motion.js';
+
+export interface EffectTheme {
+  surface: string;
+  ink: string;
+  inkMuted: string;
+  border: string;
+  accent: string;
+  accentInk: string;
+  font: string;
+  isLight?: boolean;
+}
+
+export const DEFAULT_EFFECT_THEME: EffectTheme = {
+  surface: 'rgba(21, 29, 40, 0.94)',
+  ink: '#f1f5f9',
+  inkMuted: 'rgba(241, 245, 249, 0.78)',
+  border: 'rgba(148, 163, 184, 0.34)',
+  accent: '#60a5fa',
+  accentInk: '#0b0f19',
+  font: 'system-ui, -apple-system, sans-serif',
+  isLight: false,
+};
 
 export type GeometryResolver = (
   effectId: string,
@@ -24,8 +48,9 @@ function hexToRgba(hex: string, alpha: number): string {
 
 function envelopeAlpha(effect: WebVideoEffect, elapsedMs: number): number {
   if (elapsedMs < effect.start_ms || elapsedMs >= effect.end_ms) return 0;
-  const inMs = effect.in_ms ?? 180;
-  const outMs = effect.out_ms ?? 180;
+  const defaultFade = effect.kind === 'redact' ? 0 : 180;
+  const inMs = effect.in_ms ?? defaultFade;
+  const outMs = effect.out_ms ?? defaultFade;
   let alpha = 1;
   if (inMs > 0 && elapsedMs - effect.start_ms < inMs) {
     alpha = Math.min(alpha, applyEasing((elapsedMs - effect.start_ms) / inMs, 'ease-out'));
@@ -251,6 +276,221 @@ export function evaluateArrowFlowPackets(
   return out;
 }
 
+export function evaluateOutlineDrawProgress(
+  effect: Pick<Extract<WebVideoEffect, { kind: 'outline' }>, 'start_ms' | 'draw_ms'>,
+  elapsedMs: number,
+): number {
+  if (effect.draw_ms === undefined || effect.draw_ms <= 0) return 1;
+  return applyEasing(clamp((elapsedMs - effect.start_ms) / effect.draw_ms, 0, 1), 'ease-out');
+}
+
+export function buildDashedRevealPattern(
+  dash: number,
+  gap: number,
+  revealed: number,
+  perimeter: number,
+): number[] {
+  const safePerimeter = Math.max(1, perimeter);
+  if (revealed <= 0) return [0, safePerimeter];
+  const pattern: number[] = [];
+  let acc = 0;
+  while (acc < revealed) {
+    const d = Math.min(dash, revealed - acc);
+    pattern.push(d);
+    acc += d;
+    if (acc >= revealed) break;
+    const g = Math.min(gap, revealed - acc);
+    pattern.push(g);
+    acc += g;
+  }
+  const remainder = Math.max(safePerimeter, safePerimeter - revealed);
+  if (pattern.length % 2 === 1) {
+    pattern.push(remainder);
+  } else if (pattern.length > 0) {
+    pattern[pattern.length - 1] += remainder;
+  }
+  return pattern;
+}
+
+export interface CalloutLayout {
+  side: 'top' | 'bottom' | 'left' | 'right';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  connectX: number;
+  connectY: number;
+}
+
+export function computeCalloutLayout(
+  anchorX: number,
+  anchorY: number,
+  cardW: number,
+  cardH: number,
+  canvasW: number,
+  canvasH: number,
+  placement: CalloutPlacement = 'auto',
+  offset = 28,
+  margin = 12,
+): CalloutLayout {
+  const w = Math.min(cardW, Math.max(40, canvasW - margin * 2));
+  const h = Math.min(cardH, Math.max(24, canvasH - margin * 2));
+  const space: Record<'top' | 'bottom' | 'left' | 'right', number> = {
+    top: anchorY - margin - offset,
+    bottom: canvasH - margin - anchorY - offset,
+    right: canvasW - margin - anchorX - offset,
+    left: anchorX - margin - offset,
+  };
+  const fits = (s: 'top' | 'bottom' | 'left' | 'right'): boolean =>
+    (s === 'top' || s === 'bottom') ? space[s] >= h : space[s] >= w;
+
+  let side: 'top' | 'bottom' | 'left' | 'right';
+  if (placement === 'auto') {
+    const order: Array<'top' | 'bottom' | 'right' | 'left'> = ['top', 'bottom', 'right', 'left'];
+    side = order.find(fits) ?? order.reduce((best, s) => (space[s] > space[best] ? s : best), 'top');
+  } else {
+    side = placement;
+    if (!fits(side)) {
+      const opp: Record<'top' | 'bottom' | 'left' | 'right', 'top' | 'bottom' | 'left' | 'right'> = {
+        top: 'bottom',
+        bottom: 'top',
+        left: 'right',
+        right: 'left',
+      };
+      if (space[opp[side]] > space[side]) side = opp[side];
+    }
+  }
+
+  let rawX = anchorX - w / 2;
+  let rawY = anchorY - offset - h;
+  if (side === 'bottom') rawY = anchorY + offset;
+  else if (side === 'left') {
+    rawX = anchorX - offset - w;
+    rawY = anchorY - h / 2;
+  } else if (side === 'right') {
+    rawX = anchorX + offset;
+    rawY = anchorY - h / 2;
+  }
+
+  const maxX = Math.max(margin, canvasW - margin - w);
+  const maxY = Math.max(margin, canvasH - margin - h);
+  const x = clamp(rawX, margin, maxX);
+  const y = clamp(rawY, margin, maxY);
+  const connectX = clamp(anchorX, x, x + w);
+  const connectY = clamp(anchorY, y, y + h);
+  return { side, x, y, width: w, height: h, connectX, connectY };
+}
+
+export interface ResolvedRedactRect {
+  key: string;
+  effectId: string;
+  mode: RedactMode;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  blur: number;
+  color: string;
+  label?: string;
+  radius: number;
+  opacity: number;
+}
+
+export function resolveRedactRects(
+  effects: readonly WebVideoEffect[],
+  elapsedMs: number,
+  resolveGeometry: GeometryResolver,
+): ResolvedRedactRect[] {
+  const out: ResolvedRedactRect[] = [];
+  for (const effect of effects) {
+    if (effect.kind !== 'redact') continue;
+    const env = envelopeAlpha(effect, elapsedMs);
+    if (env <= 0) continue;
+    const opacity = clamp((effect.opacity ?? 1) * env, 0, 1);
+    if (opacity <= 0) continue;
+    const mode: RedactMode = effect.mode ?? 'blur';
+    const blur = effect.blur ?? 12;
+    const color = effect.color ?? '#0f172a';
+    const radius = effect.radius ?? 6;
+    const padX = effect.padding?.x ?? 0.004;
+    const padY = effect.padding?.y ?? 0.004;
+
+    effect.targets.forEach((target, tIdx) => {
+      const { boxes } = resolveBoxes(`${effect.id}:${tIdx}`, target, effect.visual, resolveGeometry);
+      boxes.forEach((b, bIdx) => {
+        const x = clamp(b.x - padX, 0, 1);
+        const y = clamp(b.y - padY, 0, 1);
+        const x2 = clamp(b.x + b.width + padX, 0, 1);
+        const y2 = clamp(b.y + b.height + padY, 0, 1);
+        const width = Math.max(0, x2 - x);
+        const height = Math.max(0, y2 - y);
+        if (width <= 0 || height <= 0) return;
+        out.push({
+          key: `${effect.id}:${tIdx}:${bIdx}`,
+          effectId: effect.id,
+          mode,
+          x,
+          y,
+          width,
+          height,
+          blur,
+          color,
+          label: effect.label,
+          radius,
+          opacity,
+        });
+      });
+    });
+  }
+  return out;
+}
+
+function splitOversizedWord(ctx: CanvasRenderingContext2D, word: string, maxWidth: number): string[] {
+  if (ctx.measureText(word).width <= maxWidth) return [word];
+  const chars = Array.from(word);
+  const parts: string[] = [];
+  let cur = '';
+  for (const ch of chars) {
+    const next = cur + ch;
+    if (cur && ctx.measureText(next).width > maxWidth) {
+      parts.push(cur);
+      cur = ch;
+    } else {
+      cur = next;
+    }
+  }
+  if (cur) parts.push(cur);
+  return parts.length > 0 ? parts : [word];
+}
+
+function wrapCanvasText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const paragraphs = text.split('\n');
+  const lines: string[] = [];
+  for (const para of paragraphs) {
+    const rawWords = para.split(/\s+/).filter(Boolean);
+    if (rawWords.length === 0) {
+      lines.push('');
+      continue;
+    }
+    const words: string[] = [];
+    for (const w of rawWords) {
+      words.push(...splitOversizedWord(ctx, w, maxWidth));
+    }
+    let line = words[0];
+    for (let i = 1; i < words.length; i++) {
+      const candidate = `${line} ${words[i]}`;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        line = candidate;
+      } else {
+        lines.push(line);
+        line = words[i];
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
 function evalQuadBezier(
   x1: number,
   y1: number,
@@ -351,11 +591,13 @@ export function computeStaticEffectsKey(
   width: number,
   height: number,
   geomVersion: number,
+  themeKey = '',
 ): string | null {
-  let key = `${width}x${height}|g${geomVersion}`;
+  let key = `${width}x${height}|g${geomVersion}|t${themeKey}`;
   let activeCount = 0;
   for (let i = 0; i < effects.length; i++) {
     const effect = effects[i];
+    if (effect.kind === 'redact') continue;
     if (elapsedMs < effect.start_ms || elapsedMs >= effect.end_ms) continue;
     const env = envelopeAlpha(effect, elapsedMs);
     if (env <= 0) continue;
@@ -364,7 +606,14 @@ export function computeStaticEffectsKey(
     activeCount++;
     switch (effect.kind) {
       case 'spotlight':
+      case 'callout':
         break;
+      case 'outline': {
+        if (effect.draw_ms && effect.draw_ms > 0 && elapsedMs < effect.start_ms + effect.draw_ms) {
+          return null;
+        }
+        break;
+      }
       case 'highlight':
         if (effect.words && effect.words.length > 0) return null;
         break;
@@ -411,6 +660,7 @@ export interface EffectRenderer {
     effects: readonly WebVideoEffect[],
     elapsedMs: number,
     resolveGeometry: GeometryResolver,
+    theme?: EffectTheme,
   ): boolean;
   clearCaches(): void;
   destroy(): void;
@@ -547,8 +797,9 @@ class WebVideoEffectRenderer implements EffectRenderer {
     effects: readonly WebVideoEffect[],
     elapsedMs: number,
     resolveGeometry: GeometryResolver,
+    theme?: EffectTheme,
   ): boolean {
-    return paintWebVideoEffectsInternal(ctx, width, height, effects, elapsedMs, resolveGeometry, this);
+    return paintWebVideoEffectsInternal(ctx, width, height, effects, elapsedMs, resolveGeometry, this, theme);
   }
 
   clearCaches(): void {
@@ -579,8 +830,9 @@ export function paintWebVideoEffects(
   effects: readonly WebVideoEffect[],
   elapsedMs: number,
   resolveGeometry: GeometryResolver,
+  theme?: EffectTheme,
 ): boolean {
-  return paintWebVideoEffectsInternal(ctx, width, height, effects, elapsedMs, resolveGeometry);
+  return paintWebVideoEffectsInternal(ctx, width, height, effects, elapsedMs, resolveGeometry, undefined, theme);
 }
 
 function paintWebVideoEffectsInternal(
@@ -591,12 +843,14 @@ function paintWebVideoEffectsInternal(
   elapsedMs: number,
   resolveGeometry: GeometryResolver,
   renderer?: WebVideoEffectRenderer,
+  theme: EffectTheme = DEFAULT_EFFECT_THEME,
 ): boolean {
   if (effects.length === 0 || width <= 0 || height <= 0) return false;
   ctx.clearRect(0, 0, width, height);
   let painted = false;
 
   for (const effect of effects) {
+    if (effect.kind === 'redact') continue;
     const env = envelopeAlpha(effect, elapsedMs);
     if (env <= 0) continue;
     painted = true;
@@ -1106,6 +1360,288 @@ function paintWebVideoEffectsInternal(
         ctx.strokeStyle = '#0b0f19';
         ctx.lineWidth = 1.6;
         ctx.stroke();
+        ctx.restore();
+        break;
+      }
+
+      case 'outline': {
+        const { boxes } = resolveBoxes(effect.id, effect.target, effect.visual, resolveGeometry);
+        if (boxes.length === 0) break;
+        const prog = evaluateOutlineDrawProgress(effect, elapsedMs);
+        if (prog <= 0) break;
+
+        const scale = height / 720;
+        const lw = Math.max(1.5, effect.width * scale);
+        const padX = (effect.padding?.x ?? 0.008) * width;
+        const padY = (effect.padding?.y ?? 0.008) * height;
+        const radius = (effect.radius ?? 8) * scale;
+        const style = effect.style ?? 'solid';
+        const shape = effect.shape ?? 'rounded-rect';
+
+        ctx.strokeStyle = hexToRgba(effect.color, effect.opacity * env);
+        ctx.lineWidth = lw;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        for (const b of boxes) {
+          const x = b.x * width - padX;
+          const y = b.y * height - padY;
+          const w = Math.max(1, b.width * width + padX * 2);
+          const h = Math.max(1, b.height * height + padY * 2);
+
+          if (style === 'brackets') {
+            if (shape === 'ellipse') {
+              const rx = w / 2;
+              const ry = h / 2;
+              const cx = x + rx;
+              const cy = y + ry;
+              const span = (Math.PI / 5) * prog;
+              const corners = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
+              for (const mid of corners) {
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, rx, ry, 0, mid - span / 2, mid + span / 2);
+                ctx.stroke();
+              }
+            } else {
+              const arm = clamp(Math.min(w, h) * 0.24, 10 * scale, 28 * scale) * prog;
+              const r = Math.min(radius, arm * 0.5, w / 2, h / 2);
+              // Top-left
+              ctx.beginPath();
+              ctx.moveTo(x, y + arm);
+              ctx.lineTo(x, y + r);
+              if (r > 0) ctx.quadraticCurveTo(x, y, x + r, y);
+              ctx.lineTo(x + arm, y);
+              ctx.stroke();
+              // Top-right
+              ctx.beginPath();
+              ctx.moveTo(x + w - arm, y);
+              ctx.lineTo(x + w - r, y);
+              if (r > 0) ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+              ctx.lineTo(x + w, y + arm);
+              ctx.stroke();
+              // Bottom-right
+              ctx.beginPath();
+              ctx.moveTo(x + w, y + h - arm);
+              ctx.lineTo(x + w, y + h - r);
+              if (r > 0) ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+              ctx.lineTo(x + w - arm, y + h);
+              ctx.stroke();
+              // Bottom-left
+              ctx.beginPath();
+              ctx.moveTo(x + arm, y + h);
+              ctx.lineTo(x + r, y + h);
+              if (r > 0) ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+              ctx.lineTo(x, y + h - arm);
+              ctx.stroke();
+            }
+          } else {
+            let perimeter: number;
+            if (shape === 'ellipse') {
+              const rx = w / 2;
+              const ry = h / 2;
+              // Ramanujan perimeter approximation
+              perimeter = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+              ctx.beginPath();
+              ctx.ellipse(x + rx, y + ry, rx, ry, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+              if (style === 'dashed') ctx.setLineDash([lw * 3, lw * 2]);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            } else {
+              const r = Math.min(radius, w / 2, h / 2);
+              perimeter = 2 * (w + h) - 8 * r + 2 * Math.PI * r;
+              roundedRectPath(ctx, x, y, w, h, r);
+              if (style === 'dashed') {
+                if (prog < 1) {
+                  ctx.setLineDash(buildDashedRevealPattern(lw * 3, lw * 2, perimeter * prog, perimeter));
+                } else {
+                  ctx.setLineDash([lw * 3, lw * 2]);
+                }
+              } else if (prog < 1) {
+                ctx.setLineDash([perimeter * prog, perimeter]);
+              }
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+          }
+        }
+        break;
+      }
+
+      case 'callout': {
+        const { boxes } = resolveBoxes(effect.id, effect.target, effect.visual, resolveGeometry);
+        if (boxes.length === 0) break;
+        const pt = anchorPoint(boxes[0], effect.anchor ?? 'center');
+        const ax = pt.x * width;
+        const ay = pt.y * height;
+
+        const scale = height / 720;
+        const padX = 14 * scale;
+        const padY = 11 * scale;
+        const cardRadius = 10 * scale;
+        const margin = 12 * scale;
+        const offsetPx = (effect.offset ?? 28) * scale;
+        const maxCardW = Math.min((effect.max_width ?? 280) * scale, Math.max(80, width - margin * 2));
+        const innerMaxW = Math.max(40, maxCardW - padX * 2);
+
+        const titleSize = Math.max(11, Math.round(14 * scale));
+        const bodySize = Math.max(10, Math.round(12.5 * scale));
+        const badgeSize = Math.max(9, Math.round(11 * scale));
+        const titleLineH = titleSize * 1.3;
+        const bodyLineH = bodySize * 1.4;
+        const fontFamily = theme.font || DEFAULT_EFFECT_THEME.font;
+
+        const badgeText = effect.badge;
+        let badgeW = 0;
+        const badgeH = badgeText ? badgeSize * 1.6 : 0;
+        const badgeGap = badgeText ? 8 * scale : 0;
+        if (badgeText) {
+          ctx.font = `700 ${badgeSize}px ${fontFamily}`;
+          badgeW = Math.max(badgeH, ctx.measureText(badgeText).width + 12 * scale);
+        }
+
+        const titleLines: string[] = [];
+        let maxTextW = 0;
+        if (effect.title) {
+          ctx.font = `700 ${titleSize}px ${fontFamily}`;
+          const avail = Math.max(40, innerMaxW - badgeW - badgeGap);
+          titleLines.push(...wrapCanvasText(ctx, effect.title, avail));
+          for (const line of titleLines) {
+            maxTextW = Math.max(maxTextW, ctx.measureText(line).width + badgeW + badgeGap);
+          }
+        }
+
+        const bodyLines: string[] = [];
+        if (effect.text) {
+          ctx.font = `500 ${bodySize}px ${fontFamily}`;
+          const avail = !effect.title && badgeText ? Math.max(40, innerMaxW - badgeW - badgeGap) : innerMaxW;
+          bodyLines.push(...wrapCanvasText(ctx, effect.text, avail));
+          for (const line of bodyLines) {
+            const extra = !effect.title && badgeText ? badgeW + badgeGap : 0;
+            maxTextW = Math.max(maxTextW, ctx.measureText(line).width + extra);
+          }
+        }
+
+        const contentW = Math.min(innerMaxW, Math.max(badgeW, maxTextW));
+        const titleBlockH = titleLines.length > 0 ? Math.max(badgeH, titleLines.length * titleLineH) : 0;
+        const bodyBlockH = bodyLines.length > 0
+          ? (!effect.title && badgeText ? Math.max(badgeH, bodyLines.length * bodyLineH) : bodyLines.length * bodyLineH)
+          : 0;
+        const sectionGap = titleBlockH > 0 && bodyBlockH > 0 ? 5 * scale : 0;
+        const cardW = Math.min(maxCardW, contentW + padX * 2);
+        const cardH = padY * 2 + titleBlockH + sectionGap + bodyBlockH;
+
+        const layout = computeCalloutLayout(
+          ax,
+          ay,
+          cardW,
+          cardH,
+          width,
+          height,
+          effect.placement ?? 'auto',
+          offsetPx,
+          margin,
+        );
+
+        const alpha = clamp((effect.opacity ?? 1) * env, 0, 1);
+        const accentColor = effect.color ?? theme.accent;
+        const bgFill = effect.background ?? theme.surface;
+        const inkColor = effect.color ?? theme.ink;
+        const bodyColor = effect.color ?? (effect.title ? theme.inkMuted : theme.ink);
+
+        ctx.globalAlpha = alpha;
+
+        // Leader line from target anchor to nearest point on clamped card edge
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = Math.max(1.5, 2 * scale);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(layout.connectX, layout.connectY);
+        ctx.stroke();
+
+        // Anchor dot
+        const dotR = Math.max(3, 4 * scale);
+        ctx.fillStyle = accentColor;
+        ctx.beginPath();
+        ctx.arc(ax, ay, dotR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = bgFill;
+        ctx.lineWidth = Math.max(1.2, 1.8 * scale);
+        ctx.stroke();
+
+        // Card container with subtle shadow
+        ctx.save();
+        ctx.shadowColor = theme.isLight ? 'rgba(15, 23, 42, 0.18)' : 'rgba(0, 0, 0, 0.42)';
+        ctx.shadowBlur = 16 * scale;
+        ctx.shadowOffsetY = 5 * scale;
+        roundedRectPath(ctx, layout.x, layout.y, layout.width, layout.height, cardRadius);
+        ctx.fillStyle = bgFill;
+        ctx.fill();
+        ctx.restore();
+
+        roundedRectPath(ctx, layout.x, layout.y, layout.width, layout.height, cardRadius);
+        ctx.strokeStyle = effect.color ? hexToRgba(effect.color, 0.45) : theme.border;
+        ctx.lineWidth = Math.max(1, 1.2 * scale);
+        ctx.stroke();
+
+        // Badge + Title + Text (clipped to clamped card bounds and truncated if height-constrained)
+        ctx.save();
+        roundedRectPath(ctx, layout.x, layout.y, layout.width, layout.height, cardRadius);
+        ctx.clip();
+
+        const maxContentBottom = layout.y + layout.height - padY;
+        const truncateWithEllipsis = (line: string, maxW: number): string => {
+          let trimmed = line.trimEnd();
+          if (ctx.measureText(`${trimmed}…`).width <= maxW) return `${trimmed}…`;
+          while (trimmed.length > 1 && ctx.measureText(`${trimmed}…`).width > maxW) {
+            trimmed = trimmed.slice(0, -1).trimEnd();
+          }
+          return `${trimmed}…`;
+        };
+
+        let curY = layout.y + padY;
+        const leftX = layout.x + padX;
+        if (badgeText && curY < maxContentBottom) {
+          const badgeY = curY;
+          roundedRectPath(ctx, leftX, badgeY, badgeW, badgeH, badgeH / 2);
+          ctx.fillStyle = accentColor;
+          ctx.fill();
+          ctx.font = `700 ${badgeSize}px ${fontFamily}`;
+          ctx.fillStyle = theme.accentInk;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(badgeText, leftX + badgeW / 2, badgeY + badgeH / 2 + 0.5 * scale);
+        }
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        if (titleLines.length > 0 && curY < maxContentBottom) {
+          ctx.font = `700 ${titleSize}px ${fontFamily}`;
+          ctx.fillStyle = inkColor;
+          const tx = leftX + badgeW + badgeGap;
+          const availTitleW = Math.max(24, layout.width - padX * 2 - badgeW - badgeGap);
+          const maxTitleRows = Math.max(1, Math.floor((maxContentBottom - curY) / titleLineH));
+          const visibleTitleRows = Math.min(titleLines.length, maxTitleRows);
+          for (let i = 0; i < visibleTitleRows; i++) {
+            const isTruncated = i === visibleTitleRows - 1 && visibleTitleRows < titleLines.length;
+            const text = isTruncated ? truncateWithEllipsis(titleLines[i], availTitleW) : titleLines[i];
+            ctx.fillText(text, tx, curY + i * titleLineH);
+          }
+          curY += Math.max(badgeH, visibleTitleRows * titleLineH) + sectionGap;
+        }
+        if (bodyLines.length > 0 && curY + bodySize * 0.8 <= maxContentBottom) {
+          ctx.font = `500 ${bodySize}px ${fontFamily}`;
+          ctx.fillStyle = bodyColor;
+          const bx = !effect.title && badgeText ? leftX + badgeW + badgeGap : leftX;
+          const availBodyW = Math.max(24, layout.width - padX * 2 - (!effect.title && badgeText ? badgeW + badgeGap : 0));
+          const maxBodyRows = Math.max(1, Math.floor((maxContentBottom - curY) / bodyLineH));
+          const visibleBodyRows = Math.min(bodyLines.length, maxBodyRows);
+          for (let i = 0; i < visibleBodyRows; i++) {
+            const isTruncated = i === visibleBodyRows - 1 && visibleBodyRows < bodyLines.length;
+            const text = isTruncated ? truncateWithEllipsis(bodyLines[i], availBodyW) : bodyLines[i];
+            ctx.fillText(text, bx, curY + i * bodyLineH);
+          }
+        }
         ctx.restore();
         break;
       }
