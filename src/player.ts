@@ -536,7 +536,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           <button id="wv-chapter-pill" type="button" title="Open chapters">Chapters</button>
           <button id="wv-next-btn" type="button" title="Next chapter (])" aria-label="Next chapter">${iconSvg('next')}</button>
           <span id="wv-time">0:00 / 0:00</span>
-          <button id="wv-interaction-pill" type="button" title="Resume playback (Space)" aria-label="Paused for interaction — resume playback" hidden><span class="wv-interaction-dot" aria-hidden="true"></span><span class="wv-interaction-label">Paused for interaction</span></button>
+          <button id="wv-interaction-pill" type="button" title="Resume playback (Space)" aria-label="Paused for interaction — resume playback" hidden><span class="wv-interaction-dot" aria-hidden="true"></span><span class="wv-interaction-label">Paused · Interact</span></button>
           <span class="wv-spacer"></span>
           <select id="wv-lang-select" class="wv-select-pill" aria-label="Language" hidden></select>
           <button id="wv-music-btn" type="button" title="Background music" aria-label="Background music" aria-expanded="false" hidden>${iconSvg('music')}</button>

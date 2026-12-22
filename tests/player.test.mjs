@@ -5184,7 +5184,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     ], 'scrubber renders markers only for interactions with pause');
     assert.deepEqual(result.onInteractionPause, {
       hidden: false,
-      text: 'Paused for interaction',
+      text: 'Paused · Interact',
       title: 'Resume playback (Space)',
       pauseReason: 'interaction',
     });
