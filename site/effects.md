@@ -42,11 +42,76 @@ Seven built-in vector effects render on a DPR-scaled canvas without baking overl
 - **`underline`** — Set `width` and choose `solid` or `dashed`. The same indexed word schedule controls the wipe.
 - **`spotlight`** — Supply `targets[]` even for a single cutout. Choose `rounded-rect` or `ellipse`.
 - **`laser`** — Set `points[]`, `radius`, `color` and `opacity`. Each point can set `dwell_ms` to hold at that point before moving across the remaining effect duration (both head and trail honor `dwell_ms`).
-- **`arrow`** — Curved or straight directional arrow between normalized points or measured target anchors.
+- **`arrow`** — Curved or straight directional arrow between normalized points or measured target anchors. Set `draw_ms` (`>= 0`) for progressive draw-on from `from` to `to`, and `flow` (`{ style?: "dots" | "dash" | "pulse", speed?, count?, color? }`) for master-clock-locked directional traffic along the path.
 - **`stamp`** — Animated callout badge (`fade` or `pop`) with optional icon (`check`, `cross`, `warning`, `star`, `info`, `arrow-right`) and label.
-- **`cursor`** — Each sample and click requires `at_ms`, `x` and `y`. Set `color` on the effect and optional `duration_ms` on each click.
+- **`cursor`** — Pointer path and click ripples driven by `samples[]` and optional `clicks[]`. Each sample or click accepts either `{ at_ms, x, y }` or `{ at_ms, target, anchor? }` so paths automatically track live measured elements across layouts and languages. Samples also accept inline `click: true` and `click_duration_ms` (default `450`).
 
 See the [complete seven-effect example](/spec#effect-conformance-example).
+
+### DOM-targeted cursor and animated flow arrows
+
+Bind `cursor` waypoints and `arrow` endpoints to live HTML selectors (with optional fallback `box` coordinates) to keep product tours and architecture diagrams aligned across responsive breakpoints and localized builds:
+
+```json
+{
+  "version": 1,
+  "viewport": { "width": 1280, "height": 720 },
+  "duration_ms": 5000,
+  "visuals": [
+    { "id": "app", "kind": "html", "src": "views/app.html", "start_ms": 0, "end_ms": 5000 }
+  ],
+  "effects": [
+    {
+      "id": "tour-cursor",
+      "kind": "cursor",
+      "visual": "app",
+      "start_ms": 0,
+      "end_ms": 2600,
+      "color": "#38bdf8",
+      "samples": [
+        { "at_ms": 0, "x": 0.15, "y": 0.2 },
+        {
+          "at_ms": 1100,
+          "target": {
+            "selector": "#deploy-btn",
+            "box": { "x": 0.62, "y": 0.54, "width": 0.18, "height": 0.08 }
+          },
+          "anchor": "center",
+          "click": true,
+          "click_duration_ms": 400
+        },
+        {
+          "at_ms": 2200,
+          "target": { "selector": "#status-pill" },
+          "anchor": "center"
+        }
+      ],
+      "clicks": [
+        {
+          "at_ms": 2250,
+          "target": { "selector": "#status-pill" },
+          "duration_ms": 380
+        }
+      ]
+    },
+    {
+      "id": "request-flow",
+      "kind": "arrow",
+      "visual": "app",
+      "start_ms": 2400,
+      "end_ms": 5000,
+      "from": { "target": { "selector": "#api-gateway" }, "anchor": "right" },
+      "to": { "target": { "selector": "#db-primary" }, "anchor": "left" },
+      "color": "#38bdf8",
+      "opacity": 0.95,
+      "width": 3,
+      "curve": -0.14,
+      "draw_ms": 600,
+      "flow": { "style": "pulse", "speed": 1.2, "count": 3, "color": "#f8fafc" }
+    }
+  ]
+}
+```
 
 Set `visual` on an effect to bind it to a specific layer's local `0..1` coordinates, `z`, `space`, and motion transform; omit `visual` for stage-wide coordinates.
 

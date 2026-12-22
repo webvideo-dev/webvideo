@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chapter } from './helpers/fixtures.mjs';
-import { sampleLaserPosition } from '../dist/effects.js';
+import { chapter, manifest } from './helpers/fixtures.mjs';
+import {
+  computeStaticEffectsKey,
+  evaluateArrowDrawProgress,
+  evaluateArrowFlowPackets,
+  sampleCursorPosition,
+  sampleLaserPosition,
+} from '../dist/effects.js';
+import { prepareTimeline } from '../dist/timeline.js';
 import { parseWebVtt } from '../dist/vtt.js';
 import {
   resolveSubVideoNesting,
@@ -642,4 +649,76 @@ test('evaluateVideoSegmentTime holds the nearest source boundary in segment gaps
   const subHold = evaluateSubVideoClock({ start_ms: 0, end_ms: 4000, segments }, 1999, true, 1, 10000);
   assert.equal(subHold.active, false);
   assert.equal(subHold.timeMs, 7000);
+});
+
+test('prepareTimeline registers DOM measurement targets for cursor samples and clicks', () => {
+  const m = manifest({
+    duration_ms: 4000,
+    visuals: [{ id: 'app', kind: 'html', src: 'app.html', start_ms: 0, end_ms: 4000 }],
+    effects: [
+      {
+        id: 'tour',
+        kind: 'cursor',
+        visual: 'app',
+        start_ms: 0,
+        end_ms: 3000,
+        samples: [
+          { at_ms: 0, x: 0.1, y: 0.1 },
+          { at_ms: 1000, target: { selector: '#deploy-btn' }, click: true },
+          { at_ms: 2000, target: { box: { x: 0.5, y: 0.5, width: 0.1, height: 0.1 } } },
+        ],
+        clicks: [
+          { at_ms: 2200, target: { text: 'Status', occurrence: 0 } },
+        ],
+      },
+    ],
+  });
+  const tl = prepareTimeline(m);
+  const targets = tl.measureTargetsByVisual.get('app') ?? [];
+  assert.deepEqual(
+    targets.map(t => ({ id: t.id, selector: t.target.selector, text: t.target.text })),
+    [
+      { id: 'tour:sample:1', selector: '#deploy-btn', text: undefined },
+      { id: 'tour:click:0', selector: undefined, text: 'Status' },
+    ],
+  );
+});
+
+test('cursor sampling and arrow draw_ms/flow helpers are deterministic across seeks', () => {
+  const samples = [
+    { at_ms: 100, x: 0.2, y: 0.4 },
+    { at_ms: 500, x: 0.6, y: 0.8 },
+  ];
+  assert.deepEqual(sampleCursorPosition(samples, 0), { x: 0.2, y: 0.4 });
+  const midCursor = sampleCursorPosition(samples, 300);
+  assert.ok(midCursor && Math.abs(midCursor.x - 0.4) < 1e-9 && Math.abs(midCursor.y - 0.6) < 1e-9);
+  assert.deepEqual(sampleCursorPosition(samples, 900), { x: 0.6, y: 0.8 });
+
+  const instantArrow = {
+    id: 'a0', kind: 'arrow', start_ms: 1000, end_ms: 3000, in_ms: 0, out_ms: 0,
+    from: { x: 0.1, y: 0.5 }, to: { x: 0.9, y: 0.5 }, color: '#ffffff', opacity: 1, width: 3,
+    draw_ms: 0,
+  };
+  assert.equal(evaluateArrowDrawProgress(instantArrow, 1000), 1);
+  assert.notEqual(computeStaticEffectsKey([instantArrow], 1000, 1280, 720, 1), null);
+
+  const drawnArrow = { ...instantArrow, id: 'a1', draw_ms: 600 };
+  assert.equal(evaluateArrowDrawProgress(drawnArrow, 1000), 0);
+  const midProg = evaluateArrowDrawProgress(drawnArrow, 1300);
+  assert.ok(midProg > 0.5 && midProg < 1, `Expected ease-out progress > 0.5, got ${midProg}`);
+  assert.equal(evaluateArrowDrawProgress(drawnArrow, 1600), 1);
+  assert.equal(computeStaticEffectsKey([drawnArrow], 1300, 1280, 720, 1), null);
+  assert.notEqual(computeStaticEffectsKey([drawnArrow], 1700, 1280, 720, 1), null);
+
+  const flowArrow = { ...instantArrow, id: 'a2', flow: { style: 'dots', speed: 1, count: 3 } };
+  assert.equal(computeStaticEffectsKey([flowArrow], 2000, 1280, 720, 1), null);
+  assert.deepEqual(
+    evaluateArrowFlowPackets(3, 1, 1500, 1000, 1).map(u => Number(u.toFixed(4))),
+    [0.5, 0.8333, 0.1667],
+  );
+  // Packets beyond current draw progress are withheld
+  assert.deepEqual(
+    evaluateArrowFlowPackets(3, 1, 1500, 1000, 0.4).map(u => Number(u.toFixed(4))),
+    [0.1667],
+  );
 });

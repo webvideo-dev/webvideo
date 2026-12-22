@@ -188,6 +188,106 @@ export interface ResolvedLaserPoint {
   dwell_ms?: number;
 }
 
+export interface ResolvedCursorSample {
+  at_ms: number;
+  x: number;
+  y: number;
+  click?: boolean;
+  click_duration_ms?: number;
+}
+
+export function sampleCursorPosition(
+  samples: readonly ResolvedCursorSample[],
+  elapsedMs: number,
+): { x: number; y: number } | undefined {
+  if (samples.length === 0) return undefined;
+  if (samples.length === 1 || elapsedMs <= samples[0].at_ms) {
+    return { x: samples[0].x, y: samples[0].y };
+  }
+  const last = samples[samples.length - 1];
+  if (elapsedMs >= last.at_ms) {
+    return { x: last.x, y: last.y };
+  }
+  let i = 0;
+  while (i < samples.length - 1 && samples[i + 1].at_ms <= elapsedMs) i++;
+  const a = samples[i];
+  const b = samples[i + 1];
+  const span = Math.max(1, b.at_ms - a.at_ms);
+  const t = clamp((elapsedMs - a.at_ms) / span, 0, 1);
+  return {
+    x: lerp(a.x, b.x, t),
+    y: lerp(a.y, b.y, t),
+  };
+}
+
+export function evaluateArrowDrawProgress(
+  effect: Pick<Extract<WebVideoEffect, { kind: 'arrow' }>, 'start_ms' | 'end_ms' | 'in_ms' | 'draw_ms'>,
+  elapsedMs: number,
+): number {
+  if (effect.draw_ms !== undefined) {
+    if (effect.draw_ms <= 0) return 1;
+    return applyEasing(clamp((elapsedMs - effect.start_ms) / effect.draw_ms, 0, 1), 'ease-out');
+  }
+  const drawDur = Math.max(1, Math.min(effect.in_ms ?? 320, effect.end_ms - effect.start_ms));
+  return applyEasing(clamp((elapsedMs - effect.start_ms) / drawDur, 0, 1), 'ease-out');
+}
+
+export function evaluateArrowFlowPackets(
+  count: number,
+  speed: number,
+  elapsedMs: number,
+  startMs: number,
+  maxProgress = 1,
+): number[] {
+  const n = Math.max(1, Math.floor(count));
+  const spd = speed > 0 ? speed : 1;
+  const dtSec = Math.max(0, elapsedMs - startMs) / 1000;
+  const phase = (dtSec * spd) % 1;
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const u = (phase + i / n) % 1;
+    if (u <= maxProgress) out.push(u);
+  }
+  return out;
+}
+
+function evalQuadBezier(
+  x1: number,
+  y1: number,
+  cx: number,
+  cy: number,
+  x2: number,
+  y2: number,
+  t: number,
+): { x: number; y: number } {
+  const inv = 1 - t;
+  return {
+    x: inv * inv * x1 + 2 * inv * t * cx + t * t * x2,
+    y: inv * inv * y1 + 2 * inv * t * cy + t * t * y2,
+  };
+}
+
+function estimateQuadBezierLength(
+  x1: number,
+  y1: number,
+  cx: number,
+  cy: number,
+  x2: number,
+  y2: number,
+  segments = 16,
+): number {
+  let total = 0;
+  let prevX = x1;
+  let prevY = y1;
+  for (let i = 1; i <= segments; i++) {
+    const pt = evalQuadBezier(x1, y1, cx, cy, x2, y2, i / segments);
+    total += Math.hypot(pt.x - prevX, pt.y - prevY);
+    prevX = pt.x;
+    prevY = pt.y;
+  }
+  return Math.max(1, total);
+}
+
 export function sampleLaserPosition(
   points: readonly ResolvedLaserPoint[],
   startMs: number,
@@ -278,6 +378,11 @@ export function computeStaticEffectsKey(
         break;
       }
       case 'arrow': {
+        if (effect.flow) return null;
+        if (effect.draw_ms !== undefined) {
+          if (effect.draw_ms > 0 && elapsedMs < effect.start_ms + effect.draw_ms) return null;
+          break;
+        }
         const drawDur = Math.max(1, Math.min(effect.in_ms ?? 320, effect.end_ms - effect.start_ms));
         if (elapsedMs < effect.start_ms + drawDur) return null;
         break;
@@ -745,8 +850,8 @@ function paintWebVideoEffectsInternal(
         const cx = (x1 + x2) / 2 - (dy / len) * curve * len;
         const cy = (y1 + y2) / 2 + (dx / len) * curve * len;
 
-        const drawDur = Math.max(1, Math.min(effect.in_ms ?? 320, effect.end_ms - effect.start_ms));
-        const prog = applyEasing(clamp((elapsedMs - effect.start_ms) / drawDur, 0, 1), 'ease-out');
+        const prog = evaluateArrowDrawProgress(effect, elapsedMs);
+        if (prog <= 0) break;
 
         // Subdivide quadratic Bezier up to prog
         const qx = lerp(lerp(x1, cx, prog), lerp(cx, x2, prog), prog);
@@ -754,27 +859,114 @@ function paintWebVideoEffectsInternal(
         const c1x = lerp(x1, cx, prog);
         const c1y = lerp(y1, cy, prog);
 
-        const lw = Math.max(1.5, effect.width * (height / 720));
-        ctx.strokeStyle = hexToRgba(effect.color, effect.opacity * env);
-        ctx.fillStyle = hexToRgba(effect.color, effect.opacity * env);
+        const scale = height / 720;
+        const lw = Math.max(1.5, effect.width * scale);
+        const baseAlpha = effect.opacity * env;
+        const flow = effect.flow;
+        const flowStyle = flow?.style ?? 'dots';
+        const flowSpeed = flow?.speed ?? 1;
+        const flowCount = flow?.count ?? 3;
+        const flowColor = flow?.color ?? effect.color;
+
         ctx.lineWidth = lw;
         ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.quadraticCurveTo(c1x, c1y, qx, qy);
-        ctx.stroke();
+
+        if (flow && flowStyle === 'dash') {
+          // Faint continuous guide track beneath marching dashes
+          ctx.strokeStyle = hexToRgba(effect.color, baseAlpha * 0.25);
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.quadraticCurveTo(c1x, c1y, qx, qy);
+          ctx.stroke();
+
+          const arcLen = estimateQuadBezierLength(x1, y1, cx, cy, x2, y2);
+          const period = Math.max(lw * 4, arcLen / Math.max(1, flowCount * 2));
+          const dashLen = period * 0.55;
+          const gapLen = period * 0.45;
+          const dtSec = Math.max(0, elapsedMs - effect.start_ms) / 1000;
+          ctx.strokeStyle = hexToRgba(flowColor, baseAlpha);
+          ctx.setLineDash([dashLen, gapLen]);
+          ctx.lineDashOffset = -(dtSec * flowSpeed * arcLen);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.quadraticCurveTo(c1x, c1y, qx, qy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.lineDashOffset = 0;
+        } else {
+          ctx.strokeStyle = hexToRgba(effect.color, baseAlpha);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.quadraticCurveTo(c1x, c1y, qx, qy);
+          ctx.stroke();
+        }
+
+        // Directional flow packets (dots / pulse) along Bezier up to prog
+        if (flow && (flowStyle === 'dots' || flowStyle === 'pulse')) {
+          const packets = evaluateArrowFlowPackets(flowCount, flowSpeed, elapsedMs, effect.start_ms, prog);
+          for (const u of packets) {
+            const edgeFade = Math.min(clamp(u / 0.08, 0, 1), clamp((1 - u) / 0.08, 0, 1));
+            const packetAlpha = baseAlpha * edgeFade;
+            if (packetAlpha <= 0) continue;
+
+            if (flowStyle === 'dots') {
+              const pt = evalQuadBezier(x1, y1, cx, cy, x2, y2, u);
+              const outerR = Math.max(lw * 1.45, 4.5 * scale);
+              const innerR = Math.max(lw * 0.72, 2.2 * scale);
+              ctx.fillStyle = hexToRgba(flowColor, packetAlpha);
+              ctx.beginPath();
+              ctx.arc(pt.x, pt.y, outerR, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = hexToRgba('#ffffff', packetAlpha * 0.9);
+              ctx.beginPath();
+              ctx.arc(pt.x, pt.y, innerR, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              const tailSpan = Math.min(0.18, 0.5 / Math.max(1, flowCount));
+              const steps = 8;
+              ctx.lineCap = 'round';
+              for (let s = 1; s <= steps; s++) {
+                const t0 = Math.max(0, u - tailSpan * (1 - (s - 1) / steps));
+                const t1 = Math.max(0, u - tailSpan * (1 - s / steps));
+                if (t1 <= t0) continue;
+                const a = evalQuadBezier(x1, y1, cx, cy, x2, y2, t0);
+                const b = evalQuadBezier(x1, y1, cx, cy, x2, y2, t1);
+                const frac = s / steps;
+                ctx.strokeStyle = hexToRgba(flowColor, packetAlpha * frac * 0.85);
+                ctx.lineWidth = Math.max(1.5, lw * (0.9 + 1.3 * frac));
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.y);
+                ctx.lineTo(b.x, b.y);
+                ctx.stroke();
+              }
+              const head = evalQuadBezier(x1, y1, cx, cy, x2, y2, u);
+              const headR = Math.max(lw * 1.15, 3.6 * scale);
+              ctx.fillStyle = hexToRgba('#ffffff', packetAlpha * 0.95);
+              ctx.beginPath();
+              ctx.arc(head.x, head.y, headR, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
 
         // Arrowhead tangent at prog
-        const tx = 2 * (1 - prog) * (cx - x1) + 2 * prog * (x2 - cx);
-        const ty = 2 * (1 - prog) * (cy - y1) + 2 * prog * (y2 - cy);
-        const angle = Math.atan2(ty, tx);
-        const headLen = Math.max(10, lw * 3.6);
-        ctx.beginPath();
-        ctx.moveTo(qx, qy);
-        ctx.lineTo(qx - headLen * Math.cos(angle - Math.PI / 6), qy - headLen * Math.sin(angle - Math.PI / 6));
-        ctx.lineTo(qx - headLen * Math.cos(angle + Math.PI / 6), qy - headLen * Math.sin(angle + Math.PI / 6));
-        ctx.closePath();
-        ctx.fill();
+        const headScale = effect.draw_ms !== undefined && effect.draw_ms > 0
+          ? clamp(prog / 0.12, 0, 1)
+          : 1;
+        if (headScale > 0) {
+          const tx = 2 * (1 - prog) * (cx - x1) + 2 * prog * (x2 - cx);
+          const ty = 2 * (1 - prog) * (cy - y1) + 2 * prog * (y2 - cy);
+          const angle = Math.atan2(ty, tx);
+          const headLen = Math.max(10, lw * 3.6) * headScale;
+          ctx.fillStyle = hexToRgba(effect.color, baseAlpha);
+          ctx.beginPath();
+          ctx.moveTo(qx, qy);
+          ctx.lineTo(qx - headLen * Math.cos(angle - Math.PI / 6), qy - headLen * Math.sin(angle - Math.PI / 6));
+          ctx.lineTo(qx - headLen * Math.cos(angle + Math.PI / 6), qy - headLen * Math.sin(angle + Math.PI / 6));
+          ctx.closePath();
+          ctx.fill();
+        }
         break;
       }
 
@@ -834,46 +1026,70 @@ function paintWebVideoEffectsInternal(
       case 'cursor': {
         const samples = effect.samples;
         if (!samples || samples.length === 0) break;
-        let cx = samples[0].x;
-        let cy = samples[0].y;
-        if (elapsedMs >= samples[samples.length - 1].at_ms) {
-          cx = samples[samples.length - 1].x;
-          cy = samples[samples.length - 1].y;
-        } else if (elapsedMs > samples[0].at_ms) {
-          let i = 0;
-          while (i < samples.length - 1 && samples[i + 1].at_ms <= elapsedMs) i++;
-          const a = samples[i];
-          const b = samples[i + 1];
-          const span = Math.max(1, b.at_ms - a.at_ms);
-          const t = clamp((elapsedMs - a.at_ms) / span, 0, 1);
-          cx = lerp(a.x, b.x, t);
-          cy = lerp(a.y, b.y, t);
-        }
 
-        const color = effect.color ?? '#38bdf8';
-        const px = cx * width;
-        const py = cy * height;
-        const scale = height / 720;
-
-        // Click ripples
-        if (effect.clicks) {
-          for (const click of effect.clicks) {
-            const dur = click.duration_ms ?? 450;
-            const dt = elapsedMs - click.at_ms;
-            if (dt < 0 || dt > dur) continue;
-            const p = dt / dur;
-            const r = lerp(4 * scale, 28 * scale, applyEasing(p, 'ease-out'));
-            ctx.strokeStyle = hexToRgba(color, (1 - p) * env * 0.9);
-            ctx.lineWidth = Math.max(1.5, 2.5 * scale);
-            ctx.beginPath();
-            ctx.arc(click.x * width, click.y * height, r, 0, Math.PI * 2);
-            ctx.stroke();
+        const resolvedSamples: ResolvedCursorSample[] = [];
+        for (let idx = 0; idx < samples.length; idx++) {
+          const sample = samples[idx];
+          const coord = resolveEndpoint(`${effect.id}:sample:${idx}`, sample, effect.visual, resolveGeometry);
+          if (coord) {
+            resolvedSamples.push({
+              at_ms: sample.at_ms,
+              x: coord.x,
+              y: coord.y,
+              click: sample.click,
+              click_duration_ms: sample.click_duration_ms,
+            });
           }
         }
 
+        const color = effect.color ?? '#38bdf8';
+        const scale = height / 720;
+
+        // Collect click ripples from inline sample clicks and explicit clicks[]
+        const resolvedClicks: Array<{ at_ms: number; x: number; y: number; duration_ms: number }> = [];
+        for (const s of resolvedSamples) {
+          if (s.click) {
+            resolvedClicks.push({
+              at_ms: s.at_ms,
+              x: s.x,
+              y: s.y,
+              duration_ms: s.click_duration_ms ?? 450,
+            });
+          }
+        }
+        if (effect.clicks) {
+          for (let idx = 0; idx < effect.clicks.length; idx++) {
+            const click = effect.clicks[idx];
+            const coord = resolveEndpoint(`${effect.id}:click:${idx}`, click, effect.visual, resolveGeometry);
+            if (coord) {
+              resolvedClicks.push({
+                at_ms: click.at_ms,
+                x: coord.x,
+                y: coord.y,
+                duration_ms: click.duration_ms ?? 450,
+              });
+            }
+          }
+        }
+
+        for (const click of resolvedClicks) {
+          const dt = elapsedMs - click.at_ms;
+          if (dt < 0 || dt > click.duration_ms) continue;
+          const p = dt / click.duration_ms;
+          const r = lerp(4 * scale, 28 * scale, applyEasing(p, 'ease-out'));
+          ctx.strokeStyle = hexToRgba(color, (1 - p) * env * 0.9);
+          ctx.lineWidth = Math.max(1.5, 2.5 * scale);
+          ctx.beginPath();
+          ctx.arc(click.x * width, click.y * height, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        const pos = sampleCursorPosition(resolvedSamples, elapsedMs);
+        if (!pos) break;
+
         // Pointer arrow
         ctx.save();
-        ctx.translate(px, py);
+        ctx.translate(pos.x * width, pos.y * height);
         ctx.scale(scale, scale);
         ctx.globalAlpha = env;
         ctx.beginPath();

@@ -4522,4 +4522,172 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.equal(result.endedElapsedMs, 2700);
     assert.equal(result.finalStatus, 'paused');
   });
+
+  test('DOM-targeted cursor waypoints and arrow draw_ms/flow render deterministically in Chromium', async t => {
+    const appHtml = `<!doctype html><meta charset="utf-8"><style>
+      html,body{margin:0;width:100%;height:100%;background:#0f172a;position:relative;overflow:hidden}
+      #deploy-btn{position:absolute;left:70%;top:60%;width:16%;height:10%;background:#1e293b}
+      #api-gateway{position:absolute;left:12%;top:25%;width:12%;height:12%;background:#1e293b}
+      #db-primary{position:absolute;left:76%;top:25%;width:12%;height:12%;background:#1e293b}
+    </style><body>
+      <button id="deploy-btn">Deploy</button>
+      <div id="api-gateway">API</div>
+      <div id="db-primary">DB</div>
+      <script>
+        window.addEventListener('message', e => {
+          const msg = e.data;
+          if (!msg) return;
+          if (msg.type === 'webvideo:step') {
+            window.parent.postMessage({ type: 'webvideo:applied', view: msg.view, step: msg.step }, '*');
+          } else if (msg.type === 'webvideo:measure') {
+            const vw = window.innerWidth || 1280;
+            const vh = window.innerHeight || 720;
+            const geometry = {};
+            for (const item of msg.targets || []) {
+              const el = item.target.selector ? document.querySelector(item.target.selector) : null;
+              if (!el) continue;
+              const r = el.getBoundingClientRect();
+              geometry[item.id] = {
+                box: { x: r.left / vw, y: r.top / vh, width: r.width / vw, height: r.height / vh },
+              };
+            }
+            window.parent.postMessage({
+              type: 'webvideo:geometry',
+              requestId: msg.requestId,
+              view: msg.view,
+              step: msg.step,
+              geometry,
+            }, '*');
+          }
+        });
+      </script>
+    </body>`;
+
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 4000,
+        visuals: [
+          { id: 'app', kind: 'html', src: 'views/app/index.html', view: 'app', start_ms: 0, end_ms: 4000 },
+        ],
+        effects: [
+          {
+            id: 'cur',
+            kind: 'cursor',
+            visual: 'app',
+            start_ms: 0,
+            end_ms: 1500,
+            in_ms: 0,
+            out_ms: 0,
+            color: '#38bdf8',
+            samples: [
+              { at_ms: 0, x: 0.1, y: 0.8 },
+              {
+                at_ms: 800,
+                target: {
+                  selector: '#deploy-btn',
+                  box: { x: 0.15, y: 0.15, width: 0.1, height: 0.1 },
+                },
+                anchor: 'center',
+                click: true,
+                click_duration_ms: 400,
+              },
+            ],
+          },
+          {
+            id: 'flow-arrow',
+            kind: 'arrow',
+            visual: 'app',
+            start_ms: 1500,
+            end_ms: 4000,
+            in_ms: 0,
+            out_ms: 0,
+            from: { target: { selector: '#api-gateway' }, anchor: 'right' },
+            to: { target: { selector: '#db-primary' }, anchor: 'left' },
+            color: '#38bdf8',
+            opacity: 1,
+            width: 4,
+            draw_ms: 600,
+            flow: { style: 'dots', speed: 1, count: 3, color: '#ffffff' },
+          },
+        ],
+      }),
+      files: { 'views/app/index.html': appHtml },
+    });
+
+    const result = await run(async ({ win, get, until }) => {
+      const ctrl = await win.__webvideoReady;
+      const getEffectCanvas = () => get('#wv-stage-group > canvas.wv-effect-canvas');
+      const alphaSum = (canvas, nx, ny, radius = 14) => {
+        const ctx = canvas.getContext('2d');
+        const cx = Math.round(nx * canvas.width);
+        const cy = Math.round(ny * canvas.height);
+        const x0 = Math.max(0, cx - radius);
+        const y0 = Math.max(0, cy - radius);
+        const w = Math.min(canvas.width - x0, radius * 2);
+        const h = Math.min(canvas.height - y0, radius * 2);
+        const data = ctx.getImageData(x0, y0, w, h).data;
+        let sum = 0;
+        for (let i = 3; i < data.length; i += 4) sum += data[i];
+        return sum;
+      };
+      const canvasHash = canvas => {
+        const ctx = canvas.getContext('2d');
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let h = 2166136261;
+        for (let i = 0; i < data.length; i += 16) {
+          h = Math.imul(h ^ data[i], 16777619);
+        }
+        return h >>> 0;
+      };
+
+      // Seek to cursor click on measured #deploy-btn (center at 0.78, 0.65), far from fallback box (0.20, 0.20)
+      ctrl.seek(900);
+      await until(() => {
+        const c = getEffectCanvas();
+        return c && c.width > 0 && alphaSum(c, 0.78, 0.65, 24) > 0;
+      });
+      const canvas = getEffectCanvas();
+      const cursorAtMeasured = alphaSum(canvas, 0.78, 0.65, 24);
+      const cursorAtFallback = alphaSum(canvas, 0.2, 0.2, 16);
+
+      // Seek into arrow progressive draw (start=1500, draw_ms=600 -> at 1600ms, tip is near start, not at destination 0.76)
+      ctrl.seek(1600);
+      await until(() => alphaSum(canvas, 0.28, 0.31, 18) > 0);
+      const arrowEarlyStart = alphaSum(canvas, 0.28, 0.31, 18);
+      const arrowEarlyEnd = alphaSum(canvas, 0.74, 0.31, 12);
+
+      // Seek after draw_ms completes: flow packets animate between 2200ms and 2500ms and are deterministic on re-seek
+      ctrl.seek(2200);
+      await until(() => alphaSum(canvas, 0.74, 0.31, 18) > 0);
+      const hashAt2200a = canvasHash(canvas);
+      const arrowFullEnd = alphaSum(canvas, 0.74, 0.31, 18);
+
+      ctrl.seek(2500);
+      await until(() => canvasHash(canvas) !== hashAt2200a);
+      const hashAt2500 = canvasHash(canvas);
+
+      ctrl.seek(2200);
+      await until(() => canvasHash(canvas) === hashAt2200a);
+      const hashAt2200b = canvasHash(canvas);
+
+      return {
+        cursorAtMeasured,
+        cursorAtFallback,
+        arrowEarlyStart,
+        arrowEarlyEnd,
+        arrowFullEnd,
+        hashAt2200a,
+        hashAt2500,
+        hashAt2200b,
+      };
+    });
+
+    assert.ok(result.cursorAtMeasured > 0, 'Cursor and click ripple should render at measured #deploy-btn center');
+    assert.equal(result.cursorAtFallback, 0, 'Cursor should use live measured DOM geometry instead of fallback box');
+    assert.ok(result.arrowEarlyStart > 0, 'Arrow shaft should begin drawing near #api-gateway during draw_ms');
+    assert.equal(result.arrowEarlyEnd, 0, 'Arrow tip should not reach #db-primary early in draw_ms');
+    assert.ok(result.arrowFullEnd > 0, 'Arrow should reach #db-primary after draw_ms completes');
+    assert.notEqual(result.hashAt2200a, result.hashAt2500, 'Arrow flow packets should advance across master clock');
+    assert.equal(result.hashAt2200a, result.hashAt2200b, 'Seeking back to the same timestamp must reproduce identical flow pixels');
+  });
 });

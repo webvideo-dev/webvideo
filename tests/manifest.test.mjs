@@ -33,10 +33,11 @@ test('published examples and localized manifests conform to both validators', as
 });
 
 test('manifest examples in the specification and documentation guides are playable', async () => {
-  for (const path of ['SPEC.md', 'site/start.md', 'site/layers.md']) {
+  for (const path of ['SPEC.md', 'site/start.md', 'site/layers.md', 'site/effects.md']) {
     const md = await readFile(path, 'utf8');
     let count = 0;
     for (const [, raw] of md.matchAll(/`{3}json\n([\s\S]*?)\n`{3}/g)) {
+      if (!raw.trimStart().startsWith('{')) continue;
       const parsed = JSON.parse(raw);
       if (parsed?.version !== 1) continue;
       assertValid(parsed, path);
@@ -414,4 +415,106 @@ test('external video error messages explain failure causes and strip signed URL 
   const srcErr = formatVideoMediaError({ code: 4 }, 'main', signed, base);
   assert.match(srcErr, /Could not load video "main"/);
   assert.doesNotMatch(srcErr, /secret-token/);
+});
+
+test('DOM-targeted cursor waypoints and animated arrow draw_ms/flow conform to both validators', () => {
+  const valid = manifest({
+    duration_ms: 5000,
+    effects: [
+      {
+        id: 'cur',
+        kind: 'cursor',
+        start_ms: 0,
+        end_ms: 3000,
+        color: '#38bdf8',
+        samples: [
+          { at_ms: 0, x: 0.1, y: 0.2 },
+          {
+            at_ms: 1000,
+            target: { selector: '#deploy-btn', box: { x: 0.6, y: 0.5, width: 0.2, height: 0.1 } },
+            anchor: 'center',
+            click: true,
+            click_duration_ms: 400,
+          },
+          { at_ms: 2000, target: { text: 'Done', occurrence: 0 } },
+        ],
+        clicks: [
+          { at_ms: 2100, target: { selector: '#deploy-btn' }, anchor: 'top-left', duration_ms: 350 },
+          { at_ms: 2500, x: 0.5, y: 0.5 },
+        ],
+      },
+      {
+        id: 'arr-dots',
+        kind: 'arrow',
+        start_ms: 0,
+        end_ms: 3000,
+        from: { target: { selector: '#a' }, anchor: 'right' },
+        to: { target: { selector: '#b' }, anchor: 'left' },
+        color: '#38bdf8',
+        opacity: 0.95,
+        width: 3,
+        draw_ms: 500,
+        flow: { style: 'dots', speed: 1.5, count: 4, color: '#ffffff' },
+      },
+      {
+        id: 'arr-dash',
+        kind: 'arrow',
+        start_ms: 1000,
+        end_ms: 4000,
+        from: { x: 0.1, y: 0.5 },
+        to: { x: 0.9, y: 0.5 },
+        color: '#22c55e',
+        opacity: 1,
+        width: 2,
+        draw_ms: 0,
+        flow: { style: 'dash', speed: 0.8, count: 3 },
+      },
+      {
+        id: 'arr-pulse',
+        kind: 'arrow',
+        start_ms: 2000,
+        end_ms: 5000,
+        from: { x: 0.2, y: 0.8 },
+        to: { x: 0.8, y: 0.2 },
+        color: '#f59e0b',
+        opacity: 1,
+        width: 3,
+        curve: 0.2,
+        flow: { style: 'pulse' },
+      },
+    ],
+  });
+  assertValid(valid, 'DOM-targeted cursor + animated arrows');
+
+  const rejectBoth = (label, mutate) => {
+    const m = structuredClone(valid);
+    mutate(m);
+    assert.equal(validate(m), false, `Ajv should reject: ${label}`);
+    assert.notEqual(validateWebVideoManifest(m), null, `Runtime should reject: ${label}`);
+  };
+
+  rejectBoth('cursor sample mixing x/y and target', m => {
+    m.effects[0].samples[0] = { at_ms: 0, x: 0.1, y: 0.2, target: { selector: '#x' } };
+  });
+  rejectBoth('cursor sample with click_duration_ms <= 0', m => {
+    m.effects[0].samples[1].click_duration_ms = 0;
+  });
+  rejectBoth('cursor click with negative at_ms', m => {
+    m.effects[0].clicks[0].at_ms = -10;
+  });
+  rejectBoth('cursor click with invalid target', m => {
+    m.effects[0].clicks[0] = { at_ms: 500, target: {} };
+  });
+  rejectBoth('arrow with negative draw_ms', m => {
+    m.effects[1].draw_ms = -50;
+  });
+  rejectBoth('arrow with invalid flow.style', m => {
+    m.effects[1].flow.style = 'wave';
+  });
+  rejectBoth('arrow with flow.speed <= 0', m => {
+    m.effects[1].flow.speed = 0;
+  });
+  rejectBoth('arrow with non-integer flow.count', m => {
+    m.effects[1].flow.count = 1.5;
+  });
 });
