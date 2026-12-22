@@ -1,5 +1,10 @@
 # WebVideo changelog
 
+## 1.9.8
+
+- Polish studio-genie word-clock waveform and add iOS Coming Soon stamp (#169)
+- Anchor playback clock to media time and keep timeline alive during rAF stalls (#167)
+
 ## 1.9.7
 
 - Add direct-mount player API, anchor stage links, and refine Companion cue boundaries (#165)
