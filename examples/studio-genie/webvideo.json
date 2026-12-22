@@ -1609,6 +1609,31 @@
       }
     },
     {
+      "id": "ch6-ios-coming-soon-stamp",
+      "kind": "svg",
+      "title": "Comic Stamp: iOS App Coming Soon",
+      "src": "assets/vectors/ch6-ios-coming-soon-stamp.svg",
+      "start_ms": 276200,
+      "end_ms": 294357,
+      "z": 27.5,
+      "space": "stage",
+      "box": {
+        "x": 0.44,
+        "y": 0.11,
+        "width": 0.16,
+        "height": 0.125
+      },
+      "enter": {
+        "kind": "scale",
+        "duration_ms": 360,
+        "easing": "spring"
+      },
+      "exit": {
+        "kind": "fade",
+        "duration_ms": 400
+      }
+    },
+    {
       "id": "ch6-friends-finale",
       "kind": "image",
       "title": "3-Panel Comic Finale: Friends Watching the Shared WebVideo",
@@ -6748,6 +6773,11 @@
       "sha256": "f975dcd94555a5a3301e834c092b7e416128cca95de40b7aa802c2e5c528a333"
     },
     {
+      "path": "assets/vectors/ch6-ios-coming-soon-stamp.svg",
+      "bytes": 843,
+      "sha256": "e205da929316105800636eac29ced14d3038209c5d862e6c2af23bddd2a4d0f6"
+    },
+    {
       "path": "assets/vectors/ch6-iphone-ios-app.svg",
       "bytes": 8059,
       "sha256": "80629a635aee4426b458536347a23bc35260731ca5194d90e366448658fab3b0"
@@ -6789,8 +6819,8 @@
     },
     {
       "path": "views/word-clock/clock.js",
-      "bytes": 11926,
-      "sha256": "318eaa9075fe9b1d73e5e08be61293e44d7ebc6cbc4f9fe017223c4f7c9ca484"
+      "bytes": 11781,
+      "sha256": "2693a44fb0c1ef77d404065be8f344a9b367b66c92716a1931d76859af3b414a"
     },
     {
       "path": "views/word-clock/index.html",

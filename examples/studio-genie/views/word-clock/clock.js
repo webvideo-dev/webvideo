@@ -102,8 +102,6 @@
       const x1 = ((w.s - t0) / winMs) * W;
       const x2 = Math.max(x1 + 3, ((w.e - t0) / winMs) * W);
       const isAct = ms >= w.s && ms < w.e;
-      ctx.fillStyle = isAct ? 'rgba(34, 211, 238, 0.34)' : 'rgba(148, 163, 184, 0.14)';
-      ctx.fillRect(x1, padY, x2 - x1 - 1, H - padY * 2);
       ctx.fillStyle = isAct ? '#22d3ee' : '#94a3b8';
       if (ctx.measureText(w.t).width + 8 <= x2 - x1) {
         ctx.fillText(w.t, x1 + 4, padY + fontPx + 2);
