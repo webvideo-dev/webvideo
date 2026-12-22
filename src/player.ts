@@ -25,11 +25,11 @@ import {
 } from './motion.js';
 import { renderOfflineAudioMix } from './audio-bounce.js';
 import { parseWebVtt } from './vtt.js';
-import { createWebVideoStage, filterInteractionForSurface, type StagePauseReason, type TriggeredPausesSnapshot, type WebVideoStage } from './stage.js';
+import { createWebVideoStage, type StagePauseReason, type TriggeredPausesSnapshot, type WebVideoStage } from './stage.js';
 import { createPerfHud, type PerfHudContext } from './perf-hud.js';
 import { prepareTimeline } from './timeline.js';
 import { asDomElement, isAllowedMessageOrigin, isEditableOrModalEvent, parseExpectedOrigin, parseHostCommand } from './bridge.js';
-import { companionCss, copyText, formatTimeMs, mountCompanionPanel, mountScrubber, type CompanionController, type CompanionTab, type ScrubberController } from './companion.js';
+import { companionCss, copyText, formatTimeMs, mountCompanionPanel, mountScrubber, type CompanionController, type CompanionTab, type ScrubberController, type ScrubberPauseMarker } from './companion.js';
 import { findDisallowedManifestResource, normalizeHexColor, parsePlaybackQuery, resolveHttpUrl, safeHref } from './urls.js';
 import { buildShareUrl, isLoopbackUrl, renderQrSvg } from './share.js';
 
@@ -860,8 +860,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const loadedVttCues = new Map<string, WebVideoCaptionCue[] | null>();
   const pendingVttLoads = new Set<string>();
   let activeCut: WebVideoCut | undefined;
+  interface PlayerPauseMarker extends ScrubberPauseMarker {
+    readonly triggered: TriggeredPausesSnapshot;
+  }
   let activeCutIntervals: CutInterval[] = [];
-  let activePauseMarkersMs: number[] = [];
+  let activePauseMarkers: PlayerPauseMarker[] = [];
   let navigableChapters: readonly WebVideoChapter[] = [];
   const cutChapters = new Map<string, { position: number; startMs: number }>();
   let savedReturnPauses: TriggeredPausesSnapshot | undefined;
@@ -1084,7 +1087,13 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       startPlaybackLoopSchedule();
     }
   };
-  const scrubber: ScrubberController = mountScrubber(scrubHost, ms => seek(ms), resolveChapterThumbnail, setScrubDragging);
+  const scrubber: ScrubberController = mountScrubber(
+    scrubHost,
+    ms => seek(ms),
+    resolveChapterThumbnail,
+    setScrubDragging,
+    marker => jumpToInteractionPause(marker as PlayerPauseMarker),
+  );
   const companion: CompanionController = mountCompanionPanel(companionHost, {
     onSeek: ms => seek(ms, { fromCompanion: true }),
     onReturn: ms => {
@@ -1471,6 +1480,45 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     lastCaptionText = captionsEl.textContent ?? '';
   }
 
+  function mergeTriggeredPausesSnapshots(
+    target: TriggeredPausesSnapshot,
+    incoming: TriggeredPausesSnapshot,
+  ): void {
+    for (const key of incoming.own) {
+      if (!target.own.includes(key)) target.own.push(key);
+    }
+    for (const [childId, childSnap] of Object.entries(incoming.children)) {
+      const existing = target.children[childId];
+      if (existing) {
+        mergeTriggeredPausesSnapshots(existing, childSnap);
+      } else {
+        const cloned: TriggeredPausesSnapshot = { own: [], children: {} };
+        mergeTriggeredPausesSnapshots(cloned, childSnap);
+        target.children[childId] = cloned;
+      }
+    }
+  }
+
+  function refreshPauseMarkers(): void {
+    const markersByRoundedMs = new Map<number, { displayMs: number; sourceMs: number; triggered: TriggeredPausesSnapshot; label?: string }>();
+    for (const point of rootStage?.collectInteractionPausePoints() ?? []) {
+      const pauseAtMs = point.sourceMs;
+      if (activeCutIntervals.length > 0 && !isTimeInCutIntervals(activeCutIntervals, pauseAtMs)) continue;
+      const displayMs = activeCutIntervals.length > 0 ? sourceToCutTime(activeCutIntervals, pauseAtMs) : pauseAtMs;
+      const rounded = Math.round(displayMs);
+      const existing = markersByRoundedMs.get(rounded);
+      if (existing) {
+        mergeTriggeredPausesSnapshots(existing.triggered, point.triggered);
+        if (!existing.label && point.label) existing.label = point.label;
+      } else {
+        const triggered: TriggeredPausesSnapshot = { own: [], children: {} };
+        mergeTriggeredPausesSnapshots(triggered, point.triggered);
+        markersByRoundedMs.set(rounded, { displayMs, sourceMs: pauseAtMs, triggered, label: point.label });
+      }
+    }
+    activePauseMarkers = [...markersByRoundedMs.values()].sort((a, b) => a.displayMs - b.displayMs);
+  }
+
   function applyCut(cutId: string | undefined): void {
     const cuts = manifest.cuts ?? [];
     activeCut = cuts.find(c => c.id === cutId);
@@ -1488,21 +1536,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       navigableChapters = included;
     }
     companion.setCuts(cuts, activeCut?.id);
-    const seenMarkers = new Set<number>();
-    const markers: number[] = [];
-    for (const inter of manifest.interactions ?? []) {
-      if (!inter.pause) continue;
-      if (!filterInteractionForSurface(inter, hasCompanion)) continue;
-      const pauseAtMs = inter.pause === 'start' ? inter.start_ms : Math.max(inter.start_ms, inter.end_ms - 1);
-      if (activeCutIntervals.length > 0 && !isTimeInCutIntervals(activeCutIntervals, pauseAtMs)) continue;
-      const displayMs = activeCutIntervals.length > 0 ? sourceToCutTime(activeCutIntervals, pauseAtMs) : pauseAtMs;
-      const rounded = Math.round(displayMs);
-      if (seenMarkers.has(rounded)) continue;
-      seenMarkers.add(rounded);
-      markers.push(displayMs);
-    }
-    markers.sort((a, b) => a - b);
-    activePauseMarkersMs = markers;
+    refreshPauseMarkers();
   }
 
   function buildLayers(cutId: string | undefined): void {
@@ -1713,6 +1747,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         onSubStageLoaded: () => {
           if (buildRev !== revisionId) return;
           musicBtn.hidden = !(rootStage?.hasAudibleMusic() ?? false);
+          refreshPauseMarkers();
           renderFrame(elapsedMs, true);
         },
       },
@@ -2002,7 +2037,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     if (wasPlaying && !playing) return;
     if (wasWaitingForVideo && waitingForVideo) rootStage?.holdForBuffering();
     renderCaptions(visualNowMs);
-    scrubber.update(nowMs, manifest.duration_ms, manifest.chapters, activeCutIntervals, activePauseMarkersMs);
+    scrubber.update(nowMs, manifest.duration_ms, manifest.chapters, activeCutIntervals, activePauseMarkers);
     companion.setActiveTime(visualNowMs, mediaPlaying && !waitingForVideo);
     if (!waitingForAudio && !waitingForVideo && !scrubDragging) syncCompanionCues(nowMs, isSeek);
     const displayElapsedMs = activeCutIntervals.length > 0 ? sourceToCutTime(activeCutIntervals, nowMs) : nowMs;
@@ -2387,6 +2422,15 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     return cutChapters.get(chapterId)?.startMs
       ?? preparedTimeline.chaptersById.get(chapterId)?.chapter.start_ms
       ?? preparedTimeline.rawVisualsById.get(chapterId)?.start_ms;
+  }
+
+  function jumpToInteractionPause(marker: PlayerPauseMarker): void {
+    closeMenus();
+    heroBtn.hidden = true;
+    seek(marker.sourceMs, {
+      restoreInteractionPauses: marker.triggered,
+    });
+    pause('interaction');
   }
 
   function jumpToChapter(chapterId: string): void {

@@ -59,13 +59,19 @@ export interface CompanionController {
   getActiveChapter(): WebVideoChapter | undefined;
 }
 
+export interface ScrubberPauseMarker {
+  readonly displayMs: number;
+  readonly sourceMs: number;
+  readonly label?: string;
+}
+
 export interface ScrubberController {
   update(
     elapsedMs: number,
     durationMs: number,
     chapters?: WebVideoChapter[],
     cutIntervals?: readonly CutInterval[],
-    pauseMarkersMs?: readonly number[],
+    pauseMarkers?: readonly ScrubberPauseMarker[],
   ): void;
   isDragging(): boolean;
 }
@@ -183,10 +189,14 @@ export const companionCss = `
 .wv-scrub-seg { position:relative; flex:1 0 0; height:100%; border-radius:999px; background:#8596ad40; overflow:hidden; transition:background .12s }
 .wv-scrub-seg.active { background:#8596ad66 }
 .wv-scrub-fill { position:absolute; inset:0 auto 0 0; width:0%; border-radius:999px; background:var(--wv-accent, #60a5fa) }
-.wv-scrub-markers { position:absolute; inset:0; pointer-events:none; z-index:1 }
-.wv-scrub-marker { position:absolute; top:50%; width:6px; height:6px; border-radius:50%; background:var(--wv-accent, #60a5fa); box-shadow:0 0 0 1.5px var(--wv-surface, #151d28); transform:translate(-50%,-50%); opacity:.85; transition:transform .12s, opacity .12s }
-.wv-scrub:hover .wv-scrub-marker, .wv-scrub.dragging .wv-scrub-marker { transform:translate(-50%,-50%) scale(1.2); opacity:1 }
-.wv-scrub-thumb { position:absolute; top:50%; left:0%; width:13px; height:13px; border-radius:50%; background:var(--wv-accent, #60a5fa); transform:translate(-50%,-50%) scale(0.85); transition:transform .12s; box-shadow:0 0 0 2px var(--wv-surface, #151d28); pointer-events:none; z-index:2 }
+.wv-scrub-markers { position:absolute; inset:0; pointer-events:none; z-index:2 }
+#wv-scrub-host .wv-scrub-marker, .wv-scrub .wv-scrub-marker { position:absolute; top:50%; width:20px; height:20px; min-height:0; padding:0; border:0; border-radius:50%; background:transparent; display:grid; place-items:center; transform:translate(-50%,-50%); pointer-events:auto; cursor:pointer }
+#wv-scrub-host .wv-scrub-marker:hover, .wv-scrub .wv-scrub-marker:hover { background:transparent }
+#wv-scrub-host .wv-scrub-marker:focus-visible, .wv-scrub .wv-scrub-marker:focus-visible { outline:2px solid var(--wv-accent, #60a5fa); outline-offset:1px }
+.wv-scrub-marker::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--wv-accent, #60a5fa); box-shadow:0 0 0 1.5px var(--wv-surface, #151d28); opacity:.9; transition:transform .12s, opacity .12s, box-shadow .12s }
+.wv-scrub:hover .wv-scrub-marker::before, .wv-scrub.dragging .wv-scrub-marker::before { transform:scale(1.15); opacity:1 }
+#wv-scrub-host .wv-scrub-marker:hover::before, #wv-scrub-host .wv-scrub-marker:focus-visible::before, .wv-scrub .wv-scrub-marker:hover::before, .wv-scrub .wv-scrub-marker:focus-visible::before { transform:scale(1.45); opacity:1; box-shadow:0 0 0 2px var(--wv-surface, #151d28), 0 0 0 4px color-mix(in srgb,var(--wv-accent, #60a5fa) 35%,transparent) }
+.wv-scrub-thumb { position:absolute; top:50%; left:0%; width:13px; height:13px; border-radius:50%; background:var(--wv-accent, #60a5fa); transform:translate(-50%,-50%) scale(0.85); transition:transform .12s; box-shadow:0 0 0 2px var(--wv-surface, #151d28); pointer-events:none; z-index:3 }
 .wv-scrub:hover .wv-scrub-thumb, .wv-scrub.dragging .wv-scrub-thumb { transform:translate(-50%,-50%) scale(1.12) }
 .wv-reveal-highlight { outline:2px solid var(--wv-accent, #60a5fa); outline-offset:2px; border-radius:10px; box-shadow:0 0 0 4px color-mix(in srgb, var(--wv-accent, #60a5fa) 22%, transparent) }
 .wv-reveal-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:7px 10px; border-top:1px solid #8596ad24; background:color-mix(in srgb, var(--wv-surface, #151d28) 70%, transparent) }
@@ -278,10 +288,11 @@ export function mountScrubber(
   onSeek: (ms: number) => void,
   resolveThumbnail?: (chapter: WebVideoChapter) => string | undefined,
   onDragChange?: (dragging: boolean) => void,
+  onPauseMarkerSelect?: (marker: ScrubberPauseMarker) => void,
 ): ScrubberController {
   host.innerHTML = `<div class="wv-scrub" role="slider" tabindex="0" aria-label="Seek timeline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0:00 of 0:00">
     <div class="wv-scrub-segs"></div>
-    <div class="wv-scrub-markers" aria-hidden="true"></div>
+    <div class="wv-scrub-markers"></div>
     <div class="wv-scrub-thumb"></div>
     <div class="wv-scrub-tip" aria-hidden="true"><img class="wv-scrub-tip-img" alt="" hidden><div class="wv-scrub-tip-row"><span class="wv-scrub-tip-title"></span><span class="wv-scrub-tip-time"></span></div></div>
   </div>`;
@@ -304,7 +315,7 @@ export function mountScrubber(
   let lastChaptersRef: WebVideoChapter[] | undefined;
   let lastCutIntervalsRef: readonly CutInterval[] | undefined;
   let lastDurationForSegs = -1;
-  let lastMarkersRef: readonly number[] | undefined;
+  let lastMarkersRef: readonly ScrubberPauseMarker[] | undefined;
   let lastDurationForMarkers = -1;
   let lastSegSig = '';
   let lastThumbLeft = '';
@@ -550,22 +561,37 @@ export function mountScrubber(
 
   function rebuildMarkers(
     durationMs: number,
-    pauseMarkersMs?: readonly number[],
+    pauseMarkers?: readonly ScrubberPauseMarker[],
   ): void {
-    const list = pauseMarkersMs ?? [];
+    const list = pauseMarkers ?? [];
     if (list === lastMarkersRef && durationMs === lastDurationForMarkers) return;
     lastMarkersRef = list;
     lastDurationForMarkers = durationMs;
     markersHost.innerHTML = '';
     if (list.length === 0 || durationMs <= 0) return;
     const frag = document.createDocumentFragment();
-    for (const ms of list) {
-      const pct = Math.max(0, Math.min(100, (ms / durationMs) * 100));
-      const dot = document.createElement('span');
-      dot.className = 'wv-scrub-marker';
-      dot.dataset.ms = String(Math.round(ms));
-      dot.style.left = `${Math.round(pct * 100) / 100}%`;
-      frag.appendChild(dot);
+    for (const marker of list) {
+      const pct = Math.max(0, Math.min(100, (marker.displayMs / durationMs) * 100));
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wv-scrub-marker';
+      btn.dataset.ms = String(Math.round(marker.displayMs));
+      btn.style.left = `${Math.round(pct * 100) / 100}%`;
+      const timeStr = formatTimeMs(marker.displayMs);
+      const desc = marker.label
+        ? `Jump to interactive scene: ${marker.label} (${timeStr})`
+        : `Jump to interactive scene (${timeStr})`;
+      btn.title = desc;
+      btn.setAttribute('aria-label', desc);
+      btn.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+      });
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (onPauseMarkerSelect) onPauseMarkerSelect(marker);
+        else onSeek(marker.sourceMs);
+      });
+      frag.appendChild(btn);
     }
     markersHost.appendChild(frag);
   }
@@ -576,7 +602,7 @@ export function mountScrubber(
       durationMs: number,
       chapters?: WebVideoChapter[],
       cutIntervals?: readonly CutInterval[],
-      pauseMarkersMs?: readonly number[],
+      pauseMarkers?: readonly ScrubberPauseMarker[],
     ) {
       currentCutIntervals = cutIntervals ?? [];
       const hasCut = currentCutIntervals.length > 0;
@@ -587,7 +613,7 @@ export function mountScrubber(
       currentElapsed = displayElapsed;
       currentChapters = chapters ?? [];
       rebuildSegments(displayDuration, chapters, currentCutIntervals);
-      rebuildMarkers(displayDuration, pauseMarkersMs);
+      rebuildMarkers(displayDuration, pauseMarkers);
 
       const pct = Math.max(0, Math.min(100, (displayElapsed / displayDuration) * 100));
       const thumbLeft = `${pct}%`;

@@ -5161,6 +5161,25 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       await until(() => host.state.cutId === 'cut');
       const cutMarkers = markers();
 
+      // 9. Clicking a scrubber pause marker jumps straight to the exact interactive pause and resumes cleanly
+      const markerBtn = get('#wv-scrub-host .wv-scrub-marker');
+      markerBtn.click();
+      await until(() => !playing() && !pill.hidden && host.state.pauseReason === 'interaction' && host.state.elapsedMs === 1999);
+      const afterMarkerClick = {
+        playing: playing(),
+        pillHidden: pill.hidden,
+        pauseReason: host.state.pauseReason,
+        elapsedMs: host.state.elapsedMs,
+      };
+      pill.click();
+      await until(() => playing() && pill.hidden);
+      advance(3); // 1999 -> 2299ms (cut display 999 -> 1299ms: 0:01 / 0:02) without re-triggering the same pause
+      const afterMarkerResume = {
+        playing: playing(),
+        pillHidden: pill.hidden,
+        timeText: get('#wv-time').textContent,
+      };
+
       return {
         initialHidden,
         fullMarkers,
@@ -5173,6 +5192,8 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         afterSeek,
         onEnded,
         cutMarkers,
+        afterMarkerClick,
+        afterMarkerResume,
       };
     });
 
@@ -5200,5 +5221,95 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.deepEqual(result.cutMarkers, [
       { ms: 999, left: '39.96%' },
     ], 'cut filters excluded pauses and projects included pause timestamps');
+    assert.deepEqual(result.afterMarkerClick, {
+      playing: false,
+      pillHidden: false,
+      pauseReason: 'interaction',
+      elapsedMs: 1999,
+    });
+    assert.deepEqual(result.afterMarkerResume, {
+      playing: true,
+      pillHidden: true,
+      timeText: '0:01 / 0:02',
+    });
+  });
+
+  test('scrubber pause markers include nested kind:webvideo interaction pauses across cuts, playback rates, and repeated segments', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 6000,
+        visuals: [
+          subvideo({
+            id: 'nested',
+            src: 'child.json',
+            start_ms: 0,
+            end_ms: 6000,
+            cut: 'child-cut',
+            segments: [
+              { start_ms: 1000, end_ms: 2500, trim_start_ms: 0, rate: 2 },
+              { start_ms: 3500, end_ms: 5000, trim_start_ms: 0, rate: 2 },
+            ],
+          }),
+        ],
+      }),
+      files: {
+        'child.json': JSON.stringify(manifest({
+          duration_ms: 4000,
+          cuts: [{ ...cut([1000, 3000]), id: 'child-cut' }],
+          interactions: [
+            button('excluded-child', 200, 500, undefined, 'start'),
+            button('nested-pause', 1800, 2200, undefined, 'start'),
+          ],
+        })),
+      },
+      embed: '',
+    });
+
+    const result = await run(async ({ host, get, playing, advance, until }) => {
+      const pill = get('#wv-interaction-pill');
+      // Child cut [1000, 3000] maps child 1800ms -> cut time 800ms -> at 2x rate = 400ms into each segment:
+      // Segment 1 [1000, 2500] -> parent 1400ms; Segment 2 [3500, 5000] -> parent 3900ms
+      await until(() => get('#wv-scrub-host').querySelectorAll('.wv-scrub-marker').length === 2);
+      const markers = [...get('#wv-scrub-host').querySelectorAll('.wv-scrub-marker')].map(el => ({
+        ms: Number(el.dataset.ms),
+        left: el.style.left,
+      }));
+
+      // Click second nested marker (3900ms) -> lands in interactive pause at 3900ms and resumes cleanly forward
+      get('#wv-scrub-host').querySelectorAll('.wv-scrub-marker')[1].click();
+      await until(() => !playing() && !pill.hidden && host.state.pauseReason === 'interaction' && host.state.elapsedMs === 3900);
+      const onMarkerClick = {
+        playing: playing(),
+        pillHidden: pill.hidden,
+        pauseReason: host.state.pauseReason,
+        elapsedMs: host.state.elapsedMs,
+      };
+
+      pill.click();
+      await until(() => playing() && pill.hidden);
+      advance(3); // 3900 -> 4200ms without re-triggering the nested pause
+      const afterResume = {
+        playing: playing(),
+        pillHidden: pill.hidden,
+        timeText: get('#wv-time').textContent,
+      };
+      return { markers, onMarkerClick, afterResume };
+    });
+
+    assert.deepEqual(result.markers, [
+      { ms: 1400, left: '23.33%' },
+      { ms: 3900, left: '65%' },
+    ]);
+    assert.deepEqual(result.onMarkerClick, {
+      playing: false,
+      pillHidden: false,
+      pauseReason: 'interaction',
+      elapsedMs: 3900,
+    });
+    assert.deepEqual(result.afterResume, {
+      playing: true,
+      pillHidden: true,
+      timeText: '0:04 / 0:06',
+    });
   });
 });
