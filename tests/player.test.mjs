@@ -4690,4 +4690,172 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
     assert.notEqual(result.hashAt2200a, result.hashAt2500, 'Arrow flow packets should advance across master clock');
     assert.equal(result.hashAt2200a, result.hashAt2200b, 'Seeking back to the same timestamp must reproduce identical flow pixels');
   });
+
+  test('outline, callout, and live DOM redact render deterministically with zero-flash masking in Chromium', async t => {
+    const consoleHtml = `<!doctype html><meta charset="utf-8"><style>
+      html,body{margin:0;width:100%;height:100%;background:#0f172a;position:relative;overflow:hidden}
+      #region-box{position:absolute;left:20%;top:30%;width:24%;height:24%;background:#1e293b}
+      #edge-btn{position:absolute;left:86%;top:6%;width:10%;height:8%;background:#334155}
+      .api-key{position:absolute;left:52%;top:70%;width:30%;height:8%;background:#475569;color:#fff}
+    </style><body>
+      <div id="region-box">Region</div>
+      <button id="edge-btn">Edge</button>
+      <div class="api-key">sk_live_secret_12345</div>
+      <script>
+        window.addEventListener('message', e => {
+          const msg = e.data;
+          if (!msg) return;
+          if (msg.type === 'webvideo:step') {
+            window.parent.postMessage({ type: 'webvideo:applied', view: msg.view, step: msg.step }, '*');
+          } else if (msg.type === 'webvideo:measure') {
+            const vw = window.innerWidth || 1280;
+            const vh = window.innerHeight || 720;
+            const geometry = {};
+            for (const item of msg.targets || []) {
+              const el = item.target.selector ? document.querySelector(item.target.selector) : null;
+              if (!el) continue;
+              const r = el.getBoundingClientRect();
+              geometry[item.id] = {
+                box: { x: r.left / vw, y: r.top / vh, width: r.width / vw, height: r.height / vh },
+              };
+            }
+            window.parent.postMessage({
+              type: 'webvideo:geometry',
+              requestId: msg.requestId,
+              view: msg.view,
+              step: msg.step,
+              geometry,
+            }, '*');
+          }
+        });
+      </script>
+    </body>`;
+
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 4000,
+        visuals: [
+          { id: 'console', kind: 'html', src: 'views/console/index.html', view: 'console', start_ms: 0, end_ms: 4000 },
+        ],
+        effects: [
+          {
+            id: 'ol-brackets',
+            kind: 'outline',
+            visual: 'console',
+            start_ms: 0,
+            end_ms: 2000,
+            in_ms: 0,
+            out_ms: 0,
+            target: { selector: '#region-box' },
+            color: '#38bdf8',
+            opacity: 1,
+            width: 4,
+            style: 'brackets',
+            draw_ms: 500,
+          },
+          {
+            id: 'co-edge',
+            kind: 'callout',
+            visual: 'console',
+            start_ms: 2000,
+            end_ms: 4000,
+            in_ms: 0,
+            out_ms: 0,
+            target: { selector: '#edge-btn' },
+            anchor: 'bottom',
+            badge: '1',
+            title: 'Edge action',
+            text: 'Clamped cleanly inside the stage.',
+            placement: 'auto',
+          },
+          {
+            id: 'rd-live',
+            kind: 'redact',
+            visual: 'console',
+            start_ms: 0,
+            end_ms: 2500,
+            targets: [
+              {
+                selector: '.api-key',
+                box: { x: 0.05, y: 0.05, width: 0.2, height: 0.08 },
+              },
+            ],
+            mode: 'blur',
+            blur: 14,
+            label: 'REDACTED',
+          },
+        ],
+      }),
+      files: { 'views/console/index.html': consoleHtml },
+    });
+
+    const result = await run(async ({ win, get, until }) => {
+      const ctrl = await win.__webvideoReady;
+      const getEffectCanvas = () => get('#wv-stage-group > canvas.wv-effect-canvas');
+      const alphaSum = (canvas, nx, ny, radius = 14) => {
+        const ctx = canvas.getContext('2d');
+        const cx = Math.round(nx * canvas.width);
+        const cy = Math.round(ny * canvas.height);
+        const x0 = Math.max(0, cx - radius);
+        const y0 = Math.max(0, cy - radius);
+        const w = Math.min(canvas.width - x0, radius * 2);
+        const h = Math.min(canvas.height - y0, radius * 2);
+        const data = ctx.getImageData(x0, y0, w, h).data;
+        let sum = 0;
+        for (let i = 3; i < data.length; i += 4) sum += data[i];
+        return sum;
+      };
+
+      // 1. Seek to 600ms (after outline draw_ms=500) -> outline brackets around #region-box (0.20..0.44, 0.30..0.54) with undimmed interior
+      ctrl.seek(600);
+      await until(() => {
+        const c = getEffectCanvas();
+        const rb = get('.wv-redact-box[data-effect-id="rd-live"]');
+        return c && c.width > 0 && alphaSum(c, 0.2, 0.3, 20) > 0 && rb && parseFloat(rb.style.left) > 40;
+      });
+      const canvas = getEffectCanvas();
+      const outlineCornerAlpha = alphaSum(canvas, 0.2, 0.3, 20);
+      const outlineInteriorAlpha = alphaSum(canvas, 0.32, 0.42, 16);
+
+      // 2. Verify live DOM redact box tracks .api-key (left ~51.6%, top ~69.6%), uses backdrop-filter blur, and pointer-events: none
+      const rb = get('.wv-redact-box[data-effect-id="rd-live"]');
+      const rbStyle = getComputedStyle(rb);
+      const redactInfo = {
+        leftPct: parseFloat(rb.style.left),
+        topPct: parseFloat(rb.style.top),
+        mode: rb.dataset.redactMode,
+        label: rb.textContent,
+        pointerEvents: rbStyle.pointerEvents,
+        hasBackdropBlur: (rbStyle.backdropFilter || '').includes('blur('),
+      };
+
+      // 3. Seek to 2600ms -> redact is hidden (end_ms=2500), callout is visible near #edge-btn (0.91, 0.14) and clamped inside canvas
+      ctrl.seek(2600);
+      await until(() => {
+        const layer = get('.wv-redact-layer');
+        return layer && layer.style.display === 'none' && alphaSum(canvas, 0.85, 0.24, 40) > 0;
+      });
+      const calloutPainted = alphaSum(canvas, 0.85, 0.24, 40);
+      const redactHiddenAfterEnd = get('.wv-redact-layer')?.style.display === 'none';
+
+      return {
+        outlineCornerAlpha,
+        outlineInteriorAlpha,
+        redactInfo,
+        calloutPainted,
+        redactHiddenAfterEnd,
+      };
+    });
+
+    assert.ok(result.outlineCornerAlpha > 0, 'Outline corner brackets should paint around #region-box');
+    assert.equal(result.outlineInteriorAlpha, 0, 'Outline must leave target interior 100% undimmed');
+    assert.equal(result.redactInfo.mode, 'blur');
+    assert.equal(result.redactInfo.label, 'REDACTED');
+    assert.equal(result.redactInfo.pointerEvents, 'none');
+    assert.equal(result.redactInfo.hasBackdropBlur, true);
+    assert.ok(result.redactInfo.leftPct > 50 && result.redactInfo.leftPct < 54, `Expected measured left ~51.6%, got ${result.redactInfo.leftPct}`);
+    assert.ok(result.redactInfo.topPct > 68 && result.redactInfo.topPct < 72, `Expected measured top ~69.6%, got ${result.redactInfo.topPct}`);
+    assert.ok(result.calloutPainted > 0, 'Callout card and leader line should render clamped inside stage');
+    assert.equal(result.redactHiddenAfterEnd, true, 'Redact layer should hide once end_ms is reached');
+  });
 });

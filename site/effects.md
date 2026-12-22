@@ -36,7 +36,7 @@ Each move eases in over `transition_ms` and holds until `end_ms`. When a camera 
 
 ## Vector attention effects (`effects[]`)
 
-Seven built-in vector effects render on a DPR-scaled canvas without baking overlays into media:
+Ten built-in vector and masking effects render cleanly at any display DPI without baking overlays into media:
 
 - **`highlight`** — Use `bottom_border.height` for the border and `words[]` entries with `index`, `start_ms` and `end_ms` for word timing.
 - **`underline`** — Set `width` and choose `solid` or `dashed`. The same indexed word schedule controls the wipe.
@@ -45,6 +45,9 @@ Seven built-in vector effects render on a DPR-scaled canvas without baking overl
 - **`arrow`** — Curved or straight directional arrow between normalized points or measured target anchors. Set `draw_ms` (`>= 0`) for progressive draw-on from `from` to `to`, and `flow` (`{ style?: "dots" | "dash" | "pulse", speed?, count?, color? }`) for master-clock-locked directional traffic along the path.
 - **`stamp`** — Animated callout badge (`fade` or `pop`) with optional icon (`check`, `cross`, `warning`, `star`, `info`, `arrow-right`) and label.
 - **`cursor`** — Pointer path and click ripples driven by `samples[]` and optional `clicks[]`. Each sample or click accepts either `{ at_ms, x, y }` or `{ at_ms, target, anchor? }` so paths automatically track live measured elements across layouts and languages. Samples also accept inline `click: true` and `click_duration_ms` (default `450`).
+- **`outline`** — Crisp undimmed border (`solid`, `dashed`, or HUD corner `brackets`) in `rounded-rect` or `ellipse` shape around `target`, with optional progressive `draw_ms` wipe. Leaves both the target interior and surrounding context untouched.
+- **`callout`** — Theme-aware coachmark card (`title` and/or `text`, optional step `badge`) connected by a vector leader line to `target`, automatically flipped and clamped inside stage bounds without blocking `interactive_on_pause` clicks.
+- **`redact`** — Live DOM and region privacy masking over `targets[]` using `mode: "blur"` (`backdrop-filter: blur(...)`), `"solid"` (opaque bar with optional `label`), or `"pixelate"` (deterministic mosaic). Defaults to zero-ms fades and applies fallback `box` immediately before measurement completes.
 
 See the [complete seven-effect example](/spec#effect-conformance-example).
 
@@ -108,6 +111,63 @@ Bind `cursor` waypoints and `arrow` endpoints to live HTML selectors (with optio
       "curve": -0.14,
       "draw_ms": 600,
       "flow": { "style": "pulse", "speed": 1.2, "count": 3, "color": "#f8fafc" }
+    }
+  ]
+}
+```
+
+### Outlines, coachmark callouts, and live redaction
+
+Combine `outline` (undimmed framing), `callout` (self-localizing leader-line tooltips), and `redact` (live DOM privacy masks) directly over interactive HTML views:
+
+```json
+{
+  "version": 1,
+  "viewport": { "width": 1280, "height": 720 },
+  "duration_ms": 5000,
+  "visuals": [
+    { "id": "console", "kind": "html", "src": "views/console.html", "start_ms": 0, "end_ms": 5000 }
+  ],
+  "effects": [
+    {
+      "id": "mask-secrets",
+      "kind": "redact",
+      "visual": "console",
+      "start_ms": 0,
+      "end_ms": 5000,
+      "targets": [
+        { "selector": ".api-key", "box": { "x": 0.12, "y": 0.68, "width": 0.36, "height": 0.06 } }
+      ],
+      "mode": "blur",
+      "blur": 14,
+      "radius": 6
+    },
+    {
+      "id": "frame-region",
+      "kind": "outline",
+      "visual": "console",
+      "start_ms": 400,
+      "end_ms": 4600,
+      "target": { "selector": "#region-select" },
+      "color": "#38bdf8",
+      "opacity": 1,
+      "width": 3,
+      "style": "brackets",
+      "draw_ms": 450
+    },
+    {
+      "id": "step-callout",
+      "kind": "callout",
+      "visual": "console",
+      "start_ms": 600,
+      "end_ms": 4600,
+      "target": { "selector": "#region-select" },
+      "anchor": "right",
+      "badge": "1",
+      "title": "Select deployment region",
+      "text": "Pick the cluster closest to your users before copying the webhook URL.",
+      "placement": "auto",
+      "max_width": 260
     }
   ]
 }

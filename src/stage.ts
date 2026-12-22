@@ -55,7 +55,14 @@ import {
   type PreparedTimeline,
   type PreparedVisual,
 } from './timeline.js';
-import { computeStaticEffectsKey, createEffectRenderer, type GeometryResolver } from './effects.js';
+import {
+  computeStaticEffectsKey,
+  createEffectRenderer,
+  DEFAULT_EFFECT_THEME,
+  resolveRedactRects,
+  type EffectTheme,
+  type GeometryResolver,
+} from './effects.js';
 import type { StagePerfSnapshot } from './perf-hud.js';
 import {
   areViewContextMessagesEqual,
@@ -1647,6 +1654,176 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
 
+  const redactLayers = new WeakMap<HTMLCanvasElement, { host: HTMLDivElement; lastKey: string }>();
+  const createdRedactHosts = new Set<HTMLDivElement>();
+
+  function hasEffectKind(list: readonly WebVideoEffect[], kind: WebVideoEffect['kind']): boolean {
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].kind === kind) return true;
+    }
+    return false;
+  }
+
+  function readEffectTheme(): { theme: EffectTheme; key: string } {
+    if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') {
+      return { theme: DEFAULT_EFFECT_THEME, key: 'dark' };
+    }
+    const cs = getComputedStyle(stageGroup);
+    const rootTheme = stageGroup.closest('[data-theme]')?.getAttribute('data-theme')
+      ?? document.documentElement?.getAttribute('data-theme');
+    const isLight = rootTheme === 'light';
+    const surface = cs.getPropertyValue('--wv-interaction-surface').trim()
+      || cs.getPropertyValue('--wv-surface').trim()
+      || (isLight ? 'rgba(255, 255, 255, 0.95)' : DEFAULT_EFFECT_THEME.surface);
+    const ink = cs.getPropertyValue('--wv-interaction-ink').trim()
+      || cs.getPropertyValue('--wv-ink').trim()
+      || (isLight ? '#152234' : DEFAULT_EFFECT_THEME.ink);
+    const inkMuted = cs.getPropertyValue('--wv-interaction-ink-muted').trim()
+      || cs.getPropertyValue('--wv-ink-muted').trim()
+      || (isLight ? 'rgba(21, 34, 52, 0.74)' : DEFAULT_EFFECT_THEME.inkMuted);
+    const border = cs.getPropertyValue('--wv-interaction-border').trim()
+      || cs.getPropertyValue('--wv-line').trim()
+      || DEFAULT_EFFECT_THEME.border;
+    const accent = cs.getPropertyValue('--wv-interaction-accent').trim()
+      || cs.getPropertyValue('--wv-accent').trim()
+      || DEFAULT_EFFECT_THEME.accent;
+    const accentInk = cs.getPropertyValue('--wv-interaction-accent-ink').trim()
+      || cs.getPropertyValue('--wv-accent-ink').trim()
+      || DEFAULT_EFFECT_THEME.accentInk;
+    const font = cs.getPropertyValue('--wv-interaction-font').trim()
+      || cs.getPropertyValue('--wv-font').trim()
+      || DEFAULT_EFFECT_THEME.font;
+    const theme: EffectTheme = { surface, ink, inkMuted, border, accent, accentInk, font, isLight };
+    return { theme, key: `${isLight ? 'L' : 'D'}|${surface}|${ink}|${accent}` };
+  }
+
+  function makePixelateBackground(hexColor: string, cellPx: number): string {
+    const clean = hexColor.replace('#', '');
+    const r = parseInt(clean.slice(0, 2), 16) || 15;
+    const g = parseInt(clean.slice(2, 4), 16) || 23;
+    const b = parseInt(clean.slice(4, 6), 16) || 42;
+    const c1 = `rgb(${r},${g},${b})`;
+    const c2 = `rgb(${Math.min(255, r + 26)},${Math.min(255, g + 30)},${Math.min(255, b + 38)})`;
+    const c3 = `rgb(${Math.max(0, r - 12)},${Math.max(0, g - 12)},${Math.max(0, b - 12)})`;
+    const c4 = `rgb(${Math.min(255, r + 48)},${Math.min(255, g + 52)},${Math.min(255, b + 62)})`;
+    const s = Math.max(6, Math.round(cellPx));
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${s * 2}" height="${s * 2}"><rect width="${s}" height="${s}" fill="${c1}"/><rect x="${s}" width="${s}" height="${s}" fill="${c2}"/><rect y="${s}" width="${s}" height="${s}" fill="${c4}"/><rect x="${s}" y="${s}" width="${s}" height="${s}" fill="${c3}"/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+
+  function syncRedactLayer(
+    canvas: HTMLCanvasElement,
+    list: readonly WebVideoEffect[] | undefined,
+    nowMs: number,
+    isStageLevel: boolean,
+  ): void {
+    const existing = redactLayers.get(canvas);
+    if (!list || list.length === 0 || !hasEffectKind(list, 'redact')) {
+      if (existing && existing.host.style.display !== 'none') {
+        existing.host.style.display = 'none';
+        existing.lastKey = '';
+      }
+      return;
+    }
+    const rects = resolveRedactRects(list, nowMs, resolveGeometry);
+    if (rects.length === 0) {
+      if (existing && existing.host.style.display !== 'none') {
+        existing.host.style.display = 'none';
+        existing.lastKey = '';
+      }
+      return;
+    }
+
+    let entry = existing;
+    if (!entry) {
+      const host = document.createElement('div');
+      host.className = 'wv-redact-layer';
+      host.style.position = 'absolute';
+      host.style.pointerEvents = 'none';
+      host.style.overflow = 'hidden';
+      host.style.display = 'none';
+      canvas.parentElement?.insertBefore(host, canvas);
+      entry = { host, lastKey: '' };
+      redactLayers.set(canvas, entry);
+      createdRedactHosts.add(host);
+    }
+
+    const host = entry.host;
+    host.style.display = 'block';
+    host.style.zIndex = canvas.style.zIndex;
+    if (isStageLevel) {
+      host.style.inset = '0';
+      host.style.width = '100%';
+      host.style.height = '100%';
+    } else {
+      host.style.left = canvas.style.left;
+      host.style.top = canvas.style.top;
+      host.style.width = canvas.style.width;
+      host.style.height = canvas.style.height;
+      host.style.transform = canvas.style.transform;
+      host.style.opacity = canvas.style.opacity;
+      (host.style as unknown as Record<string, string>).clipPath =
+        (canvas.style as unknown as Record<string, string>).clipPath ?? '';
+    }
+
+    const refHeight = host.clientHeight || stageGroup.clientHeight || 720;
+    const scale = refHeight / 720;
+    let key = `${Math.round(refHeight)}`;
+    for (let i = 0; i < rects.length; i++) {
+      const r = rects[i];
+      key += `|${r.key}:${r.mode}:${r.x.toFixed(4)},${r.y.toFixed(4)},${r.width.toFixed(4)},${r.height.toFixed(4)}:${r.blur}:${r.color}:${r.label ?? ''}:${r.radius}:${r.opacity.toFixed(3)}`;
+    }
+    if (key === entry.lastKey) return;
+    entry.lastKey = key;
+
+    host.textContent = '';
+    for (const r of rects) {
+      const el = document.createElement('div');
+      el.className = 'wv-redact-box';
+      el.dataset.effectId = r.effectId;
+      el.dataset.redactMode = r.mode;
+      el.style.position = 'absolute';
+      el.style.left = `${r.x * 100}%`;
+      el.style.top = `${r.y * 100}%`;
+      el.style.width = `${r.width * 100}%`;
+      el.style.height = `${r.height * 100}%`;
+      el.style.borderRadius = `${Math.max(0, r.radius * scale).toFixed(1)}px`;
+      el.style.opacity = String(r.opacity);
+      el.style.pointerEvents = 'none';
+      el.style.boxSizing = 'border-box';
+      el.style.overflow = 'hidden';
+
+      if (r.mode === 'blur') {
+        const blurPx = Math.max(1, r.blur * scale).toFixed(1);
+        el.style.backdropFilter = `blur(${blurPx}px)`;
+        (el.style as unknown as Record<string, string>).webkitBackdropFilter = `blur(${blurPx}px)`;
+        el.style.background = 'rgba(15, 23, 42, 0.18)';
+      } else if (r.mode === 'pixelate') {
+        const cellPx = Math.max(6, Math.round(9 * scale));
+        el.style.backgroundImage = makePixelateBackground(r.color, cellPx);
+        el.style.backgroundSize = `${cellPx * 2}px ${cellPx * 2}px`;
+        el.style.backdropFilter = `blur(${Math.max(2, 4 * scale).toFixed(1)}px)`;
+        (el.style as unknown as Record<string, string>).webkitBackdropFilter = `blur(${Math.max(2, 4 * scale).toFixed(1)}px)`;
+      } else {
+        el.style.background = r.color;
+      }
+
+      if (r.label) {
+        el.style.display = 'flex';
+        el.style.alignItems = 'center';
+        el.style.justifyContent = 'center';
+        el.style.padding = `0 ${Math.max(4, 6 * scale).toFixed(1)}px`;
+        el.style.font = `700 ${Math.max(10, Math.round(11 * scale))}px/1 system-ui, -apple-system, sans-serif`;
+        el.style.letterSpacing = '0.06em';
+        el.style.color = '#f8fafc';
+        el.style.textShadow = '0 1px 2px rgba(0, 0, 0, 0.45)';
+        el.style.whiteSpace = 'nowrap';
+        el.textContent = r.label;
+      }
+      host.appendChild(el);
+    }
+  }
+
   function hasActiveEffect(list: readonly WebVideoEffect[], nowMs: number): boolean {
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
@@ -1656,19 +1833,28 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   }
 
   function renderEffectsOnly(nowMs: number): void {
+    let cachedTheme: { theme: EffectTheme; key: string } | undefined;
+    const getThemeFor = (list: readonly WebVideoEffect[]): { theme: EffectTheme | undefined; key: string } => {
+      if (!hasEffectKind(list, 'callout')) return { theme: undefined, key: '' };
+      if (!cachedTheme) cachedTheme = readEffectTheme();
+      return cachedTheme;
+    };
+
     // 1. Stage-level effects (pre-grouped at timeline preparation)
     const stageEffects = timeline.stageEffects;
     const stageActive = stageEffects.length > 0 && hasActiveEffect(stageEffects, nowMs);
+    syncRedactLayer(stageEffectsCanvas, stageActive ? stageEffects : undefined, nowMs, true);
     if (stageActive) {
       if (!stageEffectsVisible) {
         stageEffectsCanvas.style.display = 'block';
         stageEffectsVisible = true;
       }
-      const staticKey = computeStaticEffectsKey(stageEffects, nowMs, stageEffectsCanvas.width, stageEffectsCanvas.height, geomVersion);
+      const tInfo = getThemeFor(stageEffects);
+      const staticKey = computeStaticEffectsKey(stageEffects, nowMs, stageEffectsCanvas.width, stageEffectsCanvas.height, geomVersion, tInfo.key);
       if (!staticKey || staticKey !== stageEffectsStaticKey || !stageEffectsDirty) {
         const sCtx = stageEffectsCanvas.getContext('2d');
         if (sCtx) {
-          const painted = effectRenderer.paint(sCtx, stageEffectsCanvas.width, stageEffectsCanvas.height, stageEffects, nowMs, resolveGeometry);
+          const painted = effectRenderer.paint(sCtx, stageEffectsCanvas.width, stageEffectsCanvas.height, stageEffects, nowMs, resolveGeometry, tInfo.theme);
           effectRepaints += 1;
           stageEffectsDirty = painted;
           stageEffectsStaticKey = painted && staticKey ? staticKey : '';
@@ -1692,16 +1878,18 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       const vid = entry.assignedVisualId;
       const list = vid ? byVisual.get(vid) : undefined;
       const active = Boolean(list && list.length > 0 && hasActiveEffect(list, nowMs));
+      syncRedactLayer(entry.effectCanvas, active ? list : undefined, nowMs, false);
       if (active) {
         if (!entry.effectCanvasVisible) {
           entry.effectCanvas.style.display = 'block';
           entry.effectCanvasVisible = true;
         }
-        const staticKey = computeStaticEffectsKey(list!, nowMs, entry.effectCanvas.width, entry.effectCanvas.height, geomVersion);
+        const tInfo = getThemeFor(list!);
+        const staticKey = computeStaticEffectsKey(list!, nowMs, entry.effectCanvas.width, entry.effectCanvas.height, geomVersion, tInfo.key);
         if (!staticKey || staticKey !== entry.effectStaticKey || !entry.effectCanvasDirty) {
           const ctx = entry.effectCanvas.getContext('2d');
           if (ctx) {
-            const painted = effectRenderer.paint(ctx, entry.effectCanvas.width, entry.effectCanvas.height, list!, nowMs, resolveGeometry);
+            const painted = effectRenderer.paint(ctx, entry.effectCanvas.width, entry.effectCanvas.height, list!, nowMs, resolveGeometry, tInfo.theme);
             effectRepaints += 1;
             entry.effectCanvasDirty = painted;
             entry.effectStaticKey = painted && staticKey ? staticKey : '';
@@ -1722,16 +1910,18 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     for (const [vid, item] of mediaLayers.entries()) {
       const list = byVisual.get(vid);
       const active = Boolean(list && list.length > 0 && item.dom.display !== 'none' && hasActiveEffect(list, nowMs));
+      syncRedactLayer(item.effectCanvas, active ? list : undefined, nowMs, false);
       if (active) {
         if (!item.effectCanvasVisible) {
           item.effectCanvas.style.display = 'block';
           item.effectCanvasVisible = true;
         }
-        const staticKey = computeStaticEffectsKey(list!, nowMs, item.effectCanvas.width, item.effectCanvas.height, geomVersion);
+        const tInfo = getThemeFor(list!);
+        const staticKey = computeStaticEffectsKey(list!, nowMs, item.effectCanvas.width, item.effectCanvas.height, geomVersion, tInfo.key);
         if (!staticKey || staticKey !== item.effectStaticKey || !item.effectCanvasDirty) {
           const ctx = item.effectCanvas.getContext('2d');
           if (ctx) {
-            const painted = effectRenderer.paint(ctx, item.effectCanvas.width, item.effectCanvas.height, list!, nowMs, resolveGeometry);
+            const painted = effectRenderer.paint(ctx, item.effectCanvas.width, item.effectCanvas.height, list!, nowMs, resolveGeometry, tInfo.theme);
             effectRepaints += 1;
             item.effectCanvasDirty = painted;
             item.effectStaticKey = painted && staticKey ? staticKey : '';
@@ -1752,16 +1942,18 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     for (const [vid, sub] of subVideos.entries()) {
       const list = byVisual.get(vid);
       const active = Boolean(list && list.length > 0 && sub.dom.display !== 'none' && hasActiveEffect(list, nowMs));
+      syncRedactLayer(sub.effectCanvas, active ? list : undefined, nowMs, false);
       if (active) {
         if (!sub.effectCanvasVisible) {
           sub.effectCanvas.style.display = 'block';
           sub.effectCanvasVisible = true;
         }
-        const staticKey = computeStaticEffectsKey(list!, nowMs, sub.effectCanvas.width, sub.effectCanvas.height, geomVersion);
+        const tInfo = getThemeFor(list!);
+        const staticKey = computeStaticEffectsKey(list!, nowMs, sub.effectCanvas.width, sub.effectCanvas.height, geomVersion, tInfo.key);
         if (!staticKey || staticKey !== sub.effectStaticKey || !sub.effectCanvasDirty) {
           const ctx = sub.effectCanvas.getContext('2d');
           if (ctx) {
-            const painted = effectRenderer.paint(ctx, sub.effectCanvas.width, sub.effectCanvas.height, list!, nowMs, resolveGeometry);
+            const painted = effectRenderer.paint(ctx, sub.effectCanvas.width, sub.effectCanvas.height, list!, nowMs, resolveGeometry, tInfo.theme);
             effectRepaints += 1;
             sub.effectCanvasDirty = painted;
             sub.effectStaticKey = painted && staticKey ? staticKey : '';
@@ -4263,6 +4455,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   function destroy(): void {
     destroyed = true;
     effectRenderer.destroy();
+    for (const host of createdRedactHosts) host.remove();
+    createdRedactHosts.clear();
     retirePendingMeasurements();
     stopAllAudio();
     for (const item of htmlPool) {
