@@ -7,7 +7,7 @@ import { makeSilentWav } from './fixtures.mjs';
 import { startPlayCli } from './server.mjs';
 
 // Each case gets its own origin, storage and real packaged player.
-export async function openPlayer(t, browser, { video, child, files, query = '', embed, audioSeconds = 6 }) {
+export async function openPlayer(t, browser, { video, child, files, query = '', embed, audioSeconds = 6, realClock = false }) {
   const dir = mkdtempSync(join(tmpdir(), 'webvideo-player-'));
   const write = (name, data) => {
     const dest = join(dir, name);
@@ -47,7 +47,7 @@ export async function openPlayer(t, browser, { video, child, files, query = '', 
   await waitFor(() => evaluate(embed === undefined
     ? "!!document.querySelector('#wv-play-btn')"
     : "window.events?.some(event => event.name === 'ready')"));
-  await evaluate(`(${setupPlayer})(${Boolean(child)})`);
+  await evaluate(`(${setupPlayer})(${Boolean(child)}, ${Boolean(realClock)})`);
   const run = scenario => browser.evaluate(tab.sessionId, `(${scenario})(window.controls)`, true);
   run.move = async (x, y) => {
     await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(x), y: Math.round(y), button: 'none' }, tab.sessionId);
@@ -83,21 +83,22 @@ export async function openPlayer(t, browser, { video, child, files, query = '', 
     await waitFor(() => evaluate(embed === undefined
       ? "!window.__wvBeforeReload && !!document.querySelector('#wv-play-btn')"
       : "!window.__wvBeforeReload && window.events?.some(event => event.name === 'ready')"));
-    await evaluate(`(${setupPlayer})(${Boolean(child)})`);
+    await evaluate(`(${setupPlayer})(${Boolean(child)}, ${Boolean(realClock)})`);
   };
   return run;
 }
 
 // Runs in Chromium. Advance only the player window's animation frames. Network,
 // audio decoding and host messages use readiness signals on the real clock.
-async function setupPlayer(hasChild) {
+async function setupPlayer(hasChild, realClock) {
   const host = document.querySelector('webvideo-player');
   const win = host?.shadowRoot.querySelector('iframe').contentWindow ?? window;
   const get = selector => win.document.querySelector(selector);
+  const realPerfNow = performance.now.bind(performance);
   async function until(condition) {
-    const deadline = performance.now() + 5000;
+    const deadline = realPerfNow() + 5000;
     while (!condition()) {
-      if (performance.now() > deadline) throw new Error('Timed out waiting for ' + condition);
+      if (realPerfNow() > deadline) throw new Error('Timed out waiting for ' + condition);
       await new Promise(resolve => setTimeout(resolve, 10));
     }
   }
@@ -118,22 +119,44 @@ async function setupPlayer(hasChild) {
 
   const frames = new Map();
   let id = 0;
-  let clock;
-  win.requestAnimationFrame = fn => { frames.set(++id, fn); return id; };
-  win.cancelAnimationFrame = key => frames.delete(key);
+  let clock = win.performance.now();
+  let audioClockSec = 1;
+  let inAdvance = false;
+  if (!realClock) {
+    if (win.BaseAudioContext) {
+      Object.defineProperty(win.BaseAudioContext.prototype, 'currentTime', {
+        configurable: true,
+        get() { return audioClockSec; },
+      });
+    }
+    win.setInterval = () => 0;
+    win.clearInterval = () => {};
+    win.requestAnimationFrame = fn => {
+      if (!inAdvance && frames.size === 0) {
+        clock = win.performance.now();
+      }
+      frames.set(++id, fn);
+      return id;
+    };
+    win.cancelAnimationFrame = key => frames.delete(key);
+  }
   const playing = () => get('#wv-play-btn').getAttribute('aria-label') === 'Pause';
   async function play() {
     get('#wv-play-btn').click();
-    await until(() => frames.size && (get('#wv-music-btn').hidden || audio.starts.length));
-    clock = win.performance.now();
+    await until(() => (realClock ? playing() : frames.size) && (get('#wv-music-btn').hidden || audio.starts.length));
   }
   function advance(count = 1) {
-    if (clock === undefined) clock = win.performance.now();
-    for (let i = 0; i < count; i++) {
-      clock += 100;
-      const batch = [...frames.values()];
-      frames.clear();
-      for (const fn of batch) fn(clock);
+    inAdvance = true;
+    try {
+      for (let i = 0; i < count; i++) {
+        clock += 100;
+        audioClockSec += 0.1;
+        const batch = [...frames.values()];
+        frames.clear();
+        for (const fn of batch) fn(clock);
+      }
+    } finally {
+      inAdvance = false;
     }
   }
   function share() {
@@ -142,5 +165,5 @@ async function setupPlayer(hasChild) {
     get('#wv-share-btn').click();
     return Object.fromEntries(params);
   }
-  window.controls = { host, get, until, play, advance, playing, share, audio };
+  window.controls = { host, win, get, until, play, advance, playing, share, audio };
 }
