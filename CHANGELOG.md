@@ -1,5 +1,13 @@
 # WebVideo changelog
 
+## 1.9.9
+
+- Add 60s 13 Native Effects showcase example and fix arrow shaft trim (#177) (#182)
+- Show "Paused · Interact" indicator and scrubber pause markers (#184)
+- Add keys, dimension, and loupe effects (#181)
+- Add outline, callout, and redact effects (#180)
+- Extend cursor and arrow effects with DOM targets, draw-on strokes, and flow (#178)
+
 ## 1.9.8
 
 - Polish studio-genie word-clock waveform and add iOS Coming Soon stamp (#169)
