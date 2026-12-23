@@ -60,8 +60,8 @@ Append query parameters to any reference player page to deep-link into an exact 
 | Parameter | Meaning |
 | --- | --- |
 | `url` | Manifest URL to load when using a standalone launcher page (`?url=...`). On `webvideo.dev/play/`, only same-origin `https://webvideo.dev` manifests are accepted; self-hosted player pages accept any allowed HTTPS manifest URL. |
-| `chapter` | Jump to a chapter by ID (or a visual layer ID when chapters are absent). |
-| `t` | Seek in **seconds** (e.g. `?t=14.5`). Takes precedence over `chapter`; if `t` falls in the same whole second as the selected `chapter` start, playback begins at `Math.max(chapter.start_ms, t * 1000)`. |
+| `chapter` | Jump to a chapter by ID (or a visual layer ID when chapters are absent). If the target timestamp matches a scheduled `interactions[].pause` point (and `autoplay` is not set), the player opens directly in that interactive pause with the hero Play overlay hidden. |
+| `t` | Seek in **seconds** (e.g. `?t=14.5`). Takes precedence over `chapter`; if `t` falls in the same whole second as the selected `chapter` start, playback begins at `Math.max(chapter.start_ms, t * 1000)`. When `t` matches a scheduled `interactions[].pause` timestamp (without `autoplay=1`), the player opens directly in that interactive pause ready for stage input. |
 | `lang` | Select a localized manifest matching `locales[].lang`. |
 | `cut` | Select a named cut from `cuts[].id`. |
 | `panel` | Open (`1`), close (`0`), or disable (`none`) the Companion panel (`panel=none` suppresses stage `reveal` controls). |

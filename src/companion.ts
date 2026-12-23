@@ -39,6 +39,7 @@ export interface CompanionRevealOptions {
 
 export interface CompanionCallbacks {
   onSeek(ms: number): void;
+  onInteractionSeek?(ms: number): void;
   onReturn?(ms: number): void;
   onPauseMarkerSelect?(marker: ScrubberPauseMarker): void;
   onChapterSelect(chapter: WebVideoChapter): void;
@@ -1216,6 +1217,8 @@ export function mountCompanionPanel(
             chip.addEventListener('click', () => {
               if (pt.pauseMarker && callbacks.onPauseMarkerSelect) {
                 callbacks.onPauseMarkerSelect(pt.pauseMarker);
+              } else if (callbacks.onInteractionSeek) {
+                callbacks.onInteractionSeek(pt.sourceMs);
               } else {
                 callbacks.onSeek(pt.sourceMs);
               }
