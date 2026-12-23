@@ -1,18 +1,26 @@
 import { advance, handoff, hoverThrottle, limit, pinOffset, running, scripted } from './flight.js';
 import { draw, ready } from './scene.js';
-import { impact, sound, unlock } from './sound.js';
+import { boom, impact, sound, unlock } from './sound.js';
 
 const byId = id => document.getElementById(id);
+const title = byId('title');
+const headline = title.querySelector('h1');
+const approachStartMs = 3000;
+let opening = true;
+let zoom = 1;
 const canvas = byId('flight');
 const plume = byId('plume');
+const fuel = byId('fuel');
 const throttle = byId('throttle');
 const gimbal = byId('gimbal');
 const buttons = [...document.querySelectorAll('#engines button')];
 const keys = new Set();
+let paused = true;
 let flight = scripted(0);
 let live = false;
 let started = false;
 let muted = true;
+let visible = true;
 let drag;
 let lastFrame;
 let animation;
@@ -30,7 +38,9 @@ function decimal(value) {
 
 function render() {
   if (!loaded) return;
-  draw(flight);
+  draw(flight, zoom);
+  byId('handoff').hidden = !live || started;
+  if (opening) return;
   const f = flight;
   const caught = f.armClose === 1;
   const offset = pinOffset(f);
@@ -42,20 +52,42 @@ function render() {
   byId('speed').classList.toggle('good', f.vy >= 0 && f.vy <= 3);
   byId('offset').classList.toggle('good', Math.abs(offset) <= 2);
   byId('pitch').classList.toggle('good', Math.abs(f.pitch) <= 4);
-  write('count', active + ' / 33 ON');
+  const percent = Math.ceil(f.fuel * 100 - 1e-8);
+  if (fuel.getAttribute('aria-valuenow') !== String(percent)) {
+    fuel.setAttribute('aria-valuenow', percent);
+    fuel.style.setProperty('--remaining', percent + '%');
+    fuel.classList.toggle('low', percent <= 20);
+    write('reserve', percent + '%');
+  }
+  write('count', active + ' FIRING');
   byId('count').classList.toggle('armed', active === 1);
   write('angle', decimal(f.gimbal) + '°');
   write('power', Math.round(f.throttle * 100) + '%');
   throttle.value = Math.round(f.throttle * 100);
   gimbal.value = steering || f.gimbal;
-  buttons.forEach((button, i) => button.setAttribute('aria-pressed', f.engines[i]));
+  throttle.style.setProperty('--fill', throttle.value + '%');
+  const controllable = live && f.fuel > 0 && !f.miss && f.contact === null;
+  throttle.disabled = gimbal.disabled = !controllable;
+  buttons.forEach((button, i) => {
+    const state = f.engines[i] ? 'ON' : 'OFF';
+    if (button.lastElementChild.textContent !== state) {
+      button.lastElementChild.textContent = state;
+      button.setAttribute('aria-label', f.engines[i] ? `Cut off engine ${i + 1}` : `Engine ${i + 1} off`);
+    }
+    button.classList.toggle('off', !f.engines[i]);
+    button.disabled = !controllable || !f.engines[i];
+  });
 
   let phase = f.time <= handoff ? 'Final approach' : 'Catch replay';
   let hint = 'Catch on one engine at 3 m/s or less.';
   if (live) {
-    phase = started ? 'Manual control' : 'Your controls';
+    phase = 'Manual control';
     if (!started) hint = 'Drag or use A/D and W/S. Cut to one engine with 1–3.';
-    else if (!active) hint = 'Restore thrust on one engine.';
+    else if (f.fuel === 0) {
+      phase = 'Free fall';
+      hint = 'Fuel depleted. All engines off.';
+    } else if (!f.engines.includes(true)) hint = 'All engines off. No restarts.';
+    else if (!active) hint = 'Raise the throttle to add thrust.';
     else {
       const trim = Math.round(hoverThrottle(active) * 100);
       hint = active === 1 ? 'Armed. Stay at or below 3 m/s.' : 'Cut to one engine before contact.';
@@ -63,24 +95,21 @@ function render() {
     }
   }
   if (f.contact !== null) {
-    phase = caught ? 'Tower secured' : 'Closing arms';
+    phase = caught ? 'Arms locked' : 'Closing arms';
     hint = caught ? 'Pins seated. All engines shut down.' : 'One engine running until the arms lock.';
   }
   if (f.miss) {
     phase = 'Approach ended';
     hint = 'Retry to take control from 18 m.';
   }
-  if (!live && f.time >= 18) {
-    phase = 'Load transferred';
-    hint = 'Both arms support the booster. Tank venting in progress.';
-  }
   write('phase', phase);
   write('hint', hint);
   byId('result').hidden = !caught && !f.miss;
   byId('result').classList.toggle('missed', !!f.miss);
-  write('status', f.miss ? 'CATCH MISSED' : 'CATCH CONFIRMED');
-  write('reason', f.miss || 'Super Heavy secured on both arms.');
-  byId('retry').hidden = !live;
+  write('status', f.crash ? 'IMPACT' : f.miss ? 'CATCH MISSED' : 'Starship has landed');
+  write('reason', f.miss);
+  write('retry', caught ? 'Replay' : 'Retry');
+  byId('result-actions').hidden = !paused;
 }
 
 function clearInput() {
@@ -100,20 +129,18 @@ function reset() {
 }
 
 function begin() {
-  if (!live || flight.contact !== null || flight.miss) return false;
+  if (!live || flight.contact !== null || flight.miss || !flight.fuel) return false;
   unlock();
   if (plume.paused) plume.play().catch(() => {});
   started = true;
   return true;
 }
 
-function toggle(i) {
-  if (!begin()) return;
-  flight.engines[i] = !flight.engines[i];
-  if (!flight.engines[i]) {
-    flight.cuts[i] = flight.time;
-    impact();
-  }
+function cutOff(i) {
+  if (!flight.engines[i] || !begin()) return;
+  flight.engines[i] = false;
+  flight.cuts[i] = flight.time;
+  impact();
 }
 
 function tick(now) {
@@ -125,20 +152,36 @@ function tick(now) {
     const turn = pressed('d', 'arrowright') - pressed('a', 'arrowleft');
     const power = pressed('w', 'arrowup') - pressed('s', 'arrowdown');
     const wasClosed = f.armClose === 1;
+    const hadFuel = f.fuel > 0;
     const steps = Math.ceil(dt * 120);
     for (let i = 0; i < steps && !f.miss; i++) {
       advance(f, dt / steps, turn * 15 || steering, power);
     }
+    if (hadFuel && !f.fuel) {
+      clearInput();
+      impact();
+    }
+    if (f.crash) boom();
     if (!wasClosed && f.armClose === 1) impact(true);
-    if (f.armClose === 1 || f.miss) plume.pause();
-  } else if (f.miss) f.time += dt;
-  sound(f, started, muted || document.hidden);
+    if (!f.fuel || f.armClose === 1 || f.miss) plume.pause();
+  } else {
+    // Animate the exhaust while waiting, without consuming fuel or advancing physics.
+    f.time += dt;
+  }
+  sound(f, live && visible, muted || document.hidden);
   render();
   animation = requestAnimationFrame(tick);
 }
 
-buttons.forEach((button, i) => button.addEventListener('click', () => toggle(i)));
-byId('retry').addEventListener('click', reset);
+buttons.forEach((button, i) => button.addEventListener('click', () => cutOff(i)));
+byId('retry').addEventListener('click', () => {
+  if (live) reset();
+  else send({ type: 'webvideo:navigate', view: 'catch', step: 1 });
+});
+byId('resume').addEventListener('click', event => {
+  event.preventDefault();
+  if (paused) send({ type: 'webvideo:key', key: ' ', code: 'Space' });
+});
 throttle.addEventListener('input', () => {
   if (begin()) flight.throttle = throttle.valueAsNumber / 100;
 });
@@ -173,11 +216,16 @@ window.addEventListener('keydown', event => {
   if (!['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown','1','2','3'].includes(key)) return;
   event.preventDefault();
   if (event.repeat) return;
-  if (['1','2','3'].includes(key)) toggle(Number(key) - 1);
+  if (['1','2','3'].includes(key)) cutOff(Number(key) - 1);
   else if (begin()) keys.add(key);
 });
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
 window.addEventListener('blur', clearInput);
+// The player can hide this iframe on a direct seek into the finale.
+new IntersectionObserver(([entry]) => {
+  visible = entry.isIntersecting;
+  if (!visible) sound(flight, false, true);
+}).observe(canvas);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     clearInput();
@@ -186,7 +234,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function syncPlume(message) {
-  const phase = flight.time % 1.5;
+  const phase = message.elapsedMs / 1000 % 1.5;
   if (flight.armClose === 1) {
     plume.pause();
     return;
@@ -202,9 +250,21 @@ function syncPlume(message) {
 }
 
 function apply(message) {
-  const time = message.elapsedMs / 1000;
+  // Both scenes share the same iframe. The flight clock starts after the title.
+  const time = (message.elapsedMs - approachStartMs) / 1000;
+  opening = time < 0;
+  document.body.classList.toggle('opening', opening);
+  const t = limit(-time / 0.85, 0, 1);
+  zoom = t * t * (3 - 2 * t);
+  if (opening) {
+    // Leave the paused first frame clear for the player's own title and play button.
+    headline.style.opacity = Math.min(1, message.elapsedMs / 250);
+    title.style.opacity = Math.min(1, zoom * 1.7);
+  }
+  paused = !message.playing;
+  const manual = paused && time === handoff;
+  if (manual && !message.muted && (!live || muted)) unlock();
   muted = message.muted;
-  const manual = !message.playing && time === handoff;
   if (manual !== live) {
     live = manual;
     document.body.classList.toggle('live', live);
@@ -218,10 +278,18 @@ function apply(message) {
     }
   }
   if (!live) {
-    flight = scripted(time);
+    flight = scripted(Math.max(0, time));
     syncPlume(message);
     render();
   }
+}
+
+function measure(node) {
+  const rect = node.getBoundingClientRect();
+  return {
+    x: rect.left / innerWidth, y: rect.top / innerHeight,
+    width: rect.width / innerWidth, height: rect.height / innerHeight
+  };
 }
 
 const send = data => parent.postMessage(data, '*');
@@ -236,13 +304,12 @@ window.addEventListener('message', async event => {
     const geometry = {};
     for (const { id, target } of message.targets ?? []) {
       if (!target?.selector) continue;
-      const rect = document.querySelector(target.selector)?.getBoundingClientRect();
-      if (rect?.width && rect.height) {
-        geometry[id] = { box: {
-          x: rect.left / innerWidth, y: rect.top / innerHeight,
-          width: rect.width / innerWidth, height: rect.height / innerHeight
-        } };
-      }
+      const node = document.querySelector(target.selector);
+      if (!node) continue;
+      const box = measure(node);
+      if (!box.width || !box.height) continue;
+      geometry[id] = { box };
+      if (node === headline) geometry[id].words = Array.from(headline.children, measure);
     }
     send({ type: 'webvideo:geometry', requestId: message.requestId, geometry });
   }
@@ -252,4 +319,4 @@ plume.addEventListener('loadeddata', render);
 await Promise.all([ready, document.fonts.ready]);
 loaded = true;
 render();
-send({ type: 'webvideo:applied', view: 'catch', step: 0 });
+send({ type: 'webvideo:applied', view: opening ? 'title' : 'catch', step: 0 });

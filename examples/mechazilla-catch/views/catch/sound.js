@@ -27,7 +27,7 @@ export function unlock() {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     for (const rate of [0.71, 0.86, 1.04]) stems.push(source(rate, 400));
   }
-  if (context.state === 'suspended') context.resume();
+  if (context.state === 'suspended') context.resume().catch(() => {});
 }
 
 export function sound(f, live, muted) {
@@ -59,4 +59,14 @@ export function impact(clamp = false) {
     tone.start();
     tone.stop(now + 1.25);
   }
+}
+
+export function boom() {
+  if (!context) return;
+  const now = context.currentTime;
+  const blast = source(0.65, 4400);
+  blast.filter.frequency.exponentialRampToValueAtTime(110, now + 0.65);
+  blast.gain.setValueAtTime(1, now);
+  blast.gain.exponentialRampToValueAtTime(0.001, now + 2.2);
+  blast.src.stop(now + 2.3);
 }
