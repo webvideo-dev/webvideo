@@ -1,0 +1,549 @@
+{
+  "version": 1,
+  "title": "Mechazilla Catch",
+  "description": "Steer Super Heavy between the tower arms. Bring the pins down at 3 m/s or less with exactly one of the three inner engines running.",
+  "lang": "en",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "duration_ms": 25000,
+  "background": "#0c2036",
+  "accent": "#ffb457",
+  "visuals": [
+    {
+      "id": "approach",
+      "kind": "html",
+      "src": "views/catch/index.html",
+      "view": "catch",
+      "start_ms": 0,
+      "end_ms": 25000,
+      "interactive_on_pause": true
+    }
+  ],
+  "interactions": [
+    {
+      "id": "handoff",
+      "kind": "cta",
+      "start_ms": 8000,
+      "end_ms": 8050,
+      "pause": "start",
+      "label": "Resume",
+      "point": {
+        "x": 0.145,
+        "y": 0.837
+      },
+      "actions": [
+        {
+          "kind": "resume"
+        }
+      ]
+    }
+  ],
+  "audio": [
+    {
+      "id": "approach-call",
+      "kind": "speech",
+      "speaker": "Flight control",
+      "src": "assets/control.m4a",
+      "start_ms": 150,
+      "end_ms": 7750,
+      "duration_ms": 7600,
+      "text": "Super Heavy, three engines running. Line up the pins and slow to three meters per second. You have control."
+    },
+    {
+      "id": "landing-burn",
+      "kind": "sfx",
+      "src": "assets/burn.m4a",
+      "start_ms": 0,
+      "end_ms": 14700,
+      "duration_ms": 14700,
+      "volume": 0.44,
+      "gain": [
+        {
+          "at_ms": 0,
+          "value": 1
+        },
+        {
+          "at_ms": 11990,
+          "value": 1
+        },
+        {
+          "at_ms": 12050,
+          "value": 0.67
+        },
+        {
+          "at_ms": 13590,
+          "value": 0.67
+        },
+        {
+          "at_ms": 13650,
+          "value": 0.33
+        }
+      ]
+    },
+    {
+      "id": "cut-left",
+      "kind": "sfx",
+      "src": "assets/valve.m4a",
+      "start_ms": 12000,
+      "end_ms": 12400,
+      "duration_ms": 400
+    },
+    {
+      "id": "cut-right",
+      "kind": "sfx",
+      "src": "assets/valve.m4a",
+      "start_ms": 13600,
+      "end_ms": 14000,
+      "duration_ms": 400
+    },
+    {
+      "id": "cut-center",
+      "kind": "sfx",
+      "src": "assets/valve.m4a",
+      "start_ms": 14700,
+      "end_ms": 15100,
+      "duration_ms": 400
+    },
+    {
+      "id": "arms",
+      "kind": "sfx",
+      "src": "assets/clamp.m4a",
+      "start_ms": 14700,
+      "end_ms": 16300,
+      "duration_ms": 1600
+    }
+  ],
+  "chapters": [
+    {
+      "id": "descent",
+      "title": "Final approach",
+      "start_ms": 0,
+      "end_ms": 8000,
+      "transcript": [
+        {
+          "id": "handoff-call",
+          "speaker": "Flight control",
+          "text": "Super Heavy, three engines running. Line up the pins and slow to three meters per second. You have control.",
+          "start_ms": 150,
+          "end_ms": 7750,
+          "words": []
+        }
+      ],
+      "snippets": [],
+      "links": []
+    },
+    {
+      "id": "catch",
+      "title": "Tower catch",
+      "start_ms": 8000,
+      "end_ms": 25000,
+      "transcript": [],
+      "snippets": [],
+      "links": []
+    }
+  ],
+  "files": [
+    {
+      "path": "assets/booster.webp",
+      "bytes": 29202,
+      "sha256": "cf170f76d71e1c1f5d98388147596f871f3972675ff8fe472d245b6c1e95cc43"
+    },
+    {
+      "path": "assets/burn.m4a",
+      "bytes": 165580,
+      "sha256": "0660a0a765632288982c5f56206923239053e3e7c9034710b0e25c9e70edfacb"
+    },
+    {
+      "path": "assets/chopstick_back_00.webp",
+      "bytes": 6108,
+      "sha256": "b7256df86fb382032fbc2484ec36818aadb76c02b19542e8e16883c7eaeb573d"
+    },
+    {
+      "path": "assets/chopstick_back_01.webp",
+      "bytes": 6088,
+      "sha256": "5faab790f8b7d216ccd7a44585c25f734f0133c4ec19dae4654cdd8e0031d32e"
+    },
+    {
+      "path": "assets/chopstick_back_02.webp",
+      "bytes": 6146,
+      "sha256": "4425947f7f18784d272979ab09b92485384cec63e0274b38a5b98bf03447fcb6"
+    },
+    {
+      "path": "assets/chopstick_back_03.webp",
+      "bytes": 6124,
+      "sha256": "ed5b8e5f44f7c98278cdc7b6654d53a6db40167e2640a234b32ae646ae0e092e"
+    },
+    {
+      "path": "assets/chopstick_back_04.webp",
+      "bytes": 6170,
+      "sha256": "5fd21e03cc5c0f65b444a7329fa78b452418f2958d7dd1117679c1452d5e539c"
+    },
+    {
+      "path": "assets/chopstick_back_05.webp",
+      "bytes": 6398,
+      "sha256": "00ea6ae5fa91932afe9210091c3e4d7caabf421f04b515d95757e7c27d05ba0b"
+    },
+    {
+      "path": "assets/chopstick_back_06.webp",
+      "bytes": 6286,
+      "sha256": "66a98499bdc881190f113025a3e8d4438bdc002b088c702ec24175f99ca12efe"
+    },
+    {
+      "path": "assets/chopstick_back_07.webp",
+      "bytes": 6374,
+      "sha256": "aa7177e1c9b5ddc8d7b0bad07da03addeb0c2e72c4a77a304e4b5a04a4924862"
+    },
+    {
+      "path": "assets/chopstick_back_08.webp",
+      "bytes": 6500,
+      "sha256": "3178abc62a4a4ff24d8215d210bfa31bcb3a627c19b82643945fcee8941b7b6a"
+    },
+    {
+      "path": "assets/chopstick_back_09.webp",
+      "bytes": 6500,
+      "sha256": "35abebed5841c6df2f0955dfdb156156807c9a9779cf0e7ba30f2f21ca1fb81f"
+    },
+    {
+      "path": "assets/chopstick_back_10.webp",
+      "bytes": 6700,
+      "sha256": "e4708dd33ec3da500d1dc4c60ec301f6f7728aa3bc264a1398926640aaeff2e2"
+    },
+    {
+      "path": "assets/chopstick_back_11.webp",
+      "bytes": 6632,
+      "sha256": "34288d1bcdf875794dae0aab7884d6c155fc3af10a20a9236a3934fd03cc2990"
+    },
+    {
+      "path": "assets/chopstick_back_12.webp",
+      "bytes": 6616,
+      "sha256": "91bda519123dead0897130578b07b8d5df0edf134884f04fa4af4b0f79d381c6"
+    },
+    {
+      "path": "assets/chopstick_back_13.webp",
+      "bytes": 6662,
+      "sha256": "4694bfe648298b7f02e7f56d68076c55facb855f4d64162f495d022a6edbfc52"
+    },
+    {
+      "path": "assets/chopstick_back_14.webp",
+      "bytes": 6676,
+      "sha256": "5b6f03b1deaa507f6d7b1cdcb857e37c66552984f20a2db2a159f865962b8652"
+    },
+    {
+      "path": "assets/chopstick_back_15.webp",
+      "bytes": 6560,
+      "sha256": "58898157da0a196727c6a9fb391fcfe2353f0f16b6fb0c919b2603b27725a311"
+    },
+    {
+      "path": "assets/chopstick_back_16.webp",
+      "bytes": 6684,
+      "sha256": "befc6909574a6e45df28080f758e94b005a380d43bcf66c0cffc4f4c44df02f0"
+    },
+    {
+      "path": "assets/chopstick_back_17.webp",
+      "bytes": 6770,
+      "sha256": "6bdd4337d4bd0373c091d6ed9944d27700f626c65c483e98ed0a29ceb6ca8820"
+    },
+    {
+      "path": "assets/chopstick_back_18.webp",
+      "bytes": 6656,
+      "sha256": "c612db140d173054e0db61778118ea104c0defd656fec25d1a8c4b1b20f163ef"
+    },
+    {
+      "path": "assets/chopstick_back_19.webp",
+      "bytes": 6612,
+      "sha256": "5cf2a69864f39c8e4bd3fe31cd562f26b7a26b67ffd4c8656532e7ef0c0e2abe"
+    },
+    {
+      "path": "assets/chopstick_back_20.webp",
+      "bytes": 6656,
+      "sha256": "da59da64c2f0483fb0dd09ad506ef65092a80f7834d9282daedb80580c3266fd"
+    },
+    {
+      "path": "assets/chopstick_back_21.webp",
+      "bytes": 6624,
+      "sha256": "5d108d396e3aa2d000cba457351ac17c4f55fea2ac38f17f9f295ad5fb4e9c5b"
+    },
+    {
+      "path": "assets/chopstick_back_22.webp",
+      "bytes": 6614,
+      "sha256": "ce77e73bb4a4c0a4d11cdadbd0c41d220686248f19aef2f116988b1bc4b58a8c"
+    },
+    {
+      "path": "assets/chopstick_back_23.webp",
+      "bytes": 6536,
+      "sha256": "58c62cd56faf2e219a7cac13ccc22432b881e50cdb0ebb1120322fe5525e8d0f"
+    },
+    {
+      "path": "assets/chopstick_back_24.webp",
+      "bytes": 6442,
+      "sha256": "db6fa4dd20b2266080d6f7070b3d14a47f4ad474669e65840e5c4a9b628800e7"
+    },
+    {
+      "path": "assets/chopstick_back_25.webp",
+      "bytes": 6356,
+      "sha256": "5308a953ea0aae8d91b1dbe1a78bc485ba0e17063123fc25623a953cdeb79620"
+    },
+    {
+      "path": "assets/chopstick_back_26.webp",
+      "bytes": 6196,
+      "sha256": "86d0ce29c364838ca557432c485a0545923f5f19690812491502de5341a373d7"
+    },
+    {
+      "path": "assets/chopstick_back_27.webp",
+      "bytes": 6222,
+      "sha256": "54035c04ff14751ba2e27d302decdd60fdb7eb5188f9415aee0d32a0fd37dfa2"
+    },
+    {
+      "path": "assets/chopstick_back_28.webp",
+      "bytes": 6302,
+      "sha256": "e6fc276f99d5540b5f16ae6c82d4dc0e121d54d32369c8fb9726cd8f9d6abaa9"
+    },
+    {
+      "path": "assets/chopstick_back_29.webp",
+      "bytes": 6332,
+      "sha256": "715c7140bce03e47a5043645d04c198de5b9fe85e85276925dc8d4875453031a"
+    },
+    {
+      "path": "assets/chopstick_back_30.webp",
+      "bytes": 6200,
+      "sha256": "d00914a9fe01f7b0faba94108dd3cce706c3673130d0be4244490c294f489d04"
+    },
+    {
+      "path": "assets/chopstick_front_00.webp",
+      "bytes": 2496,
+      "sha256": "bdbc5c0126ae869c4c0ac89cfee88d9f5674d1a1b71dddb0e6c679f5463f037d"
+    },
+    {
+      "path": "assets/chopstick_front_01.webp",
+      "bytes": 2482,
+      "sha256": "2b9fa583a24d013aa7336e80c2c7e830ee93065d0053dc5a808194e90756dfdc"
+    },
+    {
+      "path": "assets/chopstick_front_02.webp",
+      "bytes": 2638,
+      "sha256": "113731e9aceac261e28c0c2bb0e7dfdf8ab1a91ed9ffc307b02ed0a0a0b5cc93"
+    },
+    {
+      "path": "assets/chopstick_front_03.webp",
+      "bytes": 2650,
+      "sha256": "01d4f10735b23d05e40749693606ddd2062f6be877c7b34b25eb10a298785484"
+    },
+    {
+      "path": "assets/chopstick_front_04.webp",
+      "bytes": 2660,
+      "sha256": "6670108e905e785e598acdc547bdfa6ae45216b7cfd6c545276fd5e26ba31867"
+    },
+    {
+      "path": "assets/chopstick_front_05.webp",
+      "bytes": 2682,
+      "sha256": "107253347252a9815cdaf2c43b88ddaa359d76c8e8ce9271b0436d59525aae17"
+    },
+    {
+      "path": "assets/chopstick_front_06.webp",
+      "bytes": 2880,
+      "sha256": "0f7e11e83eeeda00c511fe408534ac0f7765c897b517f4a462be532432b9b9f7"
+    },
+    {
+      "path": "assets/chopstick_front_07.webp",
+      "bytes": 2888,
+      "sha256": "7c65e3f0905d59ea68964cbb6f73cc94a0accba381a3be4616e6d99c05ee0a39"
+    },
+    {
+      "path": "assets/chopstick_front_08.webp",
+      "bytes": 2936,
+      "sha256": "c08b432142d2a22265352bf30c3cbea2b9c2d93aea4b702f192e6108f1f86f64"
+    },
+    {
+      "path": "assets/chopstick_front_09.webp",
+      "bytes": 2954,
+      "sha256": "11c3ad41732a259e7eb5c50902feb3c10b7571e08a967095fb4be43cb55b2b33"
+    },
+    {
+      "path": "assets/chopstick_front_10.webp",
+      "bytes": 3106,
+      "sha256": "0d0b1dcc57dbea10e4fd66e95e74759f9efb11c530e89402eb65e78c216acede"
+    },
+    {
+      "path": "assets/chopstick_front_11.webp",
+      "bytes": 3244,
+      "sha256": "bb7f5c390886d6b78fef81684b66635ab736d103df124cbf35a129ccd7544be6"
+    },
+    {
+      "path": "assets/chopstick_front_12.webp",
+      "bytes": 3308,
+      "sha256": "c11a467f5470835ccb263f2022f1f02c4b3ff6864b8dd9109e85ce3119083b1f"
+    },
+    {
+      "path": "assets/chopstick_front_13.webp",
+      "bytes": 3410,
+      "sha256": "499d0f1c3d692e308b70c25d7b2b3618cfc1aeaf3675b008c3a9ae29627f6651"
+    },
+    {
+      "path": "assets/chopstick_front_14.webp",
+      "bytes": 3538,
+      "sha256": "211b0666dc9f31669e94e953388d6626cd7d2850b45be16114dfb0989abc4b87"
+    },
+    {
+      "path": "assets/chopstick_front_15.webp",
+      "bytes": 3610,
+      "sha256": "e46c45cb272cbea69c2118e7b96e6cf89f0f60d2a176972834b9b9f3e14fbd09"
+    },
+    {
+      "path": "assets/chopstick_front_16.webp",
+      "bytes": 3712,
+      "sha256": "125eb09beb72d7af7a68730ab4b7d46e25db538b2adcb21a3dd4a4dce76ff7e7"
+    },
+    {
+      "path": "assets/chopstick_front_17.webp",
+      "bytes": 3834,
+      "sha256": "7d08625950f409eb7fd47458dc8198de9cd7854c924164a36c6750bf164b6334"
+    },
+    {
+      "path": "assets/chopstick_front_18.webp",
+      "bytes": 3960,
+      "sha256": "d3f84c3d00f1c680d4f507bf40402e3090d8e0051847018cd1edfd93cb6caa50"
+    },
+    {
+      "path": "assets/chopstick_front_19.webp",
+      "bytes": 4024,
+      "sha256": "13585d3a94874eec605b5baf0bfcfb261b8a2ed4016389cccf550ab4f4face96"
+    },
+    {
+      "path": "assets/chopstick_front_20.webp",
+      "bytes": 4090,
+      "sha256": "2a1d20ac51c707b2b30fb535411ed91f468f5f38617c8e31430f4230290d333b"
+    },
+    {
+      "path": "assets/chopstick_front_21.webp",
+      "bytes": 4176,
+      "sha256": "099d196bf83c4cb2e8b46157f3d23536c38e92a6b025b72c9704a51178a24d30"
+    },
+    {
+      "path": "assets/chopstick_front_22.webp",
+      "bytes": 4258,
+      "sha256": "60f1b006cbbac14f77ece17b902cde6cc264f8f9a6a91503ed36879a0b108e1f"
+    },
+    {
+      "path": "assets/chopstick_front_23.webp",
+      "bytes": 4312,
+      "sha256": "7eb5621afbde865e5a7efc3fe4d67db9cfbd6d0cb31b466abe0bb0c4878459c8"
+    },
+    {
+      "path": "assets/chopstick_front_24.webp",
+      "bytes": 4362,
+      "sha256": "5cca4d459ddccf736d991d83e21eb4d92bb53c926e76fafcb732e56a65d12d3d"
+    },
+    {
+      "path": "assets/chopstick_front_25.webp",
+      "bytes": 4404,
+      "sha256": "87f0448185e889924933ca44515015711ffe0ce9f3582a4f9aa3e192b2943e04"
+    },
+    {
+      "path": "assets/chopstick_front_26.webp",
+      "bytes": 4452,
+      "sha256": "99a1117529a7e734c55d4867c267f16ec43c0224e310d26297723d8032bf3f4f"
+    },
+    {
+      "path": "assets/chopstick_front_27.webp",
+      "bytes": 4622,
+      "sha256": "42adae48ad3f5746217b88e227fefc6fcea2215739c1f52bde05093d9e7098e0"
+    },
+    {
+      "path": "assets/chopstick_front_28.webp",
+      "bytes": 4662,
+      "sha256": "71c52f107e25a33bfe35461b9361020f4ff80440931b21a7f6664d6357fdd046"
+    },
+    {
+      "path": "assets/chopstick_front_29.webp",
+      "bytes": 4720,
+      "sha256": "23c4d0faba84ebe7cd2cba45be4a5c968b99d901cbcb5b5c96af91d1a4108a7f"
+    },
+    {
+      "path": "assets/chopstick_front_30.webp",
+      "bytes": 4802,
+      "sha256": "b7909478a8390481d803e1f9e4bfa5fd077df3eac3a9c39abf7ac04e48d94bf4"
+    },
+    {
+      "path": "assets/clamp.m4a",
+      "bytes": 9129,
+      "sha256": "05e6f5eb357ac5e95b2ac9b1903f504ff8c669d8c6509b37b3bffa3eb12cf256"
+    },
+    {
+      "path": "assets/control.m4a",
+      "bytes": 104795,
+      "sha256": "c5c6eace12a1a3b4b3cc0a4e30656d1ac553307c7750b17300d500cd31f73605"
+    },
+    {
+      "path": "assets/fonts/OFL.txt",
+      "bytes": 4387,
+      "sha256": "01f0dea3bc499f7fcc471577fe3a8d7df6e74e6b456d2228b767a239740811ae"
+    },
+    {
+      "path": "assets/fonts/inter.woff2",
+      "bytes": 48368,
+      "sha256": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90"
+    },
+    {
+      "path": "assets/raptor_back.webp",
+      "bytes": 27202,
+      "sha256": "035c8295f0a728832da13cd139bdff68a9a7c4c1c0bb3fa89047e5a01ce8466f"
+    },
+    {
+      "path": "assets/raptor_bell.webp",
+      "bytes": 4128,
+      "sha256": "1f00f1a96b3f811ca30e26df1f383a281350951f710d1171dc56e7357782072d"
+    },
+    {
+      "path": "assets/raptor_front.webp",
+      "bytes": 40936,
+      "sha256": "19eefbe7f06fd0a3bca47565f94d19615430115f301a7eab2b4d6dce92fff480"
+    },
+    {
+      "path": "assets/raptor_plume_loop.mp4",
+      "bytes": 64858,
+      "sha256": "71637a024b728c33867b24900904c629708b4c53ca78ec070d7393a05eb445f9"
+    },
+    {
+      "path": "assets/tower_bg.webp",
+      "bytes": 89482,
+      "sha256": "83e23fa51e03ada3808ea5dcfcd010545fb110906ae68dfd186a6606ab9ab4fa"
+    },
+    {
+      "path": "assets/valve.m4a",
+      "bytes": 5089,
+      "sha256": "21c48d79b790c38507803fd192cf175df2920a66040daaeffed948eeb14650bd"
+    },
+    {
+      "path": "views/catch/catch.css",
+      "bytes": 4252,
+      "sha256": "744257b247e44f0edae24d50a0841b10ba4e8af62125ff3c91bee23842643b76"
+    },
+    {
+      "path": "views/catch/catch.js",
+      "bytes": 8595,
+      "sha256": "b998d4e244907fc2fd1a051d39b04079e7c808f84568489344ae2faaab9caa8f"
+    },
+    {
+      "path": "views/catch/flight.js",
+      "bytes": 3678,
+      "sha256": "d5a9bc488795a4198ab5ee73f2181703cc5a4cf080ce9a099a789fd49ceefe48"
+    },
+    {
+      "path": "views/catch/index.html",
+      "bytes": 2427,
+      "sha256": "8f740bb14142b91d31a894249687a3615e1d3b02d3b7dc1abe606f570033f3db"
+    },
+    {
+      "path": "views/catch/scene.js",
+      "bytes": 5014,
+      "sha256": "dc7f344bf3c0f60e9758aa41d7088a8ea1b195738ecf5213af90d040ecbf5b83"
+    },
+    {
+      "path": "views/catch/sound.js",
+      "bytes": 2203,
+      "sha256": "3d4cd7ab0481813f1a1aa7068a956bf4771a1e4a2f5b0dbe4c5018fc032c0622"
+    }
+  ]
+}

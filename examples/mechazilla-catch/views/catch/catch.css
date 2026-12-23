@@ -1,0 +1,91 @@
+@font-face {
+  font-family: Inter;
+  src: url(../../assets/fonts/inter.woff2) format("woff2");
+  font-weight: 100 900;
+}
+:root {
+  --amber: #ffb456;
+  --mint: #78f3cd;
+  --muted: #c1d2de;
+  color: #fff;
+  font: 500 1.1vw Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+* { box-sizing: border-box }
+body { margin: 0; overflow: hidden; background: #102640; touch-action: none }
+video { position: absolute; width: 1px; height: 1px; opacity: .01 }
+#flight { position: absolute; inset: 0; width: 100%; height: 100%; outline: none }
+body.live #flight { cursor: crosshair }
+header, .glass { position: absolute; pointer-events: none }
+header { left: 4.2%; top: 8% }
+.eyebrow, label, #count, .cam, #phase, .axis, #angle {
+  font-size: .92em; font-weight: 680; text-transform: uppercase; letter-spacing: .1em;
+}
+.eyebrow { display: flex; gap: .75vw; align-items: center; letter-spacing: .19em }
+svg { width: 2.2vw; fill: var(--amber) }
+h1 { margin: .72vw 0 .85vw; font-size: 3.18vw; line-height: 1.07; letter-spacing: -.05em; font-weight: 670 }
+#phase, #count, .cam { color: var(--amber) }
+#phase::before, .cam::before, button[aria-pressed]::before {
+  content: ""; display: inline-block; vertical-align: .12em; width: .56em; height: .56em;
+  margin-right: .55em; border-radius: 50%; background: currentColor;
+}
+.glass {
+  border-radius: 1.1vw; padding: 1.42vw;
+  border: 1px solid #d5ecff36;
+  background: linear-gradient(135deg,#102439ed,#091624ea);
+  box-shadow: 0 .7vw 2.2vw #06172933;
+}
+.line, .axis { display: flex; align-items: center; justify-content: space-between }
+.readouts { width: 22vw; left: 4.2%; top: 31% }
+.readouts .line { height: 4vw }
+.readouts span, label, .axis { color: var(--muted) }
+.readouts span { font-size: 1.04vw }
+b { font-size: 2vw; color: white; font-weight: 580; letter-spacing: -.04em }
+b.good, #count.armed, #angle, #status { color: var(--mint) }
+#hint { margin-top: .8vw; border-top: 1px solid #ffffff36; padding-top: 1vw; line-height: 1.45; min-height: 4.4vw }
+.panel { right: 4.2%; top: 15%; width: 22vw }
+.instruments { display: flex; gap: .9vw; height: 12.7vw; margin: 1.1vw 0 }
+.feed {
+  position: relative; flex: 1; background: radial-gradient(ellipse at bottom,#485365,#142236 67%,#040f1c);
+  border-radius: .6vw; overflow: hidden;
+}
+#detail { width: 100%; height: 100%; object-fit: cover }
+.cam { position: absolute; left: .65vw; bottom: .55vw; font-size: .8vw; text-shadow: 0 1px 3px #000; color: white }
+.thrust { display: flex; flex-direction: column; align-items: center; gap: .35vw; font-size: .8vw }
+output { color: white; font-size: 1.3vw; letter-spacing: 0 }
+input { accent-color: var(--amber); touch-action: none; margin: 0; cursor: pointer; min-width: 0 }
+#throttle { writing-mode: vertical-lr; direction: rtl; min-height: 0; width: 4vw; flex: 1 }
+#engines { display: flex; gap: .65vw }
+button {
+  background: var(--amber); border: 1px solid transparent; border-radius: .65vw;
+  color: #0c1826; font: 700 1.35vw Inter,sans-serif; cursor: pointer; padding: .8vw 1.6vw;
+}
+button[aria-pressed] { flex: 1; padding: .8vw 0 }
+button[aria-pressed=false] { background: #102037; color: #98acbd; border-color: #ffffff3d }
+button[aria-pressed=false]::before { background: transparent; box-shadow: inset 0 0 0 .1vw }
+button:active { transform: translateY(1px) }
+.steer { margin-top: 1.35vw }
+.axis { margin-top: .25vw; gap: .8vw }
+#gimbal { flex: 1; height: 3.3vw }
+.live .panel, #result button { pointer-events: auto }
+#result { top: 66%; left: 53%; transform: translateX(-50%); text-align: center; min-width: 26vw; padding: 1.2vw 2vw }
+#status { letter-spacing: .07em; font-size: 1.6vw }
+#result.missed #status { color: var(--amber) }
+p { margin: .45vw 0 0; color: #e6ecf2 }
+#retry { margin-top: .8vw }
+
+@media (pointer: coarse) {
+  :root { font-size: 1.42vw }
+  .readouts { left: 3%; width: 25vw; top: 28% }
+  .readouts span { font-size: 1.35vw }
+  .panel { right: 2.5%; width: 27vw; top: 14% }
+  .thrust, .cam { font-size: 1.05vw }
+  #throttle { width: 5.5vw }
+  #gimbal { height: 5vw }
+  button, button[aria-pressed] { font-size: 1.75vw; min-height: 6.5vw }
+  #retry { width: 15vw }
+  #result { top: 62% }
+}

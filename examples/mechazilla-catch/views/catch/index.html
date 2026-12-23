@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mechazilla Catch</title>
+  <link rel="stylesheet" href="catch.css">
+  <script type="module" src="catch.js"></script>
+</head>
+<body>
+  <video id="plume" src="../../assets/raptor_plume_loop.mp4" muted playsinline loop preload="auto"></video>
+  <canvas id="flight" tabindex="-1" width="1920" height="1080" aria-label="Booster approach. Drag sideways to steer and up or down for thrust."></canvas>
+  <header>
+    <div class="eyebrow"><svg viewBox="0 0 42 32" aria-hidden="true"><path d="M1 30 18 2h7L8 30Zm12 0L30 2h7L20 30Zm12 0 8-13 8 13Z"/></svg> STARBASE &nbsp;/&nbsp; PAD 02</div>
+    <h1>Mechazilla Catch</h1>
+    <div id="phase">Final approach</div>
+  </header>
+
+  <aside class="glass readouts">
+    <div class="line"><label>Pin height</label><span><b id="height"></b> m</span></div>
+    <div class="line"><label>Descent</label><span><b id="speed"></b> m/s</span></div>
+    <div class="line"><label>Offset</label><span><b id="offset"></b> m</span></div>
+    <div class="line"><label>Pitch</label><span><b id="pitch"></b> °</span></div>
+    <div id="hint" aria-live="polite"></div>
+  </aside>
+
+  <section class="glass panel" aria-label="Flight controls">
+    <div class="line"><label>Raptor array</label><span id="count"></span></div>
+    <div class="instruments">
+      <div class="feed">
+        <canvas id="detail" width="420" height="320" aria-label="Three steering engines inside 30 fixed engines"></canvas>
+        <div class="cam">CUTAWAY</div>
+      </div>
+      <label class="thrust">Thrust
+        <output id="power"></output>
+        <input aria-label="Throttle" id="throttle" type="range" min="0" max="100">
+        <span>W / S</span>
+      </label>
+    </div>
+    <div id="engines">
+      <button aria-label="Toggle engine 1">1</button>
+      <button aria-label="Toggle engine 2">2</button>
+      <button aria-label="Toggle engine 3">3</button>
+    </div>
+    <label class="line steer" for="gimbal">Gimbal <span id="angle"></span></label>
+    <div class="axis"><span>A</span><input aria-label="Gimbal" id="gimbal" type="range" min="-15" max="15" step="0.1"><span>D</span></div>
+  </section>
+  <div id="result" class="glass" hidden>
+    <strong id="status" role="status"></strong>
+    <p id="reason"></p>
+    <button id="retry">Retry</button>
+  </div>
+</body>
+</html>
