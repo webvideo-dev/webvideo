@@ -1,5 +1,11 @@
 # WebVideo changelog
 
+## 1.10.0
+
+- feat(player): enter interactive pause directly on deep links and chapter jumps (#192)
+- fix(stage): guard audio cache retention on eviction and harden rolling window test (#191)
+- Add JPEG social card posters for Catch the Starship and 13 Native Effects (#190)
+
 ## 1.9.11
 
 - Feature Catch the Starship on examples page and polish Mach 2 Turbofan Chapter 1 & pacing (#189)
