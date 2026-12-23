@@ -16,7 +16,16 @@ import { safeHref } from './urls.js';
 
 export { safeHref };
 
-export type CompanionTab = 'all' | 'chapters' | 'code' | 'links';
+export type CompanionTab = 'all' | 'chapters' | 'notes' | 'links';
+
+export interface CompanionInteractionPoint {
+  readonly id: string;
+  readonly interactionIds?: readonly string[];
+  readonly sourceMs: number;
+  readonly label: string;
+  readonly kind: 'pause' | 'hotspot' | 'choice';
+  readonly pauseMarker?: ScrubberPauseMarker;
+}
 
 export interface CompanionRevealOptions {
   chapter?: string;
@@ -31,6 +40,7 @@ export interface CompanionRevealOptions {
 export interface CompanionCallbacks {
   onSeek(ms: number): void;
   onReturn?(ms: number): void;
+  onPauseMarkerSelect?(marker: ScrubberPauseMarker): void;
   onChapterSelect(chapter: WebVideoChapter): void;
   onCutSelect?(cutId: string): void;
   onManualTabSelect?(tab: CompanionTab): void;
@@ -43,6 +53,10 @@ export interface CompanionCallbacks {
 export interface CompanionController {
   setChapters(chapters: WebVideoChapter[], durationMs: number): void;
   setCuts(cuts: WebVideoCut[], activeCutId?: string): void;
+  setInteractions?(
+    points: readonly CompanionInteractionPoint[],
+    interactiveChapterIds?: ReadonlySet<string>,
+  ): void;
   setRevealRefs(
     refsBySnippet: ReadonlyMap<string, readonly PreparedRevealReference[]>,
     refsByLink: ReadonlyMap<string, readonly PreparedRevealReference[]>,
@@ -247,9 +261,17 @@ export const companionCss = `
 .wv-chapter-head { display:flex; align-items:center; gap:8px; cursor:pointer; border:0; background:transparent; color:inherit; width:100%; text-align:left; padding:0; font:600 13px/1.35 system-ui,sans-serif }
 .wv-chapter-thumb { width:68px; aspect-ratio:16/9; object-fit:cover; border-radius:6px; background:#0b0f19; border:1px solid var(--wv-line, #8996aa42); flex:0 0 auto }
 .wv-chapter-num { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 6px; border-radius:6px; font:700 11px/1 ui-monospace,monospace; background:var(--wv-accent, #60a5fa); color:var(--wv-accent-ink, #0b0f19) }
+.wv-chapter-interactive-badge { margin-left:auto; display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border-radius:999px; font:600 10px/1.2 system-ui,-apple-system,sans-serif; letter-spacing:.02em; color:var(--wv-accent, #60a5fa); background:color-mix(in srgb, var(--wv-accent, #60a5fa) 14%, transparent); border:1px solid color-mix(in srgb, var(--wv-accent, #60a5fa) 36%, transparent); flex:0 0 auto; white-space:nowrap }
+.wv-chapter-interactive-badge + .wv-chapter-time { margin-left:0 }
 .wv-chapter-time { margin-left:auto; font:12px/1 ui-monospace,monospace; opacity:.7 }
 .wv-chapter-prog { height:3px; margin-top:8px; border-radius:999px; background:#8596ad2e; overflow:hidden }
 .wv-chapter-prog-fill { height:100%; width:0%; border-radius:999px; background:var(--wv-accent, #60a5fa); transition:width .12s linear }
+.wv-chapter-interactions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px }
+.wv-interaction-chip { appearance:none; display:inline-flex; align-items:center; gap:5px; max-width:100%; border:1px solid color-mix(in srgb, var(--wv-accent, #60a5fa) 34%, #8596ad3d); background:color-mix(in srgb, var(--wv-accent, #60a5fa) 10%, #8596ad12); color:var(--wv-ink, #f1f5f9); font:500 11px/1.25 system-ui,-apple-system,sans-serif; padding:4px 9px; border-radius:999px; cursor:pointer; text-align:left; transition:background .12s, border-color .12s, color .12s }
+.wv-interaction-chip:hover { border-color:var(--wv-accent, #60a5fa); background:color-mix(in srgb, var(--wv-accent, #60a5fa) 20%, transparent); color:var(--wv-accent, #60a5fa) }
+.wv-interaction-chip-icon { color:var(--wv-accent, #60a5fa); font-size:10px; line-height:1; flex:0 0 auto }
+.wv-interaction-chip-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0 }
+.wv-interaction-chip-time { font:600 10.5px/1 ui-monospace,monospace; opacity:.75; flex:0 0 auto }
 .wv-para { margin:8px 0 0; font-size:14px; line-height:1.7; border-radius:6px; padding:2px 3px }
 .wv-para:focus-visible { outline:2px solid var(--wv-accent, #60a5fa); outline-offset:2px }
 .wv-speaker { display:inline-block; font:700 11px/1 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.05em; opacity:.7; margin-right:6px }
@@ -260,10 +282,12 @@ export const companionCss = `
 .wv-word-future { opacity:.62 }
 .wv-snippet { margin-top:8px; border:1px solid var(--wv-line, #8996aa42); border-radius:8px; overflow:hidden; background:var(--wv-canvas, #0b1018) }
 .wv-snippet-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; font:600 11px/1 ui-monospace,monospace; border-bottom:1px solid var(--wv-line, #8996aa42); background:#8596ad16 }
+.wv-snippet-head-note { font-family:system-ui,-apple-system,sans-serif; font-size:12px }
 .wv-snippet-title { display:inline-flex; align-items:center; gap:6px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .wv-term-badge { display:inline-flex; align-items:center; justify-content:center; padding:2px 5px; border-radius:4px; background:#8596ad30; font:700 10px/1 ui-monospace,monospace }
 .wv-copy-btn { border:0; background:var(--wv-accent, #60a5fa); color:var(--wv-accent-ink, #0b0f19); font:600 11px/1 system-ui,sans-serif; padding:4px 8px; border-radius:6px; cursor:pointer; flex:0 0 auto }
 .wv-snippet-code { margin:0; padding:10px; overflow:auto; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace }
+.wv-snippet-note { margin:0; padding:10px 12px; font:13.5px/1.6 system-ui,-apple-system,sans-serif; white-space:pre-wrap; word-break:break-word }
 .wv-links { display:flex; flex-direction:column; gap:6px; margin-top:8px }
 .wv-link { display:flex; flex-direction:column; gap:2px; padding:7px 10px; border-radius:8px; text-decoration:none; background:#8596ad1a; color:inherit; border:1px solid transparent; transition:background .12s, border-color .12s }
 .wv-link:hover { background:#8596ad30; border-color:var(--wv-line, #8996aa42) }
@@ -275,8 +299,8 @@ export const companionCss = `
   .wv-tab { padding:6px 7px; font-size:11px }
 }
 @media (pointer: coarse) {
-  .wv-tab, .wv-cut-pill, .wv-reveal-return, .wv-scene-chip, .wv-copy-btn { min-height:36px; display:inline-flex; align-items:center }
-  .wv-reveal-return, .wv-scene-chip { padding:6px 12px; font-size:12px }
+  .wv-tab, .wv-cut-pill, .wv-reveal-return, .wv-scene-chip, .wv-interaction-chip, .wv-copy-btn { min-height:36px; display:inline-flex; align-items:center }
+  .wv-reveal-return, .wv-scene-chip, .wv-interaction-chip { padding:6px 12px; font-size:12px }
   .wv-copy-btn { padding:6px 10px; font-size:12px }
   .wv-close { width:38px; height:38px }
   .wv-search-step { width:34px; height:34px }
@@ -667,6 +691,8 @@ export function mountCompanionPanel(
   let chapters: WebVideoChapter[] = [];
   let cuts: WebVideoCut[] = [];
   let activeCutId: string | undefined;
+  let interactionPoints: readonly CompanionInteractionPoint[] = [];
+  let interactiveChapterIds: ReadonlySet<string> = new Set();
   let revealRefsByChapter: ReadonlyMap<string, readonly PreparedRevealReference[]> = new Map();
   let revealRefsBySnippet: ReadonlyMap<string, readonly PreparedRevealReference[]> = new Map();
   let revealRefsByLink: ReadonlyMap<string, readonly PreparedRevealReference[]> = new Map();
@@ -714,13 +740,13 @@ export function mountCompanionPanel(
       <div class="wv-tabs" role="tablist">
         <button class="wv-tab active" data-tab="all" role="tab" aria-selected="true">Transcript</button>
         <button class="wv-tab" data-tab="chapters" role="tab" aria-selected="false">Chapters</button>
-        <button class="wv-tab" data-tab="code" role="tab" aria-selected="false">Code</button>
+        <button class="wv-tab" data-tab="notes" role="tab" aria-selected="false">Notes</button>
         <button class="wv-tab" data-tab="links" role="tab" aria-selected="false">Links</button>
       </div>
       <button class="wv-close" aria-label="Close companion" title="Close (T)">×</button>
     </div>
     <div class="wv-search-wrap">
-      <input class="wv-search" type="search" placeholder="Search transcript & snippets (/)" aria-label="Search companion">
+      <input class="wv-search" type="search" placeholder="Search transcript & notes (/)" aria-label="Search companion">
       <div class="wv-search-nav" hidden>
         <span class="wv-search-count" aria-live="polite"></span>
         <button class="wv-search-step" type="button" data-dir="-1" aria-label="Previous match" title="Previous match (Shift+Enter)">↑</button>
@@ -837,12 +863,12 @@ export function mountCompanionPanel(
 
   function updateTabCounts(): void {
     const chCount = chapters.length;
-    const codeCount = chapters.reduce((sum, c) => sum + c.snippets.length, 0);
+    const noteCount = chapters.reduce((sum, c) => sum + c.snippets.length, 0);
     const linkCount = chapters.reduce((sum, c) => sum + c.links.length, 0);
     for (const btn of tabBtns) {
       const tab = btn.dataset.tab as CompanionTab;
       if (tab === 'chapters') btn.textContent = chCount > 0 ? `Chapters (${chCount})` : 'Chapters';
-      else if (tab === 'code') btn.textContent = codeCount > 0 ? `Code (${codeCount})` : 'Code';
+      else if (tab === 'notes') btn.textContent = noteCount > 0 ? `Notes (${noteCount})` : 'Notes';
       else if (tab === 'links') btn.textContent = linkCount > 0 ? `Links (${linkCount})` : 'Links';
     }
   }
@@ -925,14 +951,32 @@ export function mountCompanionPanel(
       body.appendChild(bar);
     }
 
+    const interactionsByChapter = new Map<string, CompanionInteractionPoint[]>();
+    if (chapters.length > 0 && interactionPoints.length > 0) {
+      for (const pt of interactionPoints) {
+        const owner = findContainingChapterAt(chapters, pt.sourceMs);
+        if (!owner) continue;
+        let list = interactionsByChapter.get(owner.id);
+        if (!list) {
+          list = [];
+          interactionsByChapter.set(owner.id, list);
+        }
+        list.push(pt);
+      }
+    }
+
+    const snippetBody = (s: WebVideoSnippet): string => (s.kind === 'note' ? s.text : s.code);
+
     for (let ci = 0; ci < chapters.length; ci++) {
       const ch = chapters[ci];
       const matchesTitle = !q || ch.title.toLowerCase().includes(q);
       const matchingTranscript = ch.transcript.filter(b => !q || b.text.toLowerCase().includes(q));
-      const matchingSnippets = ch.snippets.filter(s => !q || s.code.toLowerCase().includes(q) || (s.label ?? '').toLowerCase().includes(q));
+      const matchingSnippets = ch.snippets.filter(s => !q || snippetBody(s).toLowerCase().includes(q) || (s.label ?? '').toLowerCase().includes(q));
       const matchingLinks = ch.links.filter(l => !q || l.label.toLowerCase().includes(q) || l.url.toLowerCase().includes(q));
+      const chapterInteractions = interactionsByChapter.get(ch.id) ?? [];
+      const matchingInteractions = !q ? chapterInteractions : chapterInteractions.filter(pt => pt.label.toLowerCase().includes(q));
 
-      if (activeTab === 'code' && matchingSnippets.length === 0) continue;
+      if (activeTab === 'notes' && matchingSnippets.length === 0) continue;
       if (activeTab === 'links' && matchingLinks.length === 0) continue;
       if (activeTab === 'all') {
         if (q) {
@@ -941,10 +985,11 @@ export function mountCompanionPanel(
           continue;
         }
       }
-      if (activeTab === 'chapters' && q && !matchesTitle) continue;
+      if (activeTab === 'chapters' && q && !matchesTitle && matchingInteractions.length === 0) continue;
 
       const firstIncludedMs = activeCut ? firstIncludedTimeForChapter(activeCutIntervals, ch) : ch.start_ms;
       const excludedByCut = Boolean(activeCut && firstIncludedMs === undefined);
+      const isInteractiveChapter = !excludedByCut && (interactiveChapterIds.has(ch.id) || chapterInteractions.length > 0);
 
       renderedCount++;
       const card = document.createElement('section');
@@ -981,7 +1026,15 @@ export function mountCompanionPanel(
       const timeEl = document.createElement('span');
       timeEl.className = 'wv-chapter-time';
       timeEl.textContent = formatTimeMs(firstIncludedMs ?? ch.start_ms);
-      head.append(numEl, titleEl, timeEl);
+      if (activeTab === 'chapters' && isInteractiveChapter) {
+        const badgeEl = document.createElement('span');
+        badgeEl.className = 'wv-chapter-interactive-badge';
+        badgeEl.title = 'Interactive scene in this chapter';
+        badgeEl.textContent = '✦ Interactive';
+        head.append(numEl, titleEl, badgeEl, timeEl);
+      } else {
+        head.append(numEl, titleEl, timeEl);
+      }
       if (excludedByCut) {
         head.disabled = true;
         head.setAttribute('aria-disabled', 'true');
@@ -1134,17 +1187,62 @@ export function mountCompanionPanel(
       };
 
       if (activeTab === 'chapters') {
-        appendRevealBar(card, 'chapter', ch.id, revealRefsByChapter.get(ch.id));
+        const chipsToShow = !excludedByCut
+          ? (q && !matchesTitle ? matchingInteractions : chapterInteractions)
+          : [];
+        if (chipsToShow.length > 0) {
+          const interBar = document.createElement('div');
+          interBar.className = 'wv-chapter-interactions';
+          for (const pt of chipsToShow) {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'wv-interaction-chip';
+            chip.dataset.startMs = String(pt.sourceMs);
+            chip.dataset.interactionKind = pt.kind;
+            if (pt.id) chip.dataset.interactionId = pt.id;
+            const timeStr = formatTimeMs(pt.sourceMs);
+            chip.title = `Jump to interactive moment: ${pt.label} (${timeStr})`;
+            const iconEl = document.createElement('span');
+            iconEl.className = 'wv-interaction-chip-icon';
+            iconEl.setAttribute('aria-hidden', 'true');
+            iconEl.textContent = '✦';
+            const lblEl = document.createElement('span');
+            lblEl.className = 'wv-interaction-chip-label';
+            appendHighlightedText(lblEl, pt.label, q, searchHitGroups);
+            const tEl = document.createElement('span');
+            tEl.className = 'wv-interaction-chip-time';
+            tEl.textContent = timeStr;
+            chip.append(iconEl, lblEl, tEl);
+            chip.addEventListener('click', () => {
+              if (pt.pauseMarker && callbacks.onPauseMarkerSelect) {
+                callbacks.onPauseMarkerSelect(pt.pauseMarker);
+              } else {
+                callbacks.onSeek(pt.sourceMs);
+              }
+            });
+            interBar.appendChild(chip);
+          }
+          card.appendChild(interBar);
+        }
+        const chapterRefs = revealRefsByChapter.get(ch.id)?.filter(
+          ref => !chipsToShow.some(pt =>
+            pt.id === ref.interactionId
+            || pt.interactionIds?.includes(ref.interactionId)
+            || (pt.sourceMs === ref.startMs && pt.label === ref.label),
+          ),
+        );
+        appendRevealBar(card, 'chapter', ch.id, chapterRefs);
       }
 
-      if (activeTab === 'code' || (activeTab === 'all' && Boolean(q))) {
+      if (activeTab === 'notes' || (activeTab === 'all' && Boolean(q))) {
         for (const sn of matchingSnippets) {
           const box = document.createElement('div');
           const isRevealed = Boolean(sn.id && activeReveal?.kind === 'snippet' && activeReveal.id === sn.id);
           box.className = isRevealed ? 'wv-snippet wv-reveal-highlight' : 'wv-snippet';
+          box.dataset.snippetKind = sn.kind;
           if (sn.id) box.dataset.snippetId = sn.id;
           const sh = document.createElement('div');
-          sh.className = 'wv-snippet-head';
+          sh.className = sn.kind === 'note' ? 'wv-snippet-head wv-snippet-head-note' : 'wv-snippet-head';
           const title = document.createElement('span');
           title.className = 'wv-snippet-title';
           if (sn.kind === 'terminal') {
@@ -1154,26 +1252,35 @@ export function mountCompanionPanel(
             title.appendChild(badge);
           }
           const label = document.createElement('span');
-          appendHighlightedText(label, sn.label ?? sn.language ?? sn.kind, q, searchHitGroups);
+          const fallbackLabel = sn.kind === 'note' ? 'Note' : (sn.language ?? sn.kind);
+          appendHighlightedText(label, sn.label ?? fallbackLabel, q, searchHitGroups);
           title.appendChild(label);
+          const bodyText = snippetBody(sn);
           const copyBtn = document.createElement('button');
           copyBtn.className = 'wv-copy-btn';
           copyBtn.type = 'button';
           copyBtn.textContent = 'Copy';
           copyBtn.addEventListener('click', () => {
-            void copyText(sn.copy_text ?? sn.code).then(ok => {
+            void copyText(sn.copy_text ?? bodyText).then(ok => {
               copyBtn.textContent = ok ? 'Copied' : 'Copy';
               setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1400);
             });
             callbacks.onCopy(sn, ch.id);
           });
           sh.append(title, copyBtn);
-          const pre = document.createElement('pre');
-          pre.className = 'wv-snippet-code';
-          const code = document.createElement('code');
-          appendHighlightedText(code, sn.code, q, searchHitGroups);
-          pre.appendChild(code);
-          box.append(sh, pre);
+          if (sn.kind === 'note') {
+            const noteEl = document.createElement('div');
+            noteEl.className = 'wv-snippet-note';
+            appendHighlightedText(noteEl, bodyText, q, searchHitGroups);
+            box.append(sh, noteEl);
+          } else {
+            const pre = document.createElement('pre');
+            pre.className = 'wv-snippet-code';
+            const code = document.createElement('code');
+            appendHighlightedText(code, bodyText, q, searchHitGroups);
+            pre.appendChild(code);
+            box.append(sh, pre);
+          }
           appendRevealBar(box, 'snippet', sn.id, sn.id ? revealRefsBySnippet.get(sn.id) : undefined);
           card.appendChild(box);
         }
@@ -1399,6 +1506,14 @@ export function mountCompanionPanel(
       activeCutId = nextActiveCutId;
       render();
     },
+    setInteractions(
+      nextPoints: readonly CompanionInteractionPoint[],
+      nextInteractiveChapterIds?: ReadonlySet<string>,
+    ) {
+      interactionPoints = nextPoints;
+      interactiveChapterIds = nextInteractiveChapterIds ?? new Set();
+      render();
+    },
     setRevealRefs(
       refsBySnippet: ReadonlyMap<string, readonly PreparedRevealReference[]>,
       refsByLink: ReadonlyMap<string, readonly PreparedRevealReference[]>,
@@ -1415,7 +1530,7 @@ export function mountCompanionPanel(
         searchInput.value = '';
       }
       const nextTab: CompanionTab = options.snippet
-        ? 'code'
+        ? 'notes'
         : options.link
           ? 'links'
           : options.chapter
@@ -1475,7 +1590,7 @@ export function mountCompanionPanel(
           const escapeAttr = (id: string) => (
             typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id.replaceAll('"', '\\"')
           );
-          const targetAttr = activeReveal.kind === 'snippet' && activeTab === 'code'
+          const targetAttr = activeReveal.kind === 'snippet' && activeTab === 'notes'
             ? `[data-snippet-id="${escapeAttr(activeReveal.id)}"]`
             : activeReveal.kind === 'link' && activeTab === 'links'
               ? `[data-link-id="${escapeAttr(activeReveal.id)}"]`

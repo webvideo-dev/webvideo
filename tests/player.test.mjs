@@ -107,7 +107,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       video: manifest({
         cuts: [cut([0, 300], [302, 1000])],
         interactions: [button('excluded', 301, 302, undefined, 'start')],
-        companion: { open: false, cues: [{ at_ms: 301, tab: 'code' }] },
+        companion: { open: false, cues: [{ at_ms: 301, tab: 'notes' }] },
         chapters: [chapter('One', 0, 1000), chapter('Two', 1000, 6000)],
         captions: [{ lang: 'en', label: 'English', default: true, cues: [
           { index: 1, start_ms: 0, end_ms: 1000, text: 'Included' },
@@ -169,7 +169,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
   });
 
   test('nested playback suppresses unusable reveal actions and forwards reachable choices', async t => {
-    const reveal = { kind: 'reveal', tab: 'code' };
+    const reveal = { kind: 'reveal', tab: 'notes' };
     const run = await openPlayer(t, browser, {
       video: manifest({ visuals: [subvideo({ cut: 'cut' })] }),
       child: manifest({
@@ -285,7 +285,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       advance(1); // t=100ms: crosses { at_ms: 50, snippet: 's1' } -> stays closed, pre-stages s1
       const step1 = {
         open: isOpen(),
-        codeSelected: get('.wv-tab[data-tab="code"]').classList.contains('active'),
+        notesSelected: get('.wv-tab[data-tab="notes"]').classList.contains('active'),
         highlighted: Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight')),
       };
       // Viewer opens Companion manually via T, crosses { at_ms: 150, tab: 'all' } -> stays open
@@ -322,7 +322,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       const seekTo10 = get('.wv-tab[data-tab="all"]').classList.contains('active');
       return { step1, followVisibleOnAll, step3, step4, seekTo270, seekTo10 };
     });
-    assert.deepEqual(result.step1, { open: false, codeSelected: true, highlighted: true });
+    assert.deepEqual(result.step1, { open: false, notesSelected: true, highlighted: true });
     assert.equal(result.followVisibleOnAll, true);
     assert.deepEqual(result.step3, {
       open: true,
@@ -862,10 +862,10 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       const seekedOnTranscriptEnter = Number(share().t) === 4;
 
       // 3. Focus Companion tab button -> Space toggles play/pause without switching tab
-      const codeTab = get('.wv-tab[data-tab="code"]');
-      codeTab.focus();
-      dispatchKey(codeTab, ' ');
-      const playingOnTabSpace = playing() && codeTab.getAttribute('aria-selected') === 'false';
+      const notesTab = get('.wv-tab[data-tab="notes"]');
+      notesTab.focus();
+      dispatchKey(notesTab, ' ');
+      const playingOnTabSpace = playing() && notesTab.getAttribute('aria-selected') === 'false';
 
       // 4. Focus search input -> Space does NOT toggle playback
       const search = get('.wv-search');
@@ -3799,7 +3799,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       const compRectOpen = companionHost.getBoundingClientRect();
       const autoOpenedInS = isOpen()
         && !isShown(footer)
-        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'code'
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'notes'
         && Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight'))
         && stageWrap.getBoundingClientRect().right <= compRectOpen.left + 8;
 
@@ -4036,7 +4036,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       const q = sel => frameWin.document.querySelector(sel);
       const workspace = q('#wv-workspace');
       const openedToSnippet = workspace.classList.contains('panel-open')
-        && q('.wv-tab[aria-selected="true"]')?.dataset.tab === 'code'
+        && q('.wv-tab[aria-selected="true"]')?.dataset.tab === 'notes'
         && Boolean(q('[data-snippet-id="s1"].wv-reveal-highlight'));
 
       q('#wv-share-btn').click();
@@ -4147,10 +4147,10 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       },
     });
 
-    // 1. Load at boundary with explicit ?t=2.4&tab=code: keeps tab=code & closed before play, and opens on first play without overwriting tab=code
+    // 1. Load at boundary with explicit ?t=2.4&tab=notes: keeps tab=notes & closed before play, and opens on first play without overwriting tab=notes
     const run = await openPlayer(t, browser, {
       video,
-      query: 't=2.4&tab=code',
+      query: 't=2.4&tab=notes',
     });
     const boundaryTabResult = await run(async ({ get, play }) => {
       const root = get('#webvideo-root');
@@ -4169,10 +4169,10 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       });
 
       const closedOnLoadWithExplicitTab = !ctrl.getState().panelOpen
-        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'code';
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'notes';
       await play();
       const openedAtBoundaryKeepingExplicitTab = ctrl.getState().panelOpen
-        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'code'
+        && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'notes'
         && stateEvents.some(s => s.panelOpen === true)
         && allEventsBubblingComposed;
 
@@ -5311,5 +5311,124 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       pillHidden: true,
       timeText: '0:04 / 0:06',
     });
+  });
+
+  test('Notes tab renders prose note cards alongside code blocks, and Chapters tab marks interactive chapters with nested jump chips', async t => {
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 8000,
+        visuals: [
+          ...manifest().visuals,
+          { id: 'probe', kind: 'html', src: 'probe.html', title: 'Wind Tunnel Probe', start_ms: 1500, end_ms: 3500 },
+          { id: 'locked-hud', kind: 'html', src: 'probe.html', title: 'Locked HUD', start_ms: 4000, end_ms: 6000, interactive_on_pause: false },
+          { id: 'default-html', kind: 'html', src: 'probe.html', title: 'Default Interactive Stage', start_ms: 6000, end_ms: 8000 },
+        ],
+        chapters: [
+          chapter('intro', 0, 1500, {
+            title: 'Cold Open',
+            snippets: [{ id: 'note-1', kind: 'note', label: 'Field note', text: 'Autumn rut observation\nLine two' }],
+          }),
+          chapter('lab', 1500, 4000, {
+            title: 'Aerodynamics Lab',
+            snippets: [{ id: 'code-1', kind: 'code', label: 'Flow grid', language: 'json', code: '{"mach":2}' }],
+          }),
+          chapter('outro', 4000, 6000, { title: 'Outro' }),
+          chapter('sandbox', 6000, 8000, { title: 'Sandbox' }),
+        ],
+        cuts: [{ id: 'mid-hotspot', label: 'Mid Hotspot', segments: [{ start_ms: 3300, end_ms: 5000 }] }],
+        companion: {
+          open: true,
+          tab: 'notes',
+          cues: [{ at_ms: 1800, tab: 'notes' }],
+        },
+        interactions: [
+          { id: 'done-probe', kind: 'cta', label: 'Done playing →', start_ms: 2200, end_ms: 2600, pause: 'start', actions: [{ kind: 'resume' }] },
+          { id: 'pause-self-reveal', kind: 'hotspot', label: 'Lab overview', point: { x: 0.2, y: 0.2 }, start_ms: 2800, end_ms: 3000, pause: 'start', actions: [{ kind: 'reveal', chapter: 'lab' }] },
+          { id: 'hs-tip', kind: 'hotspot', label: 'Inspect shockcone', point: { x: 0.5, y: 0.5 }, start_ms: 3100, end_ms: 3700, actions: [{ kind: 'reveal', snippet: 'note-1' }] },
+          { id: 'passive-link', kind: 'cta', label: 'Read docs ↗', start_ms: 4500, end_ms: 5500, actions: [{ kind: 'link', url: 'https://example.com' }] },
+        ],
+      }),
+      files: {
+        'probe.html': '<!doctype html><script>addEventListener("message",e=>{if(e.data?.type==="webvideo:step")parent.postMessage({type:"webvideo:applied"},"*")})</script>',
+      },
+      embed: 'panel="1" tab="notes"',
+    });
+
+    const result = await run(async ({ host, get, playing, until }) => {
+      const notesTabBtn = get('.wv-tab[data-tab="notes"]');
+      const notesTabText = notesTabBtn?.textContent;
+      const noteText = get('[data-snippet-id="note-1"] .wv-snippet-note')?.textContent;
+      const codeText = get('[data-snippet-id="code-1"] .wv-snippet-code')?.textContent;
+
+      // Switch to Chapters tab and inspect interactive badges + nested jump chips (and zero duplicate reveal chip for pause-self-reveal)
+      get('.wv-tab[data-tab="chapters"]').click();
+      const chapterSummary = [...get('.wv-body').querySelectorAll('.wv-chapter')].map(el => ({
+        id: el.dataset.chapterId,
+        badge: el.querySelector('.wv-chapter-interactive-badge')?.textContent ?? null,
+        chips: [...el.querySelectorAll('.wv-interaction-chip')].map(c => ({
+          label: c.querySelector('.wv-interaction-chip-label')?.textContent,
+          time: c.querySelector('.wv-interaction-chip-time')?.textContent,
+          kind: c.dataset.interactionKind,
+        })),
+        revealSceneChips: [...el.querySelectorAll('.wv-scene-chip')].length,
+      }));
+
+      // Clicking the scheduled pause chip jumps directly into interactive pause at 2200ms WITHOUT kicking Companion off the Chapters tab
+      const pauseChip = get('[data-chapter-id="lab"] .wv-interaction-chip[data-interaction-kind="pause"]');
+      pauseChip.click();
+      await until(() => !playing() && host.state.pauseReason === 'interaction' && host.state.elapsedMs === 2200);
+      const pausedAtChip = {
+        elapsedMs: host.state.elapsedMs,
+        pauseReason: host.state.pauseReason,
+        pillHidden: get('#wv-interaction-pill').hidden,
+        activeTab: get('.wv-tab[aria-selected="true"]')?.dataset.tab,
+      };
+
+      // Cut starting mid-hotspot ([3300, 5000)) keeps hs-tip ([3100, 3700)) as an interactive chip clamped to 3300ms
+      host.setCut('mid-hotspot');
+      await until(() => host.state.cutId === 'mid-hotspot');
+      get('.wv-tab[data-tab="chapters"]').click();
+      const cutLabChips = [...get('[data-chapter-id="lab"]').querySelectorAll('.wv-interaction-chip')].map(c => ({
+        label: c.querySelector('.wv-interaction-chip-label')?.textContent,
+        startMs: Number(c.dataset.startMs),
+      }));
+
+      return {
+        notesTabText,
+        noteText,
+        codeText,
+        chapterSummary,
+        pausedAtChip,
+        cutLabChips,
+      };
+    });
+
+    assert.equal(result.notesTabText, 'Notes (2)');
+    assert.equal(result.noteText, 'Autumn rut observation\nLine two');
+    assert.equal(result.codeText, '{"mach":2}');
+    assert.deepEqual(result.chapterSummary, [
+      { id: 'intro', badge: null, chips: [], revealSceneChips: 0 },
+      {
+        id: 'lab',
+        badge: '✦ Interactive',
+        chips: [
+          { label: 'Wind Tunnel Probe', time: '0:02', kind: 'pause' },
+          { label: 'Lab overview', time: '0:02', kind: 'pause' },
+          { label: 'Inspect shockcone', time: '0:03', kind: 'hotspot' },
+        ],
+        revealSceneChips: 0,
+      },
+      { id: 'outro', badge: null, chips: [], revealSceneChips: 0 },
+      { id: 'sandbox', badge: '✦ Interactive', chips: [], revealSceneChips: 0 },
+    ]);
+    assert.deepEqual(result.pausedAtChip, {
+      elapsedMs: 2200,
+      pauseReason: 'interaction',
+      pillHidden: false,
+      activeTab: 'chapters',
+    });
+    assert.deepEqual(result.cutLabChips, [
+      { label: 'Inspect shockcone', startMs: 3300 },
+    ]);
   });
 });

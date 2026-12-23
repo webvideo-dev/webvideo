@@ -164,7 +164,7 @@ class WebVideoPlayerElement extends HTMLElement {
   setCut(cutId: string): void { if (typeof cutId === 'string') this.#send('setCut', { cutId }); }
   setLang(lang: string): void { if (typeof lang === 'string') this.#send('setLang', { lang }); }
   setPanel(open: boolean): void { if (typeof open === 'boolean') this.#send('setPanel', { open }); }
-  reveal(target: { tab?: 'all' | 'chapters' | 'code' | 'links'; chapter?: string; snippet?: string; link?: string }): void {
+  reveal(target: { tab?: 'all' | 'chapters' | 'notes' | 'links'; chapter?: string; snippet?: string; link?: string }): void {
     if (!target || typeof target !== 'object' || Array.isArray(target)) return;
     const payload: Record<string, string> = {};
     if (typeof target.tab === 'string' && target.tab) payload.tab = target.tab;

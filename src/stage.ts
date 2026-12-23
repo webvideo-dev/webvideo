@@ -2260,6 +2260,34 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     return best;
   }
 
+  function resolvePausePointLabel(inter: WebVideoInteraction, pauseAtMs: number): string | undefined {
+    const isPureResumeCta = inter.kind === 'cta' && inter.actions.length > 0 && inter.actions.every(a => a.kind === 'resume');
+    if (isPureResumeCta) {
+      let bestTitle: string | undefined;
+      let bestSpan = Infinity;
+      for (const v of manifest.visuals ?? []) {
+        if (v.kind !== 'html' || v.interactive_on_pause === false) continue;
+        const title = v.title?.trim();
+        if (!title) continue;
+        if (pauseAtMs >= v.start_ms && pauseAtMs < v.end_ms) {
+          const span = v.end_ms - v.start_ms;
+          if (span < bestSpan) {
+            bestSpan = span;
+            bestTitle = title;
+          }
+        }
+      }
+      if (bestTitle) return bestTitle;
+    }
+    const direct = inter.label?.trim();
+    if (direct) return direct;
+    if (inter.kind === 'choice') {
+      const joined = inter.choices.map(c => c.label.trim()).filter(Boolean).join(' / ');
+      if (joined) return joined;
+    }
+    return undefined;
+  }
+
   function collectInteractionPausePoints(): StageInteractionPausePoint[] {
     const points: StageInteractionPausePoint[] = [];
     for (const inter of surfaceInteractions) {
@@ -2268,7 +2296,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       points.push({
         sourceMs: pauseAtMs,
         triggered: { own: [`${inter.id}:${inter.pause}`], children: {} },
-        label: inter.label,
+        label: resolvePausePointLabel(inter, pauseAtMs),
       });
     }
 

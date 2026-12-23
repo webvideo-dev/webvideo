@@ -500,14 +500,25 @@ export interface WebVideoTranscriptBlock {
   words: WebVideoTranscriptWord[];
 }
 
-export interface WebVideoSnippet {
-  id?: string;
-  kind: 'code' | 'terminal';
-  label?: string;
-  language?: string;
-  code: string;
-  copy_text?: string;
-}
+export type WebVideoSnippet =
+  | {
+      id?: string;
+      kind: 'note';
+      label?: string;
+      text: string;
+      copy_text?: string;
+      language?: never;
+      code?: never;
+    }
+  | {
+      id?: string;
+      kind: 'code' | 'terminal';
+      label?: string;
+      language?: string;
+      code: string;
+      copy_text?: string;
+      text?: never;
+    };
 
 export interface WebVideoLink {
   id?: string;
@@ -538,7 +549,7 @@ export interface WebVideoCut {
   segments: WebVideoCutSegment[];
 }
 
-export type WebVideoCompanionTab = 'all' | 'chapters' | 'code' | 'links';
+export type WebVideoCompanionTab = 'all' | 'chapters' | 'notes' | 'links';
 
 export type WebVideoAction =
   | {
@@ -1186,7 +1197,7 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
 const VALID_VISUAL_KINDS = new Set(['html', 'svg', 'image', 'video', 'webvideo']);
 const VALID_INTERACTION_KINDS = new Set(['cta', 'hotspot', 'choice']);
 const VALID_AUDIO_KINDS = new Set(['speech', 'sfx', 'music']);
-const VALID_COMPANION_TABS = new Set(['all', 'chapters', 'code', 'links']);
+const VALID_COMPANION_TABS = new Set(['all', 'chapters', 'notes', 'links']);
 const VALID_TRANSITION_KINDS = new Set([
   'fade',
   'scale',
@@ -1564,13 +1575,45 @@ export function validateWebVideoManifest(value: unknown): string | null {
 
       if (ch.snippets !== undefined) {
         if (!Array.isArray(ch.snippets)) return `Chapter "${ch.id}" snippets must be an array`;
+        const allowedSnippetKeys = new Set(['id', 'kind', 'label', 'language', 'code', 'text', 'copy_text']);
         for (let s = 0; s < ch.snippets.length; s++) {
           const snip = ch.snippets[s];
           if (!isPlainObject(snip)) return `Chapter "${ch.id}" snippet[${s}] must be an object`;
+          for (const key of Object.keys(snip)) {
+            if (!allowedSnippetKeys.has(key)) {
+              return `Chapter "${ch.id}" snippet[${s}] has unknown field "${key}"`;
+            }
+          }
           if (snip.id !== undefined) {
             if (!isNonEmptyString(snip.id)) return `Chapter "${ch.id}" snippet[${s}] id must be a non-empty string`;
             if (snippetIds.has(snip.id)) return `Duplicate snippet id "${snip.id}"`;
             snippetIds.add(snip.id);
+          }
+          if (snip.label !== undefined && typeof snip.label !== 'string') {
+            return `Chapter "${ch.id}" snippet[${s}] label must be a string`;
+          }
+          if (snip.copy_text !== undefined && typeof snip.copy_text !== 'string') {
+            return `Chapter "${ch.id}" snippet[${s}] copy_text must be a string`;
+          }
+          if (snip.kind === 'note') {
+            if (typeof snip.text !== 'string') {
+              return `Chapter "${ch.id}" snippet[${s}] kind "note" requires a string "text" field`;
+            }
+            if (snip.code !== undefined || snip.language !== undefined) {
+              return `Chapter "${ch.id}" snippet[${s}] kind "note" may not specify "code" or "language"`;
+            }
+          } else if (snip.kind === 'code' || snip.kind === 'terminal') {
+            if (typeof snip.code !== 'string') {
+              return `Chapter "${ch.id}" snippet[${s}] kind "${snip.kind}" requires a string "code" field`;
+            }
+            if (snip.language !== undefined && typeof snip.language !== 'string') {
+              return `Chapter "${ch.id}" snippet[${s}] language must be a string`;
+            }
+            if (snip.text !== undefined) {
+              return `Chapter "${ch.id}" snippet[${s}] kind "${snip.kind}" may not specify "text"`;
+            }
+          } else {
+            return `Chapter "${ch.id}" snippet[${s}] has invalid kind "${String(snip.kind)}"`;
           }
         }
       }

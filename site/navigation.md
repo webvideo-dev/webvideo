@@ -23,7 +23,7 @@ Start from [Explore WebVideo](/examples/basic/webvideo.json). Its two visuals ch
     "id": "link", "title": "Share a chapter",
     "start_ms": 5000, "end_ms": 10000,
     "transcript": [], "links": [],
-    "snippets": [{ "id": "share-url", "kind": "code", "code": "?chapter=link&panel=1&tab=code" }]
+    "snippets": [{ "id": "share-url", "kind": "code", "code": "?chapter=link&panel=1&tab=notes" }]
   }
 ],
 "cuts": [
@@ -45,7 +45,7 @@ Start from [Explore WebVideo](/examples/basic/webvideo.json). Its two visuals ch
 ]
 ```
 
-Every chapter requires `transcript`, `snippets` and `links` arrays, even when empty. Optional `id` fields on `snippets[]` and `links[]` make them targetable from stage `reveal` actions, `companion` defaults and `cues[]`, and `?snippet=` / `?link=` deep-links. Add a relative `thumbnail` image for the scrubber. Open `?chapter=link&panel=1&tab=code` to see the snippet or `?cut=short` to skip the introduction.
+Every chapter requires `transcript`, `snippets` and `links` arrays, even when empty. Optional `id` fields on `snippets[]` and `links[]` make them targetable from stage `reveal` actions, `companion` defaults and `cues[]`, and `?snippet=` / `?link=` deep-links. Add a relative `thumbnail` image for the scrubber. Open `?chapter=link&panel=1&tab=notes` to see the note or snippet, or `?cut=short` to skip the introduction.
 
 Each item in `cuts[].segments[]` is mutually exclusive: either `{ "chapter": "<chapter-id>" }` or `{ "start_ms": <ms>, "end_ms": <ms> }`, in strictly chronological, non-overlapping order (time-only cuts are valid even without `chapters[]`). During cut playback, the scrubber and time readout show the cut's projected duration while actions, host timestamps, and shared `?t=` links stay on the source clock (preserving millisecond precision such as `?t=5.3`). Seeks inside excluded gaps snap forward to the next included instant, and pauses and Companion cues flush through the last included millisecond before jumping across a gap.
 
@@ -63,7 +63,7 @@ For narrated content, place entries like this one inside `transcript`. Use the s
 }
 ```
 
-Set a snippet’s `kind` to `terminal` for shell commands. Use `copy_text` to omit prompts from the clipboard. [Companion cues](/effects#companion-panel-cues-companion) can open a tab during playback.
+Snippets render inside the **Notes** tab and support three `kind` values: `note` (readable prose cards using `"text"`), `code` (monospace blocks using `"code"` and optional `"language"`), and `terminal` (shell commands using `"code"`). Use `copy_text` to omit prompts from the clipboard. [Companion cues](/effects#companion-panel-cues-companion) can open a tab during playback.
 
 ## Offer another language
 

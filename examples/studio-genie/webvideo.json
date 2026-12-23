@@ -25,7 +25,7 @@
       },
       {
         "at_ms": 202442,
-        "tab": "code"
+        "tab": "notes"
       },
       {
         "at_ms": 204352,
@@ -2924,10 +2924,9 @@
       "snippets": [
         {
           "id": "snip-kickoff-prompt",
-          "kind": "code",
+          "kind": "note",
           "label": "Out of the Bottle Prompt",
-          "language": "markdown",
-          "code": "Produce a 5-minute interactive WebVideo\nusing https://webvideo.dev and schema.json.\n\nDo not implement yet:\n1. Agree on the 6-chapter storyline, style,\n   and 2-3s section breathers first.\n2. Record every step from this prompt\n   through the finished offline bundle."
+          "text": "Produce a 5-minute interactive WebVideo\nusing https://webvideo.dev and schema.json.\n\nDo not implement yet:\n1. Agree on the 6-chapter storyline, style,\n   and 2-3s section breathers first.\n2. Record every step from this prompt\n   through the finished offline bundle."
         }
       ],
       "links": [
@@ -3412,10 +3411,9 @@
       "snippets": [
         {
           "id": "snip-production-diary",
-          "kind": "code",
+          "kind": "note",
           "label": "Recorded Production Diary (Steps 01–14)",
-          "language": "markdown",
-          "code": "01. Kickoff prompt: 5-min English how-to using AI agents only, recording every real step.\n02. Course correction: \"Stop, don't implement yet!\" — lock zero-install webvideo.dev framing.\n03. Creative locks: single calm female narrator, Laptop Genie motif, 2-3s breathers, self-nesting.\n04. Spec architecture: designed Cycle Leaf-Cutoff in SPEC.md + drafted 6-chapter script.\n05. Verified Nano Banana 3 character-sheet consistency & multi-layer RGBA decomposition.\n06. Selected 2-step API comic -> RGBA WebP layer pipeline over flat PDF exports.\n07. Implemented Cycle Leaf-Cutoff in player & server + verified in headless Chromium.\n08. Synthesized calm female narration clips (Kore) + offline Whisper word timestamps.\n09. Generated character sheet, sequential comic spreads & RGBA WebP layers (~1.4 MB).\n10. Synthesized Rhodes score (continue_on_pause), stereo SFX & deterministic Word-Clock view.\n11. Assembled webvideo.json with live self-nesting in laptop & WebVideo iOS Shelf/Player.\n12. Independent reviewer agent audited 53 rendered frames, LUFS mix, captions & cuts.\n13. Editorial polish: Title scene, bottom-left word-highlighted key messages, Ch 4 interactive\n    Companion code pause, real WebVideo iOS Shelf/Player UI, and 2,400-drone webvideo.dev outro.\n14. Synced SHA-256 offline bundle inventory and verified zero-error playback."
+          "text": "01. Kickoff prompt: 5-min English how-to using AI agents only, recording every real step.\n02. Course correction: \"Stop, don't implement yet!\" — lock zero-install webvideo.dev framing.\n03. Creative locks: single calm female narrator, Laptop Genie motif, 2-3s breathers, self-nesting.\n04. Spec architecture: designed Cycle Leaf-Cutoff in SPEC.md + drafted 6-chapter script.\n05. Verified Nano Banana 3 character-sheet consistency & multi-layer RGBA decomposition.\n06. Selected 2-step API comic -> RGBA WebP layer pipeline over flat PDF exports.\n07. Implemented Cycle Leaf-Cutoff in player & server + verified in headless Chromium.\n08. Synthesized calm female narration clips (Kore) + offline Whisper word timestamps.\n09. Generated character sheet, sequential comic spreads & RGBA WebP layers (~1.4 MB).\n10. Synthesized Rhodes score (continue_on_pause), stereo SFX & deterministic Word-Clock view.\n11. Assembled webvideo.json with live self-nesting in laptop & WebVideo iOS Shelf/Player.\n12. Independent reviewer agent audited 53 rendered frames, LUFS mix, captions & cuts.\n13. Editorial polish: Title scene, bottom-left word-highlighted key messages, Ch 4 interactive\n    Companion code pause, real WebVideo iOS Shelf/Player UI, and 2,400-drone webvideo.dev outro.\n14. Synced SHA-256 offline bundle inventory and verified zero-error playback."
         }
       ],
       "links": []
@@ -5189,10 +5187,9 @@
         },
         {
           "id": "snip-self-nest",
-          "kind": "code",
+          "kind": "note",
           "label": "Timeline Revision Workflow (Search -> Click Word -> Revise)",
-          "language": "markdown",
-          "code": "1. Open Companion -> type a keyword in the Search bar to filter the word-timed transcript.\n2. Click any word in the matching passage to seek the player straight to its timestamp.\n3. Tell your agent: \"At 0:28, change the narrative to: Ask your agent to produce a WebVideo using webvideo.dev.\""
+          "text": "1. Open Companion -> type a keyword in the Search bar to filter the word-timed transcript.\n2. Click any word in the matching passage to seek the player straight to its timestamp.\n3. Tell your agent: \"At 0:28, change the narrative to: Ask your agent to produce a WebVideo using webvideo.dev.\""
         }
       ],
       "links": []
