@@ -22,18 +22,31 @@
       "interactive_on_pause": false
     },
     {
-      "id": "approach",
+      "id": "descent",
       "kind": "html",
+      "title": "Final approach",
       "src": "views/catch/index.html",
       "view": "catch",
       "start_ms": 3000,
-      "end_ms": 22000,
-      "interactive_on_pause": true,
+      "end_ms": 11000,
+      "interactive_on_pause": false,
       "steps": [
         {
           "at_ms": 3000,
           "step": 0
-        },
+        }
+      ]
+    },
+    {
+      "id": "approach",
+      "kind": "html",
+      "title": "Take control of Starship",
+      "src": "views/catch/index.html",
+      "view": "catch",
+      "start_ms": 11000,
+      "end_ms": 22000,
+      "interactive_on_pause": true,
+      "steps": [
         {
           "at_ms": 11000,
           "step": 1
@@ -53,6 +66,7 @@
       "end_ms": 26000,
       "z": 36,
       "space": "stage",
+      "interactive_on_pause": false,
       "enter": {
         "kind": "fade",
         "duration_ms": 550
