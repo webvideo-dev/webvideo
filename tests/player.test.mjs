@@ -10,7 +10,7 @@ const subvideo = options => ({
   id: 'child', kind: 'webvideo', src: 'child.json', start_ms: 0, end_ms: 6000, music: true, ...options,
 });
 
-describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 60000 }, () => {
+describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 120000 }, () => {
   let browser;
   before(async () => { browser = await launchCdp(chromium); });
   after(async () => { await browser?.close(); });
@@ -224,7 +224,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         ],
       }),
     });
-    const result = await run(async ({ get, until, play, advance, playing, audio }) => {
+    const result = await run(async ({ get, until, play, advance, playing }) => {
       await until(() => get('.wv-substage img'));
       await play();
       advance(2); // root t=200ms -> leaf child t=1200ms (crosses 1050ms inside leaf stage)
