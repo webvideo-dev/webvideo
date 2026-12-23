@@ -11,7 +11,7 @@
     "width": 2560,
     "height": 1440
   },
-  "duration_ms": 59150,
+  "duration_ms": 56450,
   "visuals": [
     {
       "id": "prologue-title-view",
@@ -64,9 +64,23 @@
       "title": "Chapter 2 — Supersonic 3/4 profile & combustor ignition",
       "src": "assets/video/ch2_sweep.mp4",
       "start_ms": 21200,
-      "end_ms": 38800,
+      "end_ms": 36100,
       "z": 10,
-      "muted": true
+      "muted": true,
+      "segments": [
+        {
+          "start_ms": 21200,
+          "end_ms": 33400,
+          "trim_start_ms": 0,
+          "rate": 1
+        },
+        {
+          "start_ms": 33400,
+          "end_ms": 36100,
+          "trim_start_ms": 12200,
+          "rate": 2
+        }
+      ]
     },
     {
       "id": "xray-lens-view",
@@ -74,8 +88,8 @@
       "title": "Interactive 2x2 X-Ray & Thermal IR stage isolation lens",
       "src": "views/xray-lens/index.html",
       "view": "xray-lens",
-      "start_ms": 38680,
-      "end_ms": 38800,
+      "start_ms": 35980,
+      "end_ms": 36100,
       "z": 40,
       "space": "stage",
       "interactive_on_pause": true,
@@ -123,8 +137,8 @@
       "kind": "video",
       "title": "Chapter 3 — Teardown cradle unlock",
       "src": "assets/video/ch3_intro.mp4",
-      "start_ms": 38800,
-      "end_ms": 42400,
+      "start_ms": 36100,
+      "end_ms": 39700,
       "z": 10,
       "muted": true
     },
@@ -134,8 +148,8 @@
       "title": "Interactive 40-frame axial flight-module teardown",
       "src": "views/explode/index.html",
       "view": "explode",
-      "start_ms": 42320,
-      "end_ms": 42520,
+      "start_ms": 39620,
+      "end_ms": 39820,
       "z": 40,
       "space": "stage",
       "interactive_on_pause": true,
@@ -157,8 +171,8 @@
       "kind": "video",
       "title": "Chapter 3 — Hydraulic nozzle clamp & Mach 2 shock diamonds",
       "src": "assets/video/ch3_ignite.mp4",
-      "start_ms": 42400,
-      "end_ms": 55200,
+      "start_ms": 39700,
+      "end_ms": 52500,
       "z": 10,
       "muted": true
     },
@@ -167,8 +181,8 @@
       "kind": "html",
       "title": "2,400-Drone Swarm Finale Forming the WebVideo Logo and webvideo.dev",
       "src": "views/drone-outro/index.html",
-      "start_ms": 54650,
-      "end_ms": 59150,
+      "start_ms": 51950,
+      "end_ms": 56450,
       "z": 45,
       "space": "stage",
       "enter": {
@@ -184,7 +198,7 @@
       "src": "assets/audio/score-aerospace-pulse.m4a",
       "duration_ms": 18900,
       "start_ms": 0,
-      "end_ms": 54950,
+      "end_ms": 52250,
       "loop": true,
       "volume": 0.56,
       "fade_in_ms": 650,
@@ -201,8 +215,8 @@
       "kind": "music",
       "src": "assets/audio/studio-score.m4a",
       "duration_ms": 24000,
-      "start_ms": 53850,
-      "end_ms": 59150,
+      "start_ms": 51150,
+      "end_ms": 56450,
       "loop": true,
       "continue_on_pause": true,
       "volume": 0.72,
@@ -254,8 +268,8 @@
       "speaker": "Test Director",
       "src": "assets/audio/narration.m4a",
       "duration_ms": 39734,
-      "start_ms": 39000,
-      "end_ms": 42071,
+      "start_ms": 36300,
+      "end_ms": 39371,
       "trim_start_ms": 26942,
       "text": "Drag horizontally to pull the modules apart.",
       "volume": 1
@@ -266,8 +280,8 @@
       "speaker": "Test Director",
       "src": "assets/audio/narration.m4a",
       "duration_ms": 39734,
-      "start_ms": 43050,
-      "end_ms": 52070,
+      "start_ms": 40350,
+      "end_ms": 49370,
       "trim_start_ms": 30363,
       "text": "Core locked for augmentation. Nozzle petals close, fuel lights the tailpipe, and shock diamonds form at Mach two.",
       "volume": 1
@@ -349,7 +363,7 @@
       "src": "assets/audio/sfx-combustor-ignite.m4a",
       "duration_ms": 15000,
       "start_ms": 22400,
-      "end_ms": 37400,
+      "end_ms": 35900,
       "pan": 0.08,
       "volume": 0.8,
       "gain": [
@@ -366,7 +380,7 @@
           "value": 0.72
         },
         {
-          "at_ms": 37200,
+          "at_ms": 35750,
           "value": 0.35
         }
       ],
@@ -378,8 +392,8 @@
       "kind": "sfx",
       "src": "assets/audio/sfx-nozzle-servo.m4a",
       "duration_ms": 3500,
-      "start_ms": 42460,
-      "end_ms": 45960,
+      "start_ms": 39760,
+      "end_ms": 43260,
       "pan": 0.26,
       "volume": 0.86,
       "fade_out_ms": 300
@@ -389,29 +403,29 @@
       "kind": "sfx",
       "src": "assets/audio/sfx-afterburner-crack.m4a",
       "duration_ms": 12500,
-      "start_ms": 43200,
-      "end_ms": 54900,
+      "start_ms": 40500,
+      "end_ms": 52200,
       "pan": 0.16,
       "volume": 0.94,
       "gain": [
         {
-          "at_ms": 43200,
+          "at_ms": 40500,
           "value": 0.45
         },
         {
-          "at_ms": 45600,
+          "at_ms": 42900,
           "value": 0.78
         },
         {
-          "at_ms": 49200,
+          "at_ms": 46500,
           "value": 1
         },
         {
-          "at_ms": 54150,
+          "at_ms": 51450,
           "value": 0.82
         },
         {
-          "at_ms": 54900,
+          "at_ms": 52200,
           "value": 0
         }
       ],
@@ -422,8 +436,8 @@
       "id": "sfx-drone-outro-launch",
       "kind": "sfx",
       "src": "assets/audio/sfx-genie-swirl.m4a",
-      "start_ms": 54700,
-      "end_ms": 56350,
+      "start_ms": 52000,
+      "end_ms": 53650,
       "duration_ms": 1650,
       "volume": 0.58,
       "pan": 0
@@ -556,8 +570,8 @@
     {
       "id": "flow-shock-plume",
       "kind": "arrow",
-      "start_ms": 47600,
-      "end_ms": 54000,
+      "start_ms": 44900,
+      "end_ms": 51300,
       "in_ms": 350,
       "out_ms": 500,
       "from": {
@@ -745,7 +759,7 @@
       "id": "ch2",
       "title": "Supersonic X-Ray Profile",
       "start_ms": 21200,
-      "end_ms": 38800,
+      "end_ms": 36100,
       "thumbnail": "assets/thumbs/thumb-ch2.webp",
       "transcript": [
         {
@@ -931,150 +945,150 @@
     {
       "id": "ch3",
       "title": "Axial Teardown, Afterburner & Drone Finale",
-      "start_ms": 38800,
-      "end_ms": 59150,
+      "start_ms": 36100,
+      "end_ms": 56450,
       "thumbnail": "assets/thumbs/thumb-ch3.webp",
       "transcript": [
         {
           "id": "tr-ch3-intro",
-          "start_ms": 39000,
-          "end_ms": 42071,
+          "start_ms": 36300,
+          "end_ms": 39371,
           "speaker": "Test Director",
           "text": "Drag horizontally to pull the modules apart.",
           "words": [
             {
               "text": "Drag",
-              "start_ms": 39000,
-              "end_ms": 39460
+              "start_ms": 36300,
+              "end_ms": 36760
             },
             {
               "text": "horizontally",
-              "start_ms": 39460,
-              "end_ms": 40160
+              "start_ms": 36760,
+              "end_ms": 37460
             },
             {
               "text": "to",
-              "start_ms": 40160,
-              "end_ms": 40600
+              "start_ms": 37460,
+              "end_ms": 37900
             },
             {
               "text": "pull",
-              "start_ms": 40600,
-              "end_ms": 40840
+              "start_ms": 37900,
+              "end_ms": 38140
             },
             {
               "text": "the",
-              "start_ms": 40840,
-              "end_ms": 41020
+              "start_ms": 38140,
+              "end_ms": 38320
             },
             {
               "text": "modules",
-              "start_ms": 41020,
-              "end_ms": 41420
+              "start_ms": 38320,
+              "end_ms": 38720
             },
             {
               "text": "apart.",
-              "start_ms": 41420,
-              "end_ms": 41840
+              "start_ms": 38720,
+              "end_ms": 39140
             }
           ]
         },
         {
           "id": "tr-ch3-finale",
-          "start_ms": 43050,
-          "end_ms": 52070,
+          "start_ms": 40350,
+          "end_ms": 49370,
           "speaker": "Test Director",
           "text": "Core locked for augmentation. Nozzle petals close, fuel lights the tailpipe, and shock diamonds form at Mach two.",
           "words": [
             {
               "text": "Core",
-              "start_ms": 43050,
-              "end_ms": 43390
+              "start_ms": 40350,
+              "end_ms": 40690
             },
             {
               "text": "locked",
-              "start_ms": 43390,
-              "end_ms": 43770
+              "start_ms": 40690,
+              "end_ms": 41070
             },
             {
               "text": "for",
-              "start_ms": 43770,
-              "end_ms": 44070
+              "start_ms": 41070,
+              "end_ms": 41370
             },
             {
               "text": "augmentation.",
-              "start_ms": 44070,
-              "end_ms": 44970
+              "start_ms": 41370,
+              "end_ms": 42270
             },
             {
               "text": "Nozzle",
-              "start_ms": 45870,
-              "end_ms": 46110
+              "start_ms": 43170,
+              "end_ms": 43410
             },
             {
               "text": "petals",
-              "start_ms": 46110,
-              "end_ms": 46430
+              "start_ms": 43410,
+              "end_ms": 43730
             },
             {
               "text": "close,",
-              "start_ms": 46430,
-              "end_ms": 46950
+              "start_ms": 43730,
+              "end_ms": 44250
             },
             {
               "text": "fuel",
-              "start_ms": 47590,
-              "end_ms": 47790
+              "start_ms": 44890,
+              "end_ms": 45090
             },
             {
               "text": "lights",
-              "start_ms": 47790,
-              "end_ms": 48330
+              "start_ms": 45090,
+              "end_ms": 45630
             },
             {
               "text": "the",
-              "start_ms": 48330,
-              "end_ms": 48590
+              "start_ms": 45630,
+              "end_ms": 45890
             },
             {
               "text": "tailpipe,",
-              "start_ms": 48590,
-              "end_ms": 49130
+              "start_ms": 45890,
+              "end_ms": 46430
             },
             {
               "text": "and",
-              "start_ms": 49590,
-              "end_ms": 49650
+              "start_ms": 46890,
+              "end_ms": 46950
             },
             {
               "text": "shock",
-              "start_ms": 49650,
-              "end_ms": 50010
+              "start_ms": 46950,
+              "end_ms": 47310
             },
             {
               "text": "diamonds",
-              "start_ms": 50010,
-              "end_ms": 50490
+              "start_ms": 47310,
+              "end_ms": 47790
             },
             {
               "text": "form",
-              "start_ms": 50490,
-              "end_ms": 50950
+              "start_ms": 47790,
+              "end_ms": 48250
             },
             {
               "text": "at",
-              "start_ms": 50950,
-              "end_ms": 51290
+              "start_ms": 48250,
+              "end_ms": 48590
             },
             {
               "text": "Mach",
-              "start_ms": 51290,
-              "end_ms": 51570
+              "start_ms": 48590,
+              "end_ms": 48870
             },
             {
               "text": "two.",
-              "start_ms": 51570,
-              "end_ms": 51970
+              "start_ms": 48870,
+              "end_ms": 49270
             }
           ]
         }
@@ -1108,11 +1122,11 @@
         },
         {
           "start_ms": 21200,
-          "end_ms": 38640
+          "end_ms": 35940
         },
         {
-          "start_ms": 42520,
-          "end_ms": 59150
+          "start_ms": 39820,
+          "end_ms": 56450
         }
       ]
     },
@@ -1147,8 +1161,8 @@
     {
       "id": "pause-xray-lens",
       "kind": "cta",
-      "start_ms": 38700,
-      "end_ms": 38800,
+      "start_ms": 36000,
+      "end_ms": 36100,
       "pause": "start",
       "label": "Continue to Axial Teardown →",
       "point": {
@@ -1164,8 +1178,8 @@
     {
       "id": "pause-axial-teardown",
       "kind": "cta",
-      "start_ms": 42400,
-      "end_ms": 42520,
+      "start_ms": 39700,
+      "end_ms": 39820,
       "pause": "start",
       "label": "Lock Core & Ignite Afterburner →",
       "point": {
@@ -1184,37 +1198,37 @@
     "tab": "all",
     "cues": [
       {
-        "at_ms": 38680,
+        "at_ms": 35980,
         "open": true,
         "tab": "notes"
       },
       {
-        "at_ms": 38720,
+        "at_ms": 36020,
         "open": true,
         "snippet": "spec-fan"
       },
       {
-        "at_ms": 38735,
+        "at_ms": 36035,
         "open": true,
         "snippet": "spec-compressor"
       },
       {
-        "at_ms": 38750,
+        "at_ms": 36050,
         "open": true,
         "snippet": "spec-combustor"
       },
       {
-        "at_ms": 38765,
+        "at_ms": 36065,
         "open": true,
         "snippet": "spec-turbine"
       },
       {
-        "at_ms": 38780,
+        "at_ms": 36080,
         "open": true,
         "snippet": "spec-nozzle"
       },
       {
-        "at_ms": 38880,
+        "at_ms": 36180,
         "open": false
       }
     ]
@@ -1262,8 +1276,8 @@
     },
     {
       "path": "assets/audio/sfx-fan-spool.m4a",
-      "bytes": 292717,
-      "sha256": "ffcb6e948bb1b53fdc1d3973cba400df15f817b56e3015679138243b688db67b"
+      "bytes": 323378,
+      "sha256": "1d9a865a1270b96978a88fdba2b4c9b16e4b637d703992bef3a7f0648fe5474c"
     },
     {
       "path": "assets/audio/sfx-genie-swirl.m4a",
@@ -1287,13 +1301,13 @@
     },
     {
       "path": "assets/audio/sfx-pneumatic-start.m4a",
-      "bytes": 64932,
-      "sha256": "4baf2df9e938debef659ae8ad5d3eb650c785a13f1c1063573664cb5f2d1f7f1"
+      "bytes": 70654,
+      "sha256": "b3065582ff1eb0c55da77462e502235b6800aa5dce6f3ada3a3f3ffd7aa4c1af"
     },
     {
       "path": "assets/audio/sfx-prologue-tension.m4a",
-      "bytes": 88986,
-      "sha256": "95ae2b9264c43b6d8a80cf02b0c7a69630db29ec76884cf62481ef696474da92"
+      "bytes": 111101,
+      "sha256": "32bdcef66c9011ab41f471d7505cb521151bdbea6060328cc44508516e4979aa"
     },
     {
       "path": "assets/audio/sfx-titanium-detent.m4a",
@@ -1547,13 +1561,13 @@
     },
     {
       "path": "assets/video/ch1_idle_loop.mp4",
-      "bytes": 1066821,
-      "sha256": "ddd89c293cb88a4119f05b93873e9d34fb89d1e7a03e25bd63c5b95e2f6bfbd2"
+      "bytes": 1578476,
+      "sha256": "d2940ea358ec516d291edf672402ef401840437900c93597d966848f62ec326f"
     },
     {
       "path": "assets/video/ch1_spool.mp4",
-      "bytes": 5684804,
-      "sha256": "4eff0b95d86e3fb363663de7af66d206c3e808a4e647915110e11fa780101b87"
+      "bytes": 6332847,
+      "sha256": "7e8b39612d97455659541861be2a8766c6242028a1697884fd6df6ed6c7b2fa4"
     },
     {
       "path": "assets/video/ch2_sweep.mp4",
@@ -1582,8 +1596,8 @@
     },
     {
       "path": "assets/xray/ch1_base.webp",
-      "bytes": 163178,
-      "sha256": "fad343368bac2e03ad2f45b9a81a471217d83d467151ae7110a96c90e7c33de3"
+      "bytes": 139190,
+      "sha256": "14ba449dae4f3856de3ddd42d60eba94e549c05f09fd2c84b10fec2d673f99c7"
     },
     {
       "path": "assets/xray/part_id.png",
@@ -1593,12 +1607,12 @@
     {
       "path": "captions/en.vtt",
       "bytes": 875,
-      "sha256": "85695d17fd45abb35cb514ee49812f48aca92d61107b50b009c3d2040904cf37"
+      "sha256": "725fd93b64703b7ed22602d5cd8bb1ded9aa37fee3bd3cef24cf68f92f0853ba"
     },
     {
       "path": "views/drone-outro/index.html",
       "bytes": 11110,
-      "sha256": "40c386c6b97d4c314c8ea89f23930c999995f91705670eba5951e6e23e4bb2ce"
+      "sha256": "b5cfdcbcf8e5a7d6120ee5fa6fbdae368f6238928f0b4f18c5768842ae779c42"
     },
     {
       "path": "views/drone-outro/three.core.min.js",
@@ -1622,8 +1636,8 @@
     },
     {
       "path": "views/wind-tunnel/index.html",
-      "bytes": 52029,
-      "sha256": "f8641f01566a503a677c250a994ab37d9db7b0498f18aad06c33b93a5ce42755"
+      "bytes": 52238,
+      "sha256": "f28ce4931e8e7cc44ff762ad0023d08d7fe8b35ab6a50b559d3652305ffed534"
     },
     {
       "path": "views/xray-lens/index.html",

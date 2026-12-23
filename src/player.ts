@@ -1569,9 +1569,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
     for (const v of manifest.visuals ?? []) {
       if (v.kind !== 'html' || v.interactive_on_pause === false) continue;
+      const effectiveEndMs = Math.max(v.start_ms + 1, v.end_ms - (v.exit?.duration_ms ?? 0));
       for (const ch of preparedTimeline.chapters) {
         const lo = Math.max(v.start_ms, ch.start_ms);
-        const hi = Math.min(v.end_ms, ch.end_ms);
+        const hi = Math.min(effectiveEndMs, ch.end_ms);
         if (hi <= lo) continue;
         if (
           activeCutIntervals.length > 0

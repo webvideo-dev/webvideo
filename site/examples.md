@@ -12,7 +12,7 @@ Every example below is a live, schema-validated WebVideo 1.0 bundle running dire
 
 ## Mach 2 Turbofan
 
-A fifty-nine-second (`2560×1440 @ 60 fps`) supersonic propulsion film combining a dark-to-floodlit test-cell cold open, path-traced titanium and heat-blued Inconel hardware, 3D camera-locked airflow vectors, spatialized Web Audio stems, three frame-accurate interactive pauses, and the 2,400-drone WebGL finale. Inject aerodynamic tracer smoke into a `160×90` Mach velocity grid over live 60 fps spinning blades while steering wind-shear acoustics, sweep a WebGL2 X-Ray and Thermal IR lens across a single `2×2` `2560×1440` running-engine atlas (`1280×720` per quadrant) with `O(1)` 3D stage picking and Companion engineering specs, and pull all five ray-traced flight modules apart along the main shaft before igniting Mach 2 shock-diamond augmentation into the 2,400-drone WebVideo swarm.
+A fifty-six-second (`2560×1440 @ 60 fps`) supersonic propulsion film combining a dark-to-floodlit test-cell cold open, path-traced titanium and heat-blued Inconel hardware, 3D camera-locked airflow vectors, spatialized Web Audio stems, three frame-accurate interactive pauses, and the 2,400-drone WebGL finale. Inject aerodynamic tracer smoke into a `160×90` Mach velocity grid over live 60 fps spinning blades while steering wind-shear acoustics, sweep a WebGL2 X-Ray and Thermal IR lens across a single `2×2` `2560×1440` running-engine atlas (`1280×720` per quadrant) with `O(1)` 3D stage picking and Companion engineering specs, and pull all five ray-traced flight modules apart along the main shaft before igniting Mach 2 shock-diamond augmentation into the 2,400-drone WebVideo swarm.
 
 <Example src="/examples/turbofan/webvideo.json" title="Mach 2 Turbofan" featured />
 
@@ -25,6 +25,14 @@ A five-minute narrated graphic-novel walkthrough built from sequential comic spr
 <Example src="/examples/studio-genie/webvideo.json" title="Studio in a Bottle" featured />
 
 [Open the full player](/examples/studio-genie/) · [Watch the highlights](/examples/studio-genie/?cut=highlights) · [Jump to the 4-layer peel](/examples/studio-genie/?chapter=ch4) · [Inspect the manifest](/examples/studio-genie/webvideo.json)
+
+## Catch the Starship
+
+A twenty-six-second (`1920×1080`) layered-render flight simulation that hands over live descent controls at `0:11`. Front and rear catch-arm WebP sequences sandwich the descending stainless-steel ship in true depth order while three gimballing sea-level Raptor nozzles composite a looping Mach-diamond plume (`screen` blend) with dynamic bounce lighting and per-engine Web Audio stems. Steer with `A`/`D` (or pointer/touch drag), set collective thrust with `W`/`S`, and permanently cut off engines one by one (`1`, `2`, `3` or tap an engine) to set the catch pins onto the arms at `≤ 3 m/s` on a single engine before propellant runs out—then replay the catch, retry a miss, or continue into the 2,400-drone WebGL finale.
+
+<Example src="/examples/mechazilla-catch/webvideo.json" title="Catch the Starship" featured />
+
+[Open the full player](/examples/mechazilla-catch/) · [Jump to the catch controls](/examples/mechazilla-catch/?chapter=catch) · [Inspect the manifest](/examples/mechazilla-catch/webvideo.json)
 
 ## 2,400 Drone Show
 
