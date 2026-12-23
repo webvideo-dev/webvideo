@@ -1105,7 +1105,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         },
       });
       sub.stage = childStage;
-      if (audioWindowCenterMs !== undefined) {
+      if (audioWindowEvictedAll) {
+        childStage.evictAllUnusedAudio();
+      } else if (audioWindowCenterMs !== undefined) {
         const lookaheadMs = computeLookaheadMs(audioWindowPlaying, audioWindowRate);
         const lookaheadRanges = projectAudioForwardRanges(audioWindowCenterMs, lookaheadMs);
         const overlapStart = firstSubVideoOverlapStartMs(sub, lookaheadRanges);
@@ -3605,7 +3607,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           return res.ok ? res.arrayBuffer() : undefined;
         })
         .then(arr => {
-          if (arr && !destroyed) rawAudioCache.set(url, arr);
+          if (arr && !destroyed && isUrlInRetentionWindow(url)) rawAudioCache.set(url, arr);
           return arr;
         })
         .catch(() => undefined)
@@ -3630,6 +3632,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   }
 
   let audioWindowCenterMs: number | undefined;
+  let audioWindowEvictedAll = false;
   let audioWindowRetainRanges: AudioTimeRange[] = [
     { startMs: 0, endMs: AUDIO_READY_LEAD_MS + AUDIO_RETAIN_HYSTERESIS_MS, offsetMs: 0 },
   ];
@@ -3718,6 +3721,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       ...projectAudioForwardRanges(atMs, lookaheadMs + AUDIO_RETAIN_HYSTERESIS_MS, cuts),
     ];
     audioWindowCenterMs = atMs;
+    audioWindowEvictedAll = false;
     audioWindowPlaying = playing;
     audioWindowRate = playbackRate;
     audioWindowCuts = cuts;
@@ -3777,10 +3781,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   }
 
   function isUrlInRetentionWindow(url: string): boolean {
-    if (audioWindowCenterMs === undefined) return true;
     for (const active of activeAudioSources.values()) {
       if (withCacheBust(active.prepared.url) === url) return true;
     }
+    if (audioWindowEvictedAll) return false;
+    if (audioWindowCenterMs === undefined) return true;
     for (const pc of timeline.audioClips) {
       if (pc.isMusic && !playMusic) continue;
       if (withCacheBust(pc.url) === url && isIntervalInRanges(pc.startMs, pc.endMs, audioWindowRetainRanges)) {
@@ -3813,6 +3818,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   function evictAllUnusedAudio(): void {
     deferredQueue = [];
     flushDeferredWaiters(true);
+    audioWindowEvictedAll = true;
+    audioWindowRetainRanges = [];
     const keep = new Set<string>();
     for (const active of activeAudioSources.values()) {
       keep.add(withCacheBust(active.prepared.url));
@@ -3873,7 +3880,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       if (!destroyed) failedAudioUrls.add(url);
       return;
     }
-    if (!ctx || destroyed) return;
+    if (!ctx || destroyed || !isUrlInRetentionWindow(url)) {
+      if (!isUrlInRetentionWindow(url)) rawAudioCache.delete(url);
+      return;
+    }
     let decodePromise = pendingAudioDecodes.get(url);
     if (!decodePromise) {
       decodePromise = ctx.decodeAudioData(arr.slice(0))
@@ -3966,6 +3976,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     const cuts = getActiveCuts();
     if (
       !force
+      && !audioWindowEvictedAll
       && audioWindowCenterMs !== undefined
       && audioWindowPlaying === playing
       && audioWindowRate === playbackRate
