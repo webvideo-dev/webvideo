@@ -1,5 +1,9 @@
 # WebVideo changelog
 
+## 1.9.10
+
+- Add Mach 2 Turbofan interactive propulsion example (#185)
+
 ## 1.9.9
 
 - Add 60s 13 Native Effects showcase example and fix arrow shaft trim (#177) (#182)
