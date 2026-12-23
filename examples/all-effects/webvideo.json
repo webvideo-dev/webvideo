@@ -2,8 +2,8 @@
   "version": 1,
   "title": "13 Native Effects",
   "description": "A high-tempo 60-second showcase of all 13 native WebVideo attention effects across real-world UIs, culminating in a 2,400-drone WebGL morph finale.",
+  "poster": "assets/poster.jpg",
   "lang": "en",
-  "poster": "assets/poster.svg",
   "background": "#030712",
   "accent": "#38bdf8",
   "generated_at": "2026-12-22T20:15:00Z",
@@ -2695,9 +2695,9 @@
       "sha256": "1a48e29e024f309d14a45aabe332ec8902650b80bcec2c0394854215487ba386"
     },
     {
-      "path": "assets/poster.svg",
-      "bytes": 3314,
-      "sha256": "34ef47178aa140bb6337b6890baadcdca1fe559fd6b2d52393762bb6eccddc79"
+      "path": "assets/poster.jpg",
+      "bytes": 109958,
+      "sha256": "c4188c479e275fa24652af81824eeeab25ef261486bb36f1db3b5b9e90e6d6bf"
     },
     {
       "path": "assets/transit-map.svg",

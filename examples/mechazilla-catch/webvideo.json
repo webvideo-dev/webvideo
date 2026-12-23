@@ -2,6 +2,7 @@
   "version": 1,
   "title": "Catch the Starship",
   "description": "Guide Starship between the tower arms. Bring the pins down at 3 m/s or less with exactly one sea-level Raptor running.",
+  "poster": "poster.jpg",
   "lang": "en",
   "viewport": {
     "width": 1920,
@@ -885,6 +886,11 @@
       "path": "assets/webvideo.svg",
       "bytes": 290,
       "sha256": "f7f2f1087456015818a3166656f499a546cfcc235ed58295071f4457e5e447c7"
+    },
+    {
+      "path": "poster.jpg",
+      "bytes": 139836,
+      "sha256": "6c47dd337e4a6a96be0b101d298ef84d1289a4e38f3d92ea87ace1fc8fd3159b"
     },
     {
       "path": "views/catch/catch.css",
