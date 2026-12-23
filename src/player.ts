@@ -1740,7 +1740,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
             pause('user');
           }
           if (seekAct) {
-            if (seekAct.chapter !== undefined) jumpToChapter(seekAct.chapter);
+            if (seekAct.chapter !== undefined) jumpToChapter(seekAct.chapter, { enterInteractionPause: false });
             else seek(seekAct.at_ms);
           }
           if (!pauseAct && !linkAct) {
@@ -1827,14 +1827,17 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           if (buildRev !== revisionId) return;
           musicBtn.hidden = !(rootStage?.hasAudibleMusic() ?? false);
           refreshPauseMarkers();
-          if (pendingInitialDeepLinkPause && !playing && !heroBtn.hidden) {
+          if (pendingInitialDeepLinkPause && !playing) {
             const marker = activePauseMarkers.find(m => Math.abs(m.sourceMs - elapsedMs) < 1);
             if (marker) {
-              pendingInitialDeepLinkPause = false;
+              const enteredLate = pauseReason !== 'interaction' || !heroBtn.hidden;
               heroBtn.hidden = true;
               rootStage?.restoreTriggeredPauses(marker.triggered);
               pauseReason = 'interaction';
               updateInteractionPauseUi();
+              renderFrame(elapsedMs, true);
+              if (enteredLate && readyEmitted) emitState('paused');
+              return;
             }
           }
           renderFrame(elapsedMs, true);
@@ -2526,10 +2529,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     pause('interaction');
   }
 
-  function jumpToChapter(chapterId: string): void {
+  function jumpToChapter(chapterId: string, options?: { enterInteractionPause?: boolean }): void {
     const targetMs = chapterTargetMs(chapterId);
     if (targetMs === undefined) return;
-    const marker = activePauseMarkers.find(m => Math.abs(m.sourceMs - targetMs) < 1);
+    const enterPause = options?.enterInteractionPause ?? true;
+    const marker = enterPause ? activePauseMarkers.find(m => Math.abs(m.sourceMs - targetMs) < 1) : undefined;
     if (marker) {
       jumpToInteractionPause(marker);
     } else {
@@ -2662,7 +2666,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       if (playing) pause();
       replaceManifest(nextLoaded.manifest, nextLoaded.finalUrl, { preserveTime: false });
       activeLang = manifest.lang ?? target.lang;
-      if (prevChapterId) jumpToChapter(prevChapterId);
+      if (prevChapterId) jumpToChapter(prevChapterId, { enterInteractionPause: !shouldResume });
       else seek(0);
       if (shouldResume) play();
     } catch (err) {
@@ -3348,7 +3352,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   if (pendingInitialDeepLinkPause) {
     const initialPauseMarker = activePauseMarkers.find(m => Math.abs(m.sourceMs - elapsedMs) < 1);
     if (initialPauseMarker) {
-      pendingInitialDeepLinkPause = false;
       heroBtn.hidden = true;
       rootStage?.restoreTriggeredPauses(initialPauseMarker.triggered);
       pauseReason = 'interaction';
