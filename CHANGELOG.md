@@ -1,5 +1,11 @@
 # WebVideo changelog
 
+## 1.9.11
+
+- Feature Catch the Starship on examples page and polish Mach 2 Turbofan Chapter 1 & pacing (#189)
+- Add Catch the Starship as a self-contained WebVideo example (#187)
+- Rename Companion Code tab to Notes with prose note cards and add interactive chapter chips (#188)
+
 ## 1.9.10
 
 - Add Mach 2 Turbofan interactive propulsion example (#185)
