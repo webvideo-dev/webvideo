@@ -224,7 +224,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
         ],
       }),
     });
-    const result = await run(async ({ get, until, play, advance, playing }) => {
+    const result = await run(async ({ get, until, play, advance, playing, audio }) => {
       await until(() => get('.wv-substage img'));
       await play();
       advance(2); // root t=200ms -> leaf child t=1200ms (crosses 1050ms inside leaf stage)
@@ -1187,7 +1187,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       }),
     });
 
-    const result = await run(async ({ get, until, play, advance, playing }) => {
+    const result = await run(async ({ get, until, play, advance, playing, audio }) => {
       // Initial paused deep link (?t=45) warms c45 without warming t=0 (c0)
       const initialAudioUrls = () => performance.getEntriesByType('resource')
         .map(e => e.name)
@@ -1228,15 +1228,18 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       const pausedFetched = [...fetched];
 
       // Seek to 45s and play: warms c45, c55, and score; then single seek to 90s evicts active c45
+      const startsBeforePlay = audio.starts.length;
       seekTo(45000);
       await play();
-      await until(() => counts.c45 >= 1 && counts.c55 >= 1 && counts.score >= 1);
+      await until(() => counts.c45 >= 1 && counts.c55 >= 1 && counts.score >= 1 && audio.starts.length >= startsBeforePlay + 2);
       const playingWindowFetched = [...new Set(fetched.filter(x => x !== 'c0'))].sort();
       const c45BeforePlayingSeek = counts.c45;
+      const scoreBeforePlayingSeek = counts.score;
       seekTo(90000);
       await until(() => counts.c90 >= 1);
+      const startsBeforeReturn = audio.starts.length;
       seekTo(45000);
-      await until(() => counts.c45 > c45BeforePlayingSeek);
+      await until(() => counts.c45 > c45BeforePlayingSeek && counts.score > scoreBeforePlayingSeek && audio.starts.length >= startsBeforeReturn + 2);
       const evictedOnPlayingSeek = counts.c45 > c45BeforePlayingSeek;
 
       // Advance into interaction pause at 45.3s (score continues on pause), then single paused seek to 90s evicts score
