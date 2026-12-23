@@ -1,0 +1,1634 @@
+{
+  "version": 1,
+  "title": "Mach 2 Turbofan",
+  "description": "Web-optimized 2560x1440 @ 60 fps interactive supersonic propulsion film: awaken Test Bay 04 from pitch darkness, inspect 3D camera-locked airflow vectors and probe live wind-tunnel Mach shear, sweep a WebGL2 2x2 X-ray and thermal lens into a running engine, tear down the five-module turbine core, and finish with the 2,400-drone WebVideo swarm.",
+  "lang": "en",
+  "poster": "assets/thumbs/poster.webp",
+  "background": "#06090f",
+  "accent": "#38bdf8",
+  "generated_at": "2026-12-23T07:00:00Z",
+  "viewport": {
+    "width": 2560,
+    "height": 1440
+  },
+  "duration_ms": 59150,
+  "visuals": [
+    {
+      "id": "prologue-title-view",
+      "kind": "html",
+      "title": "Cold-Open Title Lockup & Pre-Ignition Sequence HUD",
+      "src": "views/prologue/index.html",
+      "view": "prologue",
+      "start_ms": 0,
+      "end_ms": 5350,
+      "z": 44,
+      "space": "frame"
+    },
+    {
+      "id": "ch1-video",
+      "kind": "video",
+      "title": "Chapter 1 — Test Bay 04 awakening & wind-tunnel spool-up",
+      "src": "assets/video/ch1_spool.mp4",
+      "start_ms": 0,
+      "end_ms": 21200,
+      "z": 10,
+      "muted": true
+    },
+    {
+      "id": "wind-tunnel-view",
+      "kind": "html",
+      "title": "3D camera-projected airflow vectors & interactive CFD wind-tunnel probe",
+      "src": "views/wind-tunnel/index.html",
+      "view": "wind-tunnel",
+      "start_ms": 5200,
+      "end_ms": 21200,
+      "z": 40,
+      "space": "stage",
+      "interactive_on_pause": true,
+      "media": [
+        {
+          "target": "audio",
+          "segments": [
+            {
+              "start_ms": 0,
+              "end_ms": 59150,
+              "volume": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ch2-video",
+      "kind": "video",
+      "title": "Chapter 2 — Supersonic 3/4 profile & combustor ignition",
+      "src": "assets/video/ch2_sweep.mp4",
+      "start_ms": 21200,
+      "end_ms": 38800,
+      "z": 10,
+      "muted": true
+    },
+    {
+      "id": "xray-lens-view",
+      "kind": "html",
+      "title": "Interactive 2x2 X-Ray & Thermal IR stage isolation lens",
+      "src": "views/xray-lens/index.html",
+      "view": "xray-lens",
+      "start_ms": 38680,
+      "end_ms": 38800,
+      "z": 40,
+      "space": "stage",
+      "interactive_on_pause": true,
+      "steps": [
+        {
+          "at_ms": 38680,
+          "step": "scan"
+        },
+        {
+          "at_ms": 38720,
+          "step": "spec-fan"
+        },
+        {
+          "at_ms": 38735,
+          "step": "spec-compressor"
+        },
+        {
+          "at_ms": 38750,
+          "step": "spec-combustor"
+        },
+        {
+          "at_ms": 38765,
+          "step": "spec-turbine"
+        },
+        {
+          "at_ms": 38780,
+          "step": "spec-nozzle"
+        }
+      ],
+      "media": [
+        {
+          "target": "audio",
+          "segments": [
+            {
+              "start_ms": 0,
+              "end_ms": 59150,
+              "volume": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ch3-intro-video",
+      "kind": "video",
+      "title": "Chapter 3 — Teardown cradle unlock",
+      "src": "assets/video/ch3_intro.mp4",
+      "start_ms": 38800,
+      "end_ms": 42400,
+      "z": 10,
+      "muted": true
+    },
+    {
+      "id": "explode-view",
+      "kind": "html",
+      "title": "Interactive 40-frame axial flight-module teardown",
+      "src": "views/explode/index.html",
+      "view": "explode",
+      "start_ms": 42320,
+      "end_ms": 42520,
+      "z": 40,
+      "space": "stage",
+      "interactive_on_pause": true,
+      "media": [
+        {
+          "target": "audio",
+          "segments": [
+            {
+              "start_ms": 0,
+              "end_ms": 59150,
+              "volume": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ch3-ignite-video",
+      "kind": "video",
+      "title": "Chapter 3 — Hydraulic nozzle clamp & Mach 2 shock diamonds",
+      "src": "assets/video/ch3_ignite.mp4",
+      "start_ms": 42400,
+      "end_ms": 55200,
+      "z": 10,
+      "muted": true
+    },
+    {
+      "id": "ch3-drone-outro",
+      "kind": "html",
+      "title": "2,400-Drone Swarm Finale Forming the WebVideo Logo and webvideo.dev",
+      "src": "views/drone-outro/index.html",
+      "start_ms": 54650,
+      "end_ms": 59150,
+      "z": 45,
+      "space": "stage",
+      "enter": {
+        "kind": "fade",
+        "duration_ms": 550
+      }
+    }
+  ],
+  "audio": [
+    {
+      "id": "score-pulse",
+      "kind": "music",
+      "src": "assets/audio/score-aerospace-pulse.m4a",
+      "duration_ms": 18900,
+      "start_ms": 0,
+      "end_ms": 54950,
+      "loop": true,
+      "volume": 0.56,
+      "fade_in_ms": 650,
+      "fade_out_ms": 1100,
+      "continue_on_pause": true,
+      "ducking": {
+        "gain": 0.22,
+        "attack_ms": 90,
+        "release_ms": 220
+      }
+    },
+    {
+      "id": "studio-music",
+      "kind": "music",
+      "src": "assets/audio/studio-score.m4a",
+      "duration_ms": 24000,
+      "start_ms": 53850,
+      "end_ms": 59150,
+      "loop": true,
+      "continue_on_pause": true,
+      "volume": 0.72,
+      "fade_in_ms": 950,
+      "fade_out_ms": 1800,
+      "ducking": {
+        "gain": 0.32,
+        "attack_ms": 180,
+        "release_ms": 480
+      }
+    },
+    {
+      "id": "sfx-prologue-tension",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-prologue-tension.m4a",
+      "duration_ms": 5450,
+      "start_ms": 0,
+      "end_ms": 5450,
+      "volume": 0.86,
+      "pan": 0
+    },
+    {
+      "id": "narr-ch1",
+      "kind": "speech",
+      "speaker": "Test Director",
+      "src": "assets/audio/narration.m4a",
+      "duration_ms": 39734,
+      "start_ms": 5850,
+      "end_ms": 19129,
+      "trim_start_ms": 0,
+      "text": "Welcome to Test Bay Four. Twenty-two titanium fan blades draw four hundred kilograms of air per second. Move across the intake to probe the flow.",
+      "volume": 1
+    },
+    {
+      "id": "narr-ch2",
+      "kind": "speech",
+      "speaker": "Test Director",
+      "src": "assets/audio/narration.m4a",
+      "duration_ms": 39734,
+      "start_ms": 21850,
+      "end_ms": 34814,
+      "trim_start_ms": 13629,
+      "text": "Eight compressor stages feed an Inconel combustor burning at sixteen hundred degrees Celsius to drive the turbine. Sweep the X-ray lens across each internal stage.",
+      "volume": 1
+    },
+    {
+      "id": "narr-ch3-intro",
+      "kind": "speech",
+      "speaker": "Test Director",
+      "src": "assets/audio/narration.m4a",
+      "duration_ms": 39734,
+      "start_ms": 39000,
+      "end_ms": 42071,
+      "trim_start_ms": 26942,
+      "text": "Drag horizontally to pull the modules apart.",
+      "volume": 1
+    },
+    {
+      "id": "narr-ch3-finale",
+      "kind": "speech",
+      "speaker": "Test Director",
+      "src": "assets/audio/narration.m4a",
+      "duration_ms": 39734,
+      "start_ms": 43050,
+      "end_ms": 52070,
+      "trim_start_ms": 30363,
+      "text": "Core locked for augmentation. Nozzle petals close, fuel lights the tailpipe, and shock diamonds form at Mach two.",
+      "volume": 1
+    },
+    {
+      "id": "sfx-pneumatic-start",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-pneumatic-start.m4a",
+      "duration_ms": 3500,
+      "start_ms": 5240,
+      "end_ms": 8740,
+      "pan": -0.35,
+      "volume": 0.78,
+      "fade_out_ms": 350
+    },
+    {
+      "id": "sfx-fan-spool-left",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-fan-spool.m4a",
+      "duration_ms": 16000,
+      "start_ms": 5400,
+      "end_ms": 21120,
+      "pan": -0.62,
+      "volume": 0.72,
+      "gain": [
+        {
+          "at_ms": 5400,
+          "value": 0.35
+        },
+        {
+          "at_ms": 10700,
+          "value": 0.85
+        },
+        {
+          "at_ms": 17700,
+          "value": 0.42
+        },
+        {
+          "at_ms": 21080,
+          "value": 0.25
+        }
+      ],
+      "fade_in_ms": 220,
+      "fade_out_ms": 420
+    },
+    {
+      "id": "sfx-fan-spool-right",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-fan-spool.m4a",
+      "duration_ms": 16000,
+      "start_ms": 5400,
+      "end_ms": 21120,
+      "pan": 0.55,
+      "volume": 0.72,
+      "gain": [
+        {
+          "at_ms": 5400,
+          "value": 0.12
+        },
+        {
+          "at_ms": 11200,
+          "value": 0.45
+        },
+        {
+          "at_ms": 18700,
+          "value": 0.92
+        },
+        {
+          "at_ms": 21080,
+          "value": 0.38
+        }
+      ],
+      "fade_in_ms": 300,
+      "fade_out_ms": 420
+    },
+    {
+      "id": "sfx-combustor-ignite",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-combustor-ignite.m4a",
+      "duration_ms": 15000,
+      "start_ms": 22400,
+      "end_ms": 37400,
+      "pan": 0.08,
+      "volume": 0.8,
+      "gain": [
+        {
+          "at_ms": 22400,
+          "value": 0.28
+        },
+        {
+          "at_ms": 26600,
+          "value": 0.95
+        },
+        {
+          "at_ms": 32700,
+          "value": 0.72
+        },
+        {
+          "at_ms": 37200,
+          "value": 0.35
+        }
+      ],
+      "fade_in_ms": 180,
+      "fade_out_ms": 450
+    },
+    {
+      "id": "sfx-nozzle-servo",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-nozzle-servo.m4a",
+      "duration_ms": 3500,
+      "start_ms": 42460,
+      "end_ms": 45960,
+      "pan": 0.26,
+      "volume": 0.86,
+      "fade_out_ms": 300
+    },
+    {
+      "id": "sfx-afterburner-crack",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-afterburner-crack.m4a",
+      "duration_ms": 12500,
+      "start_ms": 43200,
+      "end_ms": 54900,
+      "pan": 0.16,
+      "volume": 0.94,
+      "gain": [
+        {
+          "at_ms": 43200,
+          "value": 0.45
+        },
+        {
+          "at_ms": 45600,
+          "value": 0.78
+        },
+        {
+          "at_ms": 49200,
+          "value": 1
+        },
+        {
+          "at_ms": 54150,
+          "value": 0.82
+        },
+        {
+          "at_ms": 54900,
+          "value": 0
+        }
+      ],
+      "fade_in_ms": 120,
+      "fade_out_ms": 750
+    },
+    {
+      "id": "sfx-drone-outro-launch",
+      "kind": "sfx",
+      "src": "assets/audio/sfx-genie-swirl.m4a",
+      "start_ms": 54700,
+      "end_ms": 56350,
+      "duration_ms": 1650,
+      "volume": 0.58,
+      "pan": 0
+    }
+  ],
+  "captions": [
+    {
+      "lang": "en",
+      "label": "English",
+      "default": true,
+      "vtt": "captions/en.vtt",
+      "cues": [
+        {
+          "index": 1,
+          "start_ms": 5850,
+          "end_ms": 7870,
+          "text": "Welcome to Test Bay Four."
+        },
+        {
+          "index": 2,
+          "start_ms": 8610,
+          "end_ms": 13660,
+          "text": "Twenty-two titanium fan blades draw four hundred kilograms"
+        },
+        {
+          "index": 3,
+          "start_ms": 13660,
+          "end_ms": 15070,
+          "text": "of air per second."
+        },
+        {
+          "index": 4,
+          "start_ms": 15790,
+          "end_ms": 18930,
+          "text": "Move across the intake to probe the flow."
+        },
+        {
+          "index": 5,
+          "start_ms": 21850,
+          "end_ms": 25990,
+          "text": "Eight compressor stages feed an Inconel combustor burning"
+        },
+        {
+          "index": 6,
+          "start_ms": 25990,
+          "end_ms": 29550,
+          "text": "at sixteen hundred degrees Celsius to drive the"
+        },
+        {
+          "index": 7,
+          "start_ms": 29550,
+          "end_ms": 30050,
+          "text": "turbine."
+        },
+        {
+          "index": 8,
+          "start_ms": 31010,
+          "end_ms": 34530,
+          "text": "Sweep the X-ray lens across each internal stage."
+        },
+        {
+          "index": 9,
+          "start_ms": 39000,
+          "end_ms": 41840,
+          "text": "Drag horizontally to pull the modules apart."
+        },
+        {
+          "index": 10,
+          "start_ms": 43050,
+          "end_ms": 44970,
+          "text": "Core locked for augmentation."
+        },
+        {
+          "index": 11,
+          "start_ms": 45870,
+          "end_ms": 49650,
+          "text": "Nozzle petals close, fuel lights the tailpipe, and"
+        },
+        {
+          "index": 12,
+          "start_ms": 49650,
+          "end_ms": 51970,
+          "text": "shock diamonds form at Mach two."
+        }
+      ]
+    }
+  ],
+  "effects": [
+    {
+      "id": "trace-core-stages",
+      "kind": "laser",
+      "start_ms": 23000,
+      "end_ms": 31600,
+      "in_ms": 250,
+      "out_ms": 350,
+      "color": "#fb923c",
+      "opacity": 0.9,
+      "radius": 6,
+      "glow": 18,
+      "trail_ms": 950,
+      "interpolation": "smooth",
+      "points": [
+        {
+          "x": 0.2065,
+          "y": 0.4225,
+          "dwell_ms": 350
+        },
+        {
+          "x": 0.3922,
+          "y": 0.4485,
+          "dwell_ms": 650
+        },
+        {
+          "x": 0.5323,
+          "y": 0.4504,
+          "dwell_ms": 950
+        },
+        {
+          "x": 0.6548,
+          "y": 0.4418,
+          "dwell_ms": 650
+        },
+        {
+          "x": 0.8146,
+          "y": 0.4556,
+          "dwell_ms": 350
+        }
+      ]
+    },
+    {
+      "id": "flow-shock-plume",
+      "kind": "arrow",
+      "start_ms": 47600,
+      "end_ms": 54000,
+      "in_ms": 350,
+      "out_ms": 500,
+      "from": {
+        "x": 0.4586,
+        "y": 0.5007
+      },
+      "to": {
+        "x": 0.915,
+        "y": 0.5564
+      },
+      "color": "#fb923c",
+      "opacity": 0.88,
+      "width": 6,
+      "curve": 0,
+      "draw_ms": 450,
+      "flow": {
+        "style": "dots",
+        "speed": 2.4,
+        "count": 6,
+        "color": "#fef08a"
+      }
+    }
+  ],
+  "chapters": [
+    {
+      "id": "ch1",
+      "title": "Test Bay 04 Awakening & Wind-Tunnel Spool-Up",
+      "start_ms": 0,
+      "end_ms": 21200,
+      "thumbnail": "assets/thumbs/thumb-ch1.webp",
+      "transcript": [
+        {
+          "id": "tr-ch1",
+          "start_ms": 5850,
+          "end_ms": 19129,
+          "speaker": "Test Director",
+          "text": "Welcome to Test Bay Four. Twenty-two titanium fan blades draw four hundred kilograms of air per second. Move across the intake to probe the flow.",
+          "words": [
+            {
+              "text": "Welcome",
+              "start_ms": 5850,
+              "end_ms": 6170
+            },
+            {
+              "text": "to",
+              "start_ms": 6170,
+              "end_ms": 6650
+            },
+            {
+              "text": "Test",
+              "start_ms": 6650,
+              "end_ms": 6950
+            },
+            {
+              "text": "Bay",
+              "start_ms": 6950,
+              "end_ms": 7290
+            },
+            {
+              "text": "Four.",
+              "start_ms": 7290,
+              "end_ms": 7870
+            },
+            {
+              "text": "Twenty-two",
+              "start_ms": 8610,
+              "end_ms": 9390
+            },
+            {
+              "text": "titanium",
+              "start_ms": 9390,
+              "end_ms": 10150
+            },
+            {
+              "text": "fan",
+              "start_ms": 10150,
+              "end_ms": 10750
+            },
+            {
+              "text": "blades",
+              "start_ms": 10750,
+              "end_ms": 11270
+            },
+            {
+              "text": "draw",
+              "start_ms": 11270,
+              "end_ms": 11870
+            },
+            {
+              "text": "four",
+              "start_ms": 11870,
+              "end_ms": 12790
+            },
+            {
+              "text": "hundred",
+              "start_ms": 12790,
+              "end_ms": 13470
+            },
+            {
+              "text": "kilograms",
+              "start_ms": 13470,
+              "end_ms": 13660
+            },
+            {
+              "text": "of",
+              "start_ms": 13660,
+              "end_ms": 13850
+            },
+            {
+              "text": "air",
+              "start_ms": 13850,
+              "end_ms": 14170
+            },
+            {
+              "text": "per",
+              "start_ms": 14170,
+              "end_ms": 14530
+            },
+            {
+              "text": "second.",
+              "start_ms": 14530,
+              "end_ms": 15070
+            },
+            {
+              "text": "Move",
+              "start_ms": 15790,
+              "end_ms": 16390
+            },
+            {
+              "text": "across",
+              "start_ms": 16390,
+              "end_ms": 16890
+            },
+            {
+              "text": "the",
+              "start_ms": 16890,
+              "end_ms": 17170
+            },
+            {
+              "text": "intake",
+              "start_ms": 17170,
+              "end_ms": 17670
+            },
+            {
+              "text": "to",
+              "start_ms": 17670,
+              "end_ms": 18070
+            },
+            {
+              "text": "probe",
+              "start_ms": 18070,
+              "end_ms": 18370
+            },
+            {
+              "text": "the",
+              "start_ms": 18370,
+              "end_ms": 18630
+            },
+            {
+              "text": "flow.",
+              "start_ms": 18630,
+              "end_ms": 18930
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "spec-cfd",
+          "kind": "code",
+          "label": "Test Bay 4 — Aerodynamic Flow Grid",
+          "language": "yaml",
+          "code": "grid_resolution: 160x90 (float16 vx, vy, mach, kpa)\nsea_level_mass_flow: 400.0 kg/s\nfreestream_mach: 0.48\nfan_blade_tip_mach: 1.44\nbypass_ratio: 0.58"
+        }
+      ],
+      "links": [
+        {
+          "id": "link-brayton",
+          "label": "NASA Glenn — Turbofan Thrust & Thermodynamic Cycle",
+          "url": "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/turbofan-thrust/"
+        }
+      ]
+    },
+    {
+      "id": "ch2",
+      "title": "Supersonic X-Ray Profile",
+      "start_ms": 21200,
+      "end_ms": 38800,
+      "thumbnail": "assets/thumbs/thumb-ch2.webp",
+      "transcript": [
+        {
+          "id": "tr-ch2",
+          "start_ms": 21850,
+          "end_ms": 34814,
+          "speaker": "Test Director",
+          "text": "Eight compressor stages feed an Inconel combustor burning at sixteen hundred degrees Celsius to drive the turbine. Sweep the X-ray lens across each internal stage.",
+          "words": [
+            {
+              "text": "Eight",
+              "start_ms": 21850,
+              "end_ms": 22110
+            },
+            {
+              "text": "compressor",
+              "start_ms": 22110,
+              "end_ms": 22690
+            },
+            {
+              "text": "stages",
+              "start_ms": 22690,
+              "end_ms": 23310
+            },
+            {
+              "text": "feed",
+              "start_ms": 23310,
+              "end_ms": 23770
+            },
+            {
+              "text": "an",
+              "start_ms": 23770,
+              "end_ms": 24010
+            },
+            {
+              "text": "Inconel",
+              "start_ms": 24010,
+              "end_ms": 24650
+            },
+            {
+              "text": "combustor",
+              "start_ms": 24650,
+              "end_ms": 25410
+            },
+            {
+              "text": "burning",
+              "start_ms": 25410,
+              "end_ms": 25990
+            },
+            {
+              "text": "at",
+              "start_ms": 25990,
+              "end_ms": 26310
+            },
+            {
+              "text": "sixteen",
+              "start_ms": 26310,
+              "end_ms": 26570
+            },
+            {
+              "text": "hundred",
+              "start_ms": 26570,
+              "end_ms": 27250
+            },
+            {
+              "text": "degrees",
+              "start_ms": 27250,
+              "end_ms": 27710
+            },
+            {
+              "text": "Celsius",
+              "start_ms": 27710,
+              "end_ms": 28330
+            },
+            {
+              "text": "to",
+              "start_ms": 28330,
+              "end_ms": 28850
+            },
+            {
+              "text": "drive",
+              "start_ms": 28850,
+              "end_ms": 29290
+            },
+            {
+              "text": "the",
+              "start_ms": 29290,
+              "end_ms": 29550
+            },
+            {
+              "text": "turbine.",
+              "start_ms": 29550,
+              "end_ms": 30050
+            },
+            {
+              "text": "Sweep",
+              "start_ms": 31010,
+              "end_ms": 31390
+            },
+            {
+              "text": "the",
+              "start_ms": 31390,
+              "end_ms": 31650
+            },
+            {
+              "text": "X-ray",
+              "start_ms": 31650,
+              "end_ms": 32130
+            },
+            {
+              "text": "lens",
+              "start_ms": 32130,
+              "end_ms": 32650
+            },
+            {
+              "text": "across",
+              "start_ms": 32650,
+              "end_ms": 33070
+            },
+            {
+              "text": "each",
+              "start_ms": 33070,
+              "end_ms": 33470
+            },
+            {
+              "text": "internal",
+              "start_ms": 33470,
+              "end_ms": 34030
+            },
+            {
+              "text": "stage.",
+              "start_ms": 34030,
+              "end_ms": 34530
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "spec-fan",
+          "kind": "code",
+          "label": "Stage 1 — Swept Titanium Fan (#FF4040)",
+          "language": "yaml",
+          "code": "stage: 1 (Low-Pressure Fan Spool)\nalloy: Forged Grade-5 Ti-6Al-4V\nblades: 22 wide-chord swept transonic airfoils\nfan_pressure_ratio: 3.8:1\nmass_flow: 400.0 kg/s @ 9,400 RPM"
+        },
+        {
+          "id": "spec-compressor",
+          "kind": "code",
+          "label": "Stage 2 — 8-Stage Axial HPC (#40C7FF)",
+          "language": "yaml",
+          "code": "stage: 2 (High-Pressure Compressor)\nstages: 8 axial rotors + variable inlet guide vanes\noverall_pressure_ratio: 30.4:1\nexit_pressure: 3,080 kPa\nexit_temperature: 820 K"
+        },
+        {
+          "id": "spec-combustor",
+          "kind": "code",
+          "label": "Stage 3 — Annular Inconel Combustor (#FFA120)",
+          "language": "yaml",
+          "code": "stage: 3 (Perforated Annular Flame Tube)\nalloy: Heat-treated Inconel 718 nickel superalloy\ninjectors: 18 high-shear coaxial swirl atomizers\ncore_flame_temperature: 1,873 K (1,600 C)\ncooling: Multi-row effusion & dilution air film"
+        },
+        {
+          "id": "spec-turbine",
+          "kind": "code",
+          "label": "Stage 4 — Single-Crystal HP/LP Turbine (#BF4FFF)",
+          "language": "yaml",
+          "code": "stage: 4 (1-Stage HPT + 2-Stage Counter-Rotating LPT)\nblade_alloy: CMSX-4 single-crystal nickel + TBC\nshaft_speed: 14,800 RPM (HP Spool)\nturbine_inlet_temperature: 1,540 K\nshaft_power_extracted: 42.6 MW"
+        },
+        {
+          "id": "spec-nozzle",
+          "kind": "code",
+          "label": "Stage 5 — Variable Convergent-Divergent Nozzle (#40FF8C)",
+          "language": "yaml",
+          "code": "stage: 5 (Augmentor & 16-Petal Variable Nozzle)\nactuation: 16 synchronized hydraulic pushrod servos\ndry_military_thrust: 84.5 kN\naugmented_wet_thrust: 131.2 kN\nexhaust_exit_velocity: Mach 2.02"
+        }
+      ],
+      "links": [
+        {
+          "id": "link-compressors",
+          "label": "NASA Glenn — Axial-Flow Compressor Aerodynamics",
+          "url": "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/compressors/"
+        }
+      ]
+    },
+    {
+      "id": "ch3",
+      "title": "Axial Teardown, Afterburner & Drone Finale",
+      "start_ms": 38800,
+      "end_ms": 59150,
+      "thumbnail": "assets/thumbs/thumb-ch3.webp",
+      "transcript": [
+        {
+          "id": "tr-ch3-intro",
+          "start_ms": 39000,
+          "end_ms": 42071,
+          "speaker": "Test Director",
+          "text": "Drag horizontally to pull the modules apart.",
+          "words": [
+            {
+              "text": "Drag",
+              "start_ms": 39000,
+              "end_ms": 39460
+            },
+            {
+              "text": "horizontally",
+              "start_ms": 39460,
+              "end_ms": 40160
+            },
+            {
+              "text": "to",
+              "start_ms": 40160,
+              "end_ms": 40600
+            },
+            {
+              "text": "pull",
+              "start_ms": 40600,
+              "end_ms": 40840
+            },
+            {
+              "text": "the",
+              "start_ms": 40840,
+              "end_ms": 41020
+            },
+            {
+              "text": "modules",
+              "start_ms": 41020,
+              "end_ms": 41420
+            },
+            {
+              "text": "apart.",
+              "start_ms": 41420,
+              "end_ms": 41840
+            }
+          ]
+        },
+        {
+          "id": "tr-ch3-finale",
+          "start_ms": 43050,
+          "end_ms": 52070,
+          "speaker": "Test Director",
+          "text": "Core locked for augmentation. Nozzle petals close, fuel lights the tailpipe, and shock diamonds form at Mach two.",
+          "words": [
+            {
+              "text": "Core",
+              "start_ms": 43050,
+              "end_ms": 43390
+            },
+            {
+              "text": "locked",
+              "start_ms": 43390,
+              "end_ms": 43770
+            },
+            {
+              "text": "for",
+              "start_ms": 43770,
+              "end_ms": 44070
+            },
+            {
+              "text": "augmentation.",
+              "start_ms": 44070,
+              "end_ms": 44970
+            },
+            {
+              "text": "Nozzle",
+              "start_ms": 45870,
+              "end_ms": 46110
+            },
+            {
+              "text": "petals",
+              "start_ms": 46110,
+              "end_ms": 46430
+            },
+            {
+              "text": "close,",
+              "start_ms": 46430,
+              "end_ms": 46950
+            },
+            {
+              "text": "fuel",
+              "start_ms": 47590,
+              "end_ms": 47790
+            },
+            {
+              "text": "lights",
+              "start_ms": 47790,
+              "end_ms": 48330
+            },
+            {
+              "text": "the",
+              "start_ms": 48330,
+              "end_ms": 48590
+            },
+            {
+              "text": "tailpipe,",
+              "start_ms": 48590,
+              "end_ms": 49130
+            },
+            {
+              "text": "and",
+              "start_ms": 49590,
+              "end_ms": 49650
+            },
+            {
+              "text": "shock",
+              "start_ms": 49650,
+              "end_ms": 50010
+            },
+            {
+              "text": "diamonds",
+              "start_ms": 50010,
+              "end_ms": 50490
+            },
+            {
+              "text": "form",
+              "start_ms": 50490,
+              "end_ms": 50950
+            },
+            {
+              "text": "at",
+              "start_ms": 50950,
+              "end_ms": 51290
+            },
+            {
+              "text": "Mach",
+              "start_ms": 51290,
+              "end_ms": 51570
+            },
+            {
+              "text": "two.",
+              "start_ms": 51570,
+              "end_ms": 51970
+            }
+          ]
+        }
+      ],
+      "snippets": [
+        {
+          "id": "spec-shock-diamonds",
+          "kind": "code",
+          "label": "Supersonic Over-Expanded Shock Diamonds",
+          "language": "yaml",
+          "code": "plume_regime: Supersonic under/over-expanded Mach wave train\nstanding_shock_nodes: 6 oblique bicone Mach discs\nshock_cell_wavelength: 0.42 m\nradical_emission: CH / C2 violet-blue shear + 2,400 K core"
+        }
+      ],
+      "links": [
+        {
+          "id": "link-nozzles",
+          "label": "NASA Glenn — Variable Exhaust Nozzles & Afterburners",
+          "url": "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/nozzles/"
+        }
+      ]
+    }
+  ],
+  "cuts": [
+    {
+      "id": "cinema",
+      "label": "Linear Cinema Cut",
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 21100
+        },
+        {
+          "start_ms": 21200,
+          "end_ms": 38640
+        },
+        {
+          "start_ms": 42520,
+          "end_ms": 59150
+        }
+      ]
+    },
+    {
+      "id": "afterburner",
+      "label": "Teardown & Afterburner",
+      "segments": [
+        {
+          "chapter": "ch3"
+        }
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "id": "pause-wind-tunnel",
+      "kind": "cta",
+      "start_ms": 21120,
+      "end_ms": 21200,
+      "pause": "end",
+      "label": "Continue to X-Ray Profile →",
+      "point": {
+        "x": 0.87,
+        "y": 0.9
+      },
+      "actions": [
+        {
+          "kind": "resume"
+        }
+      ]
+    },
+    {
+      "id": "pause-xray-lens",
+      "kind": "cta",
+      "start_ms": 38700,
+      "end_ms": 38800,
+      "pause": "start",
+      "label": "Continue to Axial Teardown →",
+      "point": {
+        "x": 0.86,
+        "y": 0.9
+      },
+      "actions": [
+        {
+          "kind": "resume"
+        }
+      ]
+    },
+    {
+      "id": "pause-axial-teardown",
+      "kind": "cta",
+      "start_ms": 42400,
+      "end_ms": 42520,
+      "pause": "start",
+      "label": "Lock Core & Ignite Afterburner →",
+      "point": {
+        "x": 0.85,
+        "y": 0.9
+      },
+      "actions": [
+        {
+          "kind": "resume"
+        }
+      ]
+    }
+  ],
+  "companion": {
+    "open": false,
+    "tab": "all",
+    "cues": [
+      {
+        "at_ms": 38680,
+        "open": true,
+        "tab": "code"
+      },
+      {
+        "at_ms": 38720,
+        "open": true,
+        "snippet": "spec-fan"
+      },
+      {
+        "at_ms": 38735,
+        "open": true,
+        "snippet": "spec-compressor"
+      },
+      {
+        "at_ms": 38750,
+        "open": true,
+        "snippet": "spec-combustor"
+      },
+      {
+        "at_ms": 38765,
+        "open": true,
+        "snippet": "spec-turbine"
+      },
+      {
+        "at_ms": 38780,
+        "open": true,
+        "snippet": "spec-nozzle"
+      },
+      {
+        "at_ms": 38880,
+        "open": false
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "assets/audio/loop-combustor-flame.m4a",
+      "bytes": 46228,
+      "sha256": "13827deb3707ba8036ac1f7792fc2b428cec2e4ab977ab219c4667691c92bff8"
+    },
+    {
+      "path": "assets/audio/loop-turbine-whine.m4a",
+      "bytes": 48232,
+      "sha256": "64964b63e895dfff7a821db60f8acec176eb752451f0832a18b50eed03465b35"
+    },
+    {
+      "path": "assets/audio/loop-wind-shear.m4a",
+      "bytes": 48234,
+      "sha256": "2774de2ef20a4bc9f1d78e642aab212bd16a5a2aaad451b92908f7eef55f07bd"
+    },
+    {
+      "path": "assets/audio/narration.m4a",
+      "bytes": 540020,
+      "sha256": "4f9c23eb72a7dbf582d8b867d91ea9d2484eb9a187ec6808054c0236d98fdd74"
+    },
+    {
+      "path": "assets/audio/score-aerospace-pulse.m4a",
+      "bytes": 336156,
+      "sha256": "8bc59cf55e0a3523c0eaa51130fd04ed70efed63d253539776033650cf00def6"
+    },
+    {
+      "path": "assets/audio/sfx-afterburner-crack.m4a",
+      "bytes": 253597,
+      "sha256": "e2eba5898a274caf060a1129b79cb96c850df774877512415ff3b7a714bb7464"
+    },
+    {
+      "path": "assets/audio/sfx-combustor-ignite.m4a",
+      "bytes": 274287,
+      "sha256": "126cb0bead9732aaaa1defda4622696829c8c18e35cd64abff03b76dbb02c016"
+    },
+    {
+      "path": "assets/audio/sfx-doc-blown.m4a",
+      "bytes": 51758,
+      "sha256": "bc574621434dc906ad16e673eaa097b91b713d8748f621312692ba24f190ff94"
+    },
+    {
+      "path": "assets/audio/sfx-fan-spool.m4a",
+      "bytes": 292717,
+      "sha256": "ffcb6e948bb1b53fdc1d3973cba400df15f817b56e3015679138243b688db67b"
+    },
+    {
+      "path": "assets/audio/sfx-genie-swirl.m4a",
+      "bytes": 20949,
+      "sha256": "1830cc156250dc9fc521384109ebc57861ef1fd140493eebcc600e791db27e8a"
+    },
+    {
+      "path": "assets/audio/sfx-hud-tick.m4a",
+      "bytes": 2884,
+      "sha256": "b8d0528b0acdd3a04be0d6a597a5f27c01cbbcf42aba2caaad36fa5280001d00"
+    },
+    {
+      "path": "assets/audio/sfx-lock-thunk.m4a",
+      "bytes": 11321,
+      "sha256": "fb9509a06edd2ec1ff6d00598a97ee8e2a387996f78ac529cd94dff15c511bea"
+    },
+    {
+      "path": "assets/audio/sfx-nozzle-servo.m4a",
+      "bytes": 65282,
+      "sha256": "aaef187c6f271c0727f2928f6fe224e23762e802579bab46420c4cb00d7d4535"
+    },
+    {
+      "path": "assets/audio/sfx-pneumatic-start.m4a",
+      "bytes": 64932,
+      "sha256": "4baf2df9e938debef659ae8ad5d3eb650c785a13f1c1063573664cb5f2d1f7f1"
+    },
+    {
+      "path": "assets/audio/sfx-prologue-tension.m4a",
+      "bytes": 88986,
+      "sha256": "95ae2b9264c43b6d8a80cf02b0c7a69630db29ec76884cf62481ef696474da92"
+    },
+    {
+      "path": "assets/audio/sfx-titanium-detent.m4a",
+      "bytes": 2110,
+      "sha256": "21e8a75af08683fc7c810cb5d29d4bb24b6934acbd3da6583393d92abe65cf88"
+    },
+    {
+      "path": "assets/audio/studio-score.m4a",
+      "bytes": 387816,
+      "sha256": "c0d03d903c70a8f334c208e16ba2453b4081432f6e52c285dfee075353be0bf3"
+    },
+    {
+      "path": "assets/data/anchors.json",
+      "bytes": 1139,
+      "sha256": "e71c59368ee8574030395203649c7da5eb589d1b5331cc06e515f0350489bca6"
+    },
+    {
+      "path": "assets/data/flow_grid.bin",
+      "bytes": 115200,
+      "sha256": "7c69fa5dadb7bf6dfae78ef0b2f62dddfd39a41b4c22fc73ba6aab033d135504"
+    },
+    {
+      "path": "assets/explode/explode_00.webp",
+      "bytes": 83998,
+      "sha256": "85590e1201e7ad51f91c06575120ed05409ceb3531a3e1ef60af6c9ab272e7f0"
+    },
+    {
+      "path": "assets/explode/explode_01.webp",
+      "bytes": 84544,
+      "sha256": "eff56edc45d58fde78d6d9d0a31164521a301e60ddb5ffe81f1401c25d3252cb"
+    },
+    {
+      "path": "assets/explode/explode_02.webp",
+      "bytes": 84738,
+      "sha256": "d638c5db2d1fddfa3ec7fe3a9777b8f3171e1d8ba10a905542f5fa56cabccea1"
+    },
+    {
+      "path": "assets/explode/explode_03.webp",
+      "bytes": 85168,
+      "sha256": "b7330681794d29a87daa600e0bd4a0ca41737647473b059c81807b5a65189e53"
+    },
+    {
+      "path": "assets/explode/explode_04.webp",
+      "bytes": 85582,
+      "sha256": "0c4b0faf050511e76c93a1084f812a90399e0863d58de7a8579716a2ce3ac0a7"
+    },
+    {
+      "path": "assets/explode/explode_05.webp",
+      "bytes": 85252,
+      "sha256": "18306264ab7583e57fc1d3966f0d68bdd2068d2e1728b72eea770206a10a1400"
+    },
+    {
+      "path": "assets/explode/explode_06.webp",
+      "bytes": 86048,
+      "sha256": "615fc178de568910d07c7d30482cc337377e83681545e0f95014415331b028f5"
+    },
+    {
+      "path": "assets/explode/explode_07.webp",
+      "bytes": 86140,
+      "sha256": "ce49e35a1a73d0f39ecacdbde7406660915bc0ebca9fadb3e74e264219e4f40b"
+    },
+    {
+      "path": "assets/explode/explode_08.webp",
+      "bytes": 85064,
+      "sha256": "295e3943f4c19d9e998fd0fffba1a6dfaafd79721f3907a6ef6b7c762d10c8e4"
+    },
+    {
+      "path": "assets/explode/explode_09.webp",
+      "bytes": 86408,
+      "sha256": "40339f8cd98787ad5df6f00809c5e444fc6cb816bf10d0e74d5510302612fc68"
+    },
+    {
+      "path": "assets/explode/explode_10.webp",
+      "bytes": 86988,
+      "sha256": "a6964d2dadf15c7beaa439ad09a8fc2e909dad739ba3f1bb869cfeceb3b65c0d"
+    },
+    {
+      "path": "assets/explode/explode_11.webp",
+      "bytes": 88306,
+      "sha256": "83f208798b444f2530c7aa312459269e6568e8ec90d0c5a97f39eb61e618d36c"
+    },
+    {
+      "path": "assets/explode/explode_12.webp",
+      "bytes": 87674,
+      "sha256": "81c033828796e0152f94d8280ad68a1605eb4c95f4fdb56364bbb803088c418a"
+    },
+    {
+      "path": "assets/explode/explode_13.webp",
+      "bytes": 87394,
+      "sha256": "d4b58800263c6aed224902c4bedfc0a198c7036dce5452fb7395b64b28b63e09"
+    },
+    {
+      "path": "assets/explode/explode_14.webp",
+      "bytes": 87004,
+      "sha256": "eaf09e34fcc5891f74ea2677eb9c72c517102f29489f026f3ebc6a9a4cd5350d"
+    },
+    {
+      "path": "assets/explode/explode_15.webp",
+      "bytes": 87566,
+      "sha256": "9cf950d30256053354e76ba30553e42254897d05471a22ace8861a42de009225"
+    },
+    {
+      "path": "assets/explode/explode_16.webp",
+      "bytes": 86752,
+      "sha256": "76c266720fab4dcf321555ef5a48a952e3d63f2c3998aa1479319bcc78d51f08"
+    },
+    {
+      "path": "assets/explode/explode_17.webp",
+      "bytes": 86668,
+      "sha256": "ff88ca40f970db81003ecd6172a0e55f39940e02b3008a9abc19c059f15d63fb"
+    },
+    {
+      "path": "assets/explode/explode_18.webp",
+      "bytes": 87870,
+      "sha256": "3d5e6139f3dbabac0e9aa1586e1780caa4c58a37d9d1912bdd16251c59c4031b"
+    },
+    {
+      "path": "assets/explode/explode_19.webp",
+      "bytes": 87210,
+      "sha256": "8ddc0b6e540034a80bd114c2dff1b7d9a3f48b20953be1f2c4b32b18da3a7dc6"
+    },
+    {
+      "path": "assets/explode/explode_20.webp",
+      "bytes": 87234,
+      "sha256": "b7eb60609e8ae19484c9b2c4b125ef08371fe441df6e38c03a8961c8fffe6f63"
+    },
+    {
+      "path": "assets/explode/explode_21.webp",
+      "bytes": 87836,
+      "sha256": "2e77e000ff9affb958a7743cfbd071d47308f90bbc5a0babb69c81b0a512938a"
+    },
+    {
+      "path": "assets/explode/explode_22.webp",
+      "bytes": 87204,
+      "sha256": "24b59398c081905dda285d30629e9a19b8fd0fb33bc0ffcc7578615e9702ff23"
+    },
+    {
+      "path": "assets/explode/explode_23.webp",
+      "bytes": 88906,
+      "sha256": "ed9ea45e9b1341405596fe8b589e07b0e003f8523628823744342748f1e81071"
+    },
+    {
+      "path": "assets/explode/explode_24.webp",
+      "bytes": 88152,
+      "sha256": "30d70a2a3e80f14122bb46edf21f2c7687a1d21a0fc2b674abcc50ee577f1b6f"
+    },
+    {
+      "path": "assets/explode/explode_25.webp",
+      "bytes": 88020,
+      "sha256": "ba74d484ec205d3c003a52b6ff8a989522685af0c5b8717e6d101e8181a8df61"
+    },
+    {
+      "path": "assets/explode/explode_26.webp",
+      "bytes": 88598,
+      "sha256": "0a1f1b2254e2d514eabd015a19e5d71b76abef5e17f7e81cdd4780d4ccd3c3fc"
+    },
+    {
+      "path": "assets/explode/explode_27.webp",
+      "bytes": 88130,
+      "sha256": "276e04380c39c34eb22f0ead8bb3b568bb707a430499b8e06474f3e29624758d"
+    },
+    {
+      "path": "assets/explode/explode_28.webp",
+      "bytes": 88272,
+      "sha256": "ae52ee7d314135c621e5853154d33b9037315bdd2273df7f086839a1c0b9c125"
+    },
+    {
+      "path": "assets/explode/explode_29.webp",
+      "bytes": 87808,
+      "sha256": "43698fa70759134823a25fdf5efc0ff625eb058b21ed7a9de88f1a6d270a08b3"
+    },
+    {
+      "path": "assets/explode/explode_30.webp",
+      "bytes": 88252,
+      "sha256": "f2798bfec55df7341ecd9bd1a939b2473f53077424ac28e206f96a1a6e520b10"
+    },
+    {
+      "path": "assets/explode/explode_31.webp",
+      "bytes": 88444,
+      "sha256": "eaaf6f728d009a6bb6ad2fae4f9f90e99fe61f643a90e8f31a8addbd55cada37"
+    },
+    {
+      "path": "assets/explode/explode_32.webp",
+      "bytes": 88602,
+      "sha256": "95b1ae3591a0982e95f8d7eb7e6293a3d23c0df767de73b8918c46ef433e6b8d"
+    },
+    {
+      "path": "assets/explode/explode_33.webp",
+      "bytes": 88168,
+      "sha256": "daee64d28f9b4b2b65800eca200a2fd317f8aa1e399abd6400a0d547b848ed9f"
+    },
+    {
+      "path": "assets/explode/explode_34.webp",
+      "bytes": 87630,
+      "sha256": "4a08c0745d7e2df6de656833480e14bd82bd184f5039ea6e9fe8b0a0113d479c"
+    },
+    {
+      "path": "assets/explode/explode_35.webp",
+      "bytes": 87712,
+      "sha256": "cf78fcd974a45064a340352a811973622354a4ba4d89525aebe7967a4d27802b"
+    },
+    {
+      "path": "assets/explode/explode_36.webp",
+      "bytes": 88056,
+      "sha256": "c93bd9fb8082d6b37bcdd28a25c9eccc2b8938527a9e7c05211c9909c0ce4f62"
+    },
+    {
+      "path": "assets/explode/explode_37.webp",
+      "bytes": 87420,
+      "sha256": "d0096ea09e0fece1e94fd2490520ce04afb5413d0b915a241ce4dae76b3ff673"
+    },
+    {
+      "path": "assets/explode/explode_38.webp",
+      "bytes": 87832,
+      "sha256": "36a8f08f7301615ef3024e6b0459730592d84271af5b137e8feec4552e0d46b9"
+    },
+    {
+      "path": "assets/explode/explode_39.webp",
+      "bytes": 87992,
+      "sha256": "7b2c718f9de3fae4dc9a45d9f67f81e1070bc0fb396f8c03f6b0c3583a102afd"
+    },
+    {
+      "path": "assets/fonts/OFL.txt",
+      "bytes": 4387,
+      "sha256": "01f0dea3bc499f7fcc471577fe3a8d7df6e74e6b456d2228b767a239740811ae"
+    },
+    {
+      "path": "assets/fonts/inter.woff2",
+      "bytes": 48368,
+      "sha256": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90"
+    },
+    {
+      "path": "assets/thumbs/poster.webp",
+      "bytes": 121972,
+      "sha256": "11c9a10aba47479b29932d105778030929620e2b677d2c58d4770e6632da3460"
+    },
+    {
+      "path": "assets/thumbs/thumb-ch1.webp",
+      "bytes": 24488,
+      "sha256": "8fd9c1f9802f0523d0d7ff976e6ba8dbaf1e6a49bacae25784cd583f9fa42030"
+    },
+    {
+      "path": "assets/thumbs/thumb-ch2.webp",
+      "bytes": 34520,
+      "sha256": "a3d0efed295a1b7ac087aa0a0683addb69fe1c9be9f5aba7be2b8dbcd6d78b8e"
+    },
+    {
+      "path": "assets/thumbs/thumb-ch3.webp",
+      "bytes": 22798,
+      "sha256": "54efb0b1ce165479610ccbd49f11d95a56b09bd7179d5137e7f43cc7e2a8014e"
+    },
+    {
+      "path": "assets/video/ch1_idle_loop.mp4",
+      "bytes": 1066821,
+      "sha256": "ddd89c293cb88a4119f05b93873e9d34fb89d1e7a03e25bd63c5b95e2f6bfbd2"
+    },
+    {
+      "path": "assets/video/ch1_spool.mp4",
+      "bytes": 5684804,
+      "sha256": "4eff0b95d86e3fb363663de7af66d206c3e808a4e647915110e11fa780101b87"
+    },
+    {
+      "path": "assets/video/ch2_sweep.mp4",
+      "bytes": 4179004,
+      "sha256": "cf3f8c29c9ff05e48de63b5a4eba8bb51c558040add47c0b974424aa242980be"
+    },
+    {
+      "path": "assets/video/ch2_xray_atlas.mp4",
+      "bytes": 994228,
+      "sha256": "6f42c681384c52834c604a60ba4b068b974c81b995195a960d584a5ff4efde7f"
+    },
+    {
+      "path": "assets/video/ch3_ignite.mp4",
+      "bytes": 4029354,
+      "sha256": "a1a03835b4ae26f020f63e8ec397d142be6647ac3c4f6ae01fa0af841d67ff1d"
+    },
+    {
+      "path": "assets/video/ch3_intro.mp4",
+      "bytes": 1416337,
+      "sha256": "3e4d978e0cf433568ad4483e97c080deac2d8d962b132886d21dd964a0ce3071"
+    },
+    {
+      "path": "assets/xray/beauty.webp",
+      "bytes": 149220,
+      "sha256": "2137a07ab16318079dbad438f53253aa4ebf25cc0233a407fd58f3085e7e5310"
+    },
+    {
+      "path": "assets/xray/ch1_base.webp",
+      "bytes": 163178,
+      "sha256": "fad343368bac2e03ad2f45b9a81a471217d83d467151ae7110a96c90e7c33de3"
+    },
+    {
+      "path": "assets/xray/part_id.png",
+      "bytes": 8058,
+      "sha256": "2db6bf3b432b2aa54aeafc814d2730473d51e2d26d2224d0a7cb702c1e4ef3d1"
+    },
+    {
+      "path": "captions/en.vtt",
+      "bytes": 875,
+      "sha256": "85695d17fd45abb35cb514ee49812f48aca92d61107b50b009c3d2040904cf37"
+    },
+    {
+      "path": "views/drone-outro/index.html",
+      "bytes": 11110,
+      "sha256": "40c386c6b97d4c314c8ea89f23930c999995f91705670eba5951e6e23e4bb2ce"
+    },
+    {
+      "path": "views/drone-outro/three.core.min.js",
+      "bytes": 366322,
+      "sha256": "85c74c0fe8f35a348282bc1b2c099aa1e29a0ebf453c9df1c5ba68ea7d6d43f5"
+    },
+    {
+      "path": "views/drone-outro/three.module.min.js",
+      "bytes": 339437,
+      "sha256": "7700815c10cddde77e717bc9186f3f9b0fa64034c76622efc5f895459d2c305e"
+    },
+    {
+      "path": "views/explode/index.html",
+      "bytes": 14544,
+      "sha256": "3f6597f6f2949edd7747ca6378698d892b04c9e0dcb94d7c05e7e7a3b122c229"
+    },
+    {
+      "path": "views/prologue/index.html",
+      "bytes": 8769,
+      "sha256": "cb9af5260da92ac4348b1dce361eadba209f72145ab74e78ef2f0ba47eb837ff"
+    },
+    {
+      "path": "views/wind-tunnel/index.html",
+      "bytes": 52029,
+      "sha256": "f8641f01566a503a677c250a994ab37d9db7b0498f18aad06c33b93a5ce42755"
+    },
+    {
+      "path": "views/xray-lens/index.html",
+      "bytes": 31845,
+      "sha256": "a9c7f3ad2193cd5ac2b4489aa35be0017ad2a02bb26fb00f0b0f091231772486"
+    }
+  ]
+}

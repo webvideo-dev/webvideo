@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live 60fps X-Ray &amp; Thermal Stage Isolation Lens</title>
+<style>
+  @font-face {
+    font-family: "Inter";
+    src: url("../../assets/fonts/inter.woff2") format("woff2");
+    font-weight: 400 800;
+    font-display: block;
+  }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #06090f;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas#stage {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: none;
+    touch-action: none;
+  }
+  video#stack-video {
+    position: fixed;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+    left: -10px;
+    top: -10px;
+  }
+  .toolbar {
+    position: fixed;
+    left: 3.2%;
+    top: 4.2%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 10;
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+    transition: opacity 0.35s ease 0.12s, transform 0.35s ease 0.12s;
+  }
+  body.live .toolbar {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+  .mode-group {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(7, 12, 22, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    backdrop-filter: blur(10px);
+  }
+  .mode-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: rgba(203, 213, 225, 0.82);
+    font: 600 clamp(10px, 0.86vw, 12px)/1 "Inter", system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 7px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+  .mode-btn.active {
+    background: rgba(56, 189, 248, 0.22);
+    color: #f8fafc;
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.52);
+  }
+  .mode-btn[data-mode="thermal"].active {
+    background: rgba(251, 146, 60, 0.24);
+    box-shadow: inset 0 0 0 1px rgba(251, 146, 60, 0.58);
+  }
+  .stage-readout {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 15px;
+    border-radius: 999px;
+    background: rgba(7, 12, 22, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    backdrop-filter: blur(10px);
+    color: #f1f5f9;
+    font: 600 clamp(10px, 0.88vw, 12px)/1.1 "Inter", system-ui, sans-serif;
+    letter-spacing: 0.06em;
+    pointer-events: none;
+  }
+  .swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #64748b;
+    box-shadow: 0 0 10px currentColor;
+  }
+  .stage-meta {
+    color: #94a3b8;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .prompt-pill {
+    position: fixed;
+    left: 50%;
+    bottom: 6.5%;
+    transform: translateX(-50%);
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: rgba(7, 12, 22, 0.74);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    color: rgba(226, 232, 240, 0.9);
+    font: 500 clamp(10px, 0.86vw, 12px)/1.2 "Inter", system-ui, sans-serif;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease 0.18s;
+    white-space: nowrap;
+    z-index: 10;
+  }
+  body.live:not(.interacted) .prompt-pill {
+    opacity: 1;
+  }
+  .spec-card {
+    position: fixed;
+    left: 3.2%;
+    bottom: 6.5%;
+    max-width: 340px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: rgba(7, 12, 22, 0.84);
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    backdrop-filter: blur(12px);
+    color: #f1f5f9;
+    font: 500 clamp(10px, 0.84vw, 12px)/1.45 "Inter", system-ui, sans-serif;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.24s ease, transform 0.24s ease;
+    z-index: 10;
+  }
+  body.live .spec-card.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .spec-card h4 {
+    margin: 0 0 4px;
+    font-size: clamp(11px, 0.92vw, 13px);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  .spec-card p {
+    margin: 0;
+    color: #cbd5e1;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+</head>
+<body>
+<video id="stack-a" src="../../assets/video/ch2_xray_atlas.mp4" muted playsinline preload="auto" hidden></video>
+<video id="stack-b" src="../../assets/video/ch2_xray_atlas.mp4" muted playsinline preload="auto" hidden></video>
+<canvas id="stage"></canvas>
+
+<div class="toolbar" id="xray-toolbar">
+  <div class="mode-group">
+    <button type="button" class="mode-btn active" data-mode="xray">X-Ray Core</button>
+    <button type="button" class="mode-btn" data-mode="thermal">Thermal IR</button>
+  </div>
+  <div class="stage-readout">
+    <span class="swatch" id="st-swatch"></span>
+    <span id="st-name">SCAN RUNNING NACELLE</span>
+    <span class="stage-meta" id="st-spec">Scroll to resize lens · Click stage for Companion specs</span>
+  </div>
+</div>
+
+<div class="spec-card" id="spec-card">
+  <h4 id="sc-title"></h4>
+  <p id="sc-body"></p>
+</div>
+
+<div class="prompt-pill">Sweep X-Ray lens into the live spinning turbine &amp; 1,600 °C combustor · Click any stage for engineering specs</div>
+
+<script>
+(() => {
+  const STAGES = [
+    {
+      id: 'fan',
+      step: 'spec-fan',
+      name: 'STAGE 1 · TITANIUM FAN',
+      spec: '22 Swept Blades · FPR 3.8 · 400 kg/s · 310 K',
+      color: '#FF4040',
+      rgb: [255, 64, 64],
+      pan: -0.45,
+      mix: { shear: 0.72, whine: 0.38, flame: 0.06, whineRate: 0.78, shearFreq: 1450 },
+    },
+    {
+      id: 'compressor',
+      step: 'spec-compressor',
+      name: 'STAGE 2 · 8-STAGE AXIAL HPC',
+      spec: 'OPR 30.4:1 · Variable Stators · 820 K · 3,080 kPa',
+      color: '#40C7FF',
+      rgb: [64, 199, 255],
+      pan: -0.18,
+      mix: { shear: 0.22, whine: 0.85, flame: 0.12, whineRate: 1.14, shearFreq: 2400 },
+    },
+    {
+      id: 'combustor',
+      step: 'spec-combustor',
+      name: 'STAGE 3 · INCONEL COMBUSTOR',
+      spec: '18 Swirl Injectors · Perforated Liner · 1,873 K (1,600 °C)',
+      color: '#FFA120',
+      rgb: [255, 161, 32],
+      pan: 0.04,
+      mix: { shear: 0.14, whine: 0.18, flame: 0.96, whineRate: 1.0, shearFreq: 900 },
+    },
+    {
+      id: 'turbine',
+      step: 'spec-turbine',
+      name: 'STAGE 4 · SINGLE-CRYSTAL HPT',
+      spec: 'CMSX-4 Film-Cooled Blades · 14,800 RPM · 1,540 K',
+      color: '#BF4FFF',
+      rgb: [191, 79, 255],
+      pan: 0.28,
+      mix: { shear: 0.18, whine: 0.92, flame: 0.42, whineRate: 1.42, shearFreq: 3200 },
+    },
+    {
+      id: 'nozzle',
+      step: 'spec-nozzle',
+      name: 'STAGE 5 · VARIABLE NOZZLE',
+      spec: '16 Convergent-Divergent Petals · Mach 2.02 · 130 kN',
+      color: '#40FF8C',
+      rgb: [64, 255, 140],
+      pan: 0.52,
+      mix: { shear: 0.78, whine: 0.28, flame: 0.62, whineRate: 1.24, shearFreq: 1900 },
+    },
+  ];
+
+  const stackA = document.getElementById('stack-a');
+  const stackB = document.getElementById('stack-b');
+  const canvas = document.getElementById('stage');
+  const stSwatch = document.getElementById('st-swatch');
+  const stName = document.getElementById('st-name');
+  const stSpec = document.getElementById('st-spec');
+  const specCard = document.getElementById('spec-card');
+  const scTitle = document.getElementById('sc-title');
+  const scBody = document.getElementById('sc-body');
+  const modeBtns = Array.from(document.querySelectorAll('.mode-btn'));
+
+  let mode = 'xray';
+  let W = 1280, H = 720, dpr = 1;
+  let playing = true, live = false;
+  let beautyImg = null;
+  let hasUploadedStack = false;
+
+  // --- Phase-Locked Dual-<video> Genlock Relay (6.0s = 3x2.0s cycle MP4 -> 0.000 ms loop reset jump!) ---
+  const LOOP_PERIOD = 2.0;
+  let activeVid = stackA;
+  let standbyVid = stackB;
+  let relaying = false;
+
+  function syncLoopVideo() {
+    if (live) {
+      activeVid.playbackRate = 1.0;
+      const p = activeVid.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } else {
+      relaying = false;
+      for (const v of [stackA, stackB]) {
+        v.pause();
+        v.playbackRate = 1.0;
+        try { if (v.readyState >= 1) v.currentTime = 0; } catch {}
+      }
+      activeVid = stackA;
+      standbyVid = stackB;
+    }
+  }
+
+  function stepGenlockRelay() {
+    if (!live) return;
+    if (activeVid.paused && !activeVid.seeking && activeVid.readyState >= 2) {
+      const p = activeVid.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
+    const ct = activeVid.currentTime || 0;
+    if (!relaying && ct >= 3.96) {
+      relaying = true;
+      standbyVid.playbackRate = 1.0;
+      const p = standbyVid.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
+    if (relaying) {
+      if (!standbyVid.paused && !standbyVid.seeking && standbyVid.readyState >= 3 && standbyVid.currentTime > 0.06) {
+        const err = ((ct - standbyVid.currentTime) % LOOP_PERIOD + LOOP_PERIOD * 1.5) % LOOP_PERIOD - LOOP_PERIOD * 0.5;
+        if (Math.abs(err) < 0.0045 || ct >= 5.55) {
+          standbyVid.playbackRate = 1.0;
+          const prev = activeVid;
+          activeVid = standbyVid;
+          standbyVid = prev;
+          relaying = false;
+          standbyVid.pause();
+          standbyVid.playbackRate = 1.0;
+          try { standbyVid.currentTime = 0; } catch {}
+        } else {
+          standbyVid.playbackRate = Math.max(0.80, Math.min(1.22, 1.0 + err * 2.4));
+        }
+      } else if (ct >= 5.82) {
+        relaying = false;
+        try { activeVid.currentTime = 0; } catch {}
+      }
+    }
+  }
+
+  // --- O(1) Raw RGB Object-ID lookup + 5 precomputed anti-aliased contour canvases ---
+  const ID_W = 640, ID_H = 360;
+  let idStageMap = null;
+  const contourSprites = [];
+  const emptyContour = document.createElement('canvas');
+  emptyContour.width = emptyContour.height = 4;
+
+  function buildIdLookupAndContours(img) {
+    const c = document.createElement('canvas');
+    c.width = ID_W; c.height = ID_H;
+    const ictx = c.getContext('2d', { willReadFrequently: true });
+    ictx.imageSmoothingEnabled = false;
+    ictx.drawImage(img, 0, 0, ID_W, ID_H);
+    const data = ictx.getImageData(0, 0, ID_W, ID_H).data;
+    idStageMap = new Int8Array(ID_W * ID_H);
+    idStageMap.fill(-1);
+
+    for (let i = 0, p = 0; i < ID_W * ID_H; i++, p += 4) {
+      if (data[p + 3] < 128) continue;
+      const r = data[p], g = data[p + 1], b = data[p + 2];
+      if (r + g + b < 45) continue;
+      let best = -1, bestDist = 4200;
+      for (let s = 0; s < STAGES.length; s++) {
+        const sr = STAGES[s].rgb[0], sg = STAGES[s].rgb[1], sb = STAGES[s].rgb[2];
+        const d = (r - sr) * (r - sr) + (g - sg) * (g - sg) + (b - sb) * (b - sb);
+        if (d < bestDist) { bestDist = d; best = s; }
+      }
+      idStageMap[i] = best;
+    }
+
+    for (let s = 0; s < STAGES.length; s++) {
+      const rawC = document.createElement('canvas');
+      rawC.width = ID_W; rawC.height = ID_H;
+      const rctx = rawC.getContext('2d');
+      const outImg = rctx.createImageData(ID_W, ID_H);
+      const od = outImg.data;
+      const col = STAGES[s].rgb;
+
+      for (let y = 1; y < ID_H - 1; y++) {
+        for (let x = 1; x < ID_W - 1; x++) {
+          const idx = y * ID_W + x;
+          if (idStageMap[idx] !== s) continue;
+          const isEdge = (
+            idStageMap[idx - 1] !== s ||
+            idStageMap[idx + 1] !== s ||
+            idStageMap[idx - ID_W] !== s ||
+            idStageMap[idx + ID_W] !== s ||
+            idStageMap[idx - ID_W - 1] !== s ||
+            idStageMap[idx + ID_W + 1] !== s
+          );
+          const o = idx * 4;
+          od[o] = col[0]; od[o + 1] = col[1]; od[o + 2] = col[2];
+          od[o + 3] = isEdge ? 255 : 28;
+        }
+      }
+      rctx.putImageData(outImg, 0, 0);
+
+      const glowC = document.createElement('canvas');
+      glowC.width = ID_W; glowC.height = ID_H;
+      const gctx = glowC.getContext('2d');
+      gctx.filter = 'blur(2.2px)';
+      gctx.drawImage(rawC, 0, 0);
+      gctx.filter = 'blur(0.6px)';
+      gctx.drawImage(rawC, 0, 0);
+      contourSprites[s] = glowC;
+    }
+  }
+
+  function lookupStageAt(nx, ny) {
+    if (!idStageMap) return -1;
+    const ix = Math.max(0, Math.min(ID_W - 1, (nx * ID_W) | 0));
+    const iy = Math.max(0, Math.min(ID_H - 1, (ny * ID_H) | 0));
+    return idStageMap[iy * ID_W + ix];
+  }
+
+  // --- Zero-Drift WebGL2 2x2 4K UHD Quadrant Atlas Shader (with graceful 2D fallback) ---
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, premultipliedAlpha: false });
+  let glProg = null, glUniforms = null;
+  let texPoster = null, texStack = null, texContour = null;
+  let uploadedContourIdx = -2;
+  let fallbackCtx = null, fallbackLens = null, fallbackLensCtx = null;
+
+  function createGlTex(unit) {
+    const t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([6, 9, 15, 255]));
+    return t;
+  }
+
+  if (gl) {
+    const vsSrc = `#version 300 es
+      out vec2 v_uv;
+      void main() {
+        vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+        v_uv = vec2(p.x, 1.0 - p.y);
+        gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+      }
+    `;
+    const fsSrc = `#version 300 es
+      precision highp float;
+      in vec2 v_uv;
+      out vec4 fragColor;
+
+      uniform sampler2D u_poster;
+      uniform sampler2D u_stack;
+      uniform sampler2D u_contour;
+      uniform float u_useVideo;
+      uniform float u_thermal;
+      uniform vec2 u_lensCenter;
+      uniform float u_lensRadius;
+      uniform float u_aspect;
+      uniform vec3 u_rimColor;
+      uniform float u_contourAlpha;
+      uniform float u_outerContourAlpha;
+
+      void main() {
+        // Clamp UV away from the 0.5 quadrant borders to prevent bilinear seam bleed across 2x2 4K atlas tiles
+        vec2 cuv = clamp(v_uv, vec2(0.0015), vec2(0.9985));
+        vec3 beauty = u_useVideo > 0.5
+          ? texture(u_stack, cuv * 0.5).rgb
+          : texture(u_poster, v_uv).rgb;
+
+        if (u_lensRadius <= 0.002) {
+          fragColor = vec4(beauty, 1.0);
+          return;
+        }
+
+        // Top-right (0.5..1.0, 0.0..0.5) = xray_cutaway; Bottom-left (0.0..0.5, 0.5..1.0) = thermal_ir
+        vec2 revealUv = u_thermal > 0.5
+          ? vec2(cuv.x * 0.5, 0.5 + cuv.y * 0.5)
+          : vec2(0.5 + cuv.x * 0.5, cuv.y * 0.5);
+        vec3 reveal = u_useVideo > 0.5
+          ? texture(u_stack, revealUv).rgb
+          : beauty;
+
+        vec2 dVec = (v_uv - u_lensCenter) * vec2(u_aspect, 1.0);
+        float dist = length(dVec);
+        float mask = 1.0 - smoothstep(u_lensRadius * 0.56, u_lensRadius, dist);
+
+        vec4 cSample = texture(u_contour, v_uv);
+        vec3 inside = reveal + cSample.rgb * (cSample.a * u_contourAlpha);
+
+        vec3 col = mix(beauty, inside, mask);
+        if (u_outerContourAlpha > 0.01) {
+          col += cSample.rgb * (cSample.a * u_outerContourAlpha * (1.0 - mask));
+        }
+
+        // Subtle glowing optical lens rim
+        float rimPos = u_lensRadius * 0.88;
+        float rim = exp(-pow((dist - rimPos) / max(0.0028, u_lensRadius * 0.032), 2.0));
+        col += u_rimColor * (rim * 0.58);
+
+        fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+      }
+    `;
+    const compile = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      return sh;
+    };
+    glProg = gl.createProgram();
+    gl.attachShader(glProg, compile(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(glProg, compile(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(glProg);
+    gl.useProgram(glProg);
+
+    texPoster = createGlTex(0);
+    texStack = createGlTex(1);
+    texContour = createGlTex(2);
+
+    gl.uniform1i(gl.getUniformLocation(glProg, 'u_poster'), 0);
+    gl.uniform1i(gl.getUniformLocation(glProg, 'u_stack'), 1);
+    gl.uniform1i(gl.getUniformLocation(glProg, 'u_contour'), 2);
+
+    glUniforms = {
+      useVideo: gl.getUniformLocation(glProg, 'u_useVideo'),
+      thermal: gl.getUniformLocation(glProg, 'u_thermal'),
+      lensCenter: gl.getUniformLocation(glProg, 'u_lensCenter'),
+      lensRadius: gl.getUniformLocation(glProg, 'u_lensRadius'),
+      aspect: gl.getUniformLocation(glProg, 'u_aspect'),
+      rimColor: gl.getUniformLocation(glProg, 'u_rimColor'),
+      contourAlpha: gl.getUniformLocation(glProg, 'u_contourAlpha'),
+      outerContourAlpha: gl.getUniformLocation(glProg, 'u_outerContourAlpha'),
+    };
+  } else {
+    fallbackCtx = canvas.getContext('2d', { alpha: false });
+    fallbackLens = document.createElement('canvas');
+    fallbackLensCtx = fallbackLens.getContext('2d');
+  }
+
+  function hexToRgbNorm(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  }
+
+  // --- Damped spring lens state ---
+  let pointerInside = false;
+  let targetX = 0.48, targetY = 0.50;
+  let lensX = 0.48, lensY = 0.50, velX = 0, velY = 0;
+  let targetRadius = 0.20, lensRadius = 0.0, velR = 0;
+  let hoveredStage = -1;
+  let lockedStage = -1;
+  let lockPulse = 0;
+
+  // --- Multi-Stem Spatial Stage Isolation Web Audio ---
+  let actx = null, masterGain = null, coreLowpass = null, stagePanner = null;
+  let stems = { shear: null, whine: null, flame: null };
+  let tickBuf = null;
+  let playerMuted = false, playerVolume = 1;
+
+  function syncMasterAudio() {
+    if (!actx || !masterGain) return;
+    const g = (!live || playerMuted) ? 0 : Math.max(0, Math.min(1, playerVolume));
+    masterGain.gain.setTargetAtTime(g, actx.currentTime, 0.025);
+  }
+
+  function startLoopStem(key, buf) {
+    if (!actx || !buf || (stems[key] && stems[key].src)) return;
+    const src = actx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const filter = actx.createBiquadFilter();
+    filter.type = key === 'whine' ? 'peaking' : 'lowpass';
+    filter.frequency.value = key === 'whine' ? 1800 : 2200;
+    filter.gain.value = 5;
+    const gain = actx.createGain();
+    gain.gain.value = 0;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(coreLowpass);
+    src.start(0);
+    stems[key] = { src, filter, gain };
+  }
+
+  function ensureAudio() {
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      actx = new AC();
+      masterGain = actx.createGain();
+      masterGain.gain.value = (!live || playerMuted) ? 0 : playerVolume;
+
+      coreLowpass = actx.createBiquadFilter();
+      coreLowpass.type = 'lowpass';
+      coreLowpass.frequency.value = 420;
+      coreLowpass.Q.value = 0.7;
+
+      stagePanner = actx.createStereoPanner();
+      stagePanner.pan.value = 0;
+
+      coreLowpass.connect(stagePanner);
+      stagePanner.connect(masterGain);
+      masterGain.connect(actx.destination);
+
+      const loadBuf = url => fetch(url).then(r => r.arrayBuffer()).then(b => actx.decodeAudioData(b));
+      loadBuf('../../assets/audio/loop-wind-shear.m4a').then(b => startLoopStem('shear', b)).catch(() => {});
+      loadBuf('../../assets/audio/loop-turbine-whine.m4a').then(b => startLoopStem('whine', b)).catch(() => {});
+      loadBuf('../../assets/audio/loop-combustor-flame.m4a').then(b => startLoopStem('flame', b)).catch(() => {});
+      loadBuf('../../assets/audio/sfx-hud-tick.m4a').then(b => { tickBuf = b; }).catch(() => {});
+    }
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    syncMasterAudio();
+  }
+
+  function playHudTick(pitch = 1.0) {
+    if (!actx || !tickBuf || !live || playerMuted) return;
+    const src = actx.createBufferSource();
+    src.buffer = tickBuf;
+    src.playbackRate.value = pitch;
+    const g = actx.createGain();
+    g.gain.value = 0.42;
+    src.connect(g);
+    g.connect(masterGain);
+    src.start(0);
+  }
+
+  function updateStageAudio() {
+    if (!actx || !coreLowpass || !stagePanner) return;
+    const now = actx.currentTime;
+    const activeIdx = hoveredStage >= 0 ? hoveredStage : lockedStage;
+    if (!live || (!pointerInside && lockedStage < 0)) {
+      coreLowpass.frequency.setTargetAtTime(380, now, 0.08);
+      for (const k of ['shear', 'whine', 'flame']) {
+        if (stems[k]) stems[k].gain.gain.setTargetAtTime(0, now, 0.08);
+      }
+      return;
+    }
+    const openCutoff = activeIdx >= 0 ? (2400 + (lensRadius / 0.35) * 6200) : 780;
+    coreLowpass.frequency.setTargetAtTime(openCutoff, now, 0.045);
+
+    if (activeIdx >= 0) {
+      const st = STAGES[activeIdx];
+      stagePanner.pan.setTargetAtTime(st.pan, now, 0.05);
+      if (stems.shear) {
+        stems.shear.gain.gain.setTargetAtTime(st.mix.shear * 0.55, now, 0.055);
+        stems.shear.filter.frequency.setTargetAtTime(st.mix.shearFreq, now, 0.055);
+      }
+      if (stems.whine) {
+        stems.whine.gain.gain.setTargetAtTime(st.mix.whine * 0.52, now, 0.055);
+        stems.whine.src.playbackRate.setTargetAtTime(st.mix.whineRate, now, 0.055);
+      }
+      if (stems.flame) {
+        stems.flame.gain.gain.setTargetAtTime(st.mix.flame * 0.62, now, 0.055);
+      }
+    } else {
+      stagePanner.pan.setTargetAtTime((lensX - 0.5) * 1.3, now, 0.05);
+      if (stems.shear) stems.shear.gain.gain.setTargetAtTime(0.18, now, 0.07);
+      if (stems.whine) stems.whine.gain.gain.setTargetAtTime(0.14, now, 0.07);
+      if (stems.flame) stems.flame.gain.gain.setTargetAtTime(0.16, now, 0.07);
+    }
+  }
+
+  function updateHudReadout() {
+    const idx = hoveredStage >= 0 ? hoveredStage : lockedStage;
+    if (idx >= 0) {
+      const st = STAGES[idx];
+      stSwatch.style.background = st.color;
+      stSwatch.style.color = st.color;
+      stName.textContent = st.name;
+      stSpec.textContent = st.spec;
+    } else {
+      stSwatch.style.background = mode === 'thermal' ? '#fb923c' : '#38bdf8';
+      stSwatch.style.color = mode === 'thermal' ? '#fb923c' : '#38bdf8';
+      stName.textContent = mode === 'thermal' ? 'LIVE THERMAL IR LENS' : 'LIVE X-RAY CORE LENS';
+      stSpec.textContent = 'Scroll to resize · Click any highlighted 3D stage for Companion specs';
+    }
+    if (lockedStage >= 0) {
+      const lst = STAGES[lockedStage];
+      scTitle.textContent = lst.name;
+      scTitle.style.color = lst.color;
+      scBody.textContent = lst.spec;
+      specCard.style.borderColor = lst.color + '66';
+      specCard.classList.add('visible');
+    } else {
+      specCard.classList.remove('visible');
+    }
+  }
+
+  modeBtns.forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      ensureAudio();
+      syncLoopVideo();
+      mode = btn.dataset.mode;
+      modeBtns.forEach(b => b.classList.toggle('active', b === btn));
+      playHudTick(mode === 'thermal' ? 1.18 : 0.94);
+      updateHudReadout();
+    });
+  });
+
+  function resize() {
+    const rawDpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth || 1920;
+    H = window.innerHeight || 1080;
+    dpr = Math.min(rawDpr, 3840 / W, 2160 / H);
+    canvas.width = Math.max(1, Math.round(W * dpr));
+    canvas.height = Math.max(1, Math.round(H * dpr));
+    if (fallbackLens) {
+      fallbackLens.width = canvas.width;
+      fallbackLens.height = canvas.height;
+    }
+    if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+
+  let prevTs = 0;
+  function frame(ts) {
+    const dt = prevTs ? Math.min(0.033, (ts - prevTs) / 1000) : 0.016;
+    prevTs = ts;
+
+    if (live) {
+      const k = 260, damp = 28;
+      velX += ((targetX - lensX) * k - velX * damp) * dt;
+      velY += ((targetY - lensY) * k - velY * damp) * dt;
+      lensX += velX * dt;
+      lensY += velY * dt;
+
+      const wantR = (pointerInside || lockedStage >= 0) ? targetRadius : 0.0;
+      velR += ((wantR - lensRadius) * 210 - velR * 24) * dt;
+      lensRadius = Math.max(0, lensRadius + velR * dt);
+      if (lockPulse > 0) lockPulse = Math.max(0, lockPulse - dt * 2.4);
+      updateStageAudio();
+    } else {
+      lensRadius = 0;
+    }
+
+    stepGenlockRelay();
+    const activeIdx = hoveredStage >= 0 ? hoveredStage : lockedStage;
+    const canUploadVideo = live && !activeVid.seeking && activeVid.readyState >= 3 && activeVid.videoWidth > 0;
+
+    if (gl && glProg) {
+      if (canUploadVideo) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, texStack);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, activeVid);
+        hasUploadedStack = true;
+      }
+
+      if (activeIdx !== uploadedContourIdx) {
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, texContour);
+        const srcC = (activeIdx >= 0 && contourSprites[activeIdx]) ? contourSprites[activeIdx] : emptyContour;
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcC);
+        uploadedContourIdx = activeIdx;
+      }
+
+      const aspect = W / Math.max(1, H);
+      // Scale normalized radius to aspect-corrected height units matching previous visual size
+      const shaderR = lensRadius * Math.hypot(aspect, 1.0) * 0.52;
+      const rimHex = activeIdx >= 0 ? STAGES[activeIdx].color : (mode === 'thermal' ? '#fb923c' : '#38bdf8');
+      const rimRgb = hexToRgbNorm(rimHex);
+
+      gl.useProgram(glProg);
+      gl.uniform1f(glUniforms.useVideo, hasUploadedStack ? 1.0 : 0.0);
+      gl.uniform1f(glUniforms.thermal, mode === 'thermal' ? 1.0 : 0.0);
+      gl.uniform2f(glUniforms.lensCenter, lensX, lensY);
+      gl.uniform1f(glUniforms.lensRadius, live ? shaderR : 0.0);
+      gl.uniform1f(glUniforms.aspect, aspect);
+      gl.uniform3f(glUniforms.rimColor, rimRgb[0], rimRgb[1], rimRgb[2]);
+      gl.uniform1f(glUniforms.contourAlpha, activeIdx >= 0 ? (0.88 + 0.12 * Math.sin(ts * 0.006)) : 0.0);
+      gl.uniform1f(glUniforms.outerContourAlpha, lockedStage >= 0 ? (0.34 + lockPulse * 0.45) : 0.0);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else if (fallbackCtx) {
+      // Graceful 2D canvas fallback for non-WebGL2 environments
+      fallbackCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (canUploadVideo) {
+        const vw = activeVid.videoWidth * 0.5;
+        const vh = activeVid.videoHeight * 0.5;
+        fallbackCtx.drawImage(activeVid, 0, 0, vw, vh, 0, 0, W, H);
+      } else if (!hasUploadedStack && beautyImg) {
+        fallbackCtx.drawImage(beautyImg, 0, 0, W, H);
+      }
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  function onPointer(e) {
+    const r = canvas.getBoundingClientRect();
+    targetX = Math.max(0.01, Math.min(0.99, (e.clientX - r.left) / r.width));
+    targetY = Math.max(0.01, Math.min(0.99, (e.clientY - r.top) / r.height));
+    if (!pointerInside) {
+      lensX = targetX;
+      lensY = targetY;
+      pointerInside = true;
+    }
+    document.body.classList.add('interacted');
+    const hit = lookupStageAt(targetX, targetY);
+    if (hit !== hoveredStage) {
+      hoveredStage = hit;
+      if (hit >= 0) playHudTick(0.92 + hit * 0.08);
+      updateHudReadout();
+    }
+  }
+
+  canvas.addEventListener('pointermove', e => {
+    if (!live) return;
+    ensureAudio();
+    onPointer(e);
+  });
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!live) return;
+    ensureAudio();
+    syncLoopVideo();
+    onPointer(e);
+    const hit = lookupStageAt(targetX, targetY);
+    if (hit >= 0) {
+      lockedStage = hit;
+      lockPulse = 1.0;
+      playHudTick(1.32);
+      updateHudReadout();
+      window.parent.postMessage({
+        type: 'webvideo:navigate',
+        view: 'xray-lens',
+        step: STAGES[hit].step,
+      }, '*');
+    } else {
+      lockedStage = -1;
+      updateHudReadout();
+    }
+  });
+
+  canvas.addEventListener('pointerleave', () => {
+    pointerInside = false;
+    hoveredStage = -1;
+    updateHudReadout();
+  });
+
+  canvas.addEventListener('wheel', e => {
+    if (!live) return;
+    e.preventDefault();
+    ensureAudio();
+    const delta = e.deltaY > 0 ? -0.022 : 0.022;
+    targetRadius = Math.max(0.09, Math.min(0.36, targetRadius + delta));
+  }, { passive: false });
+
+  window.addEventListener('message', e => {
+    const m = e.data;
+    if (!m || typeof m !== 'object') return;
+    if (m.type === 'webvideo:step') {
+      const wasLive = live;
+      playing = !!m.playing;
+      live = !playing;
+      playerMuted = !!m.muted;
+      if (Array.isArray(m.media) && m.media.length > 0 && typeof m.media[0].volume === 'number') {
+        playerVolume = m.media[0].volume;
+        if (m.media[0].muted) playerMuted = true;
+      }
+      if (live !== wasLive) {
+        if (!live) {
+          pointerInside = false;
+          hoveredStage = -1;
+          lockedStage = -1;
+          lensRadius = 0;
+          updateHudReadout();
+        }
+        syncLoopVideo();
+      }
+      document.body.classList.toggle('live', live);
+      syncMasterAudio();
+      window.parent.postMessage({ type: 'webvideo:applied', view: m.view, step: m.step }, '*');
+    } else if (m.type === 'webvideo:measure' && typeof m.requestId === 'string') {
+      document.fonts.ready.then(() => {
+        const geometry = {};
+        for (const req of (m.targets || [])) {
+          if (req.target && req.target.selector) {
+            const el = document.querySelector(req.target.selector);
+            if (el) {
+              const r = el.getBoundingClientRect();
+              if (r.width > 0 && r.height > 0) {
+                geometry[req.id] = {
+                  box: {
+                    x: r.left / (window.innerWidth || 1280),
+                    y: r.top / (window.innerHeight || 720),
+                    width: r.width / (window.innerWidth || 1280),
+                    height: r.height / (window.innerHeight || 720),
+                  },
+                };
+              }
+            }
+          }
+        }
+        window.parent.postMessage({ type: 'webvideo:geometry', requestId: m.requestId, geometry }, '*');
+      });
+    }
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'KeyX' && live) {
+      const next = mode === 'xray' ? modeBtns[1] : modeBtns[0];
+      if (next) next.click();
+      return;
+    }
+    if (['Space', 'BracketLeft', 'BracketRight', 'KeyT', 'KeyF', 'KeyM', 'KeyC', 'Slash'].includes(e.code)) {
+      window.parent.postMessage({ type: 'webvideo:key', key: e.key, code: e.code }, '*');
+    }
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  function loadImg(src) {
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = () => res(null);
+      im.src = src;
+    });
+  }
+
+  const waitVid = v => v.readyState >= 2 ? Promise.resolve() : new Promise(r => {
+    v.addEventListener('loadeddata', r, { once: true });
+    v.addEventListener('error', r, { once: true });
+    setTimeout(r, 1200);
+  });
+  const vidReadyP = Promise.all([waitVid(stackA), waitVid(stackB)]);
+
+  Promise.all([
+    loadImg('../../assets/xray/beauty.webp'),
+    loadImg('../../assets/xray/part_id.png'),
+    vidReadyP,
+    document.fonts.ready,
+  ]).then(([bIm, idIm]) => {
+    beautyImg = bIm;
+    if (gl && bIm) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texPoster);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bIm);
+    }
+    if (gl && stackA.readyState >= 2 && stackA.videoWidth > 0) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, texStack);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stackA);
+      hasUploadedStack = true;
+    }
+    if (idIm) buildIdLookupAndContours(idIm);
+    updateHudReadout();
+    window.parent.postMessage({ type: 'webvideo:applied', view: 'xray-lens', step: 0 }, '*');
+  });
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
