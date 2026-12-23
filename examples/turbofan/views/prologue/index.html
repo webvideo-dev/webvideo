@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test Bay 04 Cold-Open Prologue</title>
+<style>
+  @font-face {
+    font-family: "Inter";
+    src: url("../../assets/fonts/inter.woff2") format("woff2");
+    font-weight: 400 800;
+    font-display: block;
+  }
+  :root {
+    --u: min(1vw, 1.7778vh);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    color: #f8fafc;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    pointer-events: none;
+    user-select: none;
+  }
+  #vignette {
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 50% 50%, rgba(4, 7, 15, 0.14) 0%, rgba(4, 7, 15, 0.56) 68%, rgba(2, 5, 12, 0.88) 100%);
+    will-change: opacity;
+  }
+  .letterbox-top, .letterbox-bot {
+    position: fixed;
+    left: 0;
+    right: 0;
+    height: calc(var(--u) * 3.8);
+    background: rgba(2, 5, 11, 0.86);
+    will-change: transform, opacity;
+  }
+  .letterbox-top { top: 0; border-bottom: 1px solid rgba(56, 189, 248, 0.22); }
+  .letterbox-bot { bottom: 0; border-top: 1px solid rgba(56, 189, 248, 0.22); }
+
+  .top-telemetry {
+    position: fixed;
+    top: calc(var(--u) * 5.4);
+    left: calc(var(--u) * 4.2);
+    right: calc(var(--u) * 4.2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: calc(var(--u) * 0.92);
+    font-weight: 700;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: #7dd3fc;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+    will-change: opacity, transform;
+  }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--u) * 0.65);
+    padding: calc(var(--u) * 0.45) calc(var(--u) * 1.0);
+    border-radius: 999px;
+    background: rgba(8, 15, 28, 0.78);
+    border: 1px solid rgba(251, 146, 60, 0.48);
+    color: #fdba74;
+    letter-spacing: 0.2em;
+    font-variant-numeric: tabular-nums;
+  }
+  .pulse-dot {
+    width: calc(var(--u) * 0.62);
+    height: calc(var(--u) * 0.62);
+    border-radius: 50%;
+    background: #fb923c;
+    box-shadow: 0 0 12px #fb923c;
+  }
+
+  .hero-lockup {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    white-space: nowrap;
+    will-change: opacity, transform;
+  }
+  .kicker {
+    display: block;
+    font-size: calc(var(--u) * 1.02);
+    font-weight: 700;
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+    color: #38bdf8;
+    margin-bottom: calc(var(--u) * 1.15);
+    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.95);
+  }
+  .title {
+    display: block;
+    font-size: calc(var(--u) * 6.4);
+    font-weight: 800;
+    line-height: 0.96;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: #f8fafc;
+    text-shadow:
+      0 6px 40px rgba(0, 0, 0, 0.92),
+      0 0 36px rgba(56, 189, 248, 0.28);
+  }
+  .rule {
+    display: block;
+    height: 2px;
+    margin: calc(var(--u) * 1.35) auto;
+    background: linear-gradient(90deg, transparent, #38bdf8 22%, #fb923c 78%, transparent);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.6);
+  }
+  .specs {
+    display: block;
+    font-size: calc(var(--u) * 1.12);
+    font-weight: 600;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: #fde68a;
+    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.95);
+  }
+
+  .bottom-sequence {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--u) * 5.6);
+    transform: translateX(-50%);
+    display: flex;
+    gap: calc(var(--u) * 2.2);
+    font-size: calc(var(--u) * 0.86);
+    font-weight: 700;
+    letter-spacing: 0.20em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+    will-change: opacity;
+  }
+  .seq-step {
+    color: rgba(148, 163, 184, 0.42);
+    transition: none;
+  }
+  .seq-step.lit {
+    color: #e2e8f0;
+  }
+  .seq-step.hot {
+    color: #38bdf8;
+    text-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+  }
+  .seq-step.arm {
+    color: #fb923c;
+    text-shadow: 0 0 16px rgba(251, 146, 60, 0.75);
+  }
+</style>
+</head>
+<body>
+<div id="vignette"></div>
+<div class="letterbox-top" id="lb-top"></div>
+<div class="letterbox-bot" id="lb-bot"></div>
+
+<div class="top-telemetry" id="top-telem">
+  <span>PROPULSION TEST CELL 04 · SEA-LEVEL SUPERSONIC RIG</span>
+  <span class="status-pill">
+    <span class="pulse-dot" id="p-dot"></span>
+    <span id="cell-state">BLAST DOORS SEALED</span>
+  </span>
+</div>
+
+<div class="hero-lockup" id="hero">
+  <span class="kicker" id="kicker">CLASSIFIED FLIGHT-HARDWARE QUALIFICATION</span>
+  <span class="title" id="title">MACH 2 TURBOFAN</span>
+  <span class="rule" id="rule"></span>
+  <span class="specs" id="specs">400 KG/S AIRFLOW &nbsp;·&nbsp; 1,600 °C CORE &nbsp;·&nbsp; 131 KN SHOCK-DIAMOND THRUST</span>
+</div>
+
+<div class="bottom-sequence" id="bot-seq">
+  <span class="seq-step" id="st-1">[01] FLOOD BANKS ONLINE</span>
+  <span class="seq-step" id="st-2">[02] FUEL MANIFOLD 4,200 KPA</span>
+  <span class="seq-step" id="st-3">[03] PNEUMATIC STARTER ARMED</span>
+</div>
+
+<script>
+(() => {
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const smooth = (a, b, x) => {
+    const t = clamp01((x - a) / (b - a));
+    return t * t * (3 - 2 * t);
+  };
+
+  const vignette = document.getElementById('vignette');
+  const lbTop = document.getElementById('lb-top');
+  const lbBot = document.getElementById('lb-bot');
+  const topTelem = document.getElementById('top-telem');
+  const cellState = document.getElementById('cell-state');
+  const pDot = document.getElementById('p-dot');
+  const hero = document.getElementById('hero');
+  const kicker = document.getElementById('kicker');
+  const title = document.getElementById('title');
+  const rule = document.getElementById('rule');
+  const specs = document.getElementById('specs');
+  const botSeq = document.getElementById('bot-seq');
+  const st1 = document.getElementById('st-1');
+  const st2 = document.getElementById('st-2');
+  const st3 = document.getElementById('st-3');
+
+  function renderAt(ms) {
+    const out = 1 - smooth(4250, 5050, ms);
+    const barRetract = smooth(4200, 5100, ms);
+
+    vignette.style.opacity = (smooth(0, 350, ms) * out).toFixed(3);
+    lbTop.style.transform = `translateY(${(-barRetract * 105).toFixed(1)}%)`;
+    lbBot.style.transform = `translateY(${(barRetract * 105).toFixed(1)}%)`;
+    lbTop.style.opacity = lbBot.style.opacity = out.toFixed(3);
+
+    const telemIn = smooth(180, 680, ms) * out;
+    topTelem.style.opacity = telemIn.toFixed(3);
+    topTelem.style.transform = `translateY(${((1 - smooth(180, 680, ms)) * -10).toFixed(1)}px)`;
+
+    if (ms < 1500) {
+      cellState.textContent = 'BLAST DOORS SEALED';
+      pDot.style.background = '#38bdf8';
+      pDot.style.boxShadow = '0 0 12px #38bdf8';
+    } else if (ms < 3050) {
+      cellState.textContent = 'JP-8 MANIFOLD PRESSURIZED';
+      pDot.style.background = '#fbbf24';
+      pDot.style.boxShadow = '0 0 12px #fbbf24';
+    } else {
+      cellState.textContent = 'IGNITION SEQUENCE · T-0.0';
+      pDot.style.background = '#fb923c';
+      pDot.style.boxShadow = '0 0 14px #fb923c';
+    }
+
+    const kIn = smooth(420, 960, ms);
+    const tIn = smooth(680, 1380, ms);
+    const rIn = smooth(980, 1750, ms);
+    const sIn = smooth(1350, 2050, ms);
+
+    kicker.style.opacity = (kIn * out).toFixed(3);
+    title.style.opacity = (tIn * out).toFixed(3);
+    const scale = 0.96 + 0.04 * tIn + (1 - out) * 0.035;
+    hero.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(4)})`;
+    rule.style.width = `${(rIn * 78).toFixed(1)}%`;
+    rule.style.opacity = (rIn * out).toFixed(3);
+    specs.style.opacity = (sIn * out).toFixed(3);
+
+    botSeq.style.opacity = (smooth(750, 1250, ms) * out).toFixed(3);
+    st1.className = 'seq-step' + (ms >= 1150 ? ' hot' : ' lit');
+    st2.className = 'seq-step' + (ms >= 2250 ? ' hot' : (ms >= 1150 ? ' lit' : ''));
+    st3.className = 'seq-step' + (ms >= 3300 ? ' arm' : (ms >= 2250 ? ' lit' : ''));
+  }
+
+  let applied = false;
+  renderAt(0);
+  window.addEventListener('message', async ({ source, data }) => {
+    if (source !== window.parent || !data) return;
+    if (data.type === 'webvideo:step' && Number.isFinite(data.elapsedMs)) {
+      renderAt(data.elapsedMs);
+      if (!applied) {
+        applied = true;
+        await document.fonts.ready;
+        parent.postMessage({ type: 'webvideo:applied', view: data.view, step: data.step }, '*');
+      }
+    } else if (data.type === 'webvideo:measure') {
+      await document.fonts.ready;
+      parent.postMessage({ type: 'webvideo:geometry', requestId: data.requestId, geometry: {} }, '*');
+    }
+  });
+})();
+</script>
+</body>
+</html>

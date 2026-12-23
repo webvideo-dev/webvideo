@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Axial Flight-Module Teardown</title>
+<style>
+  @font-face {
+    font-family: "Inter";
+    src: url("../../assets/fonts/inter.woff2") format("woff2");
+    font-weight: 400 800;
+    font-display: block;
+  }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #06090f;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: ew-resize;
+    touch-action: none;
+  }
+  canvas.dragging {
+    cursor: grabbing;
+  }
+  .hud-top {
+    position: fixed;
+    left: 3.2%;
+    top: 4.2%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    z-index: 10;
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+    transition: opacity 0.35s ease 0.1s, transform 0.35s ease 0.1s;
+  }
+  body.live .hud-top {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 15px;
+    border-radius: 999px;
+    background: rgba(7, 12, 22, 0.8);
+    border: 1px solid rgba(148, 163, 184, 0.26);
+    backdrop-filter: blur(10px);
+    color: #f1f5f9;
+    font: 600 clamp(10px, 0.9vw, 12px)/1.1 "Inter", system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .gauge-track {
+    width: 84px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.22);
+    overflow: hidden;
+  }
+  .gauge-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #fb923c);
+    border-radius: 999px;
+  }
+  .clamp-btn {
+    appearance: none;
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    background: rgba(12, 24, 42, 0.84);
+    color: #e0f2fe;
+    font: 600 clamp(10px, 0.84vw, 11.5px)/1 "Inter", system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 9px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    transition: background 0.18s ease, opacity 0.2s ease;
+  }
+  .clamp-btn:hover {
+    background: rgba(56, 189, 248, 0.24);
+  }
+  .prompt-pill {
+    position: fixed;
+    left: 50%;
+    bottom: 6.5%;
+    transform: translateX(-50%);
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: rgba(7, 12, 22, 0.76);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: rgba(226, 232, 240, 0.92);
+    font: 500 clamp(10px, 0.88vw, 12px)/1.2 "Inter", system-ui, sans-serif;
+    letter-spacing: 0.06em;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease 0.16s;
+    white-space: nowrap;
+  }
+  body.live:not(.interacted) .prompt-pill {
+    opacity: 1;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div class="hud-top">
+  <div class="status-pill">
+    <span>Axial Separation</span>
+    <div class="gauge-track"><div class="gauge-fill" id="sep-bar"></div></div>
+    <span id="sep-mm">0.00 m · LOCKED</span>
+  </div>
+  <button type="button" class="clamp-btn" id="clamp-btn">Clamp &amp; Lock Shaft</button>
+</div>
+
+<div class="prompt-pill">Drag horizontally along the main shaft to pull all 5 flight modules apart</div>
+
+<script>
+(() => {
+  const FRAME_COUNT = 40;
+  const DETENT_NOTCHES = 13;
+  const MODULE_LABELS = [
+    { name: '01 · FAN SPOOL',        baseX: 0.2631, shiftX: -0.138, y: 0.80, color: '#FF4040' },
+    { name: '02 · 8-STAGE HPC',      baseX: 0.4113, shiftX: -0.064, y: 0.84, color: '#40C7FF' },
+    { name: '03 · COMBUSTOR',        baseX: 0.5251, shiftX:  0.000, y: 0.80, color: '#FFA120' },
+    { name: '04 · HP/LP TURBINE',    baseX: 0.6255, shiftX:  0.066, y: 0.84, color: '#BF4FFF' },
+    { name: '05 · AUGMENTOR NOZZLE', baseX: 0.7583, shiftX:  0.138, y: 0.80, color: '#40FF8C' },
+  ];
+
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const sepBar = document.getElementById('sep-bar');
+  const sepMm = document.getElementById('sep-mm');
+  const clampBtn = document.getElementById('clamp-btn');
+
+  const frames = new Array(FRAME_COUNT).fill(null);
+  let W = 1280, H = 720, dpr = 1;
+  let playing = true, live = false;
+
+  // Damped spring axial state (0.0 = locked core, 1.0 = full 1.92 m axial teardown)
+  let pos = 0.0;
+  let targetPos = 0.0;
+  let vel = 0.0;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartPos = 0;
+  let lastDragX = 0;
+  let dragVel = 0;
+  let lastNotch = 0;
+  let wasExpanded = false;
+
+  // --- Velocity-Sensitive Titanium Detent & Lock-Thunk Web Audio ---
+  let actx = null, masterGain = null, detentBuf = null, thunkBuf = null;
+  let playerMuted = false, playerVolume = 1;
+  let lastDetentAt = 0;
+
+  function syncMasterAudio() {
+    if (!actx || !masterGain) return;
+    masterGain.gain.value = (!live || playerMuted) ? 0 : Math.max(0, Math.min(1, playerVolume));
+  }
+
+  function ensureAudio() {
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      actx = new AC();
+      masterGain = actx.createGain();
+      masterGain.gain.value = (!live || playerMuted) ? 0 : playerVolume;
+      masterGain.connect(actx.destination);
+
+      const load = u => fetch(u).then(r => r.arrayBuffer()).then(b => actx.decodeAudioData(b));
+      load('../../assets/audio/sfx-titanium-detent.m4a').then(b => { detentBuf = b; }).catch(() => {});
+      load('../../assets/audio/sfx-lock-thunk.m4a').then(b => { thunkBuf = b; }).catch(() => {});
+    }
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    syncMasterAudio();
+  }
+
+  function fireDetent(speedNorm, notchIdx) {
+    if (!actx || !detentBuf || !live || playerMuted) return;
+    const now = performance.now();
+    if (now - lastDetentAt < 24) return;
+    lastDetentAt = now;
+
+    const src = actx.createBufferSource();
+    src.buffer = detentBuf;
+    src.playbackRate.value = 0.86 + (notchIdx / DETENT_NOTCHES) * 0.28 + Math.min(0.32, speedNorm * 0.25);
+
+    const pan = actx.createStereoPanner();
+    pan.pan.value = Math.max(-0.65, Math.min(0.65, (notchIdx / DETENT_NOTCHES - 0.5) * 1.1));
+
+    const g = actx.createGain();
+    g.gain.value = Math.min(0.92, 0.24 + speedNorm * 0.68);
+    src.connect(pan);
+    pan.connect(g);
+    g.connect(masterGain);
+    src.start(0);
+  }
+
+  function fireLockThunk() {
+    if (!actx || !thunkBuf || playerMuted) return;
+    const src = actx.createBufferSource();
+    src.buffer = thunkBuf;
+    src.playbackRate.value = 0.98;
+    const g = actx.createGain();
+    g.gain.value = 0.85 * Math.max(0, Math.min(1, playerVolume));
+    src.connect(g);
+    g.connect(actx.destination);
+    src.start(0);
+  }
+
+  clampBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    ensureAudio();
+    if (pos > 0.04) wasExpanded = true;
+    targetPos = 0.0;
+    vel -= 1.25;
+  });
+
+  function resize() {
+    const rawDpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth || 1920;
+    H = window.innerHeight || 1080;
+    dpr = Math.min(rawDpr, 3840 / W, 2160 / H);
+    canvas.width = Math.max(1, Math.round(W * dpr));
+    canvas.height = Math.max(1, Math.round(H * dpr));
+  }
+
+  let prevTs = 0;
+  function frame(ts) {
+    const dt = prevTs ? Math.min(0.033, (ts - prevTs) / 1000) : 0.016;
+    prevTs = ts;
+
+    if (live) {
+      // Tactile damped spring physics along the titanium tie-shaft
+      const stiffness = dragging ? 290 : 165;
+      const damping = dragging ? 27 : 18.5;
+      const acc = (targetPos - pos) * stiffness - vel * damping;
+      vel += acc * dt;
+      pos += vel * dt;
+
+      if (pos < 0) {
+        pos = 0;
+        if (vel < -0.15) vel *= -0.18; else vel = 0;
+      } else if (pos > 1) {
+        pos = 1;
+        if (vel > 0.15) vel *= -0.18; else vel = 0;
+      }
+
+      if (pos > 0.14) wasExpanded = true;
+
+      // Velocity-sensitive detent notches
+      const notch = Math.round(pos * DETENT_NOTCHES);
+      if (notch !== lastNotch) {
+        const speedNorm = Math.min(1.5, Math.abs(vel) * 0.9 + 0.15);
+        fireDetent(speedNorm, notch);
+        lastNotch = notch;
+      }
+
+      // Hydraulic lock-in thunk when modules slam back into 0.00 lock!
+      if (wasExpanded && pos < 0.014 && targetPos < 0.02 && Math.abs(vel) < 0.85) {
+        wasExpanded = false;
+        pos = 0;
+        vel = 0;
+        fireLockThunk();
+      }
+    } else {
+      // Spring cleanly back to 0 on Resume (< 280 ms)
+      pos += (0 - pos) * Math.min(1, dt * 16);
+      if (pos < 0.003) pos = 0;
+    }
+
+    const fFloat = Math.max(0, Math.min(FRAME_COUNT - 1, pos * (FRAME_COUNT - 1)));
+    const i0 = Math.floor(fFloat);
+    const i1 = Math.min(FRAME_COUNT - 1, i0 + 1);
+    const frac = fFloat - i0;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const im0 = frames[i0] || frames[0];
+    const im1 = frames[i1] || im0;
+    if (im0) {
+      ctx.globalAlpha = 1;
+      ctx.drawImage(im0, 0, 0, W, H);
+      // Subtle sub-frame cross-blend so slow spring settling never shows discrete frame stepping
+      if (im1 && im1 !== im0 && frac > 0.02) {
+        ctx.globalAlpha = frac;
+        ctx.drawImage(im1, 0, 0, W, H);
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      ctx.fillStyle = '#06090f';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Draw dynamic projected module callout ticks when separated
+    if (live && pos > 0.06) {
+      const a = Math.min(1, (pos - 0.06) / 0.18);
+      ctx.save();
+      ctx.font = `600 ${Math.max(9, Math.round(W * 0.0082))}px Inter, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      for (const m of MODULE_LABELS) {
+        const mx = (m.baseX + m.shiftX * pos) * W;
+        const my = m.y * H;
+        ctx.globalAlpha = a * 0.65;
+        ctx.strokeStyle = m.color;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(mx, my - H * 0.12);
+        ctx.lineTo(mx, my - H * 0.022);
+        ctx.stroke();
+
+        ctx.globalAlpha = a * 0.92;
+        ctx.fillStyle = m.color;
+        ctx.beginPath();
+        ctx.arc(mx, my - H * 0.12, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillText(m.name, mx, my);
+      }
+      ctx.restore();
+    }
+
+    if (live) {
+      const meters = (pos * 1.92).toFixed(2);
+      sepBar.style.width = `${Math.round(pos * 100)}%`;
+      sepMm.textContent = pos < 0.015 ? '0.00 m · LOCKED' : `${meters} m · ${Math.round(pos * 100)}%`;
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!live) return;
+    ensureAudio();
+    dragging = true;
+    document.body.classList.add('interacted');
+    canvas.classList.add('dragging');
+    const r = canvas.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width;
+    dragStartX = lastDragX = nx;
+    dragStartPos = targetPos = pos;
+    dragVel = 0;
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (!dragging || !live) return;
+    const r = canvas.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width;
+    // Dragging outward or rightward smoothly separates modules (1.85x ergonomic sensitivity)
+    const dx = (nx - dragStartX) * 1.95;
+    dragVel = (nx - lastDragX) * 28;
+    lastDragX = nx;
+    targetPos = Math.max(0, Math.min(1, dragStartPos + dx));
+  });
+
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    canvas.classList.remove('dragging');
+    // Carry flick inertia into targetPos with gentle magnetic snap near locked 0.00
+    targetPos = Math.max(0, Math.min(1, targetPos + dragVel * 0.08));
+    if (targetPos < 0.08) targetPos = 0.0;
+  }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  canvas.addEventListener('wheel', e => {
+    if (!live) return;
+    e.preventDefault();
+    ensureAudio();
+    document.body.classList.add('interacted');
+    const delta = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * 0.0012;
+    targetPos = Math.max(0, Math.min(1, targetPos + delta));
+  }, { passive: false });
+
+  window.addEventListener('message', e => {
+    const m = e.data;
+    if (!m || typeof m !== 'object') return;
+    if (m.type === 'webvideo:step') {
+      const wasLive = live;
+      playing = !!m.playing;
+      live = !playing;
+      playerMuted = !!m.muted;
+      if (Array.isArray(m.media) && m.media.length > 0 && typeof m.media[0].volume === 'number') {
+        playerVolume = m.media[0].volume;
+        if (m.media[0].muted) playerMuted = true;
+      }
+      if (!live && wasLive) {
+        dragging = false;
+        if (pos > 0.06) fireLockThunk();
+        targetPos = 0;
+      }
+      if (m.seek) {
+        dragging = false;
+        pos = targetPos = vel = 0;
+        lastNotch = 0;
+        wasExpanded = false;
+      }
+      document.body.classList.toggle('live', live);
+      syncMasterAudio();
+      window.parent.postMessage({ type: 'webvideo:applied', view: m.view, step: m.step }, '*');
+    } else if (m.type === 'webvideo:measure' && typeof m.requestId === 'string') {
+      document.fonts.ready.then(() => {
+        window.parent.postMessage({ type: 'webvideo:geometry', requestId: m.requestId, geometry: {} }, '*');
+      });
+    }
+  });
+
+  window.addEventListener('keydown', e => {
+    if (live && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) {
+      ensureAudio();
+      document.body.classList.add('interacted');
+      targetPos = Math.max(0, Math.min(1, targetPos + (e.code === 'ArrowRight' ? 0.12 : -0.12)));
+      return;
+    }
+    if (['Space', 'BracketLeft', 'BracketRight', 'KeyT', 'KeyF', 'KeyM', 'KeyC', 'Slash'].includes(e.code)) {
+      window.parent.postMessage({ type: 'webvideo:key', key: e.key, code: e.code }, '*');
+    }
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  const framePromises = [];
+  for (let i = 0; i < FRAME_COUNT; i++) {
+    const idxStr = String(i).padStart(2, '0');
+    framePromises.push(new Promise(res => {
+      const im = new Image();
+      im.onload = () => { frames[i] = im; res(); };
+      im.onerror = () => res();
+      im.src = `../../assets/explode/explode_${idxStr}.webp`;
+    }));
+  }
+
+  Promise.all([...framePromises, document.fonts.ready]).then(() => {
+    window.parent.postMessage({ type: 'webvideo:applied', view: 'explode', step: 0 }, '*');
+  });
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

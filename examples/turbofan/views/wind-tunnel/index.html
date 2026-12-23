@@ -1,0 +1,1309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wind-Tunnel Velocity &amp; Acoustic Probe</title>
+<style>
+  @font-face {
+    font-family: "Inter";
+    src: url("../../assets/fonts/inter.woff2") format("woff2");
+    font-weight: 400 800;
+    font-display: block;
+  }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body.live {
+    background: #06090f;
+  }
+  .backdrop-layer {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    display: block;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+  body.live #poster-still {
+    z-index: 0;
+    opacity: 1;
+    visibility: visible;
+  }
+  #spin-video { z-index: 1; }
+  body.live #spin-video.ready {
+    opacity: 1;
+    visibility: visible;
+  }
+  canvas#stage {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 2;
+    pointer-events: none;
+    touch-action: none;
+  }
+  body.live canvas#stage {
+    pointer-events: auto;
+    cursor: crosshair;
+  }
+  .hud-bar {
+    position: fixed;
+    left: 3.2%;
+    top: 4.2%;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 9px 15px;
+    border-radius: 999px;
+    background: rgba(7, 12, 22, 0.76);
+    border: 1px solid rgba(116, 208, 255, 0.28);
+    backdrop-filter: blur(10px);
+    color: #e6f4ff;
+    font: 600 clamp(10px, 0.92vw, 13px)/1.1 "Inter", system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.38s ease 0.12s, transform 0.38s ease 0.12s;
+  }
+  body.live .hud-bar {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 10px #38bdf8;
+  }
+  .telemetry {
+    display: flex;
+    gap: 14px;
+    font-variant-numeric: tabular-nums;
+    color: #93c5fd;
+  }
+  .telemetry b {
+    color: #f8fafc;
+    font-weight: 700;
+  }
+  .prompt-pill {
+    position: fixed;
+    left: 50%;
+    bottom: 6.5%;
+    z-index: 5;
+    transform: translateX(-50%);
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: rgba(7, 12, 22, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    color: rgba(226, 232, 240, 0.9);
+    font: 500 clamp(10px, 0.88vw, 12px)/1.2 "Inter", system-ui, sans-serif;
+    letter-spacing: 0.06em;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease 0.18s;
+    white-space: nowrap;
+  }
+  body.live:not(.interacted) .prompt-pill {
+    opacity: 1;
+  }
+</style>
+</head>
+<body>
+<img id="poster-still" class="backdrop-layer" src="../../assets/xray/ch1_base.webp" alt="">
+<video id="spin-a" src="../../assets/video/ch1_idle_loop.mp4" muted playsinline preload="auto" hidden></video>
+<video id="spin-b" src="../../assets/video/ch1_idle_loop.mp4" muted playsinline preload="auto" hidden></video>
+<canvas id="stage"></canvas>
+
+<div class="hud-bar" id="wind-hud">
+  <span class="dot"></span>
+  <span>CFD Streamline Rake</span>
+  <span class="telemetry">
+    <span>MACH <b id="ro-mach">0.48</b></span>
+    <span>PRESSURE <b id="ro-kpa">101.3 kPa</b></span>
+  </span>
+</div>
+<div class="prompt-pill">Move or drag upstream of the spinning titanium fan to inject aerodynamic smoke &amp; probe Mach shear</div>
+
+<script>
+(() => {
+  const posterImg = document.getElementById('poster-still');
+  const spinA = document.getElementById('spin-a');
+  const spinB = document.getElementById('spin-b');
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: true });
+  const roMach = document.getElementById('ro-mach');
+  const roKpa = document.getElementById('ro-kpa');
+
+  // Exact 33-step 4x4 Blender Cinema_Cam World->Clip projection matrices (P @ V) across Chapter 1 [0..16,000 ms]
+  // Verified against bpy_extras.object_utils.world_to_camera_view to < 0.0002 px at 3840x2160.
+  const CH1_PV_33 = [[[1.145079,-1.639754,0,0.320623],[0.230712,0.161111,3.544403,-0.077177],[0.817469,0.570858,-0.079159,6.603724],[0.817305,0.570744,-0.079143,6.802384]],[[1.145095,-1.639764,0,0.320613],[0.230701,0.161105,3.544434,-0.077162],[0.817467,0.570861,-0.079155,6.60352],[0.817304,0.570747,-0.079139,6.80218]],[[1.145196,-1.639829,0,0.320549],[0.230631,0.161064,3.544639,-0.077066],[0.817456,0.570881,-0.079128,6.602164],[0.817292,0.570767,-0.079112,6.800824]],[[1.145454,-1.639995,0,0.320387],[0.230452,0.160959,3.54516,-0.076823],[0.817427,0.570932,-0.079058,6.598713],[0.817264,0.570817,-0.079042,6.797374]],[[1.145922,-1.640295,0,0.320094],[0.230125,0.160767,3.546108,-0.07638],[0.817375,0.571024,-0.078932,6.592443],[0.817211,0.57091,-0.078916,6.791106]],[[1.146642,-1.640756,0,0.319643],[0.229623,0.160472,3.547564,-0.0757],[0.817294,0.571166,-0.078737,6.582822],[0.817131,0.571052,-0.078722,6.781487]],[[1.14764,-1.641393,0,0.319017],[0.228925,0.160061,3.549578,-0.074756],[0.817182,0.571363,-0.078468,6.569508],[0.817019,0.571249,-0.078452,6.768174]],[[1.14893,-1.642213,0,0.318208],[0.228018,0.159527,3.552177,-0.073536],[0.817037,0.571618,-0.078118,6.55232],[0.816874,0.571504,-0.078102,6.75099]],[[1.150518,-1.643216,0,0.317212],[0.226896,0.158864,3.555367,-0.072036],[0.816858,0.571933,-0.077686,6.531235],[0.816695,0.571819,-0.07767,6.729909]],[[1.152396,-1.644396,0,0.316035],[0.22556,0.158073,3.559132,-0.07026],[0.816645,0.572307,-0.077173,6.506365],[0.816482,0.572192,-0.077157,6.705044]],[[1.154551,-1.645737,0,0.314685],[0.224015,0.157156,3.563434,-0.068224],[0.816399,0.572737,-0.076582,6.477937],[0.816236,0.572622,-0.076567,6.676622]],[[1.15696,-1.647223,0,0.313174],[0.222275,0.156119,3.568225,-0.065948],[0.816122,0.57322,-0.075918,6.446298],[0.815959,0.573105,-0.075903,6.644989]],[[1.159594,-1.648831,0,0.311525],[0.220354,0.154971,3.57344,-0.063461],[0.815817,0.57375,-0.075189,6.41187],[0.815654,0.573635,-0.075174,6.610569]],[[1.162417,-1.650536,0,0.309757],[0.218275,0.153724,3.579003,-0.060795],[0.815488,0.574321,-0.074403,6.375157],[0.815325,0.574206,-0.074388,6.573863]],[[1.165389,-1.652308,0,0.307896],[0.216063,0.152391,3.584829,-0.05799],[0.815138,0.574924,-0.07357,6.336719],[0.814975,0.574809,-0.073555,6.535432]],[[1.168466,-1.65412,0,0.305971],[0.213749,0.150992,3.590827,-0.055088],[0.814772,0.575553,-0.072702,6.297158],[0.814609,0.575438,-0.072688,6.495879]],[[1.171599,-1.655941,0,0.304012],[0.211367,0.149545,3.596903,-0.052134],[0.814396,0.576196,-0.071813,6.257106],[0.814234,0.576081,-0.071799,6.455835]],[[1.17474,-1.657741,0,0.302049],[0.208954,0.148073,3.602959,-0.049174],[0.814016,0.576844,-0.070916,6.217204],[0.813854,0.576728,-0.070902,6.415941]],[[1.177837,-1.659492,0,0.300115],[0.206548,0.146599,3.608896,-0.046258],[0.813638,0.577486,-0.070025,6.178089],[0.813475,0.57737,-0.070011,6.376834]],[[1.180842,-1.661168,0,0.298241],[0.204192,0.14515,3.614623,-0.043431],[0.813268,0.578112,-0.069157,6.14038],[0.813105,0.577996,-0.069143,6.339133]],[[1.183703,-1.662742,0,0.296456],[0.201924,0.14375,3.620049,-0.04074],[0.812912,0.578711,-0.068324,6.104659],[0.812749,0.578595,-0.06831,6.303418]],[[1.186378,-1.664195,0,0.294789],[0.199786,0.142424,3.625094,-0.038226],[0.812577,0.579273,-0.067541,6.071461],[0.812414,0.579157,-0.067528,6.270227]],[[1.188824,-1.665508,0,0.293266],[0.197814,0.141198,3.629686,-0.035929],[0.812268,0.579789,-0.066822,6.041251],[0.812105,0.579673,-0.066809,6.240024]],[[1.191007,-1.666667,0,0.291908],[0.196041,0.140092,3.633765,-0.03388],[0.81199,0.580252,-0.066177,6.014417],[0.811828,0.580136,-0.066164,6.213195]],[[1.192899,-1.667662,0,0.290731],[0.194494,0.139124,3.637289,-0.032105],[0.811748,0.580654,-0.065616,5.991246],[0.811586,0.580538,-0.065603,6.190029]],[[1.194483,-1.668488,0,0.289746],[0.193192,0.138308,3.640229,-0.03062],[0.811545,0.580991,-0.065144,5.97192],[0.811383,0.580875,-0.065131,6.170706]],[[1.195752,-1.669145,0,0.288958],[0.192145,0.13765,3.642576,-0.029431],[0.811381,0.581262,-0.064766,5.956485],[0.811219,0.581146,-0.064753,6.155274]],[[1.19671,-1.669639,0,0.288363],[0.191351,0.13715,3.644346,-0.028534],[0.811257,0.581467,-0.064479,5.944854],[0.811095,0.581351,-0.064466,6.143645]],[[1.197377,-1.669981,0,0.287949],[0.190797,0.136802,3.645576,-0.027909],[0.811171,0.58161,-0.064279,5.936773],[0.811009,0.581494,-0.064266,6.135567]],[[1.197786,-1.67019,0,0.287696],[0.190457,0.136587,3.646328,-0.027526],[0.811118,0.581698,-0.064156,5.931825],[0.810955,0.581581,-0.064144,6.130619]],[[1.197987,-1.670292,0,0.287571],[0.19029,0.136482,3.646698,-0.027338],[0.811091,0.581741,-0.064096,5.929395],[0.810929,0.581624,-0.064083,6.12819]],[[1.198047,-1.670323,0,0.287534],[0.19024,0.13645,3.646808,-0.027282],[0.811084,0.581753,-0.064078,5.928671],[0.810922,0.581637,-0.064065,6.127466]],[[1.19805,-1.670325,0,0.287532],[0.190237,0.136449,3.646814,-0.027279],[0.811083,0.581754,-0.064077,5.928634],[0.810921,0.581638,-0.064064,6.127429]]];
+
+  // Physical 3D engine airflow paths in Blender world meters (X = shaft axis, Y = depth, Z = vertical):
+  // - Intake lip X=[-2.044, -1.620], inner bore R=0.894 m
+  // - 22-blade Fan X=[-1.553, -1.186], R=0.894 m
+  // - Core/Bypass Splitter X=[-1.250, -1.040], R=0.535 m (Bypass duct R in [0.54..0.95], Core axis Y=0, Z=0)
+  // - Variable Nozzle exit X=+2.340 m, Y=0, Z=0
+  const ENGINE_3D_ARROWS = [
+    {
+      id: 'intake-axis',
+      p0: [-3.35, 0.00, 0.00], p1: [-2.52, 0.00, 0.00], p2: [-1.72, 0.00, 0.00],
+      startMs: 1100, drawMs: 620, endMs: 14100, outMs: 650,
+      color: '#38bdf8', core: '#f0f9ff', width: 8.5, pulses: 3, speed: 1.55, dashed: false,
+    },
+    {
+      id: 'intake-upper',
+      p0: [-3.22, -0.10, 0.64], p1: [-2.44, -0.07, 0.58], p2: [-1.66, -0.04, 0.46],
+      startMs: 1350, drawMs: 650, endMs: 14100, outMs: 650,
+      color: '#38bdf8', core: '#e0f2fe', width: 7.5, pulses: 3, speed: 1.50, dashed: false,
+    },
+    {
+      id: 'intake-lower',
+      p0: [-3.22, -0.10, -0.64], p1: [-2.44, -0.07, -0.58], p2: [-1.66, -0.04, -0.46],
+      startMs: 1550, drawMs: 650, endMs: 14100, outMs: 650,
+      color: '#38bdf8', core: '#e0f2fe', width: 7.5, pulses: 3, speed: 1.50, dashed: false,
+    },
+    {
+      id: 'bypass-upper',
+      p0: [-1.26, -0.24, 0.74], p1: [0.16, -0.26, 0.76], p2: [1.68, -0.20, 0.58],
+      startMs: 3900, drawMs: 780, endMs: 14350, outMs: 650,
+      color: '#22d3ee', core: '#ecfeff', width: 6.6, pulses: 3, speed: 1.35, dashed: true,
+    },
+    {
+      id: 'bypass-lower',
+      p0: [-1.26, -0.24, -0.74], p1: [0.16, -0.26, -0.76], p2: [1.68, -0.20, -0.58],
+      startMs: 4100, drawMs: 780, endMs: 14350, outMs: 650,
+      color: '#22d3ee', core: '#ecfeff', width: 6.6, pulses: 3, speed: 1.35, dashed: true,
+    },
+    {
+      id: 'core-axis',
+      p0: [-1.18, 0.00, 0.00], p1: [0.28, 0.00, 0.00], p2: [1.74, 0.00, 0.00],
+      startMs: 4450, drawMs: 820, endMs: 14500, outMs: 650,
+      color: '#fb923c', core: '#fef08a', width: 7.6, pulses: 3, speed: 1.65, dashed: false,
+    },
+    {
+      id: 'exhaust-jet',
+      p0: [2.30, 0.00, 0.00], p1: [3.08, 0.00, 0.00], p2: [3.88, 0.00, 0.00],
+      startMs: 6400, drawMs: 640, endMs: 14700, outMs: 650,
+      color: '#f97316', core: '#fef08a', width: 8.6, pulses: 3, speed: 2.10, dashed: false,
+    },
+  ];
+
+  const curPV = [
+    [1, 0, 0, 0],
+    [0, 1, 0, 0],
+    [0, 0, 1, 0],
+    [0, 0, 0, 1],
+  ];
+
+  function updateCameraMatrixAt(ms) {
+    const u = Math.max(0, Math.min(32, (ms / 16000) * 32));
+    const i0 = Math.min(31, u | 0);
+    const i1 = i0 + 1;
+    const f = u - i0;
+    const m0 = CH1_PV_33[i0];
+    const m1 = CH1_PV_33[i1];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        curPV[r][c] = m0[r][c] + (m1[r][c] - m0[r][c]) * f;
+      }
+    }
+  }
+
+  function project3D(wx, wy, wz, out) {
+    const cx = curPV[0][0] * wx + curPV[0][1] * wy + curPV[0][2] * wz + curPV[0][3];
+    const cy = curPV[1][0] * wx + curPV[1][1] * wy + curPV[1][2] * wz + curPV[1][3];
+    const cw = curPV[3][0] * wx + curPV[3][1] * wy + curPV[3][2] * wz + curPV[3][3];
+    const invW = cw !== 0 ? (1.0 / cw) : 1.0;
+    out.x = ((cx * invW) * 0.5 + 0.5) * W;
+    out.y = (0.5 - (cy * invW) * 0.5) * H;
+    return out;
+  }
+
+  function eval3DBezier(a, t, out3) {
+    const inv = 1 - t;
+    const b0 = inv * inv, b1 = 2 * inv * t, b2 = t * t;
+    out3[0] = a.p0[0] * b0 + a.p1[0] * b1 + a.p2[0] * b2;
+    out3[1] = a.p0[1] * b0 + a.p1[1] * b1 + a.p2[1] * b2;
+    out3[2] = a.p0[2] * b0 + a.p1[2] * b1 + a.p2[2] * b2;
+    return out3;
+  }
+
+  function easeOutCubic(t) {
+    const c = Math.max(0, Math.min(1, t));
+    return 1 - Math.pow(1 - c, 3);
+  }
+
+  const tmp3 = [0, 0, 0];
+  const polyPts = Array.from({ length: 29 }, () => ({ x: 0, y: 0 }));
+
+  function drawScene1Arrows(ms) {
+    if (ms < 950 || ms > 14850) return;
+    updateCameraMatrixAt(ms);
+    const S = H / 1080;
+
+    for (const ar of ENGINE_3D_ARROWS) {
+      if (ms < ar.startMs || ms >= ar.endMs) continue;
+      const inAlpha = Math.min(1, (ms - ar.startMs) / 260);
+      const outAlpha = Math.min(1, (ar.endMs - ms) / ar.outMs);
+      const alpha = Math.max(0, Math.min(1, inAlpha * outAlpha));
+      if (alpha <= 0.01) continue;
+
+      const prog = easeOutCubic((ms - ar.startMs) / ar.drawMs);
+      if (prog <= 0.015) continue;
+
+      const N_SEG = 24;
+      for (let s = 0; s <= N_SEG; s++) {
+        const t = (s / N_SEG) * prog;
+        eval3DBezier(ar, t, tmp3);
+        project3D(tmp3[0], tmp3[1], tmp3[2], polyPts[s]);
+      }
+
+      const tip = polyPts[N_SEG];
+      const prev = polyPts[Math.max(0, N_SEG - 2)];
+      const ang = Math.atan2(tip.y - prev.y, tip.x - prev.x);
+      const lw = ar.width * S;
+      const headScale = Math.min(1, prog / 0.16);
+      const headLen = lw * 3.55 * headScale;
+      const headHalfW = lw * 1.68 * headScale;
+      const notchDepth = headLen * 0.24;
+      // Trim shaft slightly inside arrowhead so rounded cap never pokes past the sharp tip
+      const shaftEndSeg = N_SEG;
+      const trimBack = headLen * 0.52;
+
+      const strokePoly = () => {
+        ctx.beginPath();
+        ctx.moveTo(polyPts[0].x, polyPts[0].y);
+        for (let s = 1; s < shaftEndSeg; s++) {
+          ctx.lineTo(polyPts[s].x, polyPts[s].y);
+        }
+        ctx.lineTo(tip.x - Math.cos(ang) * trimBack, tip.y - Math.sin(ang) * trimBack);
+        ctx.stroke();
+      };
+
+      const traceHead = (extraPad = 0) => {
+        const hl = headLen + extraPad * 1.4;
+        const hw = headHalfW + extraPad;
+        const tx = tip.x + Math.cos(ang) * (extraPad * 0.9);
+        const ty = tip.y + Math.sin(ang) * (extraPad * 0.9);
+        const bx = tx - Math.cos(ang) * hl;
+        const by = ty - Math.sin(ang) * hl;
+        const nx = -Math.sin(ang), ny = Math.cos(ang);
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(bx + nx * hw, by + ny * hw);
+        ctx.lineTo(tx - Math.cos(ang) * (hl - notchDepth), ty - Math.sin(ang) * (hl - notchDepth));
+        ctx.lineTo(bx - nx * hw, by - ny * hw);
+        ctx.closePath();
+      };
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // 1. High-contrast dark backing halo so arrows pop cleanly against bright brushed titanium
+      ctx.strokeStyle = 'rgba(3, 7, 18, 0.80)';
+      ctx.lineWidth = lw + 7.5 * S;
+      ctx.setLineDash([]);
+      strokePoly();
+      traceHead(3.6 * S);
+      ctx.fillStyle = 'rgba(3, 7, 18, 0.82)';
+      ctx.fill();
+
+      // 2. Luminous outer glow + bold saturated vector shaft
+      ctx.shadowColor = ar.color;
+      ctx.shadowBlur = 16 * S;
+      ctx.strokeStyle = ar.color;
+      ctx.lineWidth = lw;
+      if (ar.dashed) {
+        ctx.globalAlpha = alpha * 0.36;
+        strokePoly();
+        ctx.globalAlpha = alpha * 0.95;
+        const dtSec = Math.max(0, ms - ar.startMs) * 0.001;
+        ctx.setLineDash([18 * S, 13 * S]);
+        ctx.lineDashOffset = -(dtSec * ar.speed * 130 * S);
+        strokePoly();
+        ctx.setLineDash([]);
+      } else {
+        ctx.globalAlpha = alpha * 0.96;
+        strokePoly();
+      }
+
+      // 3. Bright inner core spine for 4K crispness
+      ctx.shadowBlur = 0;
+      if (!ar.dashed) {
+        ctx.strokeStyle = ar.core;
+        ctx.globalAlpha = alpha * 0.72;
+        ctx.lineWidth = Math.max(1.5, lw * 0.34);
+        strokePoly();
+      }
+
+      // 4. Deterministic traveling flow pulses along the exact 3D-projected trajectory
+      const dtSec = Math.max(0, ms - ar.startMs) * 0.001;
+      const phase = (dtSec * ar.speed) % 1;
+      for (let k = 0; k < ar.pulses; k++) {
+        const u = (phase + k / ar.pulses) % 1;
+        if (u > prog * 0.92) continue;
+        const edgeFade = Math.min(u / 0.10, (prog - u) / 0.10, 1);
+        if (edgeFade <= 0) continue;
+        eval3DBezier(ar, u, tmp3);
+        const hp = project3D(tmp3[0], tmp3[1], tmp3[2], { x: 0, y: 0 });
+        const pr = lw * 0.88;
+        ctx.globalAlpha = alpha * edgeFade * 0.95;
+        ctx.fillStyle = ar.core;
+        ctx.shadowColor = ar.color;
+        ctx.shadowBlur = 12 * S;
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 5. Sculpted aerospace arrowhead with crisp core highlight
+      ctx.globalAlpha = alpha;
+      ctx.shadowColor = ar.color;
+      ctx.shadowBlur = 14 * S;
+      traceHead(0);
+      ctx.fillStyle = ar.color;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = ar.core;
+      ctx.lineWidth = Math.max(1.2, 1.8 * S);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
+  const GW = 160, GH = 90;
+  let flowGrid = null;
+
+  const CH1_START_MS = 5200;
+  let W = 1920, H = 1080, dpr = 1;
+  let playing = true;
+  let elapsedMs = CH1_START_MS;
+  let live = false;
+  let pointerActive = false;
+  let pointerDown = false;
+  let px = 0.18, py = 0.50;
+  let curMach = 0.48, curKpa = 101.3;
+
+  // --- Phase-Locked Dual-<video> Genlock Relay (6.0s = 3x2.0s cycle MP4 -> 0.000 ms loop reset jump!) ---
+  const LOOP_PERIOD = 2.0;
+  let activeVid = spinA;
+  let standbyVid = spinB;
+  let relaying = false;
+
+  function syncLoopVideo() {
+    if (live) {
+      activeVid.playbackRate = 1.0;
+      const p = activeVid.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } else {
+      relaying = false;
+      for (const v of [spinA, spinB]) {
+        v.pause();
+        v.playbackRate = 1.0;
+        try { if (v.readyState >= 1) v.currentTime = 0; } catch {}
+      }
+      activeVid = spinA;
+      standbyVid = spinB;
+    }
+  }
+
+  function stepGenlockRelay() {
+    if (!live) return;
+    if (activeVid.paused && !activeVid.seeking && activeVid.readyState >= 2) {
+      const p = activeVid.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
+    const ct = activeVid.currentTime || 0;
+    if (!relaying && ct >= 3.96) {
+      relaying = true;
+      standbyVid.playbackRate = 1.0;
+      const p = standbyVid.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
+    if (relaying) {
+      if (!standbyVid.paused && !standbyVid.seeking && standbyVid.readyState >= 3 && standbyVid.currentTime > 0.06) {
+        const err = ((ct - standbyVid.currentTime) % LOOP_PERIOD + LOOP_PERIOD * 1.5) % LOOP_PERIOD - LOOP_PERIOD * 0.5;
+        if (Math.abs(err) < 0.0045 || ct >= 5.55) {
+          standbyVid.playbackRate = 1.0;
+          const prev = activeVid;
+          activeVid = standbyVid;
+          standbyVid = prev;
+          relaying = false;
+          standbyVid.pause();
+          standbyVid.playbackRate = 1.0;
+          try { standbyVid.currentTime = 0; } catch {}
+        } else {
+          standbyVid.playbackRate = Math.max(0.80, Math.min(1.22, 1.0 + err * 2.4));
+        }
+      } else if (ct >= 5.82) {
+        relaying = false;
+        try { activeVid.currentTime = 0; } catch {}
+      }
+    }
+  }
+
+  function decodeFloat16Buffer(buf) {
+    if (typeof Float16Array !== 'undefined') {
+      return new Float32Array(new Float16Array(buf));
+    }
+    const u16 = new Uint16Array(buf);
+    const out = new Float32Array(u16.length);
+    for (let i = 0; i < u16.length; i++) {
+      const h = u16[i];
+      const s = (h & 0x8000) ? -1 : 1;
+      const e = (h >> 10) & 0x1f;
+      const f = h & 0x03ff;
+      if (e === 0) out[i] = s * Math.pow(2, -14) * (f / 1024);
+      else if (e === 31) out[i] = f ? NaN : s * Infinity;
+      else out[i] = s * Math.pow(2, e - 15) * (1 + f / 1024);
+    }
+    return out;
+  }
+
+  function sampleFlow(nx, ny, out) {
+    if (!flowGrid) {
+      out.vx = 0.35; out.vy = 0; out.mach = 0.48; out.kpa = 101.3;
+      return out;
+    }
+    const gx = Math.max(0, Math.min(GW - 1.001, nx * GW - 0.5));
+    const gy = Math.max(0, Math.min(GH - 1.001, ny * GH - 0.5));
+    const x0 = gx | 0, y0 = gy | 0;
+    const tx = gx - x0, ty = gy - y0;
+    const i00 = (y0 * GW + x0) * 4;
+    const i10 = i00 + 4;
+    const i01 = i00 + GW * 4;
+    const i11 = i01 + 4;
+    const w00 = (1 - tx) * (1 - ty);
+    const w10 = tx * (1 - ty);
+    const w01 = (1 - tx) * ty;
+    const w11 = tx * ty;
+    out.vx   = flowGrid[i00] * w00 + flowGrid[i10] * w10 + flowGrid[i01] * w01 + flowGrid[i11] * w11;
+    out.vy   = flowGrid[i00+1] * w00 + flowGrid[i10+1] * w10 + flowGrid[i01+1] * w01 + flowGrid[i11+1] * w11;
+    out.mach = flowGrid[i00+2] * w00 + flowGrid[i10+2] * w10 + flowGrid[i01+2] * w01 + flowGrid[i11+2] * w11;
+    out.kpa  = flowGrid[i00+3] * w00 + flowGrid[i10+3] * w10 + flowGrid[i01+3] * w01 + flowGrid[i11+3] * w11;
+    return out;
+  }
+
+  // --- Spatialized Web Audio Wind-Shear Loop & Easter-Egg Foley ---
+  let actx = null, masterGain = null, shearGain = null, shearFilter = null, shearPanner = null, shearSrc = null, shearBuf = null;
+  let docSfxBuf = null, docSfxPan = null;
+  let playerMuted = false, playerVolume = 1;
+
+  function syncMasterAudio() {
+    if (!actx || !masterGain) return;
+    const target = (!live || playerMuted) ? 0 : Math.max(0, Math.min(1, playerVolume));
+    masterGain.gain.setTargetAtTime(target, actx.currentTime, 0.025);
+  }
+
+  function startShearNodeIfReady() {
+    if (!actx || !shearBuf || shearSrc) return;
+    shearSrc = actx.createBufferSource();
+    shearSrc.buffer = shearBuf;
+    shearSrc.loop = true;
+
+    shearFilter = actx.createBiquadFilter();
+    shearFilter.type = 'bandpass';
+    shearFilter.frequency.value = 520;
+    shearFilter.Q.value = 0.85;
+
+    shearPanner = actx.createStereoPanner();
+    shearPanner.pan.value = -0.35;
+
+    shearGain = actx.createGain();
+    shearGain.gain.value = 0.0;
+
+    shearSrc.connect(shearFilter);
+    shearFilter.connect(shearPanner);
+    shearPanner.connect(shearGain);
+    shearGain.connect(masterGain);
+    shearSrc.start(0);
+  }
+
+  function ensureAudio() {
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      actx = new AC();
+      masterGain = actx.createGain();
+      masterGain.gain.value = (!live || playerMuted) ? 0 : playerVolume;
+      masterGain.connect(actx.destination);
+      fetch('../../assets/audio/loop-wind-shear.m4a')
+        .then(r => r.arrayBuffer())
+        .then(b => actx.decodeAudioData(b))
+        .then(decoded => {
+          shearBuf = decoded;
+          startShearNodeIfReady();
+        })
+        .catch(() => {});
+      fetch('../../assets/audio/sfx-doc-blown.m4a')
+        .then(r => r.arrayBuffer())
+        .then(b => actx.decodeAudioData(b))
+        .then(decoded => { docSfxBuf = decoded; })
+        .catch(() => {});
+    }
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    startShearNodeIfReady();
+    syncMasterAudio();
+  }
+
+  function updateAudioFromProbe(nx, mach, active) {
+    if (!actx || !shearGain || !shearFilter || !shearPanner || !shearSrc) return;
+    const now = actx.currentTime;
+    if (!live || !active) {
+      shearGain.gain.setTargetAtTime(0.0, now, 0.06);
+      return;
+    }
+    const normM = Math.max(0, Math.min(1, (mach - 0.45) / 1.50));
+    const cutoff = 340 + Math.pow(normM, 1.35) * 4100;
+    const rate = 0.74 + normM * 0.88;
+    const pan = Math.max(-0.92, Math.min(0.92, (nx - 0.5) * 1.8));
+    const level = (pointerDown ? 0.82 : 0.56) * (0.55 + 0.45 * normM);
+    shearFilter.frequency.setTargetAtTime(cutoff, now, 0.035);
+    shearFilter.Q.setTargetAtTime(0.75 + normM * 1.35, now, 0.04);
+    shearSrc.playbackRate.setTargetAtTime(rate, now, 0.04);
+    shearPanner.pan.setTargetAtTime(pan, now, 0.03);
+    shearGain.gain.setTargetAtTime(level, now, 0.04);
+  }
+
+  // --- Fixed-Pool RK2 Streamline Particle Buffer ---
+  const MAX_P = 640;
+  const pX = new Float32Array(MAX_P);
+  const pY = new Float32Array(MAX_P);
+  const pLife = new Float32Array(MAX_P);
+  const pMaxLife = new Float32Array(MAX_P);
+  let pCursor = 0;
+  const tmpSample = { vx: 0, vy: 0, mach: 0.48, kpa: 101.3 };
+  const midSample = { vx: 0, vy: 0, mach: 0.48, kpa: 101.3 };
+
+  function clearParticles() {
+    pLife.fill(0);
+    docCharge = 0;
+    docEvent.active = false;
+    docPapers.length = 0;
+  }
+
+  // --- Comic Easter Egg: "Dr. Von Vortex" Blown Away by Peak Intake Suction! ---
+  let docCharge = 0;
+  let docCooldown = 0;
+  let lastPtrX = 0.18, lastPtrY = 0.50, ptrSpeed = 0;
+  const docEvent = { active: false, t: 0, propsLaunched: false };
+  const docPapers = [];
+
+  function fireDocEasterEggAudio() {
+    if (!actx || !docSfxBuf || !live || playerMuted) return;
+    const src = actx.createBufferSource();
+    src.buffer = docSfxBuf;
+    const pan = actx.createStereoPanner();
+    pan.pan.value = -0.76;
+    const g = actx.createGain();
+    g.gain.value = 0.88;
+    src.connect(pan);
+    pan.connect(g);
+    g.connect(masterGain);
+    src.start(0);
+    docSfxPan = pan;
+  }
+
+  function spawnDocProps(ox, oy) {
+    docPapers.length = 0;
+    // 14 fluttering research graph-paper sheets + clipboard + "#1 CFD" coffee mug advected by real RK2 flow_grid!
+    for (let i = 0; i < 16; i++) {
+      docPapers.push({
+        kind: i === 0 ? 'mug' : (i === 1 ? 'board' : 'paper'),
+        x: ox + (Math.random() - 0.3) * 0.025,
+        y: oy + (Math.random() - 0.5) * 0.045,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 18 + 9,
+        flutter: Math.random() * Math.PI * 2,
+        scale: 0.82 + Math.random() * 0.42,
+      });
+    }
+  }
+
+  function drawComicBalloon(x, y, text, shout, S, alpha = 1) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `800 ${Math.round(13.5 * S)}px "Inter", Impact, system-ui, sans-serif`;
+    const padX = 13 * S, padY = 8 * S;
+    const tw = ctx.measureText(text).width;
+    const bw = tw + padX * 2, bh = 28 * S;
+    const bx = Math.max(14 * S, Math.min(W - bw - 14 * S, x - bw * 0.42));
+    const by = Math.max(54 * S, y - bh - 18 * S);
+
+    ctx.lineJoin = 'round';
+    if (shout) {
+      // Jagged yellow comic action burst!
+      const cx = bx + bw * 0.5, cy = by + bh * 0.5;
+      const rx = bw * 0.62, ry = bh * 0.88;
+      const spikes = 16;
+      ctx.beginPath();
+      for (let i = 0; i <= spikes * 2; i++) {
+        const a = (i / (spikes * 2)) * Math.PI * 2;
+        const k = (i % 2 === 0) ? 1.16 : 0.84;
+        const px0 = cx + Math.cos(a) * rx * k;
+        const py0 = cy + Math.sin(a) * ry * k;
+        if (i === 0) ctx.moveTo(px0, py0); else ctx.lineTo(px0, py0);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#fde047';
+      ctx.fill();
+      ctx.lineWidth = 3.2 * S;
+      ctx.strokeStyle = '#111827';
+      ctx.stroke();
+    } else {
+      // Crisp rounded comic speech bubble + tail
+      const r = 11 * S;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, r);
+      ctx.fillStyle = '#fffef5';
+      ctx.fill();
+      ctx.lineWidth = 2.8 * S;
+      ctx.strokeStyle = '#111827';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(bx + bw * 0.34, by + bh - 1 * S);
+      ctx.lineTo(x, y - 4 * S);
+      ctx.lineTo(bx + bw * 0.46, by + bh - 1 * S);
+      ctx.closePath();
+      ctx.fillStyle = '#fffef5';
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = shout ? '#991b1b' : '#0f172a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, bx + bw * 0.5, by + bh * 0.52);
+    ctx.restore();
+  }
+
+  function drawCrazyDoctorRig(cx, cy, S, mode, t, spinAng, grabDoorX, grabDoorY) {
+    // Articulated bold-inked comic scientist ("Dr. Von Vortex")
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(spinAng);
+    const ink = '#0f172a';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.6 * S;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const flap = Math.sin(t * 44) * 6 * S;
+    const flap2 = Math.cos(t * 38) * 7 * S;
+
+    // Flapping white lab-coat tails streaming downwind (+X)
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(-4 * S, -10 * S);
+    ctx.quadraticCurveTo(22 * S, -18 * S + flap, 42 * S, -12 * S + flap2);
+    ctx.lineTo(38 * S, 10 * S - flap);
+    ctx.quadraticCurveTo(18 * S, 14 * S + flap2, -4 * S, 12 * S);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Flailing / braced comic legs & black lab boots
+    const legA = mode === 'walk' ? Math.sin(t * 14) * 0.45 : (mode === 'hang' ? 0.12 + Math.sin(t * 35) * 0.18 : Math.sin(t * 28) * 0.75);
+    for (const sgn of [-1, 1]) {
+      ctx.save();
+      if (mode === 'walk') {
+        ctx.translate(0, 12 * S);
+        ctx.rotate(sgn * legA);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 5.2 * S;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 18 * S); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.ellipse(4 * S, 19 * S, 6.5 * S, 3.6 * S, 0, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Horizontal wind-blown legs streaming right!
+        ctx.translate(8 * S, sgn * 5 * S);
+        ctx.rotate(sgn * 0.18 + legA * sgn * 0.4);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 5.2 * S;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(22 * S, flap * 0.3 * sgn); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.ellipse(24 * S, flap * 0.3 * sgn, 4.2 * S, 6.5 * S, 0.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Lab coat torso + red bow tie
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(0, 1 * S, 11 * S, 14 * S, mode === 'walk' ? 0 : 1.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rubber-hose arms (either holding mug/clipboard, stretching back to doorframe, or pinwheeling!)
+    if (mode === 'hang') {
+      const dx = grabDoorX - cx, dy = grabDoorY - cy;
+      for (const offY of [-4 * S, 4 * S]) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5.5 * S;
+        ctx.beginPath(); ctx.moveTo(-8 * S, offY); ctx.lineTo(dx, dy + offY * 0.5); ctx.stroke();
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.2 * S;
+        ctx.beginPath(); ctx.moveTo(-8 * S, offY); ctx.lineTo(dx, dy + offY * 0.5); ctx.stroke();
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath(); ctx.arc(dx, dy + offY * 0.5, 4.2 * S, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    } else if (mode === 'walk') {
+      // Holding yellow clipboard & steaming "#1 CFD" coffee mug
+      ctx.strokeStyle = ink; ctx.lineWidth = 4.2 * S;
+      ctx.beginPath(); ctx.moveTo(4 * S, 0); ctx.lineTo(16 * S, -3 * S); ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(14 * S, -11 * S, 9 * S, 13 * S);
+      ctx.strokeRect(14 * S, -11 * S, 9 * S, 13 * S);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-16 * S, -7 * S, 8 * S, 10 * S);
+      ctx.strokeRect(-16 * S, -7 * S, 8 * S, 10 * S);
+    } else {
+      for (const sgn of [-1, 1]) {
+        const a = Math.sin(t * 32 + sgn) * 1.1;
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5 * S;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 19 * S, Math.sin(a) * 19 * S); ctx.stroke();
+        ctx.strokeStyle = ink; ctx.lineWidth = 2.2 * S;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 19 * S, Math.sin(a) * 19 * S); ctx.stroke();
+      }
+    }
+
+    // Head + wild spiky white Einstein hair blown horizontally + oversized comic spectacles + red bow tie!
+    const hx = mode === 'walk' ? 0 : -11 * S;
+    const hy = mode === 'walk' ? -18 * S : -4 * S;
+    ctx.save();
+    ctx.translate(hx, hy);
+
+    // Wild spiky white hair tufts whipping right!
+    ctx.fillStyle = '#f1f5f9';
+    ctx.beginPath();
+    for (let k = 0; k < 7; k++) {
+      const ang = -2.3 + k * 0.48;
+      const rIn = 9 * S, rOut = (mode === 'walk' ? 17 : 23) * S + Math.sin(t * 48 + k * 1.7) * 3 * S;
+      const bendX = mode === 'walk' ? 2 * S : 10 * S;
+      if (k === 0) ctx.moveTo(Math.cos(ang) * rIn, Math.sin(ang) * rIn);
+      ctx.lineTo(Math.cos(ang) * rOut + bendX, Math.sin(ang) * rOut);
+      ctx.lineTo(Math.cos(ang + 0.24) * rIn, Math.sin(ang + 0.24) * rIn);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Comic face
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath(); ctx.arc(0, 0, 10.5 * S, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Shocked open O-mouth & bushy white mustache
+    ctx.fillStyle = '#7f1d1d';
+    ctx.beginPath(); ctx.ellipse(4 * S, 5 * S, 3.2 * S, (mode === 'walk' ? 1.8 : 4.2) * S, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.ellipse(4 * S, 2 * S, 7.5 * S, 2.6 * S, -0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Giant round cyan-glint comic spectacles (popping forward in suction!)
+    const pop = mode === 'walk' ? 0 : 3.5 * S;
+    for (const gxOff of [-2.5 * S, 5.5 * S]) {
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath(); ctx.arc(gxOff + pop, -2.5 * S, 4.6 * S, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(gxOff + pop + 1.4 * S, -2.5 * S, 1.7 * S, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Red bow tie flapping
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(0, 10 * S);
+    ctx.lineTo(-6 * S, 7 * S); ctx.lineTo(-6 * S, 13 * S); ctx.closePath();
+    ctx.moveTo(0, 10 * S);
+    ctx.lineTo(8 * S, 6 * S + flap * 0.25); ctx.lineTo(8 * S, 14 * S + flap * 0.25); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function updateAndDrawEasterEgg(dt) {
+    const S = H / 1080;
+    if (docCooldown > 0) docCooldown = Math.max(0, docCooldown - dt);
+
+    // Charge up when user whips the rake fast or probes peak Mach (>= 1.28) flow!
+    if (!docEvent.active && docCooldown <= 0) {
+      if (pointerActive && (ptrSpeed > 0.72 || curMach >= 1.28)) {
+        const boost = (ptrSpeed > 1.35 ? 0.95 : 0.42) + Math.max(0, curMach - 1.18) * 0.95;
+        docCharge = Math.min(1.0, docCharge + boost * dt);
+        if (docCharge >= 1.0) {
+          docEvent.active = true;
+          docEvent.t = 0;
+          docEvent.propsLaunched = false;
+          docCharge = 0;
+          fireDocEasterEggAudio();
+        }
+      } else {
+        docCharge = Math.max(0, docCharge - dt * 0.28);
+      }
+    }
+    ptrSpeed *= Math.pow(0.04, dt);
+
+    // Subtle HUD suction-surge meter when > 30% charged so viewers feel the rumble building!
+    if (!docEvent.active && docCharge > 0.30) {
+      ctx.save();
+      const bx = 0.032 * W, by = 0.105 * H, bw = 190 * S, bh = 22 * S;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.65)';
+      ctx.lineWidth = 1.5 * S;
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 11 * S); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = docCharge > 0.75 ? '#ef4444' : '#fb923c';
+      ctx.beginPath(); ctx.roundRect(bx + 3 * S, by + 3 * S, (bw - 6 * S) * docCharge, bh - 6 * S, 8 * S); ctx.fill();
+      ctx.fillStyle = '#fff7ed';
+      ctx.font = `700 ${Math.round(10 * S)}px "Inter", system-ui, sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⚠ BAY DOOR SUCTION SURGE', bx + 10 * S, by + bh * 0.52);
+      ctx.restore();
+    }
+
+    if (!docEvent.active) return;
+
+    docEvent.t += dt;
+    const t = docEvent.t;
+    const doorX = 0.078 * W, doorY = 0.52 * H, doorW = 54 * S, doorH = 128 * S;
+
+    // 1. Back Hangar Test-Cell Personnel Door + Rotating Red Beacon!
+    const doorOpen = t < 0.35 ? (t / 0.35) : (t > 3.35 ? Math.max(0, 1 - (t - 3.35) / 0.22) : 1);
+    ctx.save();
+    // Door frame
+    ctx.fillStyle = '#090d16';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3 * S;
+    ctx.fillRect(doorX, doorY, doorW, doorH);
+    ctx.strokeRect(doorX, doorY, doorW, doorH);
+
+    // Warm yellow hallway light spilling onto hangar floor when door opens!
+    if (doorOpen > 0.02) {
+      const grad = ctx.createLinearGradient(doorX, doorY, doorX + 140 * S * doorOpen, doorY + doorH + 35 * S);
+      grad.addColorStop(0, `rgba(254, 240, 138, ${(0.88 * doorOpen).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(doorX, doorY);
+      ctx.lineTo(doorX + doorW * doorOpen, doorY);
+      ctx.lineTo(doorX + 150 * S * doorOpen, doorY + doorH + 34 * S);
+      ctx.lineTo(doorX, doorY + doorH);
+      ctx.closePath();
+      ctx.fill();
+
+      // Lit doorway interior
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(doorX + 3 * S, doorY + 3 * S, (doorW - 6 * S) * doorOpen, doorH - 6 * S);
+    }
+
+    // Swinging steel door leaf
+    const leafW = doorW * (1 - 0.72 * doorOpen);
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.4 * S;
+    ctx.fillRect(doorX + doorW - leafW, doorY, leafW, doorH);
+    ctx.strokeRect(doorX + doorW - leafW, doorY, leafW, doorH);
+
+    // Flashing red alarm beacon above doorframe
+    const strobe = 0.5 + 0.5 * Math.sin(t * 22);
+    ctx.fillStyle = `rgba(239, 68, 68, ${(0.45 + 0.55 * strobe).toFixed(2)})`;
+    ctx.shadowColor = '#ef4444';
+    ctx.shadowBlur = 16 * S * strobe;
+    ctx.beginPath(); ctx.arc(doorX + doorW * 0.5, doorY - 9 * S, 6 * S, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Slam shockwave & crooked hazard sign at the end!
+    if (t > 3.55) {
+      ctx.save();
+      ctx.translate(doorX + doorW * 0.5, doorY + doorH * 0.42);
+      ctx.rotate(0.18 * Math.sin((t - 3.55) * 18) * Math.exp(-(t - 3.55) * 2.5) + 0.14);
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2 * S;
+      ctx.fillRect(-22 * S, -10 * S, 44 * S, 20 * S);
+      ctx.strokeRect(-22 * S, -10 * S, 44 * S, 20 * S);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `800 ${Math.round(7.5 * S)}px "Inter", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('MACH 2!', 0, 2.5 * S);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 2. Advect & draw scattered RK2 research papers, clipboard & "#1 CFD" coffee mug!
+    if (t >= 0.88 && !docEvent.propsLaunched) {
+      docEvent.propsLaunched = true;
+      spawnDocProps((doorX + doorW * 0.9) / W, (doorY + doorH * 0.58) / H);
+    }
+    if (docEvent.propsLaunched) {
+      ctx.save();
+      for (const p of docPapers) {
+        if (p.x > 1.15) continue;
+        sampleFlow(Math.max(0.01, Math.min(0.98, p.x)), Math.max(0.02, Math.min(0.98, p.y)), tmpSample);
+        p.x += (tmpSample.vx * 0.88 + 0.16) * dt;
+        // Deflect up over the 3/4 titanium cowling barrel so papers streak visibly over the engine!
+        const liftOverCowl = (p.x > 0.24 && p.x < 0.62 && p.y > 0.28) ? -0.34 : tmpSample.vy * 0.7;
+        p.y += (liftOverCowl + Math.sin(t * 16 + p.flutter) * 0.08) * dt;
+        p.rot += p.vrot * dt;
+
+        ctx.save();
+        ctx.translate(p.x * W, p.y * H);
+        ctx.rotate(p.rot);
+        ctx.scale(p.scale, p.scale * (0.55 + 0.45 * Math.abs(Math.cos(t * 12 + p.flutter))));
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2 * S;
+        if (p.kind === 'mug') {
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(-6 * S, -7 * S, 12 * S, 14 * S);
+          ctx.strokeRect(-6 * S, -7 * S, 12 * S, 14 * S);
+        } else if (p.kind === 'board') {
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(-8 * S, -11 * S, 16 * S, 22 * S);
+          ctx.strokeRect(-8 * S, -11 * S, 16 * S, 22 * S);
+        } else {
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(-8 * S, -10 * S, 16 * S, 20 * S);
+          ctx.strokeRect(-8 * S, -10 * S, 16 * S, 20 * S);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.2 * S;
+          ctx.beginPath(); ctx.moveTo(-5 * S, -4 * S); ctx.lineTo(5 * S, -4 * S); ctx.moveTo(-5 * S, 2 * S); ctx.lineTo(4 * S, 2 * S); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // 3. Animate Dr. Von Vortex across the 3 comedic stages + stereo pan!
+    if (t < 0.88) {
+      // Act 1: Walks out of the doorway looking confused
+      const u = Math.min(1, t / 0.65);
+      const dx = doorX + doorW * 0.45 + u * 34 * S;
+      const dy = doorY + doorH - 28 * S;
+      drawCrazyDoctorRig(dx, dy, S * 1.05, 'walk', t, 0, 0, 0);
+      if (t > 0.22) {
+        drawComicBalloon(dx + 30 * S, dy - 34 * S, 'WHO CRANKED BAY 4 TO MAX?!', false, S);
+      }
+    } else if (t < 1.72) {
+      // Act 2: Feet rip off floor horizontally while clutching doorframe!
+      const u = (t - 0.88) / 0.84;
+      const stretch = Math.sin(u * Math.PI * 6) * 5 * S;
+      const dx = doorX + doorW + 46 * S + u * 18 * S + stretch;
+      const dy = doorY + doorH * 0.52 - u * 8 * S;
+      drawCrazyDoctorRig(dx, dy, S * 1.08, 'hang', t, 0.04 * Math.sin(t * 45), doorX + doorW, doorY + doorH * 0.48);
+      drawComicBalloon(dx + 25 * S, dy - 26 * S, 'HOLD ON— MY REYNOLDS DATA!!', true, S);
+    } else if (t < 3.55) {
+      // Act 3: *YOINK!* Blown away tumbling over the upper supersonic nacelle slipstream!
+      const u = (t - 1.72) / 1.75;
+      const fx = 0.14 + u * 1.08;
+      // Arc up cleanly over the titanium intake & upper bypass shroud (y dips to 0.24 over engine)
+      const fy = 0.56 - 0.33 * Math.sin(Math.min(1, u * 1.25) * Math.PI) - u * 0.10;
+      const sx = fx * W, sy = fy * H;
+
+      if (docSfxPan && actx) {
+        docSfxPan.pan.setTargetAtTime(Math.max(-0.9, Math.min(0.95, fx * 1.8 - 0.85)), actx.currentTime, 0.03);
+      }
+
+      // Pop starburst at doorframe right when grip snaps!
+      if (t < 2.05) {
+        drawComicBalloon(doorX + doorW + 24 * S, doorY + doorH * 0.45, '*YOINK!*', true, S, 1 - (t - 1.72) / 0.33);
+      }
+
+      // Crisp white comic speed-lines streaking behind Dr. Von Vortex!
+      ctx.save();
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.75)';
+      ctx.lineWidth = 2.2 * S;
+      for (let k = -2; k <= 2; k++) {
+        const ly = sy + k * 11 * S;
+        ctx.beginPath();
+        ctx.moveTo(sx - (95 + Math.abs(k) * 18) * S, ly + 8 * S);
+        ctx.lineTo(sx - 24 * S, ly);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      drawCrazyDoctorRig(sx, sy, S * 1.08, 'fly', t, (t - 1.72) * 11.5, 0, 0);
+      if (fx < 0.96) {
+        drawComicBalloon(sx, sy - 32 * S, 'FASCINATING BOUNDARY LAYERRR—!!', false, S);
+      }
+    }
+
+    if (t >= 4.25) {
+      docEvent.active = false;
+      docPapers.length = 0;
+      docCooldown = 2.5;
+    }
+  }
+
+  function spawnRake(nx, ny, count) {
+    const spread = pointerDown ? 0.075 : 0.048;
+    for (let k = 0; k < count; k++) {
+      const idx = pCursor;
+      pCursor = (pCursor + 1) % MAX_P;
+      const offset = ((k / Math.max(1, count - 1)) - 0.5) * spread + (Math.random() - 0.5) * 0.008;
+      pX[idx] = Math.max(0.01, Math.min(0.98, nx + (Math.random() - 0.5) * 0.008));
+      pY[idx] = Math.max(0.03, Math.min(0.97, ny + offset));
+      pMaxLife[idx] = 0.75 + Math.random() * 0.55;
+      pLife[idx] = pMaxLife[idx];
+    }
+  }
+
+  function machColor(m, alpha) {
+    const t = Math.max(0, Math.min(1, (m - 0.45) / 1.48));
+    let r, g, b;
+    if (t < 0.42) {
+      const u = t / 0.42;
+      r = Math.round(56 + u * 165);
+      g = Math.round(210 + u * 40);
+      b = 255;
+    } else if (t < 0.75) {
+      const u = (t - 0.42) / 0.33;
+      r = 255;
+      g = Math.round(245 - u * 95);
+      b = Math.round(255 - u * 185);
+    } else {
+      const u = (t - 0.75) / 0.25;
+      r = 255;
+      g = Math.round(150 - u * 65);
+      b = Math.round(70 + u * 60);
+    }
+    return `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+  }
+
+  function resize() {
+    const rawDpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth || 1920;
+    H = window.innerHeight || 1080;
+    dpr = Math.min(rawDpr, 3840 / W, 2160 / H);
+    canvas.width = Math.max(1, Math.round(W * dpr));
+    canvas.height = Math.max(1, Math.round(H * dpr));
+  }
+
+  let prevTs = 0;
+  function frame(ts) {
+    const dt = prevTs ? Math.min(0.033, (ts - prevTs) / 1000) : 0.016;
+    prevTs = ts;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    if (!live) {
+      drawScene1Arrows(Math.max(0, elapsedMs - CH1_START_MS));
+    } else {
+      stepGenlockRelay();
+      if (!activeVid.seeking && activeVid.readyState >= 3 && activeVid.videoWidth > 0) {
+        ctx.drawImage(activeVid, 0, 0, W, H);
+      }
+      if (pointerActive) {
+        spawnRake(px, py, pointerDown ? 9 : 5);
+        sampleFlow(px, py, tmpSample);
+        curMach += (tmpSample.mach - curMach) * 0.25;
+        curKpa += (tmpSample.kpa - curKpa) * 0.25;
+        roMach.textContent = curMach.toFixed(2);
+        roKpa.textContent = curKpa.toFixed(1) + ' kPa';
+        updateAudioFromProbe(px, curMach, true);
+      } else {
+        updateAudioFromProbe(px, curMach, false);
+      }
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < MAX_P; i++) {
+        let life = pLife[i];
+        if (life <= 0) continue;
+        life -= dt;
+        pLife[i] = life;
+        if (life <= 0) continue;
+
+        const x0 = pX[i], y0 = pY[i];
+        sampleFlow(x0, y0, tmpSample);
+        const mx = x0 + tmpSample.vx * dt * 0.5;
+        const my = y0 + tmpSample.vy * dt * 0.5;
+        sampleFlow(mx, my, midSample);
+
+        const x1 = x0 + midSample.vx * dt;
+        const y1 = y0 + midSample.vy * dt;
+        if (x1 > 1.02 || x1 < -0.02 || y1 < -0.02 || y1 > 1.02) {
+          pLife[i] = 0;
+          continue;
+        }
+        pX[i] = x1;
+        pY[i] = y1;
+
+        const ageFrac = life / pMaxLife[i];
+        let cowlOcc = 1.0;
+        if (x1 > 0.38 && x1 < 0.73) {
+          const cyAxis = 0.50 - (x1 - 0.31) * 0.135;
+          const rDist = Math.abs(y1 - cyAxis);
+          if (rDist < 0.145) {
+            const depth = Math.sin(Math.min(1, (x1 - 0.38) / 0.35) * Math.PI);
+            cowlOcc = 1.0 - 0.84 * depth * (1.0 - rDist / 0.145);
+          }
+        }
+        const alpha = Math.sin(ageFrac * Math.PI) * 0.76 * cowlOcc;
+        const dx = (x1 - x0) * 1.85;
+        const dy = (y1 - y0) * 1.85;
+        ctx.strokeStyle = machColor(midSample.mach, alpha);
+        ctx.lineWidth = (1.35 + (midSample.mach - 0.45) * 1.25) * (W / 1280);
+        ctx.beginPath();
+        ctx.moveTo((x0 - dx) * W, (y0 - dy) * H);
+        ctx.lineTo(x1 * W, y1 * H);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      updateAndDrawEasterEgg(dt);
+
+      if (pointerActive) {
+        const cx = px * W, cy = py * H;
+        const r = (pointerDown ? 18 : 14) * (W / 1280);
+        ctx.save();
+        ctx.strokeStyle = machColor(curMach, 0.88);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+        const rakeH = (pointerDown ? 0.038 : 0.024) * H;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - rakeH);
+        ctx.lineTo(cx, cy + rakeH);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  function updatePointer(e) {
+    const rect = canvas.getBoundingClientRect();
+    const nx = Math.max(0.01, Math.min(0.99, (e.clientX - rect.left) / rect.width));
+    const ny = Math.max(0.01, Math.min(0.99, (e.clientY - rect.top) / rect.height));
+    if (pointerActive) {
+      ptrSpeed = Math.min(8.0, ptrSpeed + Math.hypot(nx - lastPtrX, ny - lastPtrY) * 24);
+    }
+    lastPtrX = px = nx;
+    lastPtrY = py = ny;
+    pointerActive = true;
+    document.body.classList.add('interacted');
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!live) return;
+    ensureAudio();
+    syncLoopVideo();
+    pointerDown = true;
+    updatePointer(e);
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!live) return;
+    ensureAudio();
+    updatePointer(e);
+  });
+  const endDrag = () => { pointerDown = false; };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('pointerleave', () => {
+    if (!pointerDown) pointerActive = false;
+  });
+
+  window.addEventListener('message', e => {
+    const m = e.data;
+    if (!m || typeof m !== 'object') return;
+    if (m.type === 'webvideo:step') {
+      const wasLive = live;
+      playing = !!m.playing;
+      if (Number.isFinite(m.elapsedMs)) elapsedMs = m.elapsedMs;
+      const localCh1Ms = Math.max(0, elapsedMs - CH1_START_MS);
+      // Only activate interactive wind-tunnel loop backdrop at the Pause 1 window (>= 15,850 ms of Ch1), keeping 0..15,850 ms transparent over ch1-video!
+      live = !playing && localCh1Ms >= 15850;
+      playerMuted = !!m.muted;
+      if (Array.isArray(m.media) && m.media.length > 0 && typeof m.media[0].volume === 'number') {
+        playerVolume = m.media[0].volume;
+        if (m.media[0].muted) playerMuted = true;
+      }
+      if (live !== wasLive) {
+        if (!live) {
+          pointerActive = false;
+          pointerDown = false;
+          clearParticles();
+        }
+        syncLoopVideo();
+      }
+      document.body.classList.toggle('live', live);
+      syncMasterAudio();
+      window.parent.postMessage({ type: 'webvideo:applied', view: m.view, step: m.step }, '*');
+    } else if (m.type === 'webvideo:measure' && typeof m.requestId === 'string') {
+      document.fonts.ready.then(() => {
+        const geometry = {};
+        for (const req of (m.targets || [])) {
+          if (req.target && req.target.selector) {
+            const el = document.querySelector(req.target.selector);
+            if (el) {
+              const r = el.getBoundingClientRect();
+              if (r.width > 0 && r.height > 0) {
+                geometry[req.id] = {
+                  box: {
+                    x: r.left / (window.innerWidth || 1920),
+                    y: r.top / (window.innerHeight || 1080),
+                    width: r.width / (window.innerWidth || 1920),
+                    height: r.height / (window.innerHeight || 1080),
+                  },
+                };
+              }
+            }
+          }
+        }
+        window.parent.postMessage({ type: 'webvideo:geometry', requestId: m.requestId, geometry }, '*');
+      });
+    }
+  });
+
+  window.addEventListener('keydown', e => {
+    if (['Space', 'BracketLeft', 'BracketRight', 'KeyT', 'KeyF', 'KeyM', 'KeyC', 'Slash'].includes(e.code)) {
+      window.parent.postMessage({ type: 'webvideo:key', key: e.key, code: e.code }, '*');
+    }
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  const posterP = posterImg.complete ? Promise.resolve() : new Promise(r => { posterImg.onload = r; posterImg.onerror = r; });
+  const waitVid = v => v.readyState >= 2 ? Promise.resolve() : new Promise(r => {
+    v.addEventListener('loadeddata', r, { once: true });
+    v.addEventListener('error', r, { once: true });
+    setTimeout(r, 1200);
+  });
+  const vidP = Promise.all([waitVid(spinA), waitVid(spinB)]);
+  const gridP = fetch('../../assets/data/flow_grid.bin')
+    .then(r => r.arrayBuffer())
+    .then(buf => { flowGrid = decodeFloat16Buffer(buf); })
+    .catch(() => {});
+
+  Promise.all([posterP, vidP, gridP, document.fonts.ready]).then(() => {
+    window.parent.postMessage({ type: 'webvideo:applied', view: 'wind-tunnel', step: 0 }, '*');
+  });
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

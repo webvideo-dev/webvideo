@@ -10,6 +10,14 @@ import Example from './.vitepress/theme/Example.vue'
 
 Every example below is a live, schema-validated WebVideo 1.0 bundle running directly in `<webvideo-player>` with its own `webvideo.json` manifest.
 
+## Mach 2 Turbofan
+
+A fifty-nine-second (`2560×1440 @ 60 fps`) supersonic propulsion film combining a dark-to-floodlit test-cell cold open, path-traced titanium and heat-blued Inconel hardware, 3D camera-locked airflow vectors, spatialized Web Audio stems, three frame-accurate interactive pauses, and the 2,400-drone WebGL finale. Inject aerodynamic tracer smoke into a `160×90` Mach velocity grid over live 60 fps spinning blades while steering wind-shear acoustics, sweep a WebGL2 X-Ray and Thermal IR lens across a single `2×2` `2560×1440` running-engine atlas (`1280×720` per quadrant) with `O(1)` 3D stage picking and Companion engineering specs, and pull all five ray-traced flight modules apart along the main shaft before igniting Mach 2 shock-diamond augmentation into the 2,400-drone WebVideo swarm.
+
+<Example src="/examples/turbofan/webvideo.json" title="Mach 2 Turbofan" featured />
+
+[Open the full player](/examples/turbofan/) · [Watch the linear cinema cut](/examples/turbofan/?cut=cinema) · [Jump to the X-Ray profile](/examples/turbofan/?chapter=ch2) · [Inspect the manifest](/examples/turbofan/webvideo.json)
+
 ## Studio in a Bottle
 
 A five-minute narrated graphic-novel walkthrough built from sequential comic spreads and decomposed RGBA WebP layers. Watch flat comic artwork peel apart in 2.5D parallax with parent-bound SVG callouts, inspect word-level timestamps and automatic music ducking in a deterministic HTML view, watch the manifest compose itself live inside laptop and mobile screens via cycle leaf-cutoff self-nesting, and finish with a 2,400-drone WebGL finale.
