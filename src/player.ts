@@ -779,6 +779,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const BUFFERING_PILL_DELAY_MS = 200;
   let playing = false;
   let pauseReason: StagePauseReason = 'user';
+  let pendingInitialDeepLinkPause = !query.autoplay && (query.startSec !== undefined || Boolean(query.chapter));
   let waitingForAudio = false;
   let waitingForVideo = false;
   let scrubDragging = false;
@@ -1095,7 +1096,18 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     marker => jumpToInteractionPause(marker as PlayerPauseMarker),
   );
   const companion: CompanionController = mountCompanionPanel(companionHost, {
-    onSeek: ms => seek(ms, { fromCompanion: true }),
+    onSeek: ms => {
+      const marker = activePauseMarkers.find(m => Math.abs(m.sourceMs - ms) < 1);
+      if (marker) {
+        jumpToInteractionPause(marker, true);
+      } else {
+        seek(ms, { fromCompanion: true });
+      }
+    },
+    onInteractionSeek: ms => {
+      heroBtn.hidden = true;
+      seek(ms, { fromCompanion: true });
+    },
     onReturn: ms => {
       const snapshot = savedReturnPauses;
       savedReturnPauses = undefined;
@@ -1815,6 +1827,16 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           if (buildRev !== revisionId) return;
           musicBtn.hidden = !(rootStage?.hasAudibleMusic() ?? false);
           refreshPauseMarkers();
+          if (pendingInitialDeepLinkPause && !playing && !heroBtn.hidden) {
+            const marker = activePauseMarkers.find(m => Math.abs(m.sourceMs - elapsedMs) < 1);
+            if (marker) {
+              pendingInitialDeepLinkPause = false;
+              heroBtn.hidden = true;
+              rootStage?.restoreTriggeredPauses(marker.triggered);
+              pauseReason = 'interaction';
+              updateInteractionPauseUi();
+            }
+          }
           renderFrame(elapsedMs, true);
         },
       },
@@ -2325,6 +2347,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       elapsedMs = snapped.ended ? activeCutIntervals[0].startMs : snapped.timeMs;
     }
     const session = ++playSessionId;
+    pendingInitialDeepLinkPause = false;
     lastCompanionPlayMs = undefined;
     pauseReason = 'user';
     scrubDragging = false;
@@ -2378,6 +2401,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
 
   function pause(reason: StagePauseReason = 'user'): void {
     playSessionId++;
+    pendingInitialDeepLinkPause = false;
     waitingForAudio = false;
     waitingForVideo = false;
     scrubDragging = false;
@@ -2416,6 +2440,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       fromCompanion?: boolean;
     },
   ): void {
+    pendingInitialDeepLinkPause = false;
     posterImg.hidden = true;
     let targetMs = clamp(ms, 0, manifest.duration_ms);
     if (activeCutIntervals.length > 0) {
@@ -2503,7 +2528,13 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
 
   function jumpToChapter(chapterId: string): void {
     const targetMs = chapterTargetMs(chapterId);
-    if (targetMs !== undefined) seek(targetMs);
+    if (targetMs === undefined) return;
+    const marker = activePauseMarkers.find(m => Math.abs(m.sourceMs - targetMs) < 1);
+    if (marker) {
+      jumpToInteractionPause(marker);
+    } else {
+      seek(targetMs);
+    }
   }
 
   function stepChapter(dir: -1 | 1): void {
@@ -3314,6 +3345,16 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
   }
   initialCompanionInitialized = true;
+  if (pendingInitialDeepLinkPause) {
+    const initialPauseMarker = activePauseMarkers.find(m => Math.abs(m.sourceMs - elapsedMs) < 1);
+    if (initialPauseMarker) {
+      pendingInitialDeepLinkPause = false;
+      heroBtn.hidden = true;
+      rootStage?.restoreTriggeredPauses(initialPauseMarker.triggered);
+      pauseReason = 'interaction';
+      updateInteractionPauseUi();
+    }
+  }
   if (!query.autoplay) {
     void rootStage?.preloadAudio(false, elapsedMs);
   }

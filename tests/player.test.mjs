@@ -5431,4 +5431,39 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 6
       { label: 'Inspect shockcone', startMs: 3300 },
     ]);
   });
+
+  test('deep links landing on a scheduled interaction pause open directly in interactive pause without hero overlay', async t => {
+    const run = await openPlayer(t, browser, {
+      query: 'chapter=catch',
+      video: manifest({
+        duration_ms: 10000,
+        chapters: [
+          chapter('intro', 0, 4000),
+          chapter('catch', 4000, 10000),
+        ],
+        visuals: [
+          { id: 'sim', kind: 'html', src: 'sim.html', start_ms: 4000, end_ms: 10000, interactive_on_pause: true },
+        ],
+        interactions: [button('handoff', 4000, 4100, undefined, 'start')],
+      }),
+      files: {
+        'sim.html': '<!doctype html><button id="steer">Steer</button>',
+      },
+    });
+
+    const result = await run(async ({ get, play, advance, playing }) => {
+      const heroHidden = get('#wv-hero').hidden;
+      const pillHidden = get('#wv-interaction-pill').hidden;
+      const wrapperInteractive = get('.wv-layer.wv-interactive') !== null;
+      await play();
+      advance(2);
+      const resumedPastPause = playing();
+      return { heroHidden, pillHidden, wrapperInteractive, resumedPastPause };
+    });
+
+    assert.equal(result.heroHidden, true);
+    assert.equal(result.pillHidden, false);
+    assert.equal(result.wrapperInteractive, true);
+    assert.equal(result.resumedPastPause, true);
+  });
 });
