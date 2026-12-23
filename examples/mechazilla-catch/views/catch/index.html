@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Catch the Starship</title>
+  <link rel="stylesheet" href="catch.css">
+  <script type="module" src="catch.js"></script>
+</head>
+<body class="opening">
+  <video id="plume" src="../../assets/raptor_plume_loop.mp4" muted playsinline loop preload="auto"></video>
+  <canvas id="flight" tabindex="-1" width="1920" height="1080" aria-label="Starship approach. Drag sideways to steer and up or down for thrust."></canvas>
+  <section id="title" aria-label="Opening title">
+    <h1><span>Catch</span> <span>the</span> <span>Starship</span></h1>
+    <div class="brand"><img src="../../assets/webvideo.svg" alt="">webvideo.dev</div>
+  </section>
+  <header>
+    <div class="eyebrow">STARSHIP &nbsp;/&nbsp; PAD 02</div>
+    <h2>Mechazilla Catch</h2>
+    <div id="phase">Final approach</div>
+  </header>
+
+  <aside class="glass readouts">
+    <div class="line"><label>Pin height</label><span><b id="height"></b> m</span></div>
+    <div class="line"><label>Descent</label><span><b id="speed"></b> m/s</span></div>
+    <div class="line"><label>Offset</label><span><b id="offset"></b> m</span></div>
+    <div class="line"><label>Pitch</label><span><b id="pitch"></b> °</span></div>
+    <div id="fuel" role="meter" aria-label="Landing fuel remaining" aria-valuemin="0" aria-valuemax="100">
+      <div class="line"><label>Fuel remaining</label><output id="reserve"></output></div>
+      <div class="tank"><div></div></div>
+    </div>
+    <div id="hint" aria-live="polite"></div>
+  </aside>
+
+  <section class="glass panel" aria-label="Flight controls">
+    <div class="line"><label>Raptor array</label><span id="count"></span></div>
+    <div class="instruments">
+      <canvas id="detail" width="576" height="480" aria-label="Side view of the three steerable Raptors"></canvas>
+      <label class="thrust">Thrust
+        <output id="power"></output>
+        <input aria-label="Throttle" id="throttle" type="range" min="0" max="100">
+        <span>W / S</span>
+      </label>
+    </div>
+    <div id="engines">
+      <button aria-label="Cut off engine 1"><span>1</span><small>ON</small></button>
+      <button aria-label="Cut off engine 2"><span>2</span><small>ON</small></button>
+      <button aria-label="Cut off engine 3"><span>3</span><small>ON</small></button>
+    </div>
+    <label class="line steer" for="gimbal">Gimbal <span id="angle"></span></label>
+    <div class="axis"><span>A</span><input aria-label="Gimbal" id="gimbal" type="range" min="-15" max="15" step="0.1"><span>D</span></div>
+  </section>
+  <aside class="glass rules" aria-label="Catch rules">
+    <strong>Catch rules</strong>
+    <div>One engine · Descent ≤ 3 m/s</div>
+    <div>Offset ≤ 2 m · Tilt ≤ 4°</div>
+    <div>Sideways speed ≤ 2.5 m/s</div>
+    <div>No restarts after cutoff</div>
+  </aside>
+  <div id="handoff" class="glass" role="status" hidden>
+    <strong>You have control</strong>
+    <p>Drag or press a flight key to begin</p>
+  </div>
+  <div id="result" class="glass" hidden>
+    <strong id="status" role="status"></strong>
+    <p id="reason"></p>
+    <div id="result-actions" hidden>
+      <button id="retry">Retry</button>
+      <button id="resume">Resume Video</button>
+    </div>
+  </div>
+</body>
+</html>
