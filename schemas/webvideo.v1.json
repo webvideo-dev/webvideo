@@ -1140,17 +1140,33 @@
         "snippets": {
           "type": "array",
           "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "code"],
-            "properties": {
-              "id": { "type": "string", "minLength": 1 },
-              "kind": { "type": "string", "enum": ["code", "terminal"] },
-              "label": { "type": "string" },
-              "language": { "type": "string" },
-              "code": { "type": "string" },
-              "copy_text": { "type": "string" }
-            }
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "text"],
+                "properties": {
+                  "id": { "type": "string", "minLength": 1 },
+                  "kind": { "const": "note" },
+                  "label": { "type": "string" },
+                  "text": { "type": "string" },
+                  "copy_text": { "type": "string" }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "code"],
+                "properties": {
+                  "id": { "type": "string", "minLength": 1 },
+                  "kind": { "type": "string", "enum": ["code", "terminal"] },
+                  "label": { "type": "string" },
+                  "language": { "type": "string" },
+                  "code": { "type": "string" },
+                  "copy_text": { "type": "string" }
+                }
+              }
+            ]
           }
         },
         "links": {
@@ -1273,7 +1289,7 @@
           "required": ["kind", "tab"],
           "properties": {
             "kind": { "const": "reveal" },
-            "tab": { "type": "string", "enum": ["all", "chapters", "code", "links"] }
+            "tab": { "type": "string", "enum": ["all", "chapters", "notes", "links"] }
           }
         },
         {
@@ -1468,7 +1484,7 @@
       "properties": {
         "at_ms": { "type": "number", "minimum": 0 },
         "open": { "type": "boolean" },
-        "tab": { "type": "string", "enum": ["all", "chapters", "code", "links"] },
+        "tab": { "type": "string", "enum": ["all", "chapters", "notes", "links"] },
         "chapter": { "type": "string", "minLength": 1 },
         "snippet": { "type": "string", "minLength": 1 },
         "link": { "type": "string", "minLength": 1 }
@@ -1495,7 +1511,7 @@
       "additionalProperties": false,
       "properties": {
         "open": { "type": "boolean" },
-        "tab": { "type": "string", "enum": ["all", "chapters", "code", "links"] },
+        "tab": { "type": "string", "enum": ["all", "chapters", "notes", "links"] },
         "chapter": { "type": "string", "minLength": 1 },
         "snippet": { "type": "string", "minLength": 1 },
         "link": { "type": "string", "minLength": 1 },

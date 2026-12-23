@@ -14,7 +14,7 @@ export type HostCommand =
   | { command: 'setPanel'; open: boolean }
   | {
       command: 'reveal';
-      tab?: 'all' | 'chapters' | 'code' | 'links';
+      tab?: 'all' | 'chapters' | 'notes' | 'links';
       chapter?: string;
       snippet?: string;
       link?: string;
@@ -150,7 +150,7 @@ export function parseHostCommand(data: unknown): HostCommand | undefined {
         return undefined;
       }
       if (hasTab) {
-        return data.tab === 'all' || data.tab === 'chapters' || data.tab === 'code' || data.tab === 'links'
+        return data.tab === 'all' || data.tab === 'chapters' || data.tab === 'notes' || data.tab === 'links'
           ? { command: 'reveal', tab: data.tab }
           : undefined;
       }

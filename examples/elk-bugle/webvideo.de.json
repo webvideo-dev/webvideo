@@ -311,10 +311,9 @@
       "snippets": [
         {
           "id": "field-note",
-          "kind": "code",
+          "kind": "note",
           "label": "Feldnotiz · Brunftruf im Yellowstone",
-          "language": "text",
-          "code": "Ort:       Mammoth Hot Springs, Yellowstone-Nationalpark\nSaison:    Herbstbrunft (September–Oktober)\nRuf:       Tiefes Röhren (~150 Hz), das in ein 2–2,5-kHz-Pfeifen übergeht\nReichweite: Über 1,6 km weit durch offene Täler hörbar\nZweck:     Signalisiert Größe und Ausdauer an Rivalen und Kühe\nQuelle:    NPS / Neal Herbert (gemeinfreie Feldaufnahme)"
+          "text": "Ort:       Mammoth Hot Springs, Yellowstone-Nationalpark\nSaison:    Herbstbrunft (September–Oktober)\nRuf:       Tiefes Röhren (~150 Hz), das in ein 2–2,5-kHz-Pfeifen übergeht\nReichweite: Über 1,6 km weit durch offene Täler hörbar\nZweck:     Signalisiert Größe und Ausdauer an Rivalen und Kühe\nQuelle:    NPS / Neal Herbert (gemeinfreie Feldaufnahme)"
         }
       ]
     }

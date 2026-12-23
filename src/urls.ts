@@ -51,7 +51,7 @@ export interface PlaybackQueryOptions {
   lang?: string;
   cut?: string;
   panel?: 'open' | 'closed' | 'none';
-  tab?: 'all' | 'chapters' | 'code' | 'links';
+  tab?: 'all' | 'chapters' | 'notes' | 'links';
   snippet?: string;
   link?: string;
   captions?: boolean;
@@ -93,7 +93,7 @@ export function parsePlaybackQuery(search: string): PlaybackQueryOptions {
   else if (panel === 'none' || panel === 'hidden' || panel === 'off') out.panel = 'none';
 
   const tab = params.get('tab')?.trim().toLowerCase();
-  if (tab === 'all' || tab === 'chapters' || tab === 'code' || tab === 'links') out.tab = tab;
+  if (tab === 'all' || tab === 'chapters' || tab === 'notes' || tab === 'links') out.tab = tab;
 
   const snippet = params.get('snippet')?.trim();
   if (snippet) out.snippet = snippet;

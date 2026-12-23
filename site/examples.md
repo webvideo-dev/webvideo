@@ -52,7 +52,7 @@ Turn any existing MP4 into an interactive, multi-language video—without re-enc
 
 ## 13 Native Effects
 
-A kinetic 60-second showcase running all 13 native WebVideo attention effects back-to-back across real-world SaaS, IDE, cloud console, SLA, design-system, topology map, and release-board views. Every effect locks to live DOM geometry or vector coordinates on the master clock, syncs a copyable `effects[]` JSON snippet into the Companion `code` tab, stays interactive on pause, and dissolves directly from the release readiness board into a 2,400-drone Three.js WebGL finale.
+A kinetic 60-second showcase running all 13 native WebVideo attention effects back-to-back across real-world SaaS, IDE, cloud console, SLA, design-system, topology map, and release-board views. Every effect locks to live DOM geometry or vector coordinates on the master clock, syncs a copyable `effects[]` JSON snippet into the Companion `Notes` tab, stays interactive on pause, and dissolves directly from the release readiness board into a 2,400-drone Three.js WebGL finale.
 
 <Example src="/examples/all-effects/webvideo.json" title="13 Native Effects" featured />
 
@@ -103,6 +103,6 @@ Composes **Beneath the Surface** (`cut: "short"`), **Totality** (variable-rate `
 
 ## Explore WebVideo
 
-The smallest example: two SVG files and two chapters. At 0:05 the title changes. [Open the second chapter with its code snippet](/examples/basic/?chapter=link&panel=1&tab=code), inspect [the manifest](/examples/basic/webvideo.json) or [copy the source files](https://github.com/webvideo-dev/webvideo/tree/main/examples/basic). The [CLI guide](/cli) explains local playback.
+The smallest example: two SVG files and two chapters. At 0:05 the title changes. [Open the second chapter with its note & snippet](/examples/basic/?chapter=link&panel=1&tab=notes), inspect [the manifest](/examples/basic/webvideo.json) or [copy the source files](https://github.com/webvideo-dev/webvideo/tree/main/examples/basic). The [CLI guide](/cli) explains local playback.
 
 <Example src="/examples/basic/webvideo.json" title="Explore WebVideo" />

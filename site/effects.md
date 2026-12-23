@@ -243,7 +243,7 @@ Every `cta`, `hotspot`, and `choices[]` item takes a non-empty `actions[]` array
 - `{ "kind": "resume" }` — Resume playback (no target fields).
 - `{ "kind": "pause" }` — Pause playback (no target fields).
 - `{ "kind": "seek", "chapter": "<chapter-id>" }` **or** `{ "kind": "seek", "at_ms": 45100 }` — Jump to a chapter or source-clock millisecond (resumes playback unless paired with `pause`).
-- `{ "kind": "reveal", "snippet": "<snippet-id>" }` **or** `{ "kind": "reveal", "link": "<link-id>" }` **or** `{ "kind": "reveal", "chapter": "<chapter-id>" }` **or** `{ "kind": "reveal", "tab": "code" }` — Open the Companion and surface the requested card or tab while preserving playback state.
+- `{ "kind": "reveal", "snippet": "<snippet-id>" }` **or** `{ "kind": "reveal", "link": "<link-id>" }` **or** `{ "kind": "reveal", "chapter": "<chapter-id>" }` **or** `{ "kind": "reveal", "tab": "notes" }` — Open the Companion and surface the requested card or tab while preserving playback state.
 - `{ "kind": "link", "url": "https://example.com" }` — Pause playback and open an external URL.
 
 - **`cta`** — Action button with `label`, optional `point: { x, y }`, optional `visual`, and `actions[]`.
@@ -287,4 +287,4 @@ Set initial Companion defaults (`open`, plus an optional initial `tab`, `chapter
 }
 ```
 
-Each cue supplies `at_ms` plus `open` and/or at most one target (`tab`, `chapter`, `snippet`, or `link`) without stealing keyboard focus. Tabs are `all`, `chapters`, `code`, and `links`; `chapter`, `snippet`, and `link` select `chapters`, `code`, or `links` respectively and scroll/highlight the matching card ID. Viewers can disable automatic opening via **Auto-open companion** in player Settings, while background target sync and explicit stage `reveal` actions stay active. Cues fire in timeline order whenever continuous playback crosses `at_ms`, skip excluded cut intervals, reset on replay or automatic loops, and deterministically resolve the latest included target cue `<= t` on initial load and external timeline seeks.
+Each cue supplies `at_ms` plus `open` and/or at most one target (`tab`, `chapter`, `snippet`, or `link`) without stealing keyboard focus. Tabs are `all`, `chapters`, `notes`, and `links`; `chapter`, `snippet`, and `link` select `chapters`, `notes`, or `links` respectively and scroll/highlight the matching card ID. Viewers can disable automatic opening via **Auto-open companion** in player Settings, while background target sync and explicit stage `reveal` actions stay active. Cues fire in timeline order whenever continuous playback crosses `at_ms`, skip excluded cut intervals, reset on replay or automatic loops, and deterministically resolve the latest included target cue `<= t` on initial load and external timeline seeks.

@@ -306,10 +306,9 @@
       "snippets": [
         {
           "id": "field-note",
-          "kind": "code",
+          "kind": "note",
           "label": "Field note · Yellowstone bull elk bugle",
-          "language": "text",
-          "code": "Location: Mammoth Hot Springs, Yellowstone National Park\nSeason:   Autumn rut (September–October)\nCall:     Low roar (~150 Hz) sweeping into a 2–2.5 kHz whistle\nRange:    Audible more than 1 mile (1.6 km) across open valleys\nPurpose:  Signals size and stamina to rivals and nearby cows\nSource:   NPS / Neal Herbert (public domain field recording)"
+          "text": "Location: Mammoth Hot Springs, Yellowstone National Park\nSeason:   Autumn rut (September–October)\nCall:     Low roar (~150 Hz) sweeping into a 2–2.5 kHz whistle\nRange:    Audible more than 1 mile (1.6 km) across open valleys\nPurpose:  Signals size and stamina to rivals and nearby cows\nSource:   NPS / Neal Herbert (public domain field recording)"
         }
       ]
     }

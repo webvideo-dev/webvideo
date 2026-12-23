@@ -27,9 +27,9 @@ import { renderOfflineAudioMix } from './audio-bounce.js';
 import { parseWebVtt } from './vtt.js';
 import { createWebVideoStage, type StagePauseReason, type TriggeredPausesSnapshot, type WebVideoStage } from './stage.js';
 import { createPerfHud, type PerfHudContext } from './perf-hud.js';
-import { prepareTimeline } from './timeline.js';
+import { findContainingChapterAt, prepareTimeline } from './timeline.js';
 import { asDomElement, isAllowedMessageOrigin, isEditableOrModalEvent, parseExpectedOrigin, parseHostCommand } from './bridge.js';
-import { companionCss, copyText, formatTimeMs, mountCompanionPanel, mountScrubber, type CompanionController, type CompanionTab, type ScrubberController, type ScrubberPauseMarker } from './companion.js';
+import { companionCss, copyText, formatTimeMs, mountCompanionPanel, mountScrubber, type CompanionController, type CompanionInteractionPoint, type CompanionTab, type ScrubberController, type ScrubberPauseMarker } from './companion.js';
 import { findDisallowedManifestResource, normalizeHexColor, parsePlaybackQuery, resolveHttpUrl, safeHref } from './urls.js';
 import { buildShareUrl, isLoopbackUrl, renderQrSvg } from './share.js';
 
@@ -1101,6 +1101,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       savedReturnPauses = undefined;
       seek(ms, { restoreInteractionPauses: snapshot, preserveInteractionPauses: true, fromCompanion: true });
     },
+    onPauseMarkerSelect: marker => jumpToInteractionPause(marker as PlayerPauseMarker, true),
     onChapterSelect: ch => {
       const idx = preparedTimeline.chaptersById.get(ch.id)?.index ?? 0;
       emitParent('webvideo:chapter', {
@@ -1114,7 +1115,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     onManualTabSelect: () => {
       if (!playing) suppressedBoundaryTargetAtMs = elapsedMs;
     },
-    onCopy: (snippet, chapterId) => emitParent('webvideo:copy', { chapterId, kind: snippet.kind, label: snippet.label, language: snippet.language }),
+    onCopy: (snippet, chapterId) => emitParent('webvideo:copy', {
+      chapterId,
+      kind: snippet.kind,
+      label: snippet.label,
+      language: snippet.kind === 'note' ? undefined : snippet.language,
+    }),
     onLink: (link, chapterId) => {
       if (playing || pauseReason === 'interaction') pause('user');
       return emitParent('webvideo:link', { chapterId, label: link.label, url: link.url, source: 'companion' }, { cancelable: true });
@@ -1517,6 +1523,66 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       }
     }
     activePauseMarkers = [...markersByRoundedMs.values()].sort((a, b) => a.displayMs - b.displayMs);
+
+    const interactionPoints: CompanionInteractionPoint[] = [];
+    for (const m of activePauseMarkers) {
+      const ownIds = m.triggered.own.map(k => k.replace(/:(start|end)$/, ''));
+      interactionPoints.push({
+        id: `pause:${Math.round(m.sourceMs)}`,
+        interactionIds: ownIds.length > 0 ? ownIds : undefined,
+        sourceMs: m.sourceMs,
+        label: m.label?.trim() || 'Interactive pause',
+        kind: 'pause',
+        pauseMarker: m,
+      });
+    }
+    for (const inter of manifest.interactions ?? []) {
+      if (inter.pause) continue;
+      if (inter.kind !== 'hotspot' && inter.kind !== 'choice') continue;
+      let targetMs = inter.start_ms;
+      if (activeCutIntervals.length > 0) {
+        const overlappingSeg = activeCutIntervals.find(
+          seg => Math.min(inter.end_ms, seg.endMs) > Math.max(inter.start_ms, seg.startMs),
+        );
+        if (!overlappingSeg) continue;
+        targetMs = Math.max(inter.start_ms, overlappingSeg.startMs);
+      }
+      const label = inter.label?.trim()
+        || (inter.kind === 'choice'
+          ? inter.choices.map(c => c.label.trim()).filter(Boolean).join(' / ')
+          : '')
+        || (inter.kind === 'hotspot' ? 'Interactive hotspot' : 'Interactive choice');
+      interactionPoints.push({
+        id: inter.id,
+        interactionIds: [inter.id],
+        sourceMs: targetMs,
+        label,
+        kind: inter.kind,
+      });
+    }
+    interactionPoints.sort((a, b) => a.sourceMs - b.sourceMs);
+
+    const interactiveChapterIds = new Set<string>();
+    for (const pt of interactionPoints) {
+      const ch = findContainingChapterAt(preparedTimeline.chapters, pt.sourceMs);
+      if (ch) interactiveChapterIds.add(ch.id);
+    }
+    for (const v of manifest.visuals ?? []) {
+      if (v.kind !== 'html' || v.interactive_on_pause === false) continue;
+      for (const ch of preparedTimeline.chapters) {
+        const lo = Math.max(v.start_ms, ch.start_ms);
+        const hi = Math.min(v.end_ms, ch.end_ms);
+        if (hi <= lo) continue;
+        if (
+          activeCutIntervals.length > 0
+          && !activeCutIntervals.some(seg => Math.min(hi, seg.endMs) > Math.max(lo, seg.startMs))
+        ) {
+          continue;
+        }
+        interactiveChapterIds.add(ch.id);
+      }
+    }
+    companion.setInteractions?.(interactionPoints, interactiveChapterIds);
   }
 
   function applyCut(cutId: string | undefined): void {
@@ -1791,7 +1857,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     if (chapters.length > 0) metaParts.push(`${chapters.length} chapters`);
     if (hasCompanion) {
       if (chapters.some(c => c.transcript.length > 0)) metaParts.push('Transcript (/)');
-      if (chapters.some(c => c.snippets.length > 0)) metaParts.push('Code');
+      if (chapters.some(c => c.snippets.length > 0)) metaParts.push('Notes');
       if (chapters.some(c => c.links.length > 0)) metaParts.push('Links');
     }
     heroMetaEl.textContent = metaParts.join(' · ');
@@ -2424,11 +2490,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       ?? preparedTimeline.rawVisualsById.get(chapterId)?.start_ms;
   }
 
-  function jumpToInteractionPause(marker: PlayerPauseMarker): void {
+  function jumpToInteractionPause(marker: PlayerPauseMarker, fromCompanion = false): void {
     closeMenus();
     heroBtn.hidden = true;
     seek(marker.sourceMs, {
       restoreInteractionPauses: marker.triggered,
+      fromCompanion,
     });
     pause('interaction');
   }
@@ -2927,7 +2994,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       startSec: shareTimeCheck.checked && shareMs > 0 && timeInCut ? shareSecStr : undefined,
       panel: sharePanelCheck.checked,
       tab: sharePanelCheck.checked ? activeTab : undefined,
-      snippet: activeReveal?.kind === 'snippet' && activeTab === 'code' ? activeReveal.id : undefined,
+      snippet: activeReveal?.kind === 'snippet' && activeTab === 'notes' ? activeReveal.id : undefined,
       link: activeReveal?.kind === 'link' && activeTab === 'links' ? activeReveal.id : undefined,
       captions: !shareCaptionsRow.hidden && shareCaptionsCheck.checked,
       cut: chosenCut?.id,
@@ -3025,7 +3092,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       startSec: includeTime && shareMs > 0 && isTimeInCut(shareMs, activeCut) ? formatShareSeconds(shareMs) : undefined,
       panel: includePanel,
       tab: includePanel ? activeTab : undefined,
-      snippet: activeReveal?.kind === 'snippet' && activeTab === 'code' ? activeReveal.id : undefined,
+      snippet: activeReveal?.kind === 'snippet' && activeTab === 'notes' ? activeReveal.id : undefined,
       link: activeReveal?.kind === 'link' && activeTab === 'links' ? activeReveal.id : undefined,
       captions: includeCaptions,
       cut: activeCut?.id,

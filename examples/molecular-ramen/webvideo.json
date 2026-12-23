@@ -4095,10 +4095,9 @@
       "snippets": [
         {
           "id": "recipe-tonkotsu",
-          "kind": "code",
+          "kind": "note",
           "label": "Tonkotsu recipe card",
-          "language": "yaml",
-          "code": "# Tonkotsu — serves 4\nbroth:    2 kg pork trotters & neck bones, 18 h hard boil\ntare:     60 ml shoyu tare per bowl\nnoodles:  150 g thin straight, 55 s\ntoppings: chashu ×2, ajitama ½ ×2, nori, scallion, naruto\nfinish:   1 tsp mayu (black garlic oil)"
+          "text": "# Tonkotsu — serves 4\nbroth:    2 kg pork trotters & neck bones, 18 h hard boil\ntare:     60 ml shoyu tare per bowl\nnoodles:  150 g thin straight, 55 s\ntoppings: chashu ×2, ajitama ½ ×2, nori, scallion, naruto\nfinish:   1 tsp mayu (black garlic oil)"
         }
       ],
       "links": []
@@ -4474,10 +4473,9 @@
       "snippets": [
         {
           "id": "recipe-shio",
-          "kind": "code",
+          "kind": "note",
           "label": "Yuzu Shio recipe card",
-          "language": "yaml",
-          "code": "# Yuzu Shio — serves 4\nbroth:    1.5 kg chicken frames, kombu, 6 h at 90 °C\ntare:     sea salt, sake, mirin, yuzu juice\nnoodles:  150 g medium wavy, 75 s\ntoppings: chicken chashu, menma, nori, yuzu zest, ajitama, scallion"
+          "text": "# Yuzu Shio — serves 4\nbroth:    1.5 kg chicken frames, kombu, 6 h at 90 °C\ntare:     sea salt, sake, mirin, yuzu juice\nnoodles:  150 g medium wavy, 75 s\ntoppings: chicken chashu, menma, nori, yuzu zest, ajitama, scallion"
         }
       ],
       "links": []
@@ -4858,10 +4856,9 @@
       "snippets": [
         {
           "id": "recipe-miso",
-          "kind": "code",
+          "kind": "note",
           "label": "Spicy Miso recipe card",
-          "language": "yaml",
-          "code": "# Spicy Miso — serves 4\nbroth:    pork & chicken stock, 10 h\ntare:     red miso, doubanjiang, sesame paste\nnoodles:  160 g thick wavy, 2 min\ntoppings: chili pork, sweet corn, chili crisp, butter, nori, scallion"
+          "text": "# Spicy Miso — serves 4\nbroth:    pork & chicken stock, 10 h\ntare:     red miso, doubanjiang, sesame paste\nnoodles:  160 g thick wavy, 2 min\ntoppings: chili pork, sweet corn, chili crisp, butter, nori, scallion"
         }
       ],
       "links": []

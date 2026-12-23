@@ -62,7 +62,7 @@ import '@webvideo/player'
 | `autoplay`, `muted`, `loop` | Boolean attributes (pair `autoplay` with `muted` where browsers restrict unmuted autoplay). |
 | `rate`, `volume` | Playback speed multiplier (`0.25..4`) and volume (`0..1`). |
 | `captions` | `on` or `off`. |
-| `panel`, `tab`, `snippet`, `link`, `transcript` | Companion surface mode (`open`, `closed`, or `none` to disable Companion and stage `reveal` actions), initial Companion tab (`all`, `chapters`, `code`, `links`), or initial revealed `snippet` / `link` card ID. `transcript="open"` is a shorthand that opens the Companion panel. |
+| `panel`, `tab`, `snippet`, `link`, `transcript` | Companion surface mode (`open`, `closed`, or `none` to disable Companion and stage `reveal` actions), initial Companion tab (`all`, `chapters`, `notes`, `links`), or initial revealed `snippet` / `link` card ID. `transcript="open"` is a shorthand that opens the Companion panel. |
 | `theme`, `accent` | `dark` or `light` UI theme and hex accent color (updates live via `postMessage` without reloading). |
 | `background`, `controls` | `transparent` frame background or `controls="hidden"` to hide the transport bar (which also defaults `panel` to `none` unless `panel="open"` or `panel="closed"` is explicitly set). |
 
@@ -95,7 +95,7 @@ player.addEventListener('webvideo:interaction', event => {
 | `setCut(id)` | Switch to a named cut (`cuts[].id`, or `""` for full timeline). |
 | `setLang(lang)` | Switch to a localized manifest (`locales[].lang`) while preserving the active chapter. |
 | `setPanel(open)` | Open (`true`) or close (`false`) the Companion panel when available on the surface (`panel !== "none"`). |
-| `reveal(target)` | Open the Companion panel and jump directly to `{ snippet }`, `{ link }`, `{ chapter }`, or `{ tab }` (`"all" \| "chapters" \| "code" \| "links"`). |
+| `reveal(target)` | Open the Companion panel and jump directly to `{ snippet }`, `{ link }`, `{ chapter }`, or `{ tab }` (`"all" \| "chapters" \| "notes" \| "links"`). |
 | `player.state` | Latest state snapshot: `{ status, pauseReason?, elapsedMs, durationMs, chapterId, cutId, lang, playbackRate, muted, panelOpen?, autoOpenCompanion? }`. |
 
 When mounting `player.js` directly on `#webvideo-root` (for example in standalone pages or native `WebView` wrappers), `window.__webvideoReady` resolves to `WebVideoPlayerController` (`getState()`, `getPauseReason()`, `getShareUrl(options?)`, `setPanel(open)`, `setAutoOpenCompanion(enabled)`, `reveal(target, { open?, userInitiated? })`, and transport controls), and `#webvideo-root` dispatches the same `webvideo:*` `CustomEvent`s directly (with `webvideo:link` cancelable via `event.preventDefault()`).

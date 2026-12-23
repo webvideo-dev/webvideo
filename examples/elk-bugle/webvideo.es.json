@@ -316,10 +316,9 @@
       "snippets": [
         {
           "id": "field-note",
-          "kind": "code",
+          "kind": "note",
           "label": "Nota de campo · Bramido de wapití",
-          "language": "text",
-          "code": "Lugar:     Mammoth Hot Springs, Parque Nacional de Yellowstone\nTemporada: Celo de otoño (septiembre–octubre)\nLlamada:   Rugido grave (~150 Hz) que sube a un silbido de 2–2,5 kHz\nAlcance:   Audible a más de 1,6 km en valles abiertos\nPropósito: Señala tamaño y resistencia a rivales y hembras cercanas\nFuente:    NPS / Neal Herbert (grabación de dominio público)"
+          "text": "Lugar:     Mammoth Hot Springs, Parque Nacional de Yellowstone\nTemporada: Celo de otoño (septiembre–octubre)\nLlamada:   Rugido grave (~150 Hz) que sube a un silbido de 2–2,5 kHz\nAlcance:   Audible a más de 1,6 km en valles abiertos\nPropósito: Señala tamaño y resistencia a rivales y hembras cercanas\nFuente:    NPS / Neal Herbert (grabación de dominio público)"
         }
       ]
     }

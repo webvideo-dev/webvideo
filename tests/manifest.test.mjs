@@ -121,16 +121,32 @@ test('schema and runtime reject ambiguous actions, obsolete fields and invalid a
   rejectBoth('seek with zero targets', m => { m.interactions[0].actions = [{ kind: 'seek' }]; });
   rejectBoth('seek with both chapter and at_ms', m => { m.interactions[0].actions = [{ kind: 'seek', chapter: 'ch1', at_ms: 500 }]; });
   rejectBoth('reveal with zero targets', m => { m.interactions[0].actions = [{ kind: 'reveal' }]; });
-  rejectBoth('reveal with two targets', m => { m.interactions[0].actions = [{ kind: 'reveal', snippet: 'snip-1', tab: 'code' }]; });
+  rejectBoth('reveal with two targets', m => { m.interactions[0].actions = [{ kind: 'reveal', snippet: 'snip-1', tab: 'notes' }]; });
+  rejectBoth('reveal with obsolete code tab', m => { m.interactions[0].actions = [{ kind: 'reveal', tab: 'code' }]; });
+  rejectBoth('companion cue with obsolete code tab', m => { m.companion = { cues: [{ at_ms: 100, tab: 'code' }] }; });
+  rejectBoth('note snippet using code instead of text', m => {
+    m.chapters[1].snippets.push({ id: 'bad-note', kind: 'note', code: 'prose' });
+  });
+  rejectBoth('note snippet with language', m => {
+    m.chapters[1].snippets.push({ id: 'bad-note-lang', kind: 'note', text: 'prose', language: 'markdown' });
+  });
+  rejectBoth('code snippet using text instead of code', m => {
+    m.chapters[1].snippets.push({ id: 'bad-code', kind: 'code', text: '{}' });
+  });
   rejectBoth('reveal with obsolete playback field', m => { m.interactions[0].actions = [{ kind: 'reveal', snippet: 'snip-1', playback: 'pause' }]; });
   rejectBoth('seek with playback field', m => { m.interactions[0].actions = [{ kind: 'seek', at_ms: 500, playback: 'pause' }]; });
   rejectBoth('link without url', m => { m.interactions[0].actions = [{ kind: 'link' }]; });
   rejectBoth('link combined with seek', m => { m.interactions[0].actions = [{ kind: 'link', url: 'https://example.com' }, { kind: 'seek', at_ms: 500 }]; });
   rejectBoth('link combined with resume', m => { m.interactions[0].actions = [{ kind: 'link', url: 'https://example.com' }, { kind: 'resume' }]; });
 
+  const withNoteSnippet = structuredClone(valid);
+  withNoteSnippet.chapters[1].snippets.push({ id: 'note-1', kind: 'note', label: 'Field note', text: 'Autumn rut observation.' });
+  assert.equal(validate(withNoteSnippet), true, 'Ajv should accept kind:"note" snippet with text');
+  assert.equal(validateWebVideoManifest(withNoteSnippet), null, 'Runtime should accept kind:"note" snippet with text');
+
   for (const [label, actions] of [
     ['pause + reveal', [{ kind: 'pause' }, { kind: 'reveal', snippet: 'snip-1' }]],
-    ['resume + reveal', [{ kind: 'resume' }, { kind: 'reveal', tab: 'code' }]],
+    ['resume + reveal', [{ kind: 'resume' }, { kind: 'reveal', tab: 'notes' }]],
     ['seek + reveal', [{ kind: 'seek', at_ms: 1200 }, { kind: 'reveal', tab: 'all' }]],
     ['seek + pause + reveal', [{ kind: 'seek', chapter: 'ch1' }, { kind: 'pause' }, { kind: 'reveal', link: 'link-1' }]],
     ['link + reveal', [{ kind: 'link', url: 'https://example.com' }, { kind: 'reveal', tab: 'links' }]],
@@ -192,7 +208,7 @@ test('schema and runtime reject ambiguous actions, obsolete fields and invalid a
   const withHotspotVariants = structuredClone(valid);
   withHotspotVariants.interactions.push(
     { id: 'hs-point', kind: 'hotspot', label: 'Pin', point: { x: 0.5, y: 0.5 }, start_ms: 0, end_ms: 1000, actions: [{ kind: 'resume' }] },
-    { id: 'hs-visual', kind: 'hotspot', label: 'Whole visual', visual: visualId, start_ms: 0, end_ms: 1000, actions: [{ kind: 'seek', at_ms: 100 }, { kind: 'pause' }, { kind: 'reveal', tab: 'code' }] },
+    { id: 'hs-visual', kind: 'hotspot', label: 'Whole visual', visual: visualId, start_ms: 0, end_ms: 1000, actions: [{ kind: 'seek', at_ms: 100 }, { kind: 'pause' }, { kind: 'reveal', tab: 'notes' }] },
     { id: 'hs-selector', kind: 'hotspot', label: 'Element', visual: visualId, selector: '#cta', occurrence: 0, start_ms: 0, end_ms: 1000, actions: [{ kind: 'link', url: 'https://example.com' }, { kind: 'pause' }, { kind: 'reveal', tab: 'links' }] },
   );
   assert.equal(validate(withHotspotVariants), true, 'Ajv should accept point, visual, and selector hotspots');
@@ -217,7 +233,7 @@ test('schema and runtime reject ambiguous actions, obsolete fields and invalid a
     m.interactions[0].actions = [{ kind: 'seek', at_ms: 100 }, { kind: 'seek', at_ms: 200 }, { kind: 'reveal', tab: 'all' }];
   });
   rejectBoth('duplicate reveal in actions[]', m => {
-    m.interactions[0].actions = [{ kind: 'reveal', tab: 'all' }, { kind: 'reveal', tab: 'code' }];
+    m.interactions[0].actions = [{ kind: 'reveal', tab: 'all' }, { kind: 'reveal', tab: 'notes' }];
   });
   rejectBoth('duplicate link in actions[]', m => {
     m.interactions[0].actions = [{ kind: 'link', url: 'https://a.example' }, { kind: 'link', url: 'https://b.example' }];
@@ -237,10 +253,10 @@ test('schema and runtime reject ambiguous actions, obsolete fields and invalid a
     m.companion = { cues: [{ at_ms: 100 }] };
   });
   rejectBoth('companion cue with multiple targets', m => {
-    m.companion = { cues: [{ at_ms: 100, tab: 'code', snippet: 'snip-1' }] };
+    m.companion = { cues: [{ at_ms: 100, tab: 'notes', snippet: 'snip-1' }] };
   });
   rejectBoth('top-level companion with multiple targets', m => {
-    m.companion = { open: true, tab: 'code', snippet: 'snip-1' };
+    m.companion = { open: true, tab: 'notes', snippet: 'snip-1' };
   });
 });
 
@@ -293,18 +309,19 @@ test('localized links preserve the manifest path and playback options', () => {
   assert.equal(fromLocale.page.href, 'https://webvideo.dev/examples/totality/index.html');
   assert.equal(fromLocale.manifest.href, 'https://webvideo.dev/examples/totality/webvideo.de.json');
 
-  const q = parsePlaybackQuery('?chapter=details&t=4.5&lang=de&cut=overview&panel=1&tab=code&snippet=s1&link=l1&captions=1');
+  const q = parsePlaybackQuery('?chapter=details&t=4.5&lang=de&cut=overview&panel=1&tab=notes&snippet=s1&link=l1&captions=1');
   assert.deepEqual(q, {
     chapter: 'details',
     startSec: 4.5,
     lang: 'de',
     cut: 'overview',
     panel: 'open',
-    tab: 'code',
+    tab: 'notes',
     snippet: 's1',
     link: 'l1',
     captions: true,
   });
+  assert.equal(parsePlaybackQuery('?tab=code').tab, undefined);
   assert.equal(parsePlaybackQuery('?panel=none').panel, 'none');
 });
 
@@ -345,7 +362,7 @@ test('malformed geometry, invalid intervals and dangling visual references are r
     [{ effects: [{ ...effect, kind: 'spotlight', target: { box } }] }, /spotlight.*targets/i],
     [{ effects: [{ ...effect, kind: 'highlight', visual: 'missing', target: { box } }] }, /missing visual/i],
     [{ companion: { cues: [{ at_ms: 500, snippet: 'ghost' }] } }, /missing snippet/i],
-    [{ companion: { cues: [{ at_ms: 500, tab: 'code', snippet: 's1' }] }, chapters: [chapter('c1', 0, 1000, { snippets: [{ id: 's1', kind: 'code', code: '{}' }] })] }, /at most one of tab, chapter, snippet, or link/i],
+    [{ companion: { cues: [{ at_ms: 500, tab: 'notes', snippet: 's1' }] }, chapters: [chapter('c1', 0, 1000, { snippets: [{ id: 's1', kind: 'code', code: '{}' }] })] }, /at most one of tab, chapter, snippet, or link/i],
   ]) {
     assert.match(validateWebVideoManifest(manifest(fields)) ?? '', reason);
   }
@@ -359,7 +376,7 @@ test('malformed geometry, invalid intervals and dangling visual references are r
 test('share URLs strip embed-only params, detect loopback hosts, and render deterministic vector QR SVGs', () => {
   const clean = buildShareUrl(
     'https://example.org/demo/index.html?embed=1&controls=hidden&background=transparent&_wv_rev=42&theme=light',
-    { chapter: 'intro', startSec: '12.5', panel: true, tab: 'code', captions: true, cut: 'short', lang: 'en' },
+    { chapter: 'intro', startSec: '12.5', panel: true, tab: 'notes', captions: true, cut: 'short', lang: 'en' },
   );
   assert.equal(clean.searchParams.has('embed'), false);
   assert.equal(clean.searchParams.has('controls'), false);
@@ -369,12 +386,12 @@ test('share URLs strip embed-only params, detect loopback hosts, and render dete
   assert.equal(clean.searchParams.get('chapter'), 'intro');
   assert.equal(clean.searchParams.get('t'), '12.5');
   assert.equal(clean.searchParams.get('panel'), '1');
-  assert.equal(clean.searchParams.get('tab'), 'code');
+  assert.equal(clean.searchParams.get('tab'), 'notes');
   assert.equal(clean.searchParams.get('captions'), '1');
   assert.equal(clean.searchParams.get('cut'), 'short');
   assert.equal(clean.searchParams.get('lang'), 'en');
 
-  const withSnippet = buildShareUrl(clean.href, { panel: true, tab: 'code', snippet: 's1' });
+  const withSnippet = buildShareUrl(clean.href, { panel: true, tab: 'notes', snippet: 's1' });
   assert.equal(withSnippet.searchParams.get('panel'), '1');
   assert.equal(withSnippet.searchParams.get('snippet'), 's1');
   assert.equal(withSnippet.searchParams.has('tab'), false);
