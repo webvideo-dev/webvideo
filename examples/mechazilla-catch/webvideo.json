@@ -434,8 +434,8 @@
         {
           "id": "catch-rules",
           "kind": "note",
-          "label": "Catch rules",
-          "text": "Reach the arms with exactly one engine running. Keep it on until the arms lock. Engines cannot restart after cutoff.\n\nDescent ≤ 3 m/s\nSideways speed ≤ 2.5 m/s\nPin offset ≤ 2 m\nTilt ≤ 4°\n\nLeft hand: drag in the crosshair zone (or use the Gimbal & Thrust sliders / A, D, W, S) to steer and control thrust.\n\nRight hand: tap the red Cut Engine button or press O to shut down engines one by one (or use 1, 2, 3 individually)."
+          "label": "Catch rules & shortcuts",
+          "text": "Reach the arms with exactly one engine running. Keep it on until the arms lock. Engines cannot restart after cutoff.\n\nCatch limits:\n• Descent ≤ 3 m/s\n• Sideways speed ≤ 2.5 m/s\n• Pin offset ≤ 2 m\n• Tilt ≤ 4°\n\nTouch / pointer:\n• Left hand: drag in the crosshair zone (or use the Gimbal & Thrust sliders) to steer and control thrust.\n• Right hand: tap the red Cut Engine button (1 → 3 → 2) or tap 1, 2, 3 individually.\n\nKeyboard shortcuts:\n• A / D or ← / → — Steer gimbal\n• W / S or ↑ / ↓ — Increase / decrease thrust\n• O — Cut next engine (1 → 3 → 2)\n• 1, 2, 3 — Cut individual engine\n• R — Retry / replay from 18 m\n• T — Toggle Catch Rules / Companion\n• Space — Resume video / play-pause\n• M — Mute / unmute\n• F — Fullscreen"
         }
       ],
       "links": []
@@ -911,13 +911,13 @@
     },
     {
       "path": "views/catch/catch.css",
-      "bytes": 12949,
-      "sha256": "03d16bd6962acd59035d37d8e4eac474eb08bb4a2088e807d31f7cbecc6004f3"
+      "bytes": 13309,
+      "sha256": "3f2d42839c6ed0fb00326b3c50cf9a8a17320d04c4237f6d49f5d264bcf1e30c"
     },
     {
       "path": "views/catch/catch.js",
-      "bytes": 15659,
-      "sha256": "ebcc13ebd31b388494c2b58b69a6fcb4c9c008d3c62f3cbc6f67fd8638269523"
+      "bytes": 15931,
+      "sha256": "3c3c9d9b3f11499a6c4e3e54a56c573adff482350f2d5cab2a807983f8cfacd0"
     },
     {
       "path": "views/catch/flight.js",
@@ -926,8 +926,8 @@
     },
     {
       "path": "views/catch/index.html",
-      "bytes": 4955,
-      "sha256": "b69f76cd1e9170b7df1e8681d71bd52ac8d548e6f5705c2181779881047ad45d"
+      "bytes": 5054,
+      "sha256": "8482d0f32516f1b3727bef4d3fadda5e8b16db666db103da78c58fc1e81fa0a0"
     },
     {
       "path": "views/catch/scene.js",

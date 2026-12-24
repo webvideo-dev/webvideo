@@ -256,7 +256,17 @@ p { margin: .35vw 0 0; color: #e6ecf2 }
 #result-actions:not([hidden]) {
   display: flex; justify-content: center; gap: .55vw; margin-top: .75vw; white-space: nowrap;
 }
-#result-actions button { flex: 1; padding: .6vw .8vw; font-size: 1.05vw }
+#result-actions button {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: .45vw;
+  padding: .6vw .8vw; font-size: 1.05vw;
+}
+.btn-key {
+  flex: none; display: grid; place-items: center;
+  min-width: 1.48vw; height: 1.48vw; padding: 0 .34vw;
+  border-radius: .32vw;
+  background: #0c182624; border: 1px solid #0c18264d;
+  color: #0c1826; font: 700 .78vw Inter, sans-serif; line-height: 1;
+}
 #resume { background: #ffb45614; border-color: var(--amber); color: var(--amber) }
 
 @media (pointer: coarse) {
@@ -294,7 +304,7 @@ p { margin: .35vw 0 0; color: #e6ecf2 }
   #engines button { font-size: 1.38vw; min-height: 4.2vw }
   #cut-next { min-height: 5.3vw; padding: .75vw 1vw }
   .cut-copy { flex: initial }
-  .cut-key, .desktop-only { display: none }
+  .cut-key, .btn-key, .desktop-only { display: none }
   .cut-led { width: 1.32vw; height: 1.32vw }
   #cut-title { font-size: 1.4vw }
   #cut-sub { font-size: .9vw }
