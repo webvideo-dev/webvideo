@@ -926,8 +926,8 @@
     },
     {
       "path": "views/catch/index.html",
-      "bytes": 5054,
-      "sha256": "8482d0f32516f1b3727bef4d3fadda5e8b16db666db103da78c58fc1e81fa0a0"
+      "bytes": 5062,
+      "sha256": "f973941b1494bcf69c872b6a786e27731646d89fb7524249ab1e7b1a84c3ba81"
     },
     {
       "path": "views/catch/scene.js",
