@@ -42,12 +42,12 @@ body.live #flight { cursor: crosshair }
 }
 .brand img { width: 3.8vw }
 header, .glass { position: absolute; pointer-events: none }
-header { left: 4.2%; top: 8% }
+header { right: 4.2%; top: 24%; width: 24vw }
 .eyebrow, label, #count, #phase, .axis, #angle {
   font-size: .92em; font-weight: 680; text-transform: uppercase; letter-spacing: .1em;
 }
 .eyebrow { letter-spacing: .19em }
-header h2 { margin: .72vw 0 .85vw; font-size: 3.18vw; line-height: 1.07; letter-spacing: -.05em; font-weight: 670 }
+header h2 { margin: .72vw 0 .85vw; font-size: 3.05vw; line-height: 1.07; letter-spacing: -.05em; font-weight: 670 }
 #phase, #count { color: var(--amber) }
 #phase::before {
   content: ""; display: inline-block; vertical-align: .12em; width: .56em; height: .56em;
@@ -60,7 +60,7 @@ header h2 { margin: .72vw 0 .85vw; font-size: 3.18vw; line-height: 1.07; letter-
   box-shadow: 0 .7vw 2.2vw #06172933;
 }
 .line, .axis { display: flex; align-items: center; justify-content: space-between }
-.readouts { width: 22vw; left: 4.2%; top: 29% }
+.readouts { width: 24vw; right: 4.2%; top: 43% }
 .readouts .line { height: 3.43vw }
 .readouts span, label, .axis { color: var(--muted) }
 .readouts span { font-size: 1.04vw }
@@ -76,7 +76,7 @@ b.good, #count.armed, #angle, #status { color: var(--mint) }
   mask-image: repeating-linear-gradient(90deg, black 0 4.35%, transparent 4.35% 5%);
 }
 .tank div { background: currentColor; width: var(--remaining); height: 100% }
-.panel { right: 4.2%; top: 8%; width: 24vw }
+.panel { left: 4.2%; top: 8%; width: 24vw }
 .instruments { display: flex; align-items: stretch; gap: .75vw; height: 14vw; margin: 1vw 0 }
 #detail {
   height: 100%; flex: 1 1 0; width: 0; object-fit: cover; min-width: 0;
@@ -143,23 +143,31 @@ p { margin: .45vw 0 0; color: #e6ecf2 }
 
 @media (pointer: coarse) {
   :root { font-size: 1.42vw }
-  .readouts { left: 3%; width: 25vw; top: 25% }
-  .readouts span { font-size: 1.35vw }
-  .panel { right: 2.5%; width: 27vw; top: 4% }
-  .thrust { font-size: 1.05vw }
+  header, .readouts { right: 3%; width: 25vw }
+  header { top: 27% }
+  .readouts, .panel { font-size: 1.72vw; padding: 1.2vw }
+  .readouts { top: 44.5% }
+  .readouts span { font-size: 1.52vw }
+  .readouts b { font-size: 2.22vw }
+  #hint { font-size: 1.56vw; line-height: 1.25 }
+  .panel { left: 2.5%; width: 27vw; top: 4% }
+  .thrust { font-size: 1.3vw }
+  .panel output { font-size: 1.62vw }
   .instruments { height: 15.6vw; margin: .7vw 0 }
   .steer { margin-top: .8vw }
   #fuel .line { height: 3vw }
   #reserve { font-size: 1.65vw }
   #throttle { width: 5.5vw }
-  #gimbal { height: 3.8vw }
-  button, #engines button { font-size: 1.75vw; min-height: 5.85vw }
-  #result-actions button { padding-inline: 1.25vw }
+  #gimbal { height: 5.5vw }
+  #gimbal::-webkit-slider-thumb { width: 2.2vw; height: 2.2vw }
+  #gimbal::-moz-range-thumb { width: 2.2vw; height: 2.2vw }
+  #engines button { font-size: 2vw; min-height: 7.25vw }
+  #result-actions button { font-size: 1.75vw; min-height: 5.85vw; padding-inline: 1.25vw }
   #result { top: 62% }
 }
 
 .rules {
-  right: 4.2%; bottom: 8%; width: 24vw; line-height: 1.45;
+  left: 4.2%; bottom: 8%; width: 24vw; line-height: 1.45;
   padding: 1.1vw 1.42vw; font-size: 1.05vw;
 }
 .rules strong {
@@ -168,5 +176,5 @@ p { margin: .45vw 0 0; color: #e6ecf2 }
 }
 .live #engines button:disabled { cursor: default; opacity: .6 }
 @media (pointer: coarse) {
-  .rules { right: 2.5%; width: 27vw; bottom: 5%; font-size: 1.48vw; line-height: 1.2 }
+  .rules { left: 2.5%; width: 27vw; bottom: 4%; padding: 1vw 1.1vw; font-size: 1.68vw; line-height: 1.18 }
 }
