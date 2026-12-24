@@ -1,5 +1,10 @@
 # WebVideo changelog
 
+## 1.10.1
+
+- fix(webkit): fix iPad SVG loupe, Raptor plume compositing, Turbofan X-Ray touch, and Starship rules cue (#193)
+- fix(examples): let players steer and cut engines together in Catch the Starship (#194)
+
 ## 1.10.0
 
 - feat(player): enter interactive pause directly on deep links and chapter jumps (#192)
