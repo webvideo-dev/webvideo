@@ -1802,7 +1802,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         },
         onNavigate: targetMs => {
           if (buildRev !== revisionId) return;
-          seek(targetMs);
+          const keepPause = !playing && pauseReason === 'interaction';
+          seek(targetMs, keepPause ? { preserveInteractionPauses: true, keepInteractionPause: true } : undefined);
         },
         onShortcutKey: key => {
           if (buildRev !== revisionId) return;
@@ -2440,6 +2441,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     options?: {
       preserveInteractionPauses?: boolean;
       restoreInteractionPauses?: TriggeredPausesSnapshot;
+      keepInteractionPause?: boolean;
       fromCompanion?: boolean;
     },
   ): void {
@@ -2468,11 +2470,21 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       syncDeterministicCompanionTarget(elapsedMs);
     }
     renderFrame(elapsedMs, true);
+    const keepPause = !playing
+      && Boolean(options?.keepInteractionPause)
+      && pauseReason === 'interaction'
+      && Boolean(stageEl.querySelector('.wv-layer.wv-interactive'));
     if (isActivelyPlaying()) {
       syncAudio(elapsedMs, true);
       anchorPlaybackClock(elapsedMs);
+    } else if (keepPause) {
+      syncAudio(elapsedMs, false);
+      rootStage?.maintainAudioWindow(elapsedMs, false, playbackRate, true);
     } else {
-      if (!playing) pauseReason = 'user';
+      if (!playing) {
+        pauseReason = 'user';
+        if (options?.keepInteractionPause) rootStage?.resetInteractionPauses();
+      }
       stopAllAudio();
       rootStage?.maintainAudioWindow(elapsedMs, playing && !waitingForVideo && !scrubDragging, playbackRate, true);
     }

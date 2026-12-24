@@ -417,15 +417,6 @@
           ]
         }
       ],
-      "snippets": [],
-      "links": []
-    },
-    {
-      "id": "catch",
-      "title": "Tower catch",
-      "start_ms": 11000,
-      "end_ms": 21500,
-      "transcript": [],
       "snippets": [
         {
           "id": "catch-rules",
@@ -434,6 +425,15 @@
           "text": "Reach the arms with exactly one engine running. Keep it on until the arms lock. Engines cannot restart after cutoff.\n\nDescent ≤ 3 m/s\nSideways speed ≤ 2.5 m/s\nPin offset ≤ 2 m\nTilt ≤ 4°\n\nSteer with A/D and adjust thrust with W/S. Press 1, 2 or 3 to cut off an engine.\n\nYou can also drag to fly and tap an engine to cut it off."
         }
       ],
+      "links": []
+    },
+    {
+      "id": "catch",
+      "title": "Tower catch",
+      "start_ms": 11000,
+      "end_ms": 21500,
+      "transcript": [],
+      "snippets": [],
       "links": []
     },
     {
@@ -465,9 +465,13 @@
   "companion": {
     "cues": [
       {
-        "at_ms": 11000,
+        "at_ms": 3000,
         "open": true,
-        "tab": "notes"
+        "snippet": "catch-rules"
+      },
+      {
+        "at_ms": 11000,
+        "open": false
       },
       {
         "at_ms": 21500,
@@ -894,8 +898,8 @@
     },
     {
       "path": "views/catch/catch.css",
-      "bytes": 7960,
-      "sha256": "430222f65da25ff81a6a1efb871f46bbfe3977c78ae7d2419a2c77bbd2ff0da7"
+      "bytes": 8013,
+      "sha256": "e30cd3689a51e0ccca9eb4921cc51ef1697c341ee5ccea46acf9b840f858e645"
     },
     {
       "path": "views/catch/catch.js",
@@ -914,8 +918,8 @@
     },
     {
       "path": "views/catch/scene.js",
-      "bytes": 9041,
-      "sha256": "fb2eefbe81e8458ed29f7aec8301ed41ebb6c8615b8349237e21e1ca180b199f"
+      "bytes": 11869,
+      "sha256": "011e55a888aba49508e3d9941725d9fbe073c69135a8cd2e4cb173c6429fd6f8"
     },
     {
       "path": "views/catch/sound.js",

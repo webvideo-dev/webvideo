@@ -16,7 +16,7 @@
 }
 * { box-sizing: border-box }
 body { margin: 0; overflow: hidden; background: #102640; touch-action: none }
-video { position: absolute; width: 1px; height: 1px; opacity: .01 }
+video { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: .001; pointer-events: none; z-index: -1 }
 #flight { position: absolute; inset: 0; width: 100%; height: 100%; outline: none }
 body.live #flight { cursor: crosshair }
 .opening :is(header, .glass), body:not(.opening) #title { display: none }

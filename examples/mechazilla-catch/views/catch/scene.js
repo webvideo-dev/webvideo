@@ -42,17 +42,100 @@ function light(ctx, x, y, radius, alpha) {
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 }
 
-function exhaust(ctx, f, i) {
-  ctx.globalCompositeOperation = 'screen';
-  if (f.engines[i] && f.throttle > 0) {
-    if (plume.readyState >= 2) {
-      ctx.globalAlpha = Math.min(1, 0.4 + f.throttle);
-      ctx.drawImage(plume, -72, -1, 144, 288 * (0.32 + f.throttle * 0.87));
+const PLUME_W = 144;
+const PLUME_H = 288;
+const plumeRaw = document.createElement('canvas');
+plumeRaw.width = PLUME_W;
+plumeRaw.height = PLUME_H;
+const plumeRawCtx = plumeRaw.getContext('2d', { willReadFrequently: true });
+const plumeKeyed = document.createElement('canvas');
+plumeKeyed.width = PLUME_W;
+plumeKeyed.height = PLUME_H;
+const plumeKeyedCtx = plumeKeyed.getContext('2d');
+let hasKeyedPlume = false;
+let lastPlumeKeyedTime = -1;
+
+function syncKeyedPlume() {
+  if (!plumeRawCtx || !plumeKeyedCtx || plume.readyState < 2 || plume.videoWidth <= 0) return;
+  const t = plume.currentTime;
+  if (hasKeyedPlume && Math.abs(t - lastPlumeKeyedTime) <= 0.004) return;
+  try {
+    plumeRawCtx.clearRect(0, 0, PLUME_W, PLUME_H);
+    plumeRawCtx.drawImage(plume, 0, 0, PLUME_W, PLUME_H);
+    const img = plumeRawCtx.getImageData(0, 0, PLUME_W, PLUME_H);
+    const d = img.data;
+    let peak = 0;
+    for (let p = 0; p < d.length; p += 4) {
+      const r = d[p], g = d[p + 1], b = d[p + 2];
+      const m = r > g ? (r > b ? r : b) : (g > b ? g : b);
+      if (m > peak) peak = m;
+      if (m <= 8) {
+        d[p + 3] = 0;
+      } else {
+        const a = m < 22 ? Math.round(((m - 8) / 14) * m) : m;
+        const s = 255 / m;
+        d[p] = Math.min(255, (r * s + 0.5) | 0);
+        d[p + 1] = Math.min(255, (g * s + 0.5) | 0);
+        d[p + 2] = Math.min(255, (b * s + 0.5) | 0);
+        d[p + 3] = a;
+      }
     }
+    if (peak > 24) {
+      plumeKeyedCtx.putImageData(img, 0, 0);
+      hasKeyedPlume = true;
+      lastPlumeKeyedTime = t;
+    }
+  } catch {
+    // Fallback procedural plume handles unavailable frames
+  }
+}
+
+function drawProceduralPlume(ctx, f, h) {
+  const pulse = 0.94 + 0.06 * Math.sin(f.time * 48);
+  const len = h * 0.72 * pulse;
+  const outer = ctx.createLinearGradient(0, 0, 0, len);
+  outer.addColorStop(0, 'rgba(255, 224, 150, 0.92)');
+  outer.addColorStop(0.28, 'rgba(255, 146, 56, 0.72)');
+  outer.addColorStop(0.68, 'rgba(168, 92, 210, 0.28)');
+  outer.addColorStop(1, 'rgba(90, 60, 180, 0)');
+  ctx.fillStyle = outer;
+  ctx.beginPath();
+  ctx.moveTo(-7.5, 0);
+  ctx.quadraticCurveTo(-13, len * 0.36, 0, len);
+  ctx.quadraticCurveTo(13, len * 0.36, 7.5, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  const core = ctx.createLinearGradient(0, 0, 0, len * 0.58);
+  core.addColorStop(0, 'rgba(255, 252, 240, 0.98)');
+  core.addColorStop(0.55, 'rgba(255, 210, 135, 0.74)');
+  core.addColorStop(1, 'rgba(255, 140, 50, 0)');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.moveTo(-4.5, 0);
+  ctx.quadraticCurveTo(-6, len * 0.25, 0, len * 0.58);
+  ctx.quadraticCurveTo(6, len * 0.25, 4.5, 0);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function exhaust(ctx, f, i) {
+  ctx.globalCompositeOperation = 'source-over';
+  if (f.engines[i] && f.throttle > 0) {
+    const h = 288 * (0.32 + f.throttle * 0.87);
+    ctx.globalAlpha = Math.min(1, 0.4 + f.throttle);
+    if (hasKeyedPlume) {
+      ctx.drawImage(plumeKeyed, -72, -1, 144, h);
+    } else {
+      drawProceduralPlume(ctx, f, h);
+    }
+    ctx.globalAlpha = 1;
     light(ctx, 0, 3, 10, 0.65);
   }
   const age = f.time - f.cuts[i];
   if (age >= 0 && age < 0.35) light(ctx, 0, age * 65, 8 + age * 46, 1 - age / 0.35);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 function drawShip(f) {
@@ -217,6 +300,7 @@ function explosion(crash, time) {
 }
 
 export function draw(f, zoom) {
+  syncKeyedPlume();
   // Reveal the full landing corridor from a closer view of the same approach.
   main.save();
   main.translate(-525 * zoom, 0);
