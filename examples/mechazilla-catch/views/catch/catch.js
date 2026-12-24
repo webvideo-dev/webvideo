@@ -13,8 +13,12 @@ const plume = byId('plume');
 const fuel = byId('fuel');
 const throttle = byId('throttle');
 const gimbal = byId('gimbal');
+const reticlePip = byId('reticle-pip');
+const cutNextBtn = byId('cut-next');
 const buttons = [...document.querySelectorAll('#engines button')];
 const touchControls = matchMedia('(pointer: coarse)');
+// Cut outer engines 1 and 3 first so the single remaining landing engine (2) stays centered.
+const CUT_ORDER = [0, 2, 1];
 const keys = new Set();
 let paused = true;
 let flight = scripted(0);
@@ -27,25 +31,32 @@ let lastFrame;
 let animation;
 let steering = 0;
 let loaded = false;
+let lastTouchCutAt = -1e9;
 
 function write(id, text) {
   const node = byId(id);
-  if (node.textContent !== text) node.textContent = text;
+  if (node && node.textContent !== text) node.textContent = text;
 }
 
 function decimal(value) {
   return Math.abs(value) < 0.05 ? '0.0' : value.toFixed(1);
 }
 
+function nextCutEngineIndex(f = flight) {
+  return CUT_ORDER.find(i => f.engines[i]);
+}
+
 function render() {
   if (!loaded) return;
   draw(flight, zoom);
   byId('handoff').hidden = !live || started;
+  document.body.classList.toggle('dragging', Boolean(drag));
   if (opening) return;
   const f = flight;
   const caught = f.armClose === 1;
   const offset = pinOffset(f);
   const active = running(f);
+  const litEngines = f.engines.filter(Boolean).length;
   write('height', decimal(f.y));
   write('speed', decimal(f.vy));
   write('pitch', decimal(f.pitch));
@@ -62,11 +73,20 @@ function render() {
   }
   write('count', active + ' FIRING');
   byId('count').classList.toggle('armed', active === 1);
-  write('angle', decimal(f.gimbal) + '°');
+  const shownAngle = steering || f.gimbal;
+  write('angle', decimal(shownAngle) + '°');
   write('power', Math.round(f.throttle * 100) + '%');
   throttle.value = Math.round(f.throttle * 100);
-  gimbal.value = steering || f.gimbal;
+  gimbal.value = shownAngle;
   throttle.style.setProperty('--fill', throttle.value + '%');
+
+  if (reticlePip) {
+    const px = (shownAngle / 15) * 32;
+    const py = (0.5 - f.throttle) * 44;
+    reticlePip.style.setProperty('--pip-x', px.toFixed(1) + '%');
+    reticlePip.style.setProperty('--pip-y', py.toFixed(1) + '%');
+  }
+
   const controllable = live && f.fuel > 0 && !f.miss && f.contact === null;
   throttle.disabled = gimbal.disabled = !controllable;
   buttons.forEach((button, i) => {
@@ -79,13 +99,27 @@ function render() {
     button.disabled = !controllable || !f.engines[i];
   });
 
+  const nextIdx = nextCutEngineIndex(f);
+  cutNextBtn.disabled = !controllable || nextIdx === undefined;
+  cutNextBtn.classList.toggle('caution', litEngines === 1 && controllable);
+  if (nextIdx === undefined) {
+    write('cut-title', 'All Engines Off');
+    write('cut-sub', 'No restarts after cutoff');
+  } else if (litEngines === 1) {
+    write('cut-title', 'Cut Final Engine');
+    write('cut-sub', `Keep Raptor ${nextIdx + 1} lit for catch`);
+  } else {
+    write('cut-title', 'Cut Engine');
+    write('cut-sub', `Shut down Raptor ${nextIdx + 1} · ${litEngines} → ${litEngines - 1}`);
+  }
+
   let phase = f.time <= handoff ? 'Final approach' : 'Catch replay';
   let hint = 'Catch on one engine at 3 m/s or less.';
   if (live) {
     phase = 'Manual control';
     if (!started) hint = touchControls.matches
-      ? 'Drag to steer. Tap engines with another finger.'
-      : 'Drag or use A/D and W/S. Cut to one engine with 1–3.';
+      ? 'Left thumb: drag to steer. Right thumb: red cutoff.'
+      : 'Drag or A/D + W/S to fly. Press O (or 1–3) to cut engines.';
     else if (f.fuel === 0) {
       phase = 'Free fall';
       hint = 'Fuel depleted. All engines off.';
@@ -107,7 +141,9 @@ function render() {
   }
   write('phase', phase);
   write('hint', hint);
-  byId('result').hidden = !caught && !f.miss;
+  const roundOver = caught || Boolean(f.miss);
+  byId('reticle').hidden = !live || roundOver;
+  byId('result').hidden = !roundOver;
   byId('result').classList.toggle('missed', !!f.miss);
   write('status', f.crash ? 'IMPACT' : f.miss ? 'CATCH MISSED' : 'Starship has landed');
   write('reason', f.miss);
@@ -127,6 +163,7 @@ function reset() {
   started = false;
   lastFrame = undefined;
   if (plume.paused) plume.play().catch(() => {});
+  window.focus();
   canvas.focus({ preventScroll: true });
   render();
 }
@@ -140,10 +177,16 @@ function begin() {
 }
 
 function cutOff(i) {
-  if (!flight.engines[i] || !begin()) return;
+  if (i === undefined || !flight.engines[i] || !begin()) return;
   flight.engines[i] = false;
   flight.cuts[i] = flight.time;
   impact();
+  render();
+}
+
+function cutNextEngine() {
+  const nextIdx = nextCutEngineIndex();
+  if (nextIdx !== undefined) cutOff(nextIdx);
 }
 
 function tick(now) {
@@ -187,6 +230,26 @@ buttons.forEach((button, i) => {
   // Mouse, keyboard and accessibility activation. cutOff ignores a duplicate click.
   button.addEventListener('click', () => cutOff(i));
 });
+
+cutNextBtn.addEventListener('pointerup', event => {
+  if (event.pointerType === 'touch' && cutNextBtn.contains(document.elementFromPoint(event.clientX, event.clientY))) {
+    lastTouchCutAt = performance.now();
+    cutNextEngine();
+  }
+});
+cutNextBtn.addEventListener('click', event => {
+  if (event.detail > 0 && performance.now() - lastTouchCutAt < 450) return;
+  cutNextEngine();
+});
+
+byId('rules-btn').addEventListener('click', event => {
+  event.preventDefault();
+  send({ type: 'webvideo:key', key: 't', code: 'KeyT' });
+});
+byId('top-resume').addEventListener('click', event => {
+  event.preventDefault();
+  if (paused) send({ type: 'webvideo:key', key: ' ', code: 'Space' });
+});
 byId('retry').addEventListener('click', () => {
   if (live) reset();
   else send({ type: 'webvideo:navigate', view: 'catch', step: 1 });
@@ -208,6 +271,7 @@ canvas.addEventListener('pointerdown', event => {
   if (event.button !== 0 || drag || !begin()) return;
   canvas.setPointerCapture(event.pointerId);
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY, power: flight.throttle };
+  render();
 });
 canvas.addEventListener('pointermove', event => {
   if (event.pointerId !== drag?.id || flight.miss || flight.contact !== null) return;
@@ -218,22 +282,55 @@ canvas.addEventListener('lostpointercapture', event => {
   if (event.pointerId === drag?.id) {
     drag = null;
     center();
+    render();
   }
 });
 // An unused tap in the flight area must not resume the host player.
 document.addEventListener('click', event => { if (live) event.preventDefault(); });
 
-window.addEventListener('keydown', event => {
-  if (!live || event.altKey || event.metaKey || event.ctrlKey) return;
+function onKeyDown(event) {
+  if (!live || !visible || event.altKey || event.metaKey || event.ctrlKey) return;
   const key = event.key.toLowerCase();
-  if (!['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown','1','2','3'].includes(key)) return;
+  if (!['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown','1','2','3','o'].includes(key)) return;
   event.preventDefault();
   if (event.repeat) return;
-  if (['1','2','3'].includes(key)) cutOff(Number(key) - 1);
+  if (key === 'o') cutNextEngine();
+  else if (['1','2','3'].includes(key)) cutOff(Number(key) - 1);
   else if (begin()) keys.add(key);
-});
-window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+}
+function onKeyUp(event) {
+  keys.delete(event.key.toLowerCase());
+}
+window.addEventListener('keydown', onKeyDown);
+window.addEventListener('keyup', onKeyUp);
 window.addEventListener('blur', clearInput);
+try {
+  if (parent && parent !== window && frameElement) {
+    const lifecycle = new AbortController();
+    window.addEventListener('pagehide', () => lifecycle.abort(), { once: true });
+    const rootNode = frameElement.getRootNode();
+    const host = rootNode.host;
+    const playerRoot = frameElement.closest('#webvideo-root') ?? rootNode;
+    const parentTargetEligible = event => {
+      const doc = parent.document;
+      const active = doc.activeElement;
+      const idleFocus = !active || active === doc.body || active === doc.documentElement;
+      const forThisPlayer = host
+        ? active === host || (idleFocus && doc.querySelectorAll('webvideo-player').length <= 1)
+        : idleFocus || Boolean(playerRoot?.contains?.(active));
+      if (!forThisPlayer || playerRoot?.querySelector?.('dialog[open]')) return false;
+      return !event.composedPath().some(node =>
+        typeof node?.matches === 'function' &&
+        node.matches('input, textarea, select, [contenteditable="true"], dialog[open], [role="menu"], [role="menuitem"], [role="menuitemradio"]')
+      );
+    };
+    parent.addEventListener('keydown', event => {
+      if (parentTargetEligible(event)) onKeyDown(event);
+    }, { capture: true, signal: lifecycle.signal });
+    parent.addEventListener('keyup', onKeyUp, { capture: true, signal: lifecycle.signal });
+    parent.addEventListener('blur', clearInput, { signal: lifecycle.signal });
+  }
+} catch {}
 // The player can hide this iframe on a direct seek into the finale.
 new IntersectionObserver(([entry]) => {
   visible = entry.isIntersecting;

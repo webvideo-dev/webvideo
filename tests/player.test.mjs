@@ -32,16 +32,17 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       type: 'webvideo:step', view: 'catch', step: 1, elapsedMs: 11000, playing: false, muted: true
     }, '*'))`);
     await waitFor(() => read("document.body.classList.contains('live')"));
-    const [knob, engine] = await read(`['#gimbal', '#engines button'].map((selector, i) => {
+    assert.ok(await read("Math.abs(document.querySelector('.panel').getBoundingClientRect().top - document.querySelector('.readouts').getBoundingClientRect().top) < 1"));
+    const [knob, engine, cutNext] = await read(`['#gimbal', '#engines button', '#cut-next'].map((selector, i) => {
       const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
-      return { id: i + 1, x: x + width / 2, y: y + height / 2 };
+      return { id: i === 0 ? 1 : 2, x: x + width / 2, y: y + height / 2 };
     })`);
     const right = { ...knob, x: knob.x + 60 };
     await touch('touchStart', knob);
     await touch('touchMove', right);
     await waitFor(() => read("document.querySelector('#gimbal').valueAsNumber > 5"));
     // Sliding off the button cancels the cutoff without ending the steering drag.
-    const away = { ...engine, x: engine.x + 250 };
+    const away = { ...engine, x: engine.x - 250 };
     await touch('touchStart', right, engine);
     await touch('touchMove', right, away);
     await touch('touchEnd', away);
@@ -52,10 +53,65 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     await waitFor(() => read("document.querySelector('#engines button').disabled"));
     assert.equal(await read("document.querySelector('#count').textContent"), '2 FIRING');
     assert.ok(await read("document.querySelector('#gimbal').valueAsNumber > 5"));
+    // Tapping the sequential red Cut Engine button cuts Raptor 3 next, leaving center Raptor 2 lit.
+    await touch('touchStart', right, cutNext);
+    await touch('touchEnd', cutNext);
+    await waitFor(() => read("document.querySelector('#count').textContent === '1 FIRING'"));
+    assert.equal(await read("document.querySelectorAll('#engines button')[1].disabled"), false);
+    assert.equal(await read("document.querySelectorAll('#engines button')[2].disabled"), true);
     await touch('touchMove', { ...knob, x: knob.x - 60 });
     await waitFor(() => read("document.querySelector('#gimbal').valueAsNumber < -5"));
     await touch('touchEnd');
     await waitFor(() => read("document.querySelector('#gimbal').valueAsNumber === 0"));
+
+    // Desktop keyboard shortcut 'O' cuts engines sequentially (1 -> 3 -> 2) from parent #webvideo-root
+    // or iframe focus while ignoring focused parent text inputs.
+    const { sessionId: deskSession, browserContextId: deskCtx } = await browser.openTab(cli.url + 'webvideo.json', errors);
+    t.after(() => browser.send('Target.disposeBrowserContext', { browserContextId: deskCtx }));
+    const readDesk = expression => browser.evaluate(deskSession, expression);
+    await waitFor(() => readDesk("document.readyState === 'complete'"));
+    await readDesk(`(() => {
+      document.body.innerHTML = '<div id="webvideo-root"><button id="rules" type="button">Catch Rules</button><input id="search" type="search"><iframe id="stage" src="/views/catch/index.html"></iframe></div>';
+    })()`);
+    await waitFor(() => readDesk("!!document.querySelector('#stage')?.contentDocument?.querySelector('#cut-next')"));
+    await readDesk(`(() => {
+      const win = document.querySelector('#stage').contentWindow;
+      return win.eval("import('./catch.js')").then(() => win.postMessage({
+        type: 'webvideo:step', view: 'catch', step: 1, elapsedMs: 11000, playing: false, muted: true
+      }, '*'));
+    })()`);
+    const pressO = async () => {
+      await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'o', code: 'KeyO', text: 'o' }, deskSession);
+      await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'o', code: 'KeyO' }, deskSession);
+    };
+    const firingState = () => readDesk(`(() => {
+      const doc = document.querySelector('#stage')?.contentDocument;
+      if (!doc || !doc.body.classList.contains('live')) return null;
+      return {
+        count: doc.querySelector('#count')?.textContent,
+        topDelta: Math.abs(doc.querySelector('.panel').getBoundingClientRect().top - doc.querySelector('.readouts').getBoundingClientRect().top),
+        off: [...doc.querySelectorAll('#engines button')].map(b => b.classList.contains('off')),
+        cutDisabled: doc.querySelector('#cut-next')?.disabled,
+      };
+    })()`);
+    await waitFor(async () => (await firingState())?.count === '3 FIRING');
+    assert.ok((await firingState()).topDelta < 1);
+    await pressO();
+    await waitFor(async () => (await firingState())?.count === '2 FIRING');
+    assert.deepEqual((await firingState()).off, [true, false, false]);
+    // Typing 'o' in a parent input (e.g. Companion search) must not cut an engine.
+    await readDesk(`document.querySelector('#search').focus()`);
+    await pressO();
+    assert.equal((await firingState()).count, '2 FIRING');
+    // Focusing a parent stage button (e.g. Catch Rules hotspot) still forwards 'O' to sequential cutoff.
+    await readDesk(`document.querySelector('#rules').focus()`);
+    await pressO();
+    await waitFor(async () => (await firingState())?.count === '1 FIRING');
+    assert.deepEqual((await firingState()).off, [true, false, true]);
+    await pressO();
+    await waitFor(async () => (await firingState())?.count === '0 FIRING');
+    assert.deepEqual(await firingState(), { count: '0 FIRING', topDelta: 0, off: [true, true, true], cutDisabled: true });
+
     assert.deepEqual(errors, []);
   });
 

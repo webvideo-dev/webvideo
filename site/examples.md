@@ -28,7 +28,7 @@ A five-minute narrated graphic-novel walkthrough built from sequential comic spr
 
 ## Catch the Starship
 
-A twenty-six-second (`1920×1080`) layered-render flight simulation that hands over live descent controls at `0:11`. Front and rear catch-arm WebP sequences sandwich the descending stainless-steel ship in true depth order while three gimballing sea-level Raptor nozzles composite a looping Mach-diamond plume (`screen` blend) with dynamic bounce lighting and per-engine Web Audio stems. Steer with `A`/`D` (or pointer/touch drag), set collective thrust with `W`/`S`, and permanently cut off engines one by one (`1`, `2`, `3` or tap an engine) to set the catch pins onto the arms at `≤ 3 m/s` on a single engine before propellant runs out—then replay the catch, retry a miss, or continue into the 2,400-drone WebGL finale.
+A twenty-six-second (`1920×1080`) layered-render flight simulation that hands over live descent controls at `0:11`. Front and rear catch-arm WebP sequences sandwich the descending stainless-steel ship in true depth order while three gimballing sea-level Raptor nozzles composite a looping RGBA-keyed Mach-diamond plume with dynamic bounce lighting and per-engine Web Audio stems. Steer with `A`/`D` (or left-hand pointer/touch drag in the crosshair zone), set collective thrust with `W`/`S`, and permanently cut off engines one by one (`O`, `1`, `2`, `3`, or the right-hand red **Cut Engine** button) to set the catch pins onto the arms at `≤ 3 m/s` on a single engine before propellant runs out—then replay the catch, retry a miss, or continue into the 2,400-drone WebGL finale.
 
 <Example src="/examples/mechazilla-catch/webvideo.json" title="Catch the Starship" featured />
 

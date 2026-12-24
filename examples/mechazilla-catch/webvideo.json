@@ -111,16 +111,29 @@
   ],
   "interactions": [
     {
+      "id": "open-rules",
+      "kind": "hotspot",
+      "visual": "approach",
+      "selector": "#rules-btn",
+      "start_ms": 11000,
+      "end_ms": 11050,
+      "label": "Catch Rules",
+      "actions": [
+        {
+          "kind": "reveal",
+          "snippet": "catch-rules"
+        }
+      ]
+    },
+    {
       "id": "handoff",
-      "kind": "cta",
+      "kind": "hotspot",
+      "visual": "approach",
+      "selector": "#top-resume",
       "start_ms": 11000,
       "end_ms": 11050,
       "pause": "start",
-      "label": "Resume Video",
-      "point": {
-        "x": 0.84,
-        "y": 0.12
-      },
+      "label": "Take control of Starship",
       "actions": [
         {
           "kind": "resume"
@@ -422,7 +435,7 @@
           "id": "catch-rules",
           "kind": "note",
           "label": "Catch rules",
-          "text": "Reach the arms with exactly one engine running. Keep it on until the arms lock. Engines cannot restart after cutoff.\n\nDescent ≤ 3 m/s\nSideways speed ≤ 2.5 m/s\nPin offset ≤ 2 m\nTilt ≤ 4°\n\nSteer with A/D and adjust thrust with W/S. Press 1, 2 or 3 to cut off an engine.\n\nYou can also drag to fly and tap an engine to cut it off."
+          "text": "Reach the arms with exactly one engine running. Keep it on until the arms lock. Engines cannot restart after cutoff.\n\nDescent ≤ 3 m/s\nSideways speed ≤ 2.5 m/s\nPin offset ≤ 2 m\nTilt ≤ 4°\n\nLeft hand: drag in the crosshair zone (or use the Gimbal & Thrust sliders / A, D, W, S) to steer and control thrust.\n\nRight hand: tap the red Cut Engine button or press O to shut down engines one by one (or use 1, 2, 3 individually)."
         }
       ],
       "links": []
@@ -898,13 +911,13 @@
     },
     {
       "path": "views/catch/catch.css",
-      "bytes": 8013,
-      "sha256": "e30cd3689a51e0ccca9eb4921cc51ef1697c341ee5ccea46acf9b840f858e645"
+      "bytes": 12949,
+      "sha256": "03d16bd6962acd59035d37d8e4eac474eb08bb4a2088e807d31f7cbecc6004f3"
     },
     {
       "path": "views/catch/catch.js",
-      "bytes": 11825,
-      "sha256": "b20d76ffcdd2577d4513ffffb36d31f3bdc2d1b009b9324e8775a35007b0ec02"
+      "bytes": 15659,
+      "sha256": "ebcc13ebd31b388494c2b58b69a6fcb4c9c008d3c62f3cbc6f67fd8638269523"
     },
     {
       "path": "views/catch/flight.js",
@@ -913,8 +926,8 @@
     },
     {
       "path": "views/catch/index.html",
-      "bytes": 3330,
-      "sha256": "a5f5640896a05486573d5749f93379f94133257552df3e3a8fcc7192a974666f"
+      "bytes": 4955,
+      "sha256": "b69f76cd1e9170b7df1e8681d71bd52ac8d548e6f5705c2181779881047ad45d"
     },
     {
       "path": "views/catch/scene.js",
