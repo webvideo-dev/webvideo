@@ -28,15 +28,17 @@
     display: block;
     cursor: none;
     touch-action: none;
+    z-index: 1;
   }
-  video#stack-video {
+  #stack-a, #stack-b {
     position: fixed;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
+    width: 2px;
+    height: 2px;
+    opacity: 0.001;
     pointer-events: none;
-    left: -10px;
-    top: -10px;
+    left: 0;
+    top: 0;
+    z-index: 0;
   }
   .toolbar {
     position: fixed;
@@ -169,8 +171,8 @@
 </style>
 </head>
 <body>
-<video id="stack-a" src="../../assets/video/ch2_xray_atlas.mp4" muted playsinline preload="auto" hidden></video>
-<video id="stack-b" src="../../assets/video/ch2_xray_atlas.mp4" muted playsinline preload="auto" hidden></video>
+<video id="stack-a" src="../../assets/video/ch2_xray_atlas.mp4" muted playsinline preload="auto"></video>
+<video id="stack-b" src="../../assets/video/ch2_xray_atlas.mp4" muted playsinline preload="auto"></video>
 <canvas id="stage"></canvas>
 
 <div class="toolbar" id="xray-toolbar">
@@ -262,6 +264,7 @@
   let W = 1280, H = 720, dpr = 1;
   let playing = true, live = false;
   let beautyImg = null;
+  let atlasPosterImg = null;
   let hasUploadedStack = false;
 
   // --- Phase-Locked Dual-<video> Genlock Relay (6.0s = 3x2.0s cycle MP4 -> 0.000 ms loop reset jump!) ---
@@ -715,14 +718,16 @@
 
     stepGenlockRelay();
     const activeIdx = hoveredStage >= 0 ? hoveredStage : lockedStage;
-    const canUploadVideo = live && !activeVid.seeking && activeVid.readyState >= 3 && activeVid.videoWidth > 0;
+    const canUploadVideo = live && !activeVid.seeking && activeVid.readyState >= 2 && activeVid.videoWidth > 0 && (!activeVid.paused || activeVid.currentTime > 0);
 
     if (gl && glProg) {
       if (canUploadVideo) {
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, texStack);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, activeVid);
-        hasUploadedStack = true;
+        try {
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, texStack);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, activeVid);
+          hasUploadedStack = true;
+        } catch {}
       }
 
       if (activeIdx !== uploadedContourIdx) {
@@ -753,11 +758,34 @@
     } else if (fallbackCtx) {
       // Graceful 2D canvas fallback for non-WebGL2 environments
       fallbackCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (canUploadVideo) {
-        const vw = activeVid.videoWidth * 0.5;
-        const vh = activeVid.videoHeight * 0.5;
-        fallbackCtx.drawImage(activeVid, 0, 0, vw, vh, 0, 0, W, H);
-      } else if (!hasUploadedStack && beautyImg) {
+      const atlasSrc = canUploadVideo ? activeVid : atlasPosterImg;
+      const srcW = canUploadVideo ? activeVid.videoWidth : (atlasPosterImg ? atlasPosterImg.naturalWidth : 0);
+      const srcH = canUploadVideo ? activeVid.videoHeight : (atlasPosterImg ? atlasPosterImg.naturalHeight : 0);
+      if (atlasSrc && srcW > 0 && srcH > 0) {
+        const qw = srcW * 0.5;
+        const qh = srcH * 0.5;
+        fallbackCtx.drawImage(atlasSrc, 0, 0, qw, qh, 0, 0, W, H);
+        if (live && lensRadius > 0.002) {
+          const cx = lensX * W;
+          const cy = lensY * H;
+          const radPx = lensRadius * Math.hypot(W, H) * 0.44;
+          const rx = mode === 'thermal' ? 0 : qw;
+          const ry = mode === 'thermal' ? qh : 0;
+          fallbackCtx.save();
+          fallbackCtx.beginPath();
+          fallbackCtx.arc(cx, cy, radPx, 0, Math.PI * 2);
+          fallbackCtx.clip();
+          fallbackCtx.drawImage(atlasSrc, rx, ry, qw, qh, 0, 0, W, H);
+          fallbackCtx.restore();
+          fallbackCtx.save();
+          fallbackCtx.strokeStyle = activeIdx >= 0 ? STAGES[activeIdx].color : (mode === 'thermal' ? '#fb923c' : '#38bdf8');
+          fallbackCtx.lineWidth = 2.5;
+          fallbackCtx.beginPath();
+          fallbackCtx.arc(cx, cy, radPx, 0, Math.PI * 2);
+          fallbackCtx.stroke();
+          fallbackCtx.restore();
+        }
+      } else if (beautyImg) {
         fallbackCtx.drawImage(beautyImg, 0, 0, W, H);
       }
     }
@@ -783,17 +811,33 @@
     }
   }
 
+  let activeDrag = null;
+
   canvas.addEventListener('pointermove', e => {
     if (!live) return;
+    if (activeDrag && e.pointerId === activeDrag.id) {
+      if (Math.hypot(e.clientX - activeDrag.x, e.clientY - activeDrag.y) > 8) {
+        activeDrag.moved = true;
+      }
+    }
     ensureAudio();
     onPointer(e);
   });
 
   canvas.addEventListener('pointerdown', e => {
     if (!live) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    activeDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
     ensureAudio();
     syncLoopVideo();
     onPointer(e);
+  });
+
+  canvas.addEventListener('pointerup', e => {
+    if (!live || !activeDrag || e.pointerId !== activeDrag.id) return;
+    const wasDrag = activeDrag.moved;
+    activeDrag = null;
+    if (wasDrag) return;
     const hit = lookupStageAt(targetX, targetY);
     if (hit >= 0) {
       lockedStage = hit;
@@ -811,7 +855,16 @@
     }
   });
 
-  canvas.addEventListener('pointerleave', () => {
+  canvas.addEventListener('pointercancel', e => {
+    if (activeDrag && e.pointerId === activeDrag.id) activeDrag = null;
+  });
+
+  document.addEventListener('click', e => {
+    if (live) e.preventDefault();
+  });
+
+  canvas.addEventListener('pointerleave', e => {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
     pointerInside = false;
     hoveredStage = -1;
     updateHudReadout();
@@ -843,6 +896,14 @@
           hoveredStage = -1;
           lockedStage = -1;
           lensRadius = 0;
+          updateHudReadout();
+        } else {
+          targetX = 0.48;
+          targetY = 0.50;
+          lensX = 0.48;
+          lensY = 0.50;
+          pointerInside = true;
+          hoveredStage = lookupStageAt(targetX, targetY);
           updateHudReadout();
         }
         syncLoopVideo();
@@ -908,23 +969,33 @@
 
   Promise.all([
     loadImg('../../assets/xray/beauty.webp'),
+    loadImg('../../assets/xray/atlas_poster.webp'),
     loadImg('../../assets/xray/part_id.png'),
     vidReadyP,
     document.fonts.ready,
-  ]).then(([bIm, idIm]) => {
+  ]).then(([bIm, aIm, idIm]) => {
     beautyImg = bIm;
+    atlasPosterImg = aIm;
     if (gl && bIm) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, texPoster);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bIm);
     }
-    if (gl && stackA.readyState >= 2 && stackA.videoWidth > 0) {
+    if (gl && aIm) {
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, texStack);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stackA);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, aIm);
       hasUploadedStack = true;
+    } else if (gl && stackA.readyState >= 2 && stackA.videoWidth > 0) {
+      try {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, texStack);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stackA);
+        hasUploadedStack = true;
+      } catch {}
     }
     if (idIm) buildIdLookupAndContours(idIm);
+    if (live && pointerInside) hoveredStage = lookupStageAt(targetX, targetY);
     updateHudReadout();
     window.parent.postMessage({ type: 'webvideo:applied', view: 'xray-lens', step: 0 }, '*');
   });

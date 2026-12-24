@@ -51,7 +51,7 @@
           "segments": [
             {
               "start_ms": 0,
-              "end_ms": 59150,
+              "end_ms": 56450,
               "volume": 1
             }
           ]
@@ -95,27 +95,27 @@
       "interactive_on_pause": true,
       "steps": [
         {
-          "at_ms": 38680,
+          "at_ms": 35980,
           "step": "scan"
         },
         {
-          "at_ms": 38720,
+          "at_ms": 36020,
           "step": "spec-fan"
         },
         {
-          "at_ms": 38735,
+          "at_ms": 36035,
           "step": "spec-compressor"
         },
         {
-          "at_ms": 38750,
+          "at_ms": 36050,
           "step": "spec-combustor"
         },
         {
-          "at_ms": 38765,
+          "at_ms": 36065,
           "step": "spec-turbine"
         },
         {
-          "at_ms": 38780,
+          "at_ms": 36080,
           "step": "spec-nozzle"
         }
       ],
@@ -125,7 +125,7 @@
           "segments": [
             {
               "start_ms": 0,
-              "end_ms": 59150,
+              "end_ms": 56450,
               "volume": 1
             }
           ]
@@ -159,7 +159,7 @@
           "segments": [
             {
               "start_ms": 0,
-              "end_ms": 59150,
+              "end_ms": 56450,
               "volume": 1
             }
           ]
@@ -1590,6 +1590,11 @@
       "sha256": "3e4d978e0cf433568ad4483e97c080deac2d8d962b132886d21dd964a0ce3071"
     },
     {
+      "path": "assets/xray/atlas_poster.webp",
+      "bytes": 116136,
+      "sha256": "194d0c2aeecd9caf980d603c48d2e11675bc77658805c828a656a449759b3282"
+    },
+    {
       "path": "assets/xray/beauty.webp",
       "bytes": 149220,
       "sha256": "2137a07ab16318079dbad438f53253aa4ebf25cc0233a407fd58f3085e7e5310"
@@ -1641,8 +1646,8 @@
     },
     {
       "path": "views/xray-lens/index.html",
-      "bytes": 31845,
-      "sha256": "a9c7f3ad2193cd5ac2b4489aa35be0017ad2a02bb26fb00f0b0f091231772486"
+      "bytes": 34614,
+      "sha256": "3c2d63b01f6a6c34480947afd819f7623603371107d912cbbb69d661e9edcf2c"
     }
   ]
 }

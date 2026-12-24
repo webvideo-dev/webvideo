@@ -5489,28 +5489,42 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
           chapter('catch', 4000, 10000),
         ],
         visuals: [
-          { id: 'sim', kind: 'html', src: 'sim.html', start_ms: 4000, end_ms: 10000, interactive_on_pause: true },
+          {
+            id: 'sim',
+            kind: 'html',
+            src: 'sim.html',
+            view: 'sim',
+            start_ms: 4000,
+            end_ms: 10000,
+            interactive_on_pause: true,
+            steps: [{ at_ms: 4200, step: 'inspect' }],
+          },
         ],
         interactions: [button('handoff', 4000, 4100, undefined, 'start')],
       }),
       files: {
-        'sim.html': '<!doctype html><button id="steer">Steer</button>',
+        'sim.html': '<!doctype html><button id="steer" onclick="parent.postMessage({type:\'webvideo:navigate\',view:\'sim\',step:\'inspect\'},\'*\')">Steer</button>',
       },
     });
 
-    const result = await run(async ({ get, play, advance, playing }) => {
+    const result = await run(async ({ get, play, advance, playing, until, share }) => {
       const heroHidden = get('#wv-hero').hidden;
       const pillHidden = get('#wv-interaction-pill').hidden;
       const wrapperInteractive = get('.wv-layer.wv-interactive') !== null;
+      await until(() => Boolean(get('.wv-layer.wv-interactive iframe')?.contentDocument?.querySelector('#steer')));
+      get('.wv-layer.wv-interactive iframe').contentDocument.querySelector('#steer').click();
+      await until(() => share().t === '4.2');
+      const pillStillVisibleAfterStepNav = !get('#wv-interaction-pill').hidden && !playing();
       await play();
       advance(2);
       const resumedPastPause = playing();
-      return { heroHidden, pillHidden, wrapperInteractive, resumedPastPause };
+      return { heroHidden, pillHidden, wrapperInteractive, pillStillVisibleAfterStepNav, resumedPastPause };
     });
 
     assert.equal(result.heroHidden, true);
     assert.equal(result.pillHidden, false);
     assert.equal(result.wrapperInteractive, true);
+    assert.equal(result.pillStillVisibleAfterStepNav, true);
     assert.equal(result.resumedPastPause, true);
   });
 });

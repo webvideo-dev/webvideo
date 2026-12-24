@@ -269,6 +269,8 @@ interface MediaLayerEntry {
   videoSeekTargetSec?: number;
   videoSeekGrace?: VideoSeekGrace;
   videoSeekRecovery?: VideoSeekRecovery;
+  loupeSvgCanvas?: HTMLCanvasElement;
+  loupeSvgSrc?: string;
 }
 
 interface SubVideoEntry {
@@ -1887,6 +1889,44 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       if (item.visual.kind === 'image' || item.visual.kind === 'svg') {
         const img = item.el as HTMLImageElement;
         if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+          const isSvg = item.visual.kind === 'svg'
+            || /\.svg(?:$|[?#])/i.test(img.src)
+            || /^data:image\/svg\+xml/i.test(img.src);
+          if (isSvg && typeof document !== 'undefined') {
+            const maxDim = 2560;
+            const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+            const cw = Math.max(1, Math.round(img.naturalWidth * ratio));
+            const ch = Math.max(1, Math.round(img.naturalHeight * ratio));
+            if (
+              !item.loupeSvgCanvas
+              || item.loupeSvgSrc !== img.src
+              || item.loupeSvgCanvas.width !== cw
+              || item.loupeSvgCanvas.height !== ch
+            ) {
+              const off = item.loupeSvgCanvas ?? document.createElement('canvas');
+              off.width = cw;
+              off.height = ch;
+              const offCtx = off.getContext('2d');
+              if (offCtx) {
+                offCtx.clearRect(0, 0, cw, ch);
+                offCtx.drawImage(img, 0, 0, cw, ch);
+                item.loupeSvgCanvas = off;
+                item.loupeSvgSrc = img.src;
+              }
+            }
+            if (item.loupeSvgCanvas) {
+              return {
+                source: item.loupeSvgCanvas,
+                naturalWidth: item.loupeSvgCanvas.width,
+                naturalHeight: item.loupeSvgCanvas.height,
+                visualBox,
+                fit,
+                crop,
+                scale,
+                rotationDeg,
+              };
+            }
+          }
           return {
             source: img,
             naturalWidth: img.naturalWidth,
@@ -4775,6 +4815,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           vid.removeAttribute('src');
           vid.load();
         } catch { /* ignore */ }
+      }
+      if (item.loupeSvgCanvas) {
+        item.loupeSvgCanvas.width = 0;
+        item.loupeSvgCanvas.height = 0;
+        item.loupeSvgCanvas = undefined;
       }
       item.effectCanvas.width = 0;
       item.effectCanvas.height = 0;
