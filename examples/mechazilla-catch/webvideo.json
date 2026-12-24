@@ -118,8 +118,8 @@
       "pause": "start",
       "label": "Resume Video",
       "point": {
-        "x": 0.145,
-        "y": 0.837
+        "x": 0.84,
+        "y": 0.12
       },
       "actions": [
         {
@@ -894,13 +894,13 @@
     },
     {
       "path": "views/catch/catch.css",
-      "bytes": 7547,
-      "sha256": "d9787a226049201bf45b3cd1c9a7469002116b02d3c198bf82d4666c2b3f5f3c"
+      "bytes": 7960,
+      "sha256": "430222f65da25ff81a6a1efb871f46bbfe3977c78ae7d2419a2c77bbd2ff0da7"
     },
     {
       "path": "views/catch/catch.js",
-      "bytes": 11235,
-      "sha256": "6993aa30b49b90984f01742d80b5250fc0a80d4748088298ac3c035607b4208d"
+      "bytes": 11825,
+      "sha256": "b20d76ffcdd2577d4513ffffb36d31f3bdc2d1b009b9324e8775a35007b0ec02"
     },
     {
       "path": "views/catch/flight.js",

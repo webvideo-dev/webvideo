@@ -1,9 +1,10 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { findBrowser, launchCdp } from './helpers/chromium.mjs';
+import { findBrowser, launchCdp, waitFor } from './helpers/chromium.mjs';
 import { button, chapter, cut, makeTestWebm, manifest, music } from './helpers/fixtures.mjs';
 import { openPlayer } from './helpers/player.mjs';
+import { startPlayCli } from './helpers/server.mjs';
 
 const chromium = findBrowser();
 const subvideo = options => ({
@@ -14,6 +15,49 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
   let browser;
   before(async () => { browser = await launchCdp(chromium); });
   after(async () => { await browser?.close(); });
+
+  test('Catch the Starship lets a second finger cut an engine without releasing the gimbal', async t => {
+    const cli = await startPlayCli('examples/mechazilla-catch');
+    t.after(() => cli.stop());
+    const errors = [];
+    const { sessionId, browserContextId } = await browser.openTab(cli.url + 'views/catch/index.html', errors);
+    t.after(() => browser.send('Target.disposeBrowserContext', { browserContextId }));
+    const read = expression => browser.evaluate(sessionId, expression);
+    const send = (method, params) => browser.send(method, params, sessionId);
+    const touch = (type, ...touchPoints) => send('Input.dispatchTouchEvent', { type, touchPoints });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 576, mobile: true, deviceScaleFactor: 1 });
+    await waitFor(() => read("document.readyState === 'complete' && !!document.querySelector('#gimbal')"));
+    await read(`import('./catch.js').then(() => window.postMessage({
+      type: 'webvideo:step', view: 'catch', step: 1, elapsedMs: 11000, playing: false, muted: true
+    }, '*'))`);
+    await waitFor(() => read("document.body.classList.contains('live')"));
+    const [knob, engine] = await read(`['#gimbal', '#engines button'].map((selector, i) => {
+      const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
+      return { id: i + 1, x: x + width / 2, y: y + height / 2 };
+    })`);
+    const right = { ...knob, x: knob.x + 60 };
+    await touch('touchStart', knob);
+    await touch('touchMove', right);
+    await waitFor(() => read("document.querySelector('#gimbal').valueAsNumber > 5"));
+    // Sliding off the button cancels the cutoff without ending the steering drag.
+    const away = { ...engine, x: engine.x + 250 };
+    await touch('touchStart', right, engine);
+    await touch('touchMove', right, away);
+    await touch('touchEnd', away);
+    await read('new Promise(requestAnimationFrame)');
+    assert.equal(await read("document.querySelector('#count').textContent"), '3 FIRING');
+    await touch('touchStart', right, engine);
+    await touch('touchEnd', engine);
+    await waitFor(() => read("document.querySelector('#engines button').disabled"));
+    assert.equal(await read("document.querySelector('#count').textContent"), '2 FIRING');
+    assert.ok(await read("document.querySelector('#gimbal').valueAsNumber > 5"));
+    await touch('touchMove', { ...knob, x: knob.x - 60 });
+    await waitFor(() => read("document.querySelector('#gimbal').valueAsNumber < -5"));
+    await touch('touchEnd');
+    await waitFor(() => read("document.querySelector('#gimbal').valueAsNumber === 0"));
+    assert.deepEqual(errors, []);
+  });
 
   test('embedded navigation reports source time while scrubber and chapter controls follow cut changes', async t => {
     const run = await openPlayer(t, browser, {

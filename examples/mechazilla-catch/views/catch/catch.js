@@ -14,6 +14,7 @@ const fuel = byId('fuel');
 const throttle = byId('throttle');
 const gimbal = byId('gimbal');
 const buttons = [...document.querySelectorAll('#engines button')];
+const touchControls = matchMedia('(pointer: coarse)');
 const keys = new Set();
 let paused = true;
 let flight = scripted(0);
@@ -82,7 +83,9 @@ function render() {
   let hint = 'Catch on one engine at 3 m/s or less.';
   if (live) {
     phase = 'Manual control';
-    if (!started) hint = 'Drag or use A/D and W/S. Cut to one engine with 1–3.';
+    if (!started) hint = touchControls.matches
+      ? 'Drag to steer. Tap engines with another finger.'
+      : 'Drag or use A/D and W/S. Cut to one engine with 1–3.';
     else if (f.fuel === 0) {
       phase = 'Free fall';
       hint = 'Fuel depleted. All engines off.';
@@ -173,7 +176,17 @@ function tick(now) {
   animation = requestAnimationFrame(tick);
 }
 
-buttons.forEach((button, i) => button.addEventListener('click', () => cutOff(i)));
+buttons.forEach((button, i) => {
+  // A second finger can release without a click while another finger steers.
+  // Touch capture still sends pointerup here if the finger slid off the button.
+  button.addEventListener('pointerup', event => {
+    if (event.pointerType === 'touch' && button.contains(document.elementFromPoint(event.clientX, event.clientY))) {
+      cutOff(i);
+    }
+  });
+  // Mouse, keyboard and accessibility activation. cutOff ignores a duplicate click.
+  button.addEventListener('click', () => cutOff(i));
+});
 byId('retry').addEventListener('click', () => {
   if (live) reset();
   else send({ type: 'webvideo:navigate', view: 'catch', step: 1 });
