@@ -137,7 +137,9 @@ function render() {
   }
   if (f.miss) {
     phase = 'Approach ended';
-    hint = 'Retry to take control from 18 m.';
+    hint = touchControls.matches
+      ? 'Retry to take control from 18 m.'
+      : 'Press R (or Retry) to take control from 18 m.';
   }
   write('phase', phase);
   write('hint', hint);
@@ -147,7 +149,7 @@ function render() {
   byId('result').classList.toggle('missed', !!f.miss);
   write('status', f.crash ? 'IMPACT' : f.miss ? 'CATCH MISSED' : 'Starship has landed');
   write('reason', f.miss);
-  write('retry', caught ? 'Replay' : 'Retry');
+  write('retry-label', caught ? 'Replay' : 'Retry');
   byId('result-actions').hidden = !paused;
 }
 
@@ -250,10 +252,11 @@ byId('top-resume').addEventListener('click', event => {
   event.preventDefault();
   if (paused) send({ type: 'webvideo:key', key: ' ', code: 'Space' });
 });
-byId('retry').addEventListener('click', () => {
+function retryFlight() {
   if (live) reset();
   else send({ type: 'webvideo:navigate', view: 'catch', step: 1 });
-});
+}
+byId('retry').addEventListener('click', retryFlight);
 byId('resume').addEventListener('click', event => {
   event.preventDefault();
   if (paused) send({ type: 'webvideo:key', key: ' ', code: 'Space' });
@@ -289,9 +292,14 @@ canvas.addEventListener('lostpointercapture', event => {
 document.addEventListener('click', event => { if (live) event.preventDefault(); });
 
 function onKeyDown(event) {
-  if (!live || !visible || event.altKey || event.metaKey || event.ctrlKey) return;
+  if (!visible || event.altKey || event.metaKey || event.ctrlKey) return;
   const key = event.key.toLowerCase();
-  if (!['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown','1','2','3','o'].includes(key)) return;
+  if (key === 'r' && (live || (paused && !byId('result').hidden))) {
+    event.preventDefault();
+    if (!event.repeat) retryFlight();
+    return;
+  }
+  if (!live || !['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown','1','2','3','o'].includes(key)) return;
   event.preventDefault();
   if (event.repeat) return;
   if (key === 'o') cutNextEngine();

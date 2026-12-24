@@ -111,6 +111,11 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     await pressO();
     await waitFor(async () => (await firingState())?.count === '0 FIRING');
     assert.deepEqual(await firingState(), { count: '0 FIRING', topDelta: 0, off: [true, true, true], cutDisabled: true });
+    // Shortcut 'R' resets/retries the attempt back to 3 firing Raptors from 18 m.
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'r', code: 'KeyR', text: 'r' }, deskSession);
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'r', code: 'KeyR' }, deskSession);
+    await waitFor(async () => (await firingState())?.count === '3 FIRING');
+    assert.deepEqual(await firingState(), { count: '3 FIRING', topDelta: 0, off: [false, false, false], cutDisabled: false });
 
     assert.deepEqual(errors, []);
   });
