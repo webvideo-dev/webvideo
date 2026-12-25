@@ -38,18 +38,30 @@ const FORWARDED_EVENTS = new Set([
 const activeFullscreenHosts = new Set<HTMLElement>();
 let savedDocOverflow: string | undefined;
 
+function isCoarseTouchViewport(): boolean {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(pointer: coarse)').matches;
+}
+
 function setHostFullscreenLock(host: HTMLElement, active: boolean): void {
   host.toggleAttribute('data-wv-fullscreen', active);
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   if (active) {
-    if (activeFullscreenHosts.size === 0) {
+    // On iOS Safari, mutating documentElement.style.overflow to 'hidden' makes the page
+    // non-scrollable and pops a collapsed Safari address bar back open. Keep overflow lock
+    // to desktop/fine-pointer viewports where classic scrollbars are visible.
+    const lockDocOverflow = !isCoarseTouchViewport();
+    if (activeFullscreenHosts.size === 0 && lockDocOverflow) {
       savedDocOverflow = root.style.overflow;
       root.style.overflow = 'hidden';
+    } else if ( !lockDocOverflow && typeof window !== 'undefined' && window.scrollY < 1) {
+      try { window.scrollTo(0, 1); } catch { /* ignore */ }
     }
     activeFullscreenHosts.add(host);
-  } else if (activeFullscreenHosts.delete(host) && activeFullscreenHosts.size === 0) {
-    root.style.overflow = savedDocOverflow ?? '';
+  } else if (activeFullscreenHosts.delete(host) && activeFullscreenHosts.size === 0 && savedDocOverflow !== undefined) {
+    root.style.overflow = savedDocOverflow;
     savedDocOverflow = undefined;
   }
 }
@@ -278,7 +290,7 @@ class WebVideoPlayerElement extends HTMLElement {
     const bgAttr = this.getAttribute('background')?.trim().toLowerCase();
     const hostBg = bgAttr === 'transparent' ? 'transparent' : theme === 'light' ? '#e6ecf2' : '#0b0f19';
     const scheme = bgAttr === 'transparent' ? 'normal' : theme === 'light' ? 'light' : 'dark';
-    const css = `:host{display:block;width:100%;aspect-ratio:${aspect};border-radius:var(--wv-radius,var(--sv-radius,12px));overflow:hidden;background:${hostBg};color-scheme:${scheme}}\niframe{display:block;width:100%;height:100%;border:0;background:${hostBg};color-scheme:${scheme};opacity:0;transition:opacity .16s ease}\niframe.ready{opacity:1}\n:host([data-wv-fullscreen]){position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;aspect-ratio:auto;border-radius:0;z-index:2147483647}`;
+    const css = `:host{display:block;width:100%;aspect-ratio:${aspect};border-radius:var(--wv-radius,var(--sv-radius,12px));overflow:hidden;background:${hostBg};color-scheme:${scheme}}\niframe{display:block;width:100%;height:100%;border:0;background:${hostBg};color-scheme:${scheme};opacity:0;transition:opacity .16s ease}\niframe.ready{opacity:1}\n:host([data-wv-fullscreen]){position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;aspect-ratio:auto;border-radius:0;overscroll-behavior:none;z-index:2147483647}`;
 
     if (!this.#frame) {
       shadow.innerHTML = `<style>${css}</style>`;

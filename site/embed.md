@@ -17,7 +17,7 @@ Point an `<iframe>` at a [published player page](/publishing#share-a-playable-pa
   allowfullscreen></iframe>
 ```
 
-Appending `?embed=1` optimizes the player chrome for embedded frames. For programmatic control (`play()`, `seek(ms)`, `setCut()`, `webvideo:interaction` events), use `<webvideo-player>`—see [Player API](/player-api).
+Appending `?embed=1` optimizes the player chrome for embedded frames. On host pages that support mobile or iPhone Safari fullscreen, include `viewport-fit=cover` in `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">` so viewport-filling fullscreen extends edge-to-edge behind notched safe areas. For programmatic control (`play()`, `seek(ms)`, `setCut()`, `webvideo:interaction` events), use `<webvideo-player>`—see [Player API](/player-api).
 
 ## Use a self-hosted shared player
 

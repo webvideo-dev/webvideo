@@ -55,29 +55,29 @@ function iconSvg(name: keyof typeof ICONS): string {
 }
 
 const playerCss = `
-:root { --wv-surface:#151d28; --wv-ink:#f1f5f9; --wv-ink-muted:color-mix(in srgb,var(--wv-ink) 74%,transparent); --wv-canvas:#0b0f19; --wv-line:#8996aa42; --wv-accent:#60a5fa; --wv-accent-ink:#0b0f19; --wv-font:system-ui,-apple-system,sans-serif; --wv-radius-sm:8px; --wv-radius-md:12px; --wv-radius-pill:999px; --wv-border-width:1px; --wv-shadow-sm:0 8px 20px rgba(0,0,0,0.35); --wv-shadow-md:0 12px 36px rgba(0,0,0,0.45); --wv-panel-width:clamp(300px,34vw,380px); --wv-interaction-surface:color-mix(in srgb,var(--wv-surface) 94%,transparent); --wv-interaction-surface-subtle:color-mix(in srgb,var(--wv-ink) 8%,var(--wv-surface)); --wv-interaction-surface-hover:color-mix(in srgb,var(--wv-ink) 14%,var(--wv-surface)); --wv-interaction-ink:var(--wv-ink); --wv-interaction-ink-muted:var(--wv-ink-muted); --wv-interaction-accent:var(--wv-accent); --wv-interaction-accent-ink:var(--wv-accent-ink); --wv-interaction-border:color-mix(in srgb,var(--wv-line) 100%,var(--wv-ink) 12%); --wv-interaction-border-width:var(--wv-border-width); --wv-interaction-font:var(--wv-font); --wv-interaction-radius:var(--wv-radius-md); --wv-interaction-control-radius:var(--wv-radius-sm); --wv-interaction-pill-radius:var(--wv-radius-pill); --wv-interaction-shadow:var(--wv-shadow-md), 0 0 0 1px rgba(0,0,0,0.24); --wv-interaction-shadow-sm:var(--wv-shadow-sm), 0 0 0 1px rgba(0,0,0,0.18); --wv-interaction-focus-ring:var(--wv-interaction-accent); --wv-interaction-padding:12px 14px; --wv-interaction-gap:8px }
-:root[data-theme=light] { color-scheme:light; --wv-surface:#ffffff; --wv-ink:#152234; --wv-canvas:#e6ecf2; --wv-line:#64748b38; --wv-shadow-sm:0 8px 20px rgba(15,23,42,0.16); --wv-shadow-md:0 12px 32px rgba(15,23,42,0.22); --wv-interaction-surface:color-mix(in srgb,var(--wv-surface) 95%,transparent); --wv-interaction-surface-subtle:color-mix(in srgb,var(--wv-ink) 6%,var(--wv-surface)); --wv-interaction-surface-hover:color-mix(in srgb,var(--wv-ink) 11%,var(--wv-surface)); --wv-interaction-border:color-mix(in srgb,var(--wv-line) 100%,var(--wv-ink) 10%); --wv-interaction-shadow:var(--wv-shadow-md), 0 0 0 1px rgba(15,23,42,0.08); --wv-interaction-shadow-sm:var(--wv-shadow-sm), 0 0 0 1px rgba(15,23,42,0.08) }
+:root { --wv-surface:#151d28; --wv-ink:#f1f5f9; --wv-ink-muted:color-mix(in srgb,var(--wv-ink) 74%,transparent); --wv-canvas:#0b0f19; --wv-line:#8996aa42; --wv-accent:#60a5fa; --wv-accent-ink:#0b0f19; --wv-footer-scrim:linear-gradient(to top,rgba(6,10,18,0.72) 0%,rgba(6,10,18,0.34) 62%,transparent 100%); --wv-font:system-ui,-apple-system,sans-serif; --wv-radius-sm:8px; --wv-radius-md:12px; --wv-radius-pill:999px; --wv-border-width:1px; --wv-shadow-sm:0 8px 20px rgba(0,0,0,0.35); --wv-shadow-md:0 12px 36px rgba(0,0,0,0.45); --wv-panel-width:clamp(300px,34vw,380px); --wv-interaction-surface:color-mix(in srgb,var(--wv-surface) 94%,transparent); --wv-interaction-surface-subtle:color-mix(in srgb,var(--wv-ink) 8%,var(--wv-surface)); --wv-interaction-surface-hover:color-mix(in srgb,var(--wv-ink) 14%,var(--wv-surface)); --wv-interaction-ink:var(--wv-ink); --wv-interaction-ink-muted:var(--wv-ink-muted); --wv-interaction-accent:var(--wv-accent); --wv-interaction-accent-ink:var(--wv-accent-ink); --wv-interaction-border:color-mix(in srgb,var(--wv-line) 100%,var(--wv-ink) 12%); --wv-interaction-border-width:var(--wv-border-width); --wv-interaction-font:var(--wv-font); --wv-interaction-radius:var(--wv-radius-md); --wv-interaction-control-radius:var(--wv-radius-sm); --wv-interaction-pill-radius:var(--wv-radius-pill); --wv-interaction-shadow:var(--wv-shadow-md), 0 0 0 1px rgba(0,0,0,0.24); --wv-interaction-shadow-sm:var(--wv-shadow-sm), 0 0 0 1px rgba(0,0,0,0.18); --wv-interaction-focus-ring:var(--wv-interaction-accent); --wv-interaction-padding:12px 14px; --wv-interaction-gap:8px }
+:root[data-theme=light] { color-scheme:light; --wv-surface:#ffffff; --wv-ink:#152234; --wv-canvas:#e6ecf2; --wv-line:#64748b38; --wv-footer-scrim:linear-gradient(to top,rgba(230,236,242,0.82) 0%,rgba(230,236,242,0.4) 62%,transparent 100%); --wv-shadow-sm:0 8px 20px rgba(15,23,42,0.16); --wv-shadow-md:0 12px 32px rgba(15,23,42,0.22); --wv-interaction-surface:color-mix(in srgb,var(--wv-surface) 95%,transparent); --wv-interaction-surface-subtle:color-mix(in srgb,var(--wv-ink) 6%,var(--wv-surface)); --wv-interaction-surface-hover:color-mix(in srgb,var(--wv-ink) 11%,var(--wv-surface)); --wv-interaction-border:color-mix(in srgb,var(--wv-line) 100%,var(--wv-ink) 10%); --wv-interaction-shadow:var(--wv-shadow-md), 0 0 0 1px rgba(15,23,42,0.08); --wv-interaction-shadow-sm:var(--wv-shadow-sm), 0 0 0 1px rgba(15,23,42,0.08) }
 * { box-sizing:border-box }
 html, body { margin:0; width:100%; height:100%; overflow:hidden; background:var(--wv-canvas); color:var(--wv-ink); font-family:var(--wv-font) }
 html.wv-transparent, .wv-transparent body, .wv-transparent #wv-workspace, .wv-transparent #wv-stage-col, .wv-transparent #wv-stage-wrap { background:transparent }
 #webvideo-root { position:relative; width:100%; height:100%; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) }
-html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior:none }
-#webvideo-root.wv-pseudo-fullscreen { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; z-index:2147483647; background:var(--wv-canvas); padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+html.wv-mobile-browser, html.wv-mobile-browser body { height:auto; min-height:calc(100vh + 1px); min-height:calc(100lvh + 1px); overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:none }
+html.wv-mobile-browser #webvideo-root { position:fixed; inset:0; width:100%; height:100vh; height:100dvh }
+html.wv-pseudo-fs:not(.wv-mobile-browser), html.wv-pseudo-fs:not(.wv-mobile-browser) body { overflow:hidden; overscroll-behavior:none }
+#webvideo-root.wv-pseudo-fullscreen { position:fixed; inset:0; width:100%; height:100%; height:100dvh; z-index:2147483647; background:var(--wv-canvas) }
 #wv-fs-exit { display:none }
-#webvideo-root.wv-pseudo-fullscreen #wv-fs-exit { display:grid; place-items:center; position:absolute; top:12px; right:12px; z-index:70; width:44px; height:44px; padding:0; border:var(--wv-interaction-border-width) solid var(--wv-interaction-border); border-radius:var(--wv-interaction-pill-radius); color:var(--wv-interaction-ink); background:var(--wv-interaction-surface); box-shadow:var(--wv-interaction-shadow-sm); backdrop-filter:blur(8px); cursor:pointer; transition:opacity .25s ease }
+#webvideo-root.wv-pseudo-fullscreen #wv-fs-exit { display:grid; place-items:center; position:absolute; top:max(12px,calc(env(safe-area-inset-top,0px) + 8px)); right:max(12px,calc(env(safe-area-inset-right,0px) + 8px)); z-index:70; width:44px; height:44px; padding:0; border:var(--wv-interaction-border-width) solid var(--wv-interaction-border); border-radius:var(--wv-interaction-pill-radius); color:var(--wv-interaction-ink); background:var(--wv-interaction-surface); box-shadow:var(--wv-interaction-shadow-sm); backdrop-filter:blur(8px); cursor:pointer; transition:opacity .25s ease }
 #webvideo-root.wv-pseudo-fullscreen.wv-idle #wv-fs-exit { opacity:0; pointer-events:none }
 #webvideo-root.wv-pseudo-fullscreen #wv-fs-exit:focus-visible { outline:2px solid var(--wv-interaction-focus-ring); outline-offset:2px }
 #wv-fs-exit svg { width:20px; height:20px }
 #wv-workspace { position:relative; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); min-height:0; min-width:0; overflow:hidden }
 #wv-workspace.panel-open { grid-template-columns:minmax(0,1fr) 6px var(--wv-panel-width) }
-#wv-stage-col { position:relative; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; min-width:0; min-height:0 }
-#webvideo-root:is(.wv-fullscreen, .wv-cinema, .wv-stage-fullscreen) #wv-stage-col { grid-template-rows:minmax(0,1fr) }
+#wv-stage-col { position:relative; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); min-width:0; min-height:0 }
 #webvideo-root.wv-stage-fullscreen #wv-footer { display:none!important }
-#webvideo-root:is(.wv-fullscreen, .wv-cinema):not(.wv-stage-fullscreen) #wv-footer { position:absolute; left:0; right:0; bottom:0; transition:opacity .25s ease, transform .25s ease }
-#webvideo-root:is(.wv-fullscreen, .wv-cinema):not(.wv-stage-fullscreen).wv-idle #wv-footer { opacity:0; transform:translateY(8px); pointer-events:none }
+#webvideo-root:not(.wv-stage-fullscreen).wv-idle #wv-footer { opacity:0; transform:translateY(8px); pointer-events:none }
 #wv-chrome-wake, #wv-fs-exit-wake { display:none; position:absolute; z-index:44 }
-#webvideo-root:is(.wv-fullscreen, .wv-cinema):not(.wv-stage-fullscreen):not(.wv-controls-hidden).wv-idle #wv-chrome-wake { display:block; left:0; right:0; bottom:0; height:64px }
-#webvideo-root.wv-pseudo-fullscreen.wv-idle #wv-fs-exit-wake { display:block; top:0; right:0; width:68px; height:68px }
+#webvideo-root:not(.wv-stage-fullscreen):not(.wv-controls-hidden).wv-idle #wv-chrome-wake { display:block; left:0; right:0; bottom:0; height:calc(24px + env(safe-area-inset-bottom,0px)) }
+#webvideo-root.wv-pseudo-fullscreen.wv-idle #wv-fs-exit-wake { display:block; top:0; right:0; width:calc(68px + env(safe-area-inset-right,0px)); height:calc(68px + env(safe-area-inset-top,0px)) }
 #wv-divider { width:6px; cursor:col-resize; background:transparent; position:relative; z-index:55; touch-action:none }
 #wv-divider::after { content:''; position:absolute; top:50%; left:2px; width:2px; height:36px; transform:translateY(-50%); border-radius:99px; background:var(--wv-line); transition:background .15s, height .15s }
 #wv-divider:hover::after, #wv-divider:focus-visible::after, #wv-divider.dragging::after { background:var(--wv-accent); height:56px }
@@ -98,19 +98,19 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 .wv-layer-crop { position:absolute; inset:0; overflow:hidden }
 .wv-effect-canvas { position:absolute; pointer-events:none; top:0; left:0; width:100%; height:100%; transform-origin:center center }
 #wv-stage-effects, .wv-stage-effects { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
-#wv-captions { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); max-width:88%; padding:6px 14px; border-radius:8px; background:rgba(11,15,25,0.82); color:#f8fafc; font:500 clamp(13px,1.8vw,19px)/1.4 system-ui,sans-serif; text-align:center; pointer-events:none; z-index:50; backdrop-filter:blur(4px); transition:bottom .25s ease }
-#webvideo-root:is(.wv-fullscreen, .wv-cinema):not(.wv-stage-fullscreen):not(.wv-idle):not(.wv-controls-hidden) #wv-captions { bottom:64px }
+#wv-captions { position:absolute; left:50%; bottom:max(16px,calc(env(safe-area-inset-bottom,0px) + 10px)); transform:translateX(-50%); max-width:88%; padding:6px 14px; border-radius:8px; background:rgba(11,15,25,0.82); color:#f8fafc; font:500 clamp(13px,1.8vw,19px)/1.4 system-ui,sans-serif; text-align:center; pointer-events:none; z-index:50; backdrop-filter:blur(4px); transition:bottom .25s ease }
+#webvideo-root:not(.wv-stage-fullscreen):not(.wv-idle):not(.wv-controls-hidden) #wv-captions { bottom:calc(68px + env(safe-area-inset-bottom,0px)) }
 #wv-captions[hidden] { display:none }
 #wv-buffering { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:var(--wv-interaction-pill-radius); background:var(--wv-interaction-surface); color:var(--wv-interaction-ink); border:var(--wv-interaction-border-width) solid var(--wv-interaction-border); box-shadow:var(--wv-interaction-shadow-sm); backdrop-filter:blur(8px); font:600 12px/1.2 var(--wv-interaction-font); pointer-events:none; z-index:49 }
 #wv-buffering[hidden] { display:none }
 #wv-buffering::before { content:''; width:14px; height:14px; border-radius:50%; border:2px solid color-mix(in srgb,var(--wv-interaction-ink) 24%,transparent); border-top-color:var(--wv-interaction-accent); animation:wv-spin .8s linear infinite }
 @keyframes wv-spin { to { transform:rotate(360deg) } }
-#wv-media-error { position:absolute; top:12px; left:50%; transform:translateX(-50%); max-width:min(520px,calc(100% - 24px)); display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:var(--wv-interaction-radius); background:color-mix(in srgb,#7f1d1d 88%,var(--wv-surface)); color:#fef2f2; border:1px solid #f8717188; box-shadow:var(--wv-shadow-md); backdrop-filter:blur(8px); font:500 12px/1.4 var(--wv-font); z-index:51; pointer-events:auto }
+#wv-media-error { position:absolute; top:max(12px,env(safe-area-inset-top,0px)); left:50%; transform:translateX(-50%); max-width:min(520px,calc(100% - 24px)); display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:var(--wv-interaction-radius); background:color-mix(in srgb,#7f1d1d 88%,var(--wv-surface)); color:#fef2f2; border:1px solid #f8717188; box-shadow:var(--wv-shadow-md); backdrop-filter:blur(8px); font:500 12px/1.4 var(--wv-font); z-index:51; pointer-events:auto }
 #wv-media-error[hidden] { display:none }
 #wv-media-error-text { flex:1; word-break:break-word }
 #wv-media-error-close { appearance:none; border:0; background:transparent; color:inherit; cursor:pointer; font:700 16px/1 system-ui,sans-serif; padding:0 4px; opacity:.8; border-radius:4px }
 #wv-media-error-close:hover { opacity:1; background:rgba(255,255,255,0.14) }
-#wv-perf-hud { position:absolute; top:10px; left:10px; z-index:52; display:flex; flex-direction:column; gap:2px; padding:7px 10px; border-radius:9px; background:color-mix(in srgb,var(--wv-surface) 84%,transparent); color:var(--wv-ink); border:1px solid var(--wv-line); box-shadow:0 8px 24px rgba(0,0,0,0.32); backdrop-filter:blur(6px); font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; font-variant-numeric:tabular-nums; pointer-events:none; user-select:none; max-width:calc(100% - 20px) }
+#wv-perf-hud { position:absolute; top:max(10px,env(safe-area-inset-top,0px)); left:max(10px,env(safe-area-inset-left,0px)); z-index:52; display:flex; flex-direction:column; gap:2px; padding:7px 10px; border-radius:9px; background:color-mix(in srgb,var(--wv-surface) 84%,transparent); color:var(--wv-ink); border:1px solid var(--wv-line); box-shadow:0 8px 24px rgba(0,0,0,0.32); backdrop-filter:blur(6px); font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; font-variant-numeric:tabular-nums; pointer-events:none; user-select:none; max-width:calc(100% - 20px) }
 #wv-perf-hud[hidden] { display:none }
 .wv-perf-row { display:grid; grid-template-columns:44px minmax(0,1fr); gap:8px; align-items:baseline }
 .wv-perf-row[hidden] { display:none }
@@ -155,7 +155,7 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 .wv-inter-choice-btn:active { background:var(--wv-interaction-accent); color:var(--wv-interaction-accent-ink); border-color:var(--wv-interaction-accent); filter:brightness(0.94); transform:translateY(1px) }
 .wv-inter-choice-btn:focus-visible { outline:2px solid var(--wv-interaction-focus-ring); outline-offset:2px }
 .wv-inter-choice-btn:disabled { opacity:.45; cursor:default; pointer-events:none }
-#wv-footer { min-width:0; position:relative; padding:0 12px 8px; background:var(--wv-surface); color:var(--wv-ink); border-top:1px solid var(--wv-line); z-index:60 }
+#wv-footer { min-width:0; position:absolute; left:0; right:0; bottom:0; padding:10px max(12px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px)); background:var(--wv-footer-scrim); color:var(--wv-ink); border-top:0; z-index:60; transition:opacity .25s ease, transform .25s ease }
 #wv-footer[hidden] { display:none }
 #wv-bar { display:flex; overflow-x:auto; align-items:center; gap:4px; flex-wrap:nowrap }
 #wv-bar .wv-spacer { flex:1 }
@@ -186,7 +186,7 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 @keyframes wv-interaction-pulse { 0%,100% { box-shadow:0 0 0 0 color-mix(in srgb,var(--wv-accent) 55%,transparent); opacity:1 } 50% { box-shadow:0 0 0 4px color-mix(in srgb,var(--wv-accent) 0%,transparent); opacity:.68 } }
 #wv-volume { width:72px; accent-color:var(--wv-accent); vertical-align:middle }
 .wv-select-pill { background:#8596ad1f!important; font-size:12px!important; padding:0 6px!important; max-width:130px }
-.wv-menu { position:absolute; right:12px; bottom:52px; width:min(280px,calc(100vw - 24px)); max-height:calc(100vh - 64px); overflow-y:auto; background:var(--wv-surface); color:var(--wv-ink); border:1px solid var(--wv-line); border-radius:12px; padding:10px; box-shadow:0 12px 36px rgba(0,0,0,0.45); z-index:70; display:flex; flex-direction:column; gap:6px }
+.wv-menu { position:absolute; right:max(12px,env(safe-area-inset-right,0px)); bottom:calc(52px + env(safe-area-inset-bottom,0px)); width:min(280px,calc(100vw - 24px)); max-height:calc(100vh - 64px); overflow-y:auto; background:var(--wv-surface); color:var(--wv-ink); border:1px solid var(--wv-line); border-radius:12px; padding:10px; box-shadow:0 12px 36px rgba(0,0,0,0.45); z-index:70; display:flex; flex-direction:column; gap:6px }
 .wv-menu > * { flex-shrink:0 }
 .wv-menu[hidden] { display:none }
 .wv-menu label { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; padding:4px 6px }
@@ -212,7 +212,7 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 #wv-guide dt[hidden], #wv-guide dd[hidden] { display:none }
 #wv-guide dd { margin:0; opacity:.86 }
 #wv-guide kbd { padding:2px 7px; border-radius:6px; border:1px solid var(--wv-line); background:var(--wv-canvas); font:600 11px/1.4 ui-monospace,monospace }
-#wv-companion-host { min-width:0; min-height:0; overflow:hidden }
+#wv-companion-host { min-width:0; min-height:0; overflow:hidden; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) 0 }
 #wv-workspace:not(.panel-open) #wv-companion-host { display:none }
 #wv-error { max-width:520px; margin:auto; padding:24px; color:var(--wv-ink); font:14px/1.55 system-ui,sans-serif; display:flex; flex-direction:column; gap:12px }
 #wv-error-title { margin:0; font:700 16px/1.3 system-ui,sans-serif; color:#fca5a5 }
@@ -228,15 +228,20 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
 }
 @media (max-width:960px) and (orientation:portrait) {
   #wv-workspace.panel-open { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,1fr) }
+  #wv-companion-host { padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px) }
   #wv-divider { display:none }
   #wv-footer :is(button, select) { min-height:44px }
-  #wv-captions { font-size:13px; padding:4px 10px; bottom:10px }
+  #wv-workspace.panel-open #wv-footer { padding-bottom:8px }
+  #wv-captions { font-size:13px; padding:4px 10px; bottom:max(10px,calc(env(safe-area-inset-bottom,0px) + 6px)) }
+  #webvideo-root:not(.wv-stage-fullscreen):not(.wv-idle):not(.wv-controls-hidden) #wv-captions { bottom:calc(76px + env(safe-area-inset-bottom,0px)) }
+  #wv-workspace.panel-open #wv-captions { bottom:10px }
+  #webvideo-root:not(.wv-stage-fullscreen):not(.wv-idle):not(.wv-controls-hidden) #wv-workspace.panel-open #wv-captions { bottom:76px }
 }
 @media (max-width:860px) {
   #wv-chapter-pill { display:none }
 }
 @media (max-width:560px) {
-  #wv-footer { padding-inline:8px }
+  #wv-footer { padding-inline:max(8px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-right,0px)) }
   #wv-bar { gap:2px }
   #wv-bar .wv-select-pill { min-width:44px; max-width:76px; flex:1 }
   #wv-footer :is(button, select) { padding:0 5px }
@@ -265,6 +270,7 @@ html.wv-pseudo-fs, html.wv-pseudo-fs body { overflow:hidden; overscroll-behavior
   .wv-inter-choice-btn { font-size:12px; padding:5px 9px; min-height:30px }
 }
 @media (pointer:coarse) {
+  #webvideo-root:not(.wv-stage-fullscreen):not(.wv-controls-hidden).wv-idle #wv-chrome-wake { left:30%; right:30%; height:calc(18px + env(safe-area-inset-bottom,0px)) }
   @container (min-height:280px) {
     .wv-inter-cta, .wv-inter-choice-btn { min-height:44px }
     .wv-inter-hotspot { width:44px; height:44px }
@@ -576,7 +582,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         </div>
         <div id="wv-settings-menu" class="wv-menu" hidden>
           <button id="wv-restart-btn" type="button">Restart from beginning</button>
-          <label><input id="wv-cinema-check" type="checkbox"> <span>Cinema mode</span></label>
+          <label><input id="wv-cinema-check" type="checkbox" checked> <span>Auto-hide controls</span></label>
           <label data-companion-setting><input id="wv-auto-open-companion-check" type="checkbox" checked> <span>Auto-open companion</span></label>
           <label><input id="wv-perf-check" type="checkbox"> <span>Performance HUD</span></label>
           <label>Theme <select id="wv-theme-select"><option value="dark">Dark</option><option value="light">Light</option></select></label>
@@ -838,6 +844,18 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let customAccent: string | undefined = query.accent ?? prefs.accent;
   let activeAccent = '#60a5fa';
   const getActiveTheme = (): 'dark' | 'light' => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+  const syncThemeMeta = (): void => {
+    if (isEmbedded || query.background === 'transparent') return;
+    const color = getActiveTheme() === 'light' ? '#e6ecf2' : '#0b0f19';
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]:not([media])');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    if (meta.content !== color) meta.content = color;
+  };
+  syncThemeMeta();
   const reducedMotionMq = typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-reduced-motion: reduce)')
     : undefined;
@@ -846,7 +864,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     reducedMotion = e.matches;
     rootStage?.syncHtmlContext();
   }, { signal: listenerSignal });
-  let cinemaMode = false;
+  let cinemaMode = true;
+  root.classList.add('wv-cinema');
   let fullscreenActive = false;
   let activeStageFullscreen = false;
   let userToggledPanel = false;
@@ -1274,6 +1293,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
 
   const ro = new ResizeObserver(scheduleResize);
   ro.observe(stageWrap);
+  if (typeof window !== 'undefined' && window.visualViewport) {
+    window.visualViewport.addEventListener('resize', scheduleResize, { signal: listenerSignal });
+  }
 
   function applyAccent(): void {
     const accent = normalizeHexColor(customAccent) ?? normalizeHexColor(query.accent) ?? normalizeHexColor(manifest.accent);
@@ -1424,7 +1446,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
     const rect = stageCol.getBoundingClientRect();
     if (rect.height <= 0 || rect.width <= 0) return;
-    const inBottomRevealStrip = !activeStageFullscreen && (rect.bottom - e.clientY <= 64);
+    const inBottomRevealStrip = !activeStageFullscreen && (rect.bottom - e.clientY <= 24);
     const inFsExitCorner = pseudoFullscreen && (e.clientY - rect.top <= 68) && (rect.right - e.clientX <= 68);
     if (inBottomRevealStrip || inFsExitCorner) {
       resetIdleTimer();
@@ -1454,6 +1476,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           if (cmd.theme !== undefined) {
             themeSelect.value = cmd.theme;
             document.documentElement.dataset.theme = themeSelect.value;
+            syncThemeMeta();
           }
           if ('accent' in cmd) {
             customAccent = typeof cmd.accent === 'string' ? normalizeHexColor(cmd.accent) : undefined;
@@ -1836,6 +1859,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
               rootStage?.restoreTriggeredPauses(marker.triggered);
               pauseReason = 'interaction';
               updateInteractionPauseUi();
+              hideChromeImmediatelyIfEligible();
               renderFrame(elapsedMs, true);
               if (enteredLate && readyEmitted) emitState('paused');
               return;
@@ -2837,6 +2861,43 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     scheduleResize();
     window.setTimeout(scheduleResize, 120);
   };
+  const canUseNativeFullscreen = (): boolean => {
+    const doc = document as FullscreenDocument;
+    const el = root as FullscreenElement;
+    const hasEnter = Boolean(el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen);
+    const hasExit = Boolean(doc.exitFullscreen || doc.webkitExitFullscreen || doc.webkitCancelFullScreen);
+    const hasElementProp = 'fullscreenElement' in doc
+      || 'webkitFullscreenElement' in doc
+      || 'webkitCurrentFullScreenElement' in doc;
+    const fsEnabled = doc.fullscreenEnabled === true
+      || doc.webkitFullscreenEnabled === true
+      || (doc.fullscreenEnabled === undefined && doc.webkitFullscreenEnabled === undefined);
+    return hasEnter && hasExit && hasElementProp && fsEnabled;
+  };
+  const isMobileBrowserWithoutNativeFs = (() => {
+    if (isEmbedded || query.background === 'transparent' || typeof window === 'undefined' || typeof navigator === 'undefined') {
+      return false;
+    }
+    const nav = navigator as Navigator & { standalone?: boolean };
+    if (nav.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches) {
+      return false;
+    }
+    if (!window.matchMedia?.('(pointer: coarse)').matches) {
+      return false;
+    }
+    if (!/\b(?:Safari|CriOS|FxiOS|EdgiOS|OPiOS)\//i.test(navigator.userAgent ?? '')) {
+      return false;
+    }
+    return !canUseNativeFullscreen();
+  })();
+  if (isMobileBrowserWithoutNativeFs) {
+    document.documentElement.classList.add('wv-mobile-browser');
+  }
+  const nudgeMobileToolbarCollapse = (): void => {
+    if (isMobileBrowserWithoutNativeFs && typeof window !== 'undefined' && window.scrollY < 1) {
+      try { window.scrollTo(0, 1); } catch { /* ignore */ }
+    }
+  };
   const setPseudoFullscreen = (on: boolean): void => {
     clearPendingFullscreenEnter();
     if (on && getFullscreenElement()) {
@@ -2850,6 +2911,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     pseudoFullscreen = on;
     root.classList.toggle('wv-pseudo-fullscreen', on);
     document.documentElement.classList.toggle('wv-pseudo-fs', on);
+    if (on) nudgeMobileToolbarCollapse();
     // Lets an embedding <webvideo-player> grow its iframe to the viewport as well.
     emitParent('webvideo:fullscreen', { active: on });
     syncFullscreenButtons();
@@ -2920,13 +2982,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         : el.webkitRequestFullScreen
           ? () => el.webkitRequestFullScreen!()
           : undefined;
-    const hasFullscreenElementProp = 'fullscreenElement' in doc
-      || 'webkitFullscreenElement' in doc
-      || 'webkitCurrentFullScreenElement' in doc;
-    const fsEnabled = doc.fullscreenEnabled === true
-      || doc.webkitFullscreenEnabled === true
-      || (doc.fullscreenEnabled === undefined && doc.webkitFullscreenEnabled === undefined);
-    const nativeAllowed = Boolean(enterFn && exitFn && hasFullscreenElementProp) && fsEnabled;
+    const nativeAllowed = canUseNativeFullscreen();
     if (active) {
       fullscreenBusy = true;
       fullscreenBusyTimer = window.setTimeout(clearFullscreenBusy, 600);
@@ -3162,6 +3218,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   themeSelect.addEventListener('change', () => {
     const val = themeSelect.value === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.theme = val;
+    syncThemeMeta();
     savePrefs({ theme: val });
     rootStage?.syncHtmlContext();
   });
@@ -3368,6 +3425,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       rootStage?.restoreTriggeredPauses(initialPauseMarker.triggered);
       pauseReason = 'interaction';
       updateInteractionPauseUi();
+      hideChromeImmediatelyIfEligible();
     }
   }
   if (!query.autoplay) {
@@ -3403,7 +3461,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     fullscreenActive = false;
     activeStageFullscreen = false;
     root.classList.remove('wv-pseudo-fullscreen', 'wv-fullscreen', 'wv-stage-fullscreen', 'wv-idle');
-    document.documentElement.classList.remove('wv-pseudo-fs');
+    document.documentElement.classList.remove('wv-pseudo-fs', 'wv-mobile-browser');
     destroyed = true;
     playSessionId++;
     reloadSeq++;
