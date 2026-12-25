@@ -1093,15 +1093,41 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       await wait(200);
       const nativeAfterEarlyResolve = fsEl === root && !root.classList.contains('wv-pseudo-fullscreen') && fsBtn.classList.contains('alt');
 
-      // Exit native fullscreen
+      // Exit native fullscreen: #wv-footer still overlays the full-height stage with transparent scrim
       fsBtn.click();
       await wait(50);
+      const normalFooterStyle = getComputedStyle(get('#wv-footer'));
+      const stageWrapRect = get('#wv-stage-wrap').getBoundingClientRect();
+      const rootRect = root.getBoundingClientRect();
+      const dockedFooterTransparent = normalFooterStyle.position === 'absolute'
+        && Math.abs(stageWrapRect.height - rootRect.height) < 1
+        && normalFooterStyle.backgroundColor === 'rgba(0, 0, 0, 0)'
+        && normalFooterStyle.backgroundImage.includes('linear-gradient')
+        && normalFooterStyle.borderTopWidth === '0px';
 
-      // 3. Rejected native fullscreen falls back to pseudo-fullscreen
+      // 3. Rejected native fullscreen falls back to pseudo-fullscreen with edge-to-edge root bounds
       mode = 'reject';
       fsBtn.click();
       await wait(500);
-      const pseudoOnReject = root.classList.contains('wv-pseudo-fullscreen') && fsBtn.classList.contains('alt');
+      const rootStyle = getComputedStyle(root);
+      const overlayFooterStyle = getComputedStyle(get('#wv-footer'));
+      const pseudoOnReject = root.classList.contains('wv-pseudo-fullscreen')
+        && fsBtn.classList.contains('alt')
+        && rootStyle.paddingTop === '0px'
+        && rootStyle.paddingLeft === '0px'
+        && overlayFooterStyle.backgroundColor === 'rgba(0, 0, 0, 0)'
+        && overlayFooterStyle.backgroundImage.includes('linear-gradient')
+        && overlayFooterStyle.borderTopWidth === '0px';
+
+      const viewportMeta = document.querySelector('meta[name="viewport"]')?.content ?? '';
+      const webAppCapable = document.querySelector('meta[name="apple-mobile-web-app-capable"]')?.content;
+      const darkThemeColor = document.querySelector('meta[name="theme-color"]')?.content;
+      const themeSelect = get('#wv-theme-select');
+      themeSelect.value = 'light';
+      themeSelect.dispatchEvent(new Event('change'));
+      const lightThemeColor = document.querySelector('meta[name="theme-color"]')?.content;
+      themeSelect.value = 'dark';
+      themeSelect.dispatchEvent(new Event('change'));
 
       return {
         pseudoMidTransition,
@@ -1109,7 +1135,12 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         nativeExited,
         pseudoAfterEarlyResolve,
         nativeAfterEarlyResolve,
+        dockedFooterTransparent,
         pseudoOnReject,
+        viewportFitCover: viewportMeta.includes('viewport-fit=cover'),
+        webAppCapable,
+        darkThemeColor,
+        lightThemeColor,
       };
     });
 
@@ -1119,7 +1150,12 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       nativeExited: true,
       pseudoAfterEarlyResolve: false,
       nativeAfterEarlyResolve: true,
+      dockedFooterTransparent: true,
       pseudoOnReject: true,
+      viewportFitCover: true,
+      webAppCapable: 'yes',
+      darkThemeColor: '#0b0f19',
+      lightThemeColor: '#e6ecf2',
     });
   });
 
@@ -3876,13 +3912,15 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
 
       const controlsPresent = Boolean(get('#wv-fs-stage-btn')) && autoOpenCheck?.checked === true;
 
-      // 1. Cinema mode preserves open Companion without overlapping #wv-footer over #wv-companion-host
-      cinemaCheck.click();
-      advance(1);
-      const cinemaNoOverlap = root.classList.contains('wv-cinema')
+      // 1. Overlaid control bar (Auto-hide controls on by default) preserves open Companion without overlapping #wv-footer over #wv-companion-host
+      const defaultCinemaOn = cinemaCheck.checked && root.classList.contains('wv-cinema');
+      const cinemaNoOverlap = defaultCinemaOn
         && isOpen()
         && stageCol.contains(footer)
         && !overlaps(footer.getBoundingClientRect(), companionHost.getBoundingClientRect());
+      cinemaCheck.click();
+      advance(1);
+      const canDisableAutoHide = !cinemaCheck.checked && !root.classList.contains('wv-cinema');
       cinemaCheck.click();
       advance(1);
 
@@ -3932,7 +3970,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       const ctaRect = get('[data-interaction-id="scene-pause"] button').getBoundingClientRect();
       return {
         controlsPresent,
-        cinemaNoOverlap,
+        cinemaNoOverlap: cinemaNoOverlap && canDisableAutoHide,
         stageFsPreservedOpenAtZero,
         closedInS,
         autoOpenedInS,

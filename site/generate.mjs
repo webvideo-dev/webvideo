@@ -128,11 +128,15 @@ async function playerPage(folder, title, script, manifest, viewport = { width: 1
 <meta name="twitter:image:alt" content="${safeTitle}">${videoJsonLd}`
   await writeFile(join(folder, 'index.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f19">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta http-equiv="Content-Security-Policy" content="${escapeAttr(PLAYER_CSP)}">${socialTags}
 <title>${safeTitle}</title><link rel="icon" type="image/svg+xml" href="/logo-dark.svg">
-<script>const p=new URLSearchParams(location.search);if(p.get('theme')==='light')document.documentElement.dataset.theme='light';if(p.get('background')==='transparent')document.documentElement.classList.add('wv-transparent');${meta.socialStartSec !== undefined ? `if(p.has('s')&&!p.has('t')&&!p.has('chapter')){p.set('t','${meta.socialStartSec}');history.replaceState(null,'','?'+p+location.hash);}` : ''}</script>
-<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b0f19;color:#f8fafc;color-scheme:dark}html[data-theme=light],html[data-theme=light] body{background:#e6ecf2;color:#152234;color-scheme:light}html.wv-transparent,.wv-transparent body{background:transparent;color-scheme:normal}#webvideo-root{width:100%;height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto}</style>
+<script>const p=new URLSearchParams(location.search);if(p.get('theme')==='light'){document.documentElement.dataset.theme='light';const m=document.querySelector('meta[name="theme-color"]');if(m)m.content='#e6ecf2';}if(p.get('background')==='transparent')document.documentElement.classList.add('wv-transparent');${meta.socialStartSec !== undefined ? `if(p.has('s')&&!p.has('t')&&!p.has('chapter')){p.set('t','${meta.socialStartSec}');history.replaceState(null,'','?'+p+location.hash);}` : ''}</script>
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b0f19;color:#f8fafc;color-scheme:dark}html[data-theme=light],html[data-theme=light] body{background:#e6ecf2;color:#152234;color-scheme:light}html.wv-transparent,.wv-transparent body{background:transparent;color-scheme:normal}#webvideo-root{width:100%;height:100%;display:grid;grid-template-rows:minmax(0,1fr)}</style>
 </head>
 <body><div id="webvideo-root" data-aspect="${aspect}" data-same-origin="true"${manifest ? ` data-bundle="${manifest}" data-lock-bundle="true"` : ''}></div>
 <script type="module" src="${script}"></script></body></html>\n`)
