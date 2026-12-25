@@ -1,5 +1,12 @@
 # WebVideo changelog
 
+## 1.10.2
+
+- feat(player): overlaid transparent control bar and iOS Safari edge-to-edge fullscreen (#198)
+- fix(mechazilla-catch): cache-bust catch.css?v=2 so returning browsers drop stale 7-day CSS (#197)
+- feat(mechazilla-catch): add R retry/replay shortcut and full shortcut list in Catch Rules note (#196)
+- feat(mechazilla-catch): ergonomic two-hand layout with sequential red cutoff (O), drag crosshair, and Catch Rules action (#195)
+
 ## 1.10.1
 
 - fix(webkit): fix iPad SVG loupe, Raptor plume compositing, Turbofan X-Ray touch, and Starship rules cue (#193)
