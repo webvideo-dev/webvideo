@@ -68,7 +68,7 @@ my-video/
 {
   "version": 1,
   "title": "Hello WebVideo",
-  "viewport": { "width": 1280, "height": 720 },
+  "viewport": { "width": 1920, "height": 1080 },
   "duration_ms": 8000,
   "visuals": [
     {
@@ -100,7 +100,7 @@ See **[`examples/README.md`](examples/README.md)** for the full breakdown and lo
 
 TypeScript reference implementation of the WebVideo 1.0 runtime (`src/`), packaged as three zero-dependency distributions under `packages/`:
 
-- **[`@webvideo/player`](packages/player/README.md)** (`packages/player/`) — Standalone browser player runtime (`player.js`), `<webvideo-player>` Custom Element (`embed.js`), embeddable HTML shell, bundled JSON Schema, and TypeScript contract/URL helpers. Covers the reference UI (segmented scrubber, Companion panel, music mixer, Cinema mode, keyboard shortcuts), embedding API, and self-hosting.
+- **[`@webvideo/player`](packages/player/README.md)** (`packages/player/`) — Standalone browser player runtime (`player.js`), `<webvideo-player>` Custom Element (`embed.js`), embeddable HTML shell, bundled JSON Schema, and TypeScript contract/URL helpers. Covers the reference UI (segmented scrubber, Companion panel, music mixer, auto-hiding overlaid controls, keyboard shortcuts), embedding API, and self-hosting.
 - **[`@webvideo/play`](packages/play/README.md)** (`packages/play/`) — Zero-config Node.js CLI launcher that serves a local WebVideo folder or proxies a remote `webvideo.json` URL in the reference player.
 - **[`@webvideo/export`](packages/export/README.md)** (`packages/export/`) — Zero-dependency Node.js CLI that deterministically exports a local or remote WebVideo bundle (or a named `--cut`, `--chapter`, or `--lang`) to color-accurate MP4 video (up to 4K 60fps, `yuv420p` or `yuv444p`) using parallel headless browser workers, hardware H.264 encoding (`h264_nvenc` / `h264_videotoolbox` with `libx264` fallback), static-frame reuse, sample-accurate audio, captions, and chapter markers.
 
