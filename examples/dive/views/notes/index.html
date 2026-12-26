@@ -76,8 +76,9 @@ article div+div{margin-top:2vh}
           if (!(vid instanceof HTMLVideoElement)) continue;
           vid.muted = Boolean(m.muted);
           vid.playbackRate = m.rate || 1;
-          if (Math.abs(vid.currentTime - m.timeSec) > 0.25 && vid.readyState >= 1) {
-            try { vid.currentTime = m.timeSec; } catch {}
+          const targetSec = m.timeMs / 1000;
+          if (Math.abs(vid.currentTime - targetSec) > 0.25 && vid.readyState >= 1) {
+            try { vid.currentTime = targetSec; } catch {}
           }
           if (m.playing && vid.paused) vid.play().catch(() => {});
           else if (!m.playing && !vid.paused) vid.pause();

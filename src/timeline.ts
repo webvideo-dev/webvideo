@@ -83,6 +83,7 @@ export interface PreparedRevealReference {
 export interface PreparedMeasureTarget {
   readonly id: string;
   readonly target: EffectTarget;
+  readonly redact?: boolean;
 }
 
 export interface PreparedCompanionCue {
@@ -314,13 +315,14 @@ export function prepareTimeline(manifest: WebVideoManifest, manifestUrl: URL): P
       arr.push(eff);
 
       let targets = measureTargetsMut.get(eff.visual);
+      const isRedact = eff.kind === 'redact';
       const pushTarget = (id: string, target: EffectTarget | undefined) => {
         if (!needsDomMeasurement(target)) return;
         if (!targets) {
           targets = [];
           measureTargetsMut.set(eff.visual!, targets);
         }
-        targets.push({ id, target: target! });
+        targets.push(isRedact ? { id, target: target!, redact: true } : { id, target: target! });
       };
       if ('target' in eff) pushTarget(eff.id, eff.target);
       if ('targets' in eff) eff.targets.forEach((t, idx) => pushTarget(`${eff.id}:${idx}`, t));
@@ -543,7 +545,7 @@ export function evaluatePreparedSubVideoClock(
     holdEndMs,
   );
   const holdEnd = holdEndMs !== undefined && elapsedMs === holdEndMs && seg.active;
-  const mapped = mapCutLocalTime(seg.timeSec * 1000, cutIntervals, childDurationMs, holdEnd);
+  const mapped = mapCutLocalTime(seg.timeMs, cutIntervals, childDurationMs, holdEnd);
   return {
     active: seg.active && !mapped.ended,
     ended: mapped.ended,

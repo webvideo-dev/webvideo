@@ -85,7 +85,9 @@ import {
   parseViewGeometry,
   parseViewKey,
   parseViewNavigate,
+  resolveHtmlPostMessageTarget,
   sanitizeManifestContextUrl,
+  type HtmlMessageTargetResolution,
 } from './bridge.js';
 
 const INTERACTIVE_HTML_CLICK_SELECTOR = [
@@ -219,6 +221,7 @@ function createLayerDomCache(zIndex: number, effectZ: number): LayerDomCache {
 interface HtmlPoolEntry {
   src: string;
   expectedOrigin?: string;
+  observedOpaqueOrigin?: boolean;
   iframe: HTMLIFrameElement;
   wrapper: HTMLDivElement;
   effectCanvas: HTMLCanvasElement;
@@ -884,12 +887,37 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     return resolveVisualTime(lastRenderedNowMs, lastRenderedHoldEndMs);
   }
 
+  function isOpaqueHtmlEntry(entry: HtmlPoolEntry): boolean {
+    if (entry.observedOpaqueOrigin) return true;
+    if (typeof window !== 'undefined' && window.origin === 'null') return true;
+    const iframe = entry.iframe;
+    if (iframe.hasAttribute('sandbox') && !iframe.sandbox.contains('allow-same-origin')) {
+      return true;
+    }
+    return false;
+  }
+
+  function resolveHtmlMessageTarget(entry: HtmlPoolEntry): HtmlMessageTargetResolution {
+    return resolveHtmlPostMessageTarget({
+      expectedOrigin: entry.expectedOrigin,
+      opaque: isOpaqueHtmlEntry(entry),
+    });
+  }
+
+  function postToHtmlEntry(entry: HtmlPoolEntry, payload: unknown): HtmlMessageTargetResolution {
+    const delivery = resolveHtmlMessageTarget(entry);
+    entry.iframe.contentWindow?.postMessage(payload, delivery.targetOrigin);
+    return delivery;
+  }
+
   function syncHtmlEntryContext(
     entry: HtmlPoolEntry,
     chapterId: string | undefined,
     force = false,
   ): void {
-    if (destroyed || (!entry.loaded && !entry.ready) || !entry.assignedVisualId || !entry.expectedOrigin) return;
+    if (destroyed || (!entry.loaded && !entry.ready) || !entry.assignedVisualId) return;
+    const delivery = resolveHtmlMessageTarget(entry);
+    if (!delivery.isOpaque && !entry.expectedOrigin) return;
     const runtimeCtx = host.getRuntimeContext?.();
     const cutIntervals = host.getActiveCutIntervals?.() ?? [];
     const durationMs = cutIntervals.length > 0
@@ -906,18 +934,22 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       reducedMotion: runtimeCtx?.reducedMotion ?? false,
       interactive: entry.dom.interactive,
       nested: depth > 0,
-      manifestUrl: sanitizeManifestContextUrl(manifestUrl.href, entry.expectedOrigin),
-      shareUrl: buildSanitizedShareUrl(runtimeCtx?.pageUrl, entry.expectedOrigin, {
-        cutId: runtimeCtx?.rootCutId,
-        lang: runtimeCtx?.rootLang,
-        disabled: runtimeCtx?.shareUrlDisabled,
-        runtimeOrigin: runtimeCtx?.runtimeOrigin,
-        defaultBundleUrl: runtimeCtx?.defaultBundleUrl,
-      }),
+      manifestUrl: delivery.isWildcard
+        ? undefined
+        : sanitizeManifestContextUrl(manifestUrl.href, entry.expectedOrigin),
+      shareUrl: delivery.isWildcard
+        ? undefined
+        : buildSanitizedShareUrl(runtimeCtx?.pageUrl, entry.expectedOrigin, {
+            cutId: runtimeCtx?.rootCutId,
+            lang: runtimeCtx?.rootLang,
+            disabled: runtimeCtx?.shareUrlDisabled,
+            runtimeOrigin: runtimeCtx?.runtimeOrigin,
+            defaultBundleUrl: runtimeCtx?.defaultBundleUrl,
+          }),
     });
     if (!force && areViewContextMessagesEqual(entry.lastContext, nextContext)) return;
     entry.lastContext = nextContext;
-    entry.iframe.contentWindow?.postMessage(nextContext, entry.expectedOrigin);
+    entry.iframe.contentWindow?.postMessage(nextContext, delivery.targetOrigin);
   }
 
   const hasThemeAwareEffects = (manifest.effects ?? []).some(e => e.kind === 'callout' || e.kind === 'keys');
@@ -938,13 +970,22 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     }
   }
 
-  function requestHtmlMeasurements(entry: HtmlPoolEntry, visualId: string): void {
-    const targets = timeline.measureTargetsByVisual.get(visualId);
-    if (!targets || targets.length === 0) return;
+  function requestHtmlMeasurements(entry: HtmlPoolEntry, visualId: string, force = false): void {
+    const allTargets = timeline.measureTargetsByVisual.get(visualId);
+    if (!allTargets || allTargets.length === 0) return;
+    const delivery = resolveHtmlMessageTarget(entry);
+    const allowedTargets = delivery.isWildcard
+      ? allTargets.filter(t => !t.redact)
+      : allTargets;
+    if (allowedTargets.length === 0) {
+      if (force) retirePendingMeasurements(entry);
+      return;
+    }
     for (const [reqId, pending] of pendingMeasureVisual.entries()) {
       if (pending.entry !== entry) continue;
       if (
-        pending.visualId === visualId
+        !force
+        && pending.visualId === visualId
         && pending.view === entry.lastView
         && pending.step === entry.lastStep
         && pending.layoutGen === layoutGen
@@ -961,15 +1002,15 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       view: entry.lastView,
       step: entry.lastStep,
       layoutGen,
-      targetIds: new Set(targets.map(t => t.id)),
+      targetIds: new Set(allowedTargets.map(t => t.id)),
     });
     entry.iframe.contentWindow?.postMessage({
       type: 'webvideo:measure',
       requestId,
       view: entry.lastView,
       step: entry.lastStep,
-      targets,
-    }, '*');
+      targets: allowedTargets.map(({ id, target }) => ({ id, target })),
+    }, delivery.targetOrigin);
   }
 
   async function loadSubVideo(sub: SubVideoEntry): Promise<void> {
@@ -1240,7 +1281,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       iframe.style.transition = 'opacity 120ms ease';
       const expectedOrigin = parseExpectedOrigin(src);
       if (expectedOrigin && typeof window !== 'undefined' && expectedOrigin !== window.location.origin) {
-        iframe.sandbox.add('allow-scripts', 'allow-same-origin', 'allow-forms', 'allow-popups', 'allow-popups-to-escape-sandbox');
+        iframe.sandbox.add('allow-scripts', 'allow-same-origin', 'allow-forms', 'allow-popups');
       }
       const entry: HtmlPoolEntry = {
         src,
@@ -1268,7 +1309,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         if (entry.loadWaiters.length > 0) {
           for (const resolveLoad of entry.loadWaiters.splice(0)) resolveLoad();
         }
-        if (wasLoaded) entry.lastContext = undefined;
+        if (wasLoaded) {
+          entry.lastContext = undefined;
+          entry.observedOpaqueOrigin = false;
+        }
         entry.suppressedBridgeKeys.length = 0;
         retirePendingMeasurements(entry);
         entry.measured.clear();
@@ -1279,15 +1323,34 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             entry.iframe.style.opacity = '1';
           }
         }, 120);
+        let contentDoc: Document | null = null;
+        let docInaccessible = false;
         try {
-          const fonts = iframe.contentDocument?.fonts;
-          if (fonts && typeof fonts.ready?.then === 'function') {
-            void fonts.ready.then(() => {
-              if (entry.assignedVisualId) requestHtmlMeasurements(entry, entry.assignedVisualId);
-            });
-          }
+          contentDoc = iframe.contentDocument;
+          if (!contentDoc) docInaccessible = true;
         } catch {
-          // Cross-origin iframe handles document.fonts.ready itself
+          docInaccessible = true;
+        }
+        if (
+          !wasLoaded
+          && docInaccessible
+          && entry.expectedOrigin
+          && typeof window !== 'undefined'
+          && entry.expectedOrigin === window.location.origin
+        ) {
+          entry.observedOpaqueOrigin = true;
+        }
+        if (contentDoc) {
+          try {
+            const fonts = contentDoc.fonts;
+            if (fonts && typeof fonts.ready?.then === 'function') {
+              void fonts.ready.then(() => {
+                if (!destroyed && entry.assignedVisualId) requestHtmlMeasurements(entry, entry.assignedVisualId, true);
+              });
+            }
+          } catch {
+            // Cross-origin iframe handles document.fonts.ready itself
+          }
         }
         const st = host.getAudioState();
         const vt = currentVisualTime();
@@ -3180,7 +3243,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       entry.lastStep = stepVal;
       if (entry.loaded || entry.ready) {
         syncHtmlEntryContext(entry, activeChapterId, visualChanged);
-        entry.iframe.contentWindow?.postMessage({
+        postToHtmlEntry(entry, {
           type: 'webvideo:step',
           view: hv.view,
           step: stepVal,
@@ -3190,7 +3253,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           rate: playbackRate,
           muted,
           media: mediaSync,
-        }, '*');
+        });
         if (viewChanged) requestHtmlMeasurements(entry, hv.id);
       }
     }
@@ -3336,8 +3399,9 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           v.volume ?? volume,
           holdEndMs,
         );
+        const segTimeSec = segState.timeMs / 1000;
         item.videoActivePlaying = segState.playing;
-        item.videoTargetSec = segState.timeSec;
+        item.videoTargetSec = segTimeSec;
         if (isSeek && item.videoError && item.videoErrorRecoverableOnSeek) {
           item.videoError = undefined;
           item.videoErrorRecoverableOnSeek = false;
@@ -3359,7 +3423,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         }
         const recoveringReload = item.videoSeekRecovery?.mode === 'reloading';
         if (vid.readyState >= 1) {
-          const clampedTarget = clampVideoTime(vid, segState.timeSec);
+          const clampedTarget = clampVideoTime(vid, segTimeSec);
           if (!recoveringReload) {
             item.pendingVideoSeekSec = undefined;
           } else {
@@ -3413,12 +3477,12 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           clearVideoSeekGrace(item);
           if (!segState.playing) clearVideoSeekRecovery(item);
           item.lastHoldTargetSec = undefined;
-          item.pendingVideoSeekSec = segState.timeSec;
+          item.pendingVideoSeekSec = segTimeSec;
         }
         if (segState.playing && !item.videoError) {
           const holdPaused = Boolean(item.videoSeekRecovery?.holdPausedUntilSeeked)
             && (vid.seeking || item.pendingVideoSeekSec !== undefined);
-          if (isVideoAtEnd(vid, segState.timeSec)) {
+          if (isVideoAtEnd(vid, segTimeSec)) {
             clearVideoSeekGrace(item);
             clearVideoSeekRecovery(item);
             item.videoWaiting = false;
@@ -3833,7 +3897,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             ),
           }))
         : undefined;
-      entry.iframe.contentWindow?.postMessage({
+      postToHtmlEntry(entry, {
         type: 'webvideo:step',
         view: entry.lastView,
         step: entry.lastStep,
@@ -3843,7 +3907,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         rate: lastRenderedRate,
         muted: lastRenderedMuted,
         ...(mediaSync ? { media: mediaSync } : {}),
-      }, entry.expectedOrigin ?? '*');
+      });
     }
     for (const sub of subVideos.values()) {
       if (sub.lastActive) sub.stage?.holdForBuffering();
@@ -3921,7 +3985,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       ? hv.media.map(m => ({
           target: m.target,
           active: false,
-          timeSec: 0,
+          timeMs: 0,
           playing: false,
           rate: 1,
           muted: true,
@@ -3929,7 +3993,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         }))
       : undefined;
     if (onlyIfHasMedia && !mediaSync) return;
-    entry.iframe.contentWindow?.postMessage({
+    postToHtmlEntry(entry, {
       type: 'webvideo:step',
       view: entry.lastView,
       step: entry.lastStep,
@@ -3939,7 +4003,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       rate,
       muted: true,
       media: mediaSync,
-    }, '*');
+    });
   }
 
   function suspendMedia(): void {
@@ -4879,6 +4943,12 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       if (!originOk) {
         return true;
       }
+      const wasOpaque = isOpaqueHtmlEntry(entry);
+      if (event.origin === 'null' && !entry.observedOpaqueOrigin) {
+        entry.observedOpaqueOrigin = true;
+        entry.lastContext = undefined;
+      }
+      const becameOpaque = !wasOpaque && isOpaqueHtmlEntry(entry);
       switch (msg.type) {
         case 'webvideo:applied': {
           if (!parseViewApplied(msg)) break;
@@ -4891,8 +4961,13 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           }
           if (entry.assignedVisualId) {
             const vt = currentVisualTime();
-            syncHtmlEntryContext(entry, resolveChapterIdAt(vt.nowMs, vt.holdEndMs), false);
-            requestHtmlMeasurements(entry, entry.assignedVisualId);
+            if (becameOpaque) {
+              const st = host.getAudioState();
+              syncHtmlLayers(vt.nowMs, true, st.playing, st.rate, st.muted, st.volume, false, vt.holdEndMs);
+            } else {
+              syncHtmlEntryContext(entry, resolveChapterIdAt(vt.nowMs, vt.holdEndMs), false);
+            }
+            requestHtmlMeasurements(entry, entry.assignedVisualId, true);
           }
           break;
         }
@@ -4931,15 +5006,35 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
           if (!entry.assignedVisualId || !host.onNavigate) break;
           const nav = parseViewNavigate(msg);
           if (!nav) break;
-          const matchingVisual = manifest.visuals.find(v =>
-            v.kind === 'html'
-            && htmlViewUrl(v.src) === entry.src
-            && (nav.view === undefined || String(v.view ?? '') === String(nav.view)),
-          ) as HtmlVisual | undefined;
+          const viewMatches = (v: HtmlVisual): boolean =>
+            nav.view === undefined
+            || v.view === nav.view
+            || (v.view !== undefined && String(v.view) === String(nav.view));
+          const activeVisual = visualsById.get(entry.assignedVisualId);
+          let matchingVisual: HtmlVisual | undefined;
+          if (
+            activeVisual
+            && activeVisual.kind === 'html'
+            && htmlViewUrl(activeVisual.src) === entry.src
+            && viewMatches(activeVisual)
+          ) {
+            matchingVisual = activeVisual;
+          } else {
+            matchingVisual = (manifest.visuals.find(v =>
+              v.kind === 'html'
+              && htmlViewUrl(v.src) === entry.src
+              && (nav.view === undefined || v.view === nav.view),
+            ) ?? manifest.visuals.find(v =>
+              v.kind === 'html'
+              && htmlViewUrl(v.src) === entry.src
+              && viewMatches(v),
+            )) as HtmlVisual | undefined;
+          }
           if (matchingVisual) {
             let targetMs = matchingVisual.start_ms;
             if (nav.step !== undefined && matchingVisual.steps) {
-              const st = matchingVisual.steps.find(s => String(s.step) === String(nav.step));
+              const st = matchingVisual.steps.find(s => s.step === nav.step)
+                ?? matchingVisual.steps.find(s => String(s.step) === String(nav.step));
               if (st) targetMs = st.at_ms;
             }
             host.onNavigate(targetMs);
@@ -5446,6 +5541,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             if (win && typeof win.addEventListener === 'function') {
               flushedViaPostMessage = true;
               const token = ++settleSyncSeq;
+              const { targetOrigin } = resolveHtmlMessageTarget(entry);
               await new Promise<void>(resolveSync => {
                 const timer = setTimeout(() => {
                   try { win.removeEventListener('message', onSync); } catch { /* ignore */ }
@@ -5460,7 +5556,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
                   }
                 };
                 win.addEventListener('message', onSync);
-                win.postMessage({ type: '__webvideo_settle_sync', token }, '*');
+                win.postMessage({ type: '__webvideo_settle_sync', token }, targetOrigin);
               });
             }
           } catch {
@@ -5526,7 +5622,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         mediaPromises.push(waitImageDecoded(item.el as HTMLImageElement, timeoutMs));
       } else if (v.kind === 'video') {
         const segState = evaluatePreparedVideoSegment(item.prepared, visualNowMs, false, 1, true, 1, holdEndMs);
-        mediaPromises.push(waitVideoSettled(item.el as HTMLVideoElement, segState.timeSec, timeoutMs));
+        mediaPromises.push(waitVideoSettled(item.el as HTMLVideoElement, segState.timeMs / 1000, timeoutMs));
       }
     }
     if (mediaPromises.length > 0) await Promise.all(mediaPromises);

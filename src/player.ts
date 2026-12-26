@@ -4,6 +4,7 @@ import type {
   WebVideoChapter,
   WebVideoCut,
   WebVideoManifest,
+  WebVideoPlayerState,
 } from './contracts.js';
 import { isWebVideoManifest, validateWebVideoManifest } from './contracts.js';
 import {
@@ -291,16 +292,9 @@ html.wv-pseudo-fs:not(.wv-mobile-browser), html.wv-pseudo-fs:not(.wv-mobile-brow
 ${companionCss}
 `;
 
-export interface WebVideoDirectPlayerState {
+export interface WebVideoDirectPlayerState extends WebVideoPlayerState {
   status: 'ready' | 'playing' | 'buffering' | 'paused';
   pauseReason?: StagePauseReason;
-  elapsedMs: number;
-  durationMs: number;
-  chapterId?: string;
-  cutId?: string;
-  lang?: string;
-  playbackRate: number;
-  muted: boolean;
   panelOpen: boolean;
   autoOpenCompanion: boolean;
 }
@@ -2236,7 +2230,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       chapterId: lastChapterId,
       cutId: activeCut?.id,
       lang: manifest.lang,
-      playbackRate,
+      rate: playbackRate,
       muted,
       panelOpen: hasCompanion && workspace.classList.contains('panel-open'),
       autoOpenCompanion,
@@ -3457,7 +3451,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
 
   let startMs = query.chapter ? (chapterTargetMs(query.chapter) ?? 0) : 0;
   if (query.startSec !== undefined) {
-    const tMs = query.startSec * 1000;
+    const tMs = Number((query.startSec * 1000).toFixed(6));
     // If ?t= falls in the same whole second as the selected chapter start, don't start before chapter start
     if (query.chapter && Math.floor(tMs / 1000) === Math.floor(startMs / 1000)) {
       startMs = Math.max(startMs, tMs);

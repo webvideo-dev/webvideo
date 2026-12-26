@@ -2562,7 +2562,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
 
       // setRate / setMuted while buffering must not clobber status back to 'playing'
       host.setRate(1.25);
-      await until(() => host.state.playbackRate === 1.25);
+      await until(() => host.state.rate === 1.25);
       const statusAfterRate = host.state.status;
       host.setMuted(true);
       await until(() => host.state.muted === true);
@@ -6059,5 +6059,298 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
 
     assert.equal(result.childADisplay, 'block', 'Nested visual [0, 1000) must remain held at parent cut endBoundary 1000ms');
     assert.equal(result.childBDisplay, 'none', 'Nested visual [1000, 2000) must stay excluded at parent cut endBoundary 1000ms');
+  });
+
+  test('webvideo:applied forces fresh webvideo:measure superseding premature pre-apply requests', async t => {
+    const viewHtml = `<!doctype html><meta charset="utf-8"><style>
+      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+      #target { position: absolute; left: 10%; top: 10%; width: 10%; height: 10%; }
+    </style><div id="target">Box</div><script>
+      window.__step1MeasureIds = [];
+      let currentStep = 0;
+      const step1Pending = [];
+      function measureBox() {
+        const rect = document.getElementById('target').getBoundingClientRect();
+        const w = window.innerWidth || 1;
+        const h = window.innerHeight || 1;
+        return { x: rect.left / w, y: rect.top / h, width: rect.width / w, height: rect.height / h };
+      }
+      function reply(reqId, box) {
+        window.parent.postMessage({
+          type: 'webvideo:geometry',
+          requestId: reqId,
+          geometry: { 'wv-inter:hs1': { box, boxes: [box] } },
+        }, '*');
+      }
+      window.addEventListener('message', e => {
+        const msg = e.data;
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'webvideo:step') {
+          currentStep = msg.step;
+        } else if (msg.type === 'webvideo:measure') {
+          if (msg.step === 0) {
+            reply(msg.requestId, measureBox());
+            return;
+          }
+          window.__step1MeasureIds.push(msg.requestId);
+          step1Pending.push(msg);
+          if (step1Pending.length === 1) {
+            // Keep pre-apply request in-flight while async layout mutates before webvideo:applied
+            setTimeout(() => {
+              const el = document.getElementById('target');
+              el.style.left = '60%';
+              el.style.top = '55%';
+              el.style.width = '20%';
+              el.style.height = '12%';
+              window.parent.postMessage({ type: 'webvideo:applied', view: 'async-view', step: 1 }, '*');
+            }, 30);
+          } else if (step1Pending.length === 2) {
+            // Intentionally reply to the superseded pre-apply request FIRST with stale coords,
+            // then reply to the post-apply request with updated coords.
+            const firstId = step1Pending[0].requestId;
+            const secondId = step1Pending[1].requestId;
+            const postBox = measureBox();
+            reply(firstId, { x: 0.1, y: 0.1, width: 0.1, height: 0.1 });
+            setTimeout(() => reply(secondId, postBox), 10);
+          }
+        }
+      });
+      window.parent.postMessage({ type: 'webvideo:applied', view: 'async-view', step: 0 }, '*');
+    </script>`;
+
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        viewport: { width: 1280, height: 720 },
+        duration_ms: 4000,
+        visuals: [
+          {
+            id: 'v1',
+            kind: 'html',
+            src: 'views/async/index.html',
+            view: 'async-view',
+            start_ms: 0,
+            end_ms: 4000,
+            steps: [{ step: 0, at_ms: 0 }, { step: 1, at_ms: 2000 }],
+          },
+        ],
+        interactions: [
+          {
+            id: 'hs1',
+            kind: 'hotspot',
+            visual: 'v1',
+            start_ms: 0,
+            end_ms: 4000,
+            label: 'Async box',
+            target: { selector: '#target', box: { x: 0.05, y: 0.05, width: 0.05, height: 0.05 } },
+            action: { playback: 'pause' },
+          },
+        ],
+      }),
+      files: { 'views/async/index.html': viewHtml },
+    });
+
+    const result = await run(async ({ win, until }) => {
+      const ctrl = await win.__webvideoReady;
+      const frame = win.document.querySelector('.wv-layer iframe');
+      // Wait for initial step 0 mount and measurement
+      await until(() => {
+        const hs = win.document.querySelector('.wv-inter-item-attached');
+        return hs && Math.abs(parseFloat(hs.style.left) - 10) < 2;
+      });
+      // Transition to step 1: triggers pre-apply measure, async layout mutation, webvideo:applied, and post-apply measure
+      ctrl.seek(2000);
+      await until(() => (frame?.contentWindow?.__step1MeasureIds?.length ?? 0) >= 2);
+      await until(() => {
+        const hs = win.document.querySelector('.wv-inter-item-attached');
+        return hs && parseFloat(hs.style.left) > 50;
+      });
+      const hs = win.document.querySelector('.wv-inter-item-attached');
+      return {
+        measureCount: frame.contentWindow.__step1MeasureIds.length,
+        uniqueIds: new Set(frame.contentWindow.__step1MeasureIds).size,
+        leftPct: parseFloat(hs.style.left),
+        topPct: parseFloat(hs.style.top),
+        widthPct: parseFloat(hs.style.width),
+      };
+    });
+
+    assert.ok(result.measureCount >= 2, `Expected post-apply re-measurement, got ${result.measureCount}`);
+    assert.equal(result.uniqueIds, result.measureCount, 'Each measurement request must mint a unique requestId');
+    assert.ok(Math.abs(result.leftPct - 60) < 2, `Expected post-apply left ~60%, got ${result.leftPct}`);
+    assert.ok(Math.abs(result.topPct - 55) < 2, `Expected post-apply top ~55%, got ${result.topPct}`);
+    assert.ok(Math.abs(result.widthPct - 20) < 2, `Expected post-apply width ~20%, got ${result.widthPct}`);
+  });
+
+  test('webvideo:navigate targets active visual across shared src and matches strict step before string fallback', async t => {
+    const viewHtml = `<!doctype html><meta charset="utf-8"><script>
+      window.__sendNav = (view, step) => {
+        window.parent.postMessage({ type: 'webvideo:navigate', view, step }, '*');
+      };
+      window.addEventListener('message', e => {
+        if (e.data && e.data.type === 'webvideo:step') {
+          window.__lastStep = e.data;
+        }
+      });
+      window.parent.postMessage({ type: 'webvideo:applied', view: 'deck', step: 0 }, '*');
+    </script>`;
+
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        viewport: { width: 1280, height: 720 },
+        duration_ms: 14000,
+        visuals: [
+          {
+            id: 'v1', kind: 'html', src: 'views/shared/index.html', view: 'deck',
+            start_ms: 0, end_ms: 4000,
+            steps: [{ step: 0, at_ms: 0 }, { step: 1, at_ms: 1500 }],
+          },
+          {
+            id: 'v2', kind: 'html', src: 'views/shared/index.html', view: 'deck',
+            start_ms: 6000, end_ms: 10000,
+            steps: [{ step: 0, at_ms: 6000 }, { step: '1', at_ms: 7200 }, { step: 1, at_ms: 8500 }],
+          },
+          {
+            id: 'v3', kind: 'html', src: 'views/shared/index.html', view: 'appendix',
+            start_ms: 10000, end_ms: 14000,
+            steps: [{ step: 0, at_ms: 10000 }, { step: 'notes', at_ms: 12000 }],
+          },
+        ],
+      }),
+      files: { 'views/shared/index.html': viewHtml },
+    });
+
+    const result = await run(async ({ win, until }) => {
+      const ctrl = await win.__webvideoReady;
+      const frame = win.document.querySelector('.wv-layer iframe');
+      await until(() => frame?.contentWindow?.__lastStep !== undefined);
+
+      // Activate v2 on the pooled iframe
+      ctrl.seek(6500);
+      await until(() => frame.contentWindow.__lastStep?.elapsedMs === 6500);
+
+      // Strict numeric step 1 on active v2 -> 8500 (not v1's 1500 and not string '1' at 7200)
+      frame.contentWindow.__sendNav('deck', 1);
+      await until(() => Math.round(ctrl.getElapsedMs()) === 8500);
+      const afterNum = Math.round(ctrl.getElapsedMs());
+
+      // Strict string step '1' on active v2 -> 7200
+      frame.contentWindow.__sendNav('deck', '1');
+      await until(() => Math.round(ctrl.getElapsedMs()) === 7200);
+      const afterStr = Math.round(ctrl.getElapsedMs());
+
+      // Different view ('appendix') searches sibling visual sharing src -> v3's 12000
+      frame.contentWindow.__sendNav('appendix', 'notes');
+      await until(() => Math.round(ctrl.getElapsedMs()) === 12000);
+      const afterOtherView = Math.round(ctrl.getElapsedMs());
+
+      return { afterNum, afterStr, afterOtherView };
+    });
+
+    assert.equal(result.afterNum, 8500);
+    assert.equal(result.afterStr, 7200);
+    assert.equal(result.afterOtherView, 12000);
+  });
+
+  test('media[].timeMs, settleFrame two-level playing contract, player.state.rate, and start/start-ms parity', async t => {
+    const viewHtml = `<!doctype html><meta charset="utf-8"><script>
+      window.__steps = [];
+      window.addEventListener('message', e => {
+        if (e.data && e.data.type === 'webvideo:step') {
+          window.__steps.push(e.data);
+        }
+      });
+      window.parent.postMessage({ type: 'webvideo:applied', view: 'media', step: 0 }, '*');
+    </script>`;
+
+    const baseManifest = manifest({
+      viewport: { width: 1280, height: 720 },
+      duration_ms: 10000,
+      visuals: [
+        {
+          id: 'v1',
+          kind: 'html',
+          src: 'views/media/index.html',
+          view: 'media',
+          start_ms: 0,
+          end_ms: 10000,
+          media: [
+            { target: '#clip', segments: [{ start_ms: 0, end_ms: 10000, trim_start_ms: 500, rate: 2 }] },
+          ],
+        },
+      ],
+    });
+
+    // 1. Direct player with ?t=2500ms, media[].timeMs, and settleFrame two-level playing contract
+    const run = await openPlayer(t, browser, {
+      video: baseManifest,
+      query: 't=2500ms',
+      realClock: true,
+      files: { 'views/media/index.html': viewHtml },
+    });
+
+    const direct = await run(async ({ win, until }) => {
+      const ctrl = await win.__webvideoReady;
+      const frame = win.document.querySelector('.wv-layer iframe');
+      await until(() => (frame?.contentWindow?.__steps?.length ?? 0) >= 1);
+      const initialElapsed = ctrl.getElapsedMs();
+      const initialState = ctrl.getState();
+
+      ctrl.setRate(1.5);
+      const afterRateState = ctrl.getState();
+
+      const stepsBeforeSettle = frame.contentWindow.__steps.length;
+      await ctrl.settleFrame(1000);
+      await until(() => frame.contentWindow.__steps.length > stepsBeforeSettle);
+      const settleStep = frame.contentWindow.__steps[frame.contentWindow.__steps.length - 1];
+
+      return {
+        initialElapsed,
+        initialHasPlaybackRate: 'playbackRate' in initialState,
+        initialRate: initialState.rate,
+        afterRate: afterRateState.rate,
+        settleStepPlaying: settleStep.playing,
+        settleMedia: settleStep.media?.[0],
+      };
+    });
+
+    assert.equal(direct.initialElapsed, 2500, '?t=2500ms must seek to 2500ms');
+    assert.equal(direct.initialHasPlaybackRate, false, 'player state must not expose legacy playbackRate');
+    assert.equal(direct.initialRate, 1);
+    assert.equal(direct.afterRate, 1.5);
+    assert.equal(direct.settleStepPlaying, true, 'settleFrame must send webvideo:step.playing = true');
+    assert.equal(direct.settleMedia?.playing, false, 'settleFrame must hold media[].playing = false');
+    assert.equal(direct.settleMedia?.timeMs, 2500, 'media[].timeMs = trim_start_ms (500) + 1000 * 2');
+    assert.equal('timeSec' in (direct.settleMedia ?? {}), false, 'media[] must not expose legacy timeSec');
+
+    // 2. <webvideo-player> start="7000ms" and start-ms="3250" attributes + player.state.rate
+    const runStartSuffix = await openPlayer(t, browser, {
+      video: baseManifest,
+      embed: 'start="7000ms"',
+      files: { 'views/media/index.html': viewHtml },
+    });
+    const embeddedSuffix = await runStartSuffix(async ({ host, until }) => {
+      await until(() => host.state.status !== 'loading');
+      host.setRate(1.25);
+      await until(() => host.state.rate === 1.25);
+      return {
+        elapsedMs: host.state.elapsedMs,
+        rate: host.state.rate,
+        hasPlaybackRate: 'playbackRate' in host.state,
+      };
+    });
+    assert.equal(embeddedSuffix.elapsedMs, 7000, 'start="7000ms" must start at 7000ms');
+    assert.equal(embeddedSuffix.rate, 1.25, 'player.state.rate must reflect setRate(1.25)');
+    assert.equal(embeddedSuffix.hasPlaybackRate, false, '<webvideo-player>.state must not expose legacy playbackRate');
+
+    const runStartMs = await openPlayer(t, browser, {
+      video: baseManifest,
+      embed: 'start-ms="3250"',
+      files: { 'views/media/index.html': viewHtml },
+    });
+    const embeddedStartMs = await runStartMs(async ({ host, until }) => {
+      await until(() => host.state.status !== 'loading');
+      return { elapsedMs: host.state.elapsedMs };
+    });
+    assert.equal(embeddedStartMs.elapsedMs, 3250, 'start-ms="3250" must start at 3250ms');
   });
 });

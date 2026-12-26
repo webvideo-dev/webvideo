@@ -85,6 +85,30 @@ export function parseExpectedOrigin(rawUrl: string | undefined): string | undefi
   }
 }
 
+export interface HtmlMessageTargetResolution {
+  targetOrigin: string;
+  isWildcard: boolean;
+  isOpaque: boolean;
+}
+
+/**
+ * Resolves the `postMessage` targetOrigin for an HTML view iframe.
+ * Non-opaque HTTP(S) views always receive messages scoped strictly to their
+ * `expectedOrigin`; opaque sandboxed views (missing `allow-same-origin`) or
+ * views without a concrete HTTP(S) origin must use `'*'`, which triggers
+ * redaction-target withholding and URL omission on outbound messages.
+ */
+export function resolveHtmlPostMessageTarget(options: {
+  expectedOrigin?: string;
+  opaque?: boolean;
+}): HtmlMessageTargetResolution {
+  const isOpaque = Boolean(options.opaque);
+  if (!isOpaque && options.expectedOrigin) {
+    return { targetOrigin: options.expectedOrigin, isWildcard: false, isOpaque: false };
+  }
+  return { targetOrigin: '*', isWildcard: true, isOpaque };
+}
+
 /**
  * Validates `event.origin` against an expected origin while accounting for
  * opaque `'null'` origins produced when iframe sandboxing omits `allow-same-origin`.
@@ -209,7 +233,7 @@ export function sanitizePlayerStatePatch(detail: unknown): Record<string, unknow
   else if (detail.cutId === undefined && 'cutId' in detail) patch.cutId = undefined;
   if (typeof detail.lang === 'string' && detail.lang.length <= MAX_ID_LENGTH) patch.lang = detail.lang;
   else if (detail.lang === undefined && 'lang' in detail) patch.lang = undefined;
-  if (typeof detail.playbackRate === 'number' && Number.isFinite(detail.playbackRate) && detail.playbackRate > 0) patch.playbackRate = detail.playbackRate;
+  if (typeof detail.rate === 'number' && Number.isFinite(detail.rate) && detail.rate > 0) patch.rate = detail.rate;
   if (typeof detail.muted === 'boolean') patch.muted = detail.muted;
   if (detail.pauseReason === 'user' || detail.pauseReason === 'interaction' || detail.pauseReason === 'ended') {
     patch.pauseReason = detail.pauseReason;

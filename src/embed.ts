@@ -1,23 +1,12 @@
+import type { WebVideoPlayerState } from './contracts.js';
 import { webVideoUrls } from './urls.js';
 import { isAllowedMessageOrigin, parseExpectedOrigin, sanitizePlayerStatePatch } from './bridge.js';
 
-export interface WebVideoPlayerState {
-  status: string;
-  pauseReason?: 'user' | 'interaction' | 'ended';
-  elapsedMs: number;
-  durationMs: number;
-  chapterId?: string;
-  cutId?: string;
-  lang?: string;
-  playbackRate: number;
-  muted: boolean;
-  panelOpen?: boolean;
-  autoOpenCompanion?: boolean;
-}
+export type { WebVideoPlayerState };
 
 const OBSERVED_ATTRIBUTES = [
   'src', 'player-src', 'title', 'aspect-ratio',
-  'chapter', 'start', 'lang', 'cut',
+  'chapter', 'start', 'start-ms', 'lang', 'cut',
   'autoplay', 'muted', 'loop', 'rate', 'volume',
   'captions', 'panel', 'tab', 'note', 'link', 'transcript',
   'theme', 'accent', 'background', 'controls',
@@ -79,7 +68,7 @@ class WebVideoPlayerElement extends HTMLElement {
     status: 'loading',
     elapsedMs: 0,
     durationMs: 0,
-    playbackRate: 1,
+    rate: 1,
     muted: false,
   };
   #onMessage: (event: MessageEvent) => void;
@@ -210,8 +199,14 @@ class WebVideoPlayerElement extends HTMLElement {
     const chapter = this.getAttribute('chapter')?.trim();
     if (chapter) target.searchParams.set('chapter', chapter);
 
-    const start = this.getAttribute('start')?.trim();
-    if (start) target.searchParams.set('t', start);
+    const startMsRaw = this.getAttribute('start-ms')?.trim();
+    const startMsNum = startMsRaw ? Number(startMsRaw) : Number.NaN;
+    if (startMsRaw && Number.isFinite(startMsNum) && startMsNum >= 0) {
+      target.searchParams.set('t', `${startMsNum}ms`);
+    } else {
+      const start = this.getAttribute('start')?.trim();
+      if (start) target.searchParams.set('t', start);
+    }
 
     const lang = this.getAttribute('lang')?.trim();
     if (lang) target.searchParams.set('lang', lang);
