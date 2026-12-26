@@ -2199,7 +2199,7 @@
       ],
       "opacity": 0.4,
       "shape": "rounded-rect",
-      "corner_radius": 0.045,
+      "corner_radius": 24,
       "softness": 0.04,
       "in_ms": 450,
       "out_ms": 500
@@ -2211,8 +2211,8 @@
       "end_ms": 93800,
       "color": "#22d3ee",
       "opacity": 0.9,
-      "radius": 0.0135,
-      "glow": 0.0375,
+      "radius": 10,
+      "glow": 27,
       "trail_ms": 520,
       "interpolation": "smooth",
       "points": [
@@ -2253,7 +2253,7 @@
       },
       "color": "#22d3ee",
       "opacity": 0.16,
-      "corner_radius": 0.03,
+      "corner_radius": 12,
       "bottom_border": {
         "color": "#fbbf24",
         "opacity": 0.95,
@@ -2275,7 +2275,7 @@
       ],
       "opacity": 0.52,
       "shape": "rounded-rect",
-      "corner_radius": 0.0375,
+      "corner_radius": 24,
       "softness": 0.035,
       "in_ms": 320,
       "out_ms": 420
