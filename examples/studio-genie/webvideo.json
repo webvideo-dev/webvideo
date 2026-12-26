@@ -17,7 +17,7 @@
       {
         "at_ms": 190360,
         "open": true,
-        "tab": "all"
+        "tab": "transcript"
       },
       {
         "at_ms": 199211,
@@ -29,7 +29,7 @@
       },
       {
         "at_ms": 204352,
-        "snippet": "snip-kickoff-prompt"
+        "note": "snip-kickoff-prompt"
       },
       {
         "at_ms": 314100,
@@ -2295,7 +2295,9 @@
         {
           "at_ms": 242900,
           "x": 0.66,
-          "y": 0.215
+          "y": 0.215,
+          "click": true,
+          "click_duration_ms": 400
         },
         {
           "at_ms": 245400,
@@ -2305,7 +2307,9 @@
         {
           "at_ms": 246600,
           "x": 0.635,
-          "y": 0.325
+          "y": 0.325,
+          "click": true,
+          "click_duration_ms": 480
         },
         {
           "at_ms": 251800,
@@ -2315,32 +2319,14 @@
         {
           "at_ms": 253100,
           "x": 0.66,
-          "y": 0.58
+          "y": 0.58,
+          "click": true,
+          "click_duration_ms": 400
         },
         {
           "at_ms": 254800,
           "x": 0.66,
           "y": 0.58
-        }
-      ],
-      "clicks": [
-        {
-          "at_ms": 242900,
-          "x": 0.66,
-          "y": 0.215,
-          "duration_ms": 400
-        },
-        {
-          "at_ms": 246600,
-          "x": 0.635,
-          "y": 0.325,
-          "duration_ms": 480
-        },
-        {
-          "at_ms": 253100,
-          "x": 0.66,
-          "y": 0.58,
-          "duration_ms": 400
         }
       ]
     },
@@ -2359,20 +2345,14 @@
         {
           "at_ms": 280650,
           "x": 0.653,
-          "y": 0.396
+          "y": 0.396,
+          "click": true,
+          "click_duration_ms": 450
         },
         {
           "at_ms": 281150,
           "x": 0.653,
           "y": 0.396
-        }
-      ],
-      "clicks": [
-        {
-          "at_ms": 280650,
-          "x": 0.653,
-          "y": 0.396,
-          "duration_ms": 450
         }
       ]
     },
@@ -2391,20 +2371,14 @@
         {
           "at_ms": 293067,
           "x": 0.7375,
-          "y": 0.855
+          "y": 0.855,
+          "click": true,
+          "click_duration_ms": 500
         },
         {
           "at_ms": 294107,
           "x": 0.7375,
           "y": 0.855
-        }
-      ],
-      "clicks": [
-        {
-          "at_ms": 293067,
-          "x": 0.7375,
-          "y": 0.855,
-          "duration_ms": 500
         }
       ]
     }
@@ -2420,12 +2394,11 @@
         "x": 0.5,
         "y": 0.28
       },
-      "actions": [
-        {
-          "kind": "reveal",
-          "snippet": "snip-production-diary"
+      "action": {
+        "reveal": {
+          "note": "snip-production-diary"
         }
-      ]
+      }
     },
     {
       "id": "int-ch4-inspect-layers",
@@ -2438,16 +2411,14 @@
         "x": 0.5,
         "y": 0.86
       },
-      "actions": [
-        {
-          "kind": "seek",
+      "action": {
+        "seek": {
           "at_ms": 190300
         },
-        {
-          "kind": "reveal",
-          "tab": "all"
+        "reveal": {
+          "tab": "transcript"
         }
-      ]
+      }
     },
     {
       "id": "int-ch5-leaf-hotspot",
@@ -2459,12 +2430,11 @@
         "x": 0.5,
         "y": 0.87
       },
-      "actions": [
-        {
-          "kind": "reveal",
-          "snippet": "snip-self-nest"
+      "action": {
+        "reveal": {
+          "note": "snip-self-nest"
         }
-      ]
+      }
     },
     {
       "id": "int-ch6-final-links",
@@ -2476,12 +2446,9 @@
         "x": 0.5,
         "y": 0.88
       },
-      "actions": [
-        {
-          "kind": "link",
-          "url": "https://webvideo.dev/"
-        }
-      ]
+      "action": {
+        "url": "https://webvideo.dev/"
+      }
     }
   ],
   "chapters": [
@@ -2921,7 +2888,7 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-kickoff-prompt",
           "kind": "note",
@@ -3408,7 +3375,7 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-production-diary",
           "kind": "note",
@@ -3854,13 +3821,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-whisper-ducking",
           "kind": "code",
           "label": "Speech Clips + Pause-Continuing Music Ducking",
           "language": "json",
-          "code": "{\n  \"audio\": [\n    {\n      \"id\": \"studio-music\",\n      \"kind\": \"music\",\n      \"src\": \"assets/audio/studio-score.m4a\",\n      \"duration_ms\": 24000,\n      \"loop\": true,\n      \"continue_on_pause\": true,\n      \"ducking\": {\n        \"gain\": 0.32,\n        \"attack_ms\": 180,\n        \"release_ms\": 480\n      }\n    },\n    {\n      \"id\": \"speech-ch3b\",\n      \"kind\": \"speech\",\n      \"src\": \"assets/audio/ch3b.m4a\",\n      \"start_ms\": 112700,\n      \"end_ms\": 137400,\n      \"duration_ms\": 24700\n    }\n  ]\n}"
+          "text": "{\n  \"audio\": [\n    {\n      \"id\": \"studio-music\",\n      \"kind\": \"music\",\n      \"src\": \"assets/audio/studio-score.m4a\",\n      \"duration_ms\": 24000,\n      \"loop\": true,\n      \"continue_on_pause\": true,\n      \"ducking\": {\n        \"gain\": 0.32,\n        \"attack_ms\": 180,\n        \"release_ms\": 480\n      }\n    },\n    {\n      \"id\": \"speech-ch3b\",\n      \"kind\": \"speech\",\n      \"src\": \"assets/audio/ch3b.m4a\",\n      \"start_ms\": 112700,\n      \"end_ms\": 137400,\n      \"duration_ms\": 24700\n    }\n  ]\n}"
         }
       ],
       "links": []
@@ -4645,13 +4612,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-nb3-layers",
           "kind": "code",
           "label": "4 Decomposed RGBA WebP Layers + Parent-Bound Vector Tags",
           "language": "json",
-          "code": "[\n  {\n    \"id\": \"ch4-layer0\",\n    \"kind\": \"image\",\n    \"src\": \"assets/layers/ch4-layer0-room.webp\",\n    \"z\": 14\n  },\n  {\n    \"id\": \"ch4-layer1\",\n    \"kind\": \"image\",\n    \"src\": \"assets/layers/ch4-layer1-alex-desk.webp\",\n    \"z\": 18\n  },\n  {\n    \"id\": \"ch4-layer2\",\n    \"kind\": \"image\",\n    \"src\": \"assets/layers/ch4-layer2-plume.webp\",\n    \"z\": 22\n  },\n  {\n    \"id\": \"ch4-layer3\",\n    \"kind\": \"image\",\n    \"src\": \"assets/layers/ch4-layer3-genie-props.webp\",\n    \"z\": 26\n  },\n  {\n    \"id\": \"ch4-tag3\",\n    \"kind\": \"svg\",\n    \"src\": \"assets/vectors/ch4-tag-3.svg\",\n    \"parent\": \"ch4-layer3\",\n    \"z\": 35\n  }\n]"
+          "text": "[\n  {\n    \"id\": \"ch4-layer0\",\n    \"kind\": \"image\",\n    \"src\": \"assets/layers/ch4-layer0-room.webp\",\n    \"z\": 14\n  },\n  {\n    \"id\": \"ch4-layer1\",\n    \"kind\": \"image\",\n    \"src\": \"assets/layers/ch4-layer1-alex-desk.webp\",\n    \"z\": 18\n  },\n  {\n    \"id\": \"ch4-layer2\",\n    \"kind\": \"image\",\n    \"src\": \"assets/layers/ch4-layer2-plume.webp\",\n    \"z\": 22\n  },\n  {\n    \"id\": \"ch4-layer3\",\n    \"kind\": \"image\",\n    \"src\": \"assets/layers/ch4-layer3-genie-props.webp\",\n    \"z\": 26\n  },\n  {\n    \"id\": \"ch4-tag3\",\n    \"kind\": \"svg\",\n    \"src\": \"assets/vectors/ch4-tag-3.svg\",\n    \"parent\": \"ch4-layer3\",\n    \"z\": 35\n  }\n]"
         }
       ],
       "links": []
@@ -5177,13 +5144,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-play-cli",
           "kind": "terminal",
           "label": "Preview Any Folder Locally (Zero Repo Setup)",
           "language": "sh",
-          "code": "npx @webvideo/play ./studio-genie --host 0.0.0.0 --port 8080"
+          "text": "npx @webvideo/play ./studio-genie --host 0.0.0.0 --port 8080"
         },
         {
           "id": "snip-self-nest",
@@ -5774,13 +5741,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-embed",
           "kind": "code",
           "label": "Host Anywhere Static & Embed with One Tag",
           "language": "html",
-          "code": "<script type=\"module\" src=\"./player/embed.js\"></script>\n<webvideo-player src=\"./studio-genie/webvideo.json\" controls></webvideo-player>"
+          "text": "<script type=\"module\" src=\"./player/embed.js\"></script>\n<webvideo-player src=\"./studio-genie/webvideo.json\" controls></webvideo-player>"
         }
       ],
       "links": [
@@ -5849,7 +5816,7 @@
       "lang": "en",
       "label": "English",
       "default": true,
-      "vtt": "assets/captions/en.vtt",
+      "src": "assets/captions/en.vtt",
       "cues": [
         {
           "index": 1,

@@ -1189,12 +1189,12 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "kind": "code",
           "language": "json",
           "label": "Background video",
-          "code": "{\n  \"id\": \"water\",\n  \"kind\": \"video\",\n  \"src\": \"assets/water.mp4\",\n  \"start_ms\": 0,\n  \"end_ms\": 82500,\n  \"z\": 0,\n  \"muted\": true,\n  \"fit\": \"cover\",\n  \"segments\": [\n    {\n      \"start_ms\": 0,\n      \"end_ms\": 12000,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    },\n    {\n      \"start_ms\": 12000,\n      \"end_ms\": 24000,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    },\n    {\n      \"start_ms\": 24000,\n      \"end_ms\": 36000,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    },\n    {\n      \"start_ms\": 36000,\n      \"end_ms\": 48000,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    },\n    {\n      \"start_ms\": 48000,\n      \"end_ms\": 60000,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    },\n    {\n      \"start_ms\": 60000,\n      \"end_ms\": 72000,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    },\n    {\n      \"start_ms\": 72000,\n      \"end_ms\": 82500,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    }\n  ]\n}"
+          "text": "{\n  \"id\": \"water\",\n  \"kind\": \"video\",\n  \"src\": \"assets/water.mp4\",\n  \"start_ms\": 0,\n  \"end_ms\": 82500,\n  \"z\": 0,\n  \"muted\": true,\n  \"fit\": \"cover\",\n  \"segments\": [\n    {\n      \"start_ms\": 0,\n      \"end_ms\": 12000,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    },\n    {\n      \"start_ms\": 12000,\n      \"end_ms\": 24000,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    },\n    {\n      \"start_ms\": 24000,\n      \"end_ms\": 36000,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    },\n    {\n      \"start_ms\": 36000,\n      \"end_ms\": 48000,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    },\n    {\n      \"start_ms\": 48000,\n      \"end_ms\": 60000,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    },\n    {\n      \"start_ms\": 60000,\n      \"end_ms\": 72000,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    },\n    {\n      \"start_ms\": 72000,\n      \"end_ms\": 82500,\n      \"trim_start_ms\": 0,\n      \"rate\": 1\n    }\n  ]\n}"
         }
       ],
       "links": []
@@ -1339,12 +1339,12 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "kind": "code",
           "language": "json",
           "label": "Image and vector layers",
-          "code": "[\n  {\n    \"id\": \"nettle\",\n    \"kind\": \"image\",\n    \"src\": \"assets/cover.jpg\",\n    \"start_ms\": 15730,\n    \"end_ms\": 40500,\n    \"z\": 1,\n    \"enter\": {\n      \"kind\": \"fade\",\n      \"duration_ms\": 680\n    },\n    \"exit\": {\n      \"kind\": \"fade\",\n      \"duration_ms\": 850\n    },\n    \"opacity\": 0.93\n  },\n  {\n    \"id\": \"bell\",\n    \"kind\": \"svg\",\n    \"src\": \"assets/outline.svg\",\n    \"start_ms\": 17120,\n    \"end_ms\": 29500,\n    \"z\": 3,\n    \"enter\": {\n      \"kind\": \"fade\",\n      \"duration_ms\": 500\n    },\n    \"exit\": {\n      \"kind\": \"fade\",\n      \"duration_ms\": 420\n    }\n  }\n]"
+          "text": "[\n  {\n    \"id\": \"nettle\",\n    \"kind\": \"image\",\n    \"src\": \"assets/cover.jpg\",\n    \"start_ms\": 15730,\n    \"end_ms\": 40500,\n    \"z\": 1,\n    \"enter\": {\n      \"kind\": \"fade\",\n      \"duration_ms\": 680\n    },\n    \"exit\": {\n      \"kind\": \"fade\",\n      \"duration_ms\": 850\n    },\n    \"opacity\": 0.93\n  },\n  {\n    \"id\": \"bell\",\n    \"kind\": \"svg\",\n    \"src\": \"assets/outline.svg\",\n    \"start_ms\": 17120,\n    \"end_ms\": 29500,\n    \"z\": 3,\n    \"enter\": {\n      \"kind\": \"fade\",\n      \"duration_ms\": 500\n    },\n    \"exit\": {\n      \"kind\": \"fade\",\n      \"duration_ms\": 420\n    }\n  }\n]"
         }
       ],
       "links": []
@@ -1451,24 +1451,24 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "kind": "code",
           "language": "json",
           "label": "Selectable HTML",
-          "code": "{\n  \"id\": \"labels\",\n  \"kind\": \"html\",\n  \"src\": \"views/notes/index.html\",\n  \"start_ms\": 21000,\n  \"end_ms\": 29500,\n  \"z\": 5,\n  \"view\": \"field-notes\",\n  \"steps\": [\n    {\n      \"at_ms\": 21000,\n      \"step\": 0\n    },\n    {\n      \"at_ms\": 24710,\n      \"step\": 1\n    }\n  ],\n  \"interactive_on_pause\": true,\n  \"enter\": {\n    \"kind\": \"fade\",\n    \"duration_ms\": 320\n  },\n  \"exit\": {\n    \"kind\": \"fade\",\n    \"duration_ms\": 460\n  }\n}"
+          "text": "{\n  \"id\": \"labels\",\n  \"kind\": \"html\",\n  \"src\": \"views/notes/index.html\",\n  \"start_ms\": 21000,\n  \"end_ms\": 29500,\n  \"z\": 5,\n  \"view\": \"field-notes\",\n  \"steps\": [\n    {\n      \"at_ms\": 21000,\n      \"step\": 0\n    },\n    {\n      \"at_ms\": 24710,\n      \"step\": 1\n    }\n  ],\n  \"interactive_on_pause\": true,\n  \"enter\": {\n    \"kind\": \"fade\",\n    \"duration_ms\": 320\n  },\n  \"exit\": {\n    \"kind\": \"fade\",\n    \"duration_ms\": 460\n  }\n}"
         },
         {
           "kind": "code",
           "language": "json",
           "label": "Highlight spoken words",
-          "code": "{\n  \"id\": \"spoken\",\n  \"kind\": \"highlight\",\n  \"visual\": \"labels\",\n  \"start_ms\": 21720,\n  \"end_ms\": 24980,\n  \"target\": {\n    \"selector\": \"#spoken\",\n    \"box\": {\n      \"x\": 0.07,\n      \"y\": 0.51,\n      \"width\": 0.33,\n      \"height\": 0.06\n    }\n  },\n  \"words\": [\n    {\n      \"index\": 0,\n      \"start_ms\": 21720,\n      \"end_ms\": 21835\n    },\n    {\n      \"index\": 1,\n      \"start_ms\": 21860,\n      \"end_ms\": 21975\n    },\n    {\n      \"index\": 2,\n      \"start_ms\": 22640,\n      \"end_ms\": 22755\n    },\n    {\n      \"index\": 3,\n      \"start_ms\": 22820,\n      \"end_ms\": 22935\n    },\n    {\n      \"index\": 4,\n      \"start_ms\": 23450,\n      \"end_ms\": 23565\n    }\n  ],\n  \"color\": \"#85f5d2\",\n  \"radius\": 3,\n  \"padding\": {\n    \"x\": 0.001,\n    \"y\": 0.002\n  },\n  \"opacity\": 0.38,\n  \"out_ms\": 240\n}"
+          "text": "{\n  \"id\": \"spoken\",\n  \"kind\": \"highlight\",\n  \"visual\": \"labels\",\n  \"start_ms\": 21720,\n  \"end_ms\": 24980,\n  \"target\": {\n    \"selector\": \"#spoken\",\n    \"box\": {\n      \"x\": 0.07,\n      \"y\": 0.51,\n      \"width\": 0.33,\n      \"height\": 0.06\n    }\n  },\n  \"words\": [\n    {\n      \"index\": 0,\n      \"start_ms\": 21720,\n      \"end_ms\": 21835\n    },\n    {\n      \"index\": 1,\n      \"start_ms\": 21860,\n      \"end_ms\": 21975\n    },\n    {\n      \"index\": 2,\n      \"start_ms\": 22640,\n      \"end_ms\": 22755\n    },\n    {\n      \"index\": 3,\n      \"start_ms\": 22820,\n      \"end_ms\": 22935\n    },\n    {\n      \"index\": 4,\n      \"start_ms\": 23450,\n      \"end_ms\": 23565\n    }\n  ],\n  \"color\": \"#85f5d2\",\n  \"radius\": 3,\n  \"padding\": {\n    \"x\": 0.001,\n    \"y\": 0.002\n  },\n  \"opacity\": 0.38,\n  \"out_ms\": 240\n}"
         },
         {
           "kind": "code",
           "language": "json",
           "label": "Highlight spoken words",
-          "code": "{\n  \"id\": \"instruction\",\n  \"kind\": \"highlight\",\n  \"visual\": \"labels\",\n  \"start_ms\": 25010,\n  \"end_ms\": 28590,\n  \"target\": {\n    \"selector\": \"#instruction\",\n    \"box\": {\n      \"x\": 0.07,\n      \"y\": 0.6,\n      \"width\": 0.39,\n      \"height\": 0.13\n    }\n  },\n  \"words\": [\n    {\n      \"index\": 0,\n      \"start_ms\": 25010,\n      \"end_ms\": 25125\n    },\n    {\n      \"index\": 1,\n      \"start_ms\": 25290,\n      \"end_ms\": 25405\n    },\n    {\n      \"index\": 2,\n      \"start_ms\": 25960,\n      \"end_ms\": 26075\n    },\n    {\n      \"index\": 3,\n      \"start_ms\": 26230,\n      \"end_ms\": 26345\n    },\n    {\n      \"index\": 4,\n      \"start_ms\": 26530,\n      \"end_ms\": 26645\n    },\n    {\n      \"index\": 5,\n      \"start_ms\": 27230,\n      \"end_ms\": 27290\n    },\n    {\n      \"index\": 6,\n      \"start_ms\": 27290,\n      \"end_ms\": 27405\n    },\n    {\n      \"index\": 7,\n      \"start_ms\": 27590,\n      \"end_ms\": 27690\n    },\n    {\n      \"index\": 8,\n      \"start_ms\": 27690,\n      \"end_ms\": 27805\n    }\n  ],\n  \"color\": \"#ffae6c\",\n  \"radius\": 3,\n  \"padding\": {\n    \"x\": 0.001,\n    \"y\": 0.002\n  },\n  \"opacity\": 0.38,\n  \"out_ms\": 240\n}"
+          "text": "{\n  \"id\": \"instruction\",\n  \"kind\": \"highlight\",\n  \"visual\": \"labels\",\n  \"start_ms\": 25010,\n  \"end_ms\": 28590,\n  \"target\": {\n    \"selector\": \"#instruction\",\n    \"box\": {\n      \"x\": 0.07,\n      \"y\": 0.6,\n      \"width\": 0.39,\n      \"height\": 0.13\n    }\n  },\n  \"words\": [\n    {\n      \"index\": 0,\n      \"start_ms\": 25010,\n      \"end_ms\": 25125\n    },\n    {\n      \"index\": 1,\n      \"start_ms\": 25290,\n      \"end_ms\": 25405\n    },\n    {\n      \"index\": 2,\n      \"start_ms\": 25960,\n      \"end_ms\": 26075\n    },\n    {\n      \"index\": 3,\n      \"start_ms\": 26230,\n      \"end_ms\": 26345\n    },\n    {\n      \"index\": 4,\n      \"start_ms\": 26530,\n      \"end_ms\": 26645\n    },\n    {\n      \"index\": 5,\n      \"start_ms\": 27230,\n      \"end_ms\": 27290\n    },\n    {\n      \"index\": 6,\n      \"start_ms\": 27290,\n      \"end_ms\": 27405\n    },\n    {\n      \"index\": 7,\n      \"start_ms\": 27590,\n      \"end_ms\": 27690\n    },\n    {\n      \"index\": 8,\n      \"start_ms\": 27690,\n      \"end_ms\": 27805\n    }\n  ],\n  \"color\": \"#ffae6c\",\n  \"radius\": 3,\n  \"padding\": {\n    \"x\": 0.001,\n    \"y\": 0.002\n  },\n  \"opacity\": 0.38,\n  \"out_ms\": 240\n}"
         }
       ],
       "links": []
@@ -1600,18 +1600,18 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "kind": "code",
           "language": "json",
           "label": "Camera and fixed gauge",
-          "code": "[\n  {\n    \"id\": \"push\",\n    \"start_ms\": 32500,\n    \"end_ms\": 40500,\n    \"transition_ms\": 2650,\n    \"target\": {\n      \"box\": {\n        \"x\": 0.52,\n        \"y\": 0.12,\n        \"width\": 0.43,\n        \"height\": 0.46\n      }\n    },\n    \"easing\": \"ease-in-out\"\n  },\n  {\n    \"id\": \"depth\",\n    \"kind\": \"svg\",\n    \"src\": \"assets/gauge.svg\",\n    \"start_ms\": 29500,\n    \"end_ms\": 40500,\n    \"z\": 12,\n    \"space\": \"frame\",\n    \"enter\": {\n      \"kind\": \"fade\",\n      \"duration_ms\": 500\n    },\n    \"exit\": {\n      \"kind\": \"fade\",\n      \"duration_ms\": 520\n    }\n  }\n]"
+          "text": "[\n  {\n    \"id\": \"push\",\n    \"start_ms\": 32500,\n    \"end_ms\": 40500,\n    \"transition_ms\": 2650,\n    \"target\": {\n      \"box\": {\n        \"x\": 0.52,\n        \"y\": 0.12,\n        \"width\": 0.43,\n        \"height\": 0.46\n      }\n    },\n    \"easing\": \"ease-in-out\"\n  },\n  {\n    \"id\": \"depth\",\n    \"kind\": \"svg\",\n    \"src\": \"assets/gauge.svg\",\n    \"start_ms\": 29500,\n    \"end_ms\": 40500,\n    \"z\": 12,\n    \"space\": \"frame\",\n    \"enter\": {\n      \"kind\": \"fade\",\n      \"duration_ms\": 500\n    },\n    \"exit\": {\n      \"kind\": \"fade\",\n      \"duration_ms\": 520\n    }\n  }\n]"
         },
         {
           "kind": "code",
           "language": "json",
           "label": "Macro lens",
-          "code": "{\n  \"id\": \"detail\",\n  \"kind\": \"image\",\n  \"src\": \"assets/detail.jpg\",\n  \"start_ms\": 29500,\n  \"end_ms\": 33600,\n  \"z\": 4,\n  \"box\": {\n    \"x\": 0.69,\n    \"y\": 0.58,\n    \"width\": 0.155,\n    \"height\": 0.276\n  },\n  \"fit\": \"cover\",\n  \"radius\": 0.5,\n  \"shadow\": true,\n  \"enter\": {\n    \"kind\": \"fade\",\n    \"duration_ms\": 400\n  },\n  \"exit\": {\n    \"kind\": \"fade\",\n    \"duration_ms\": 580\n  },\n  \"motion\": {\n    \"interpolation\": \"smooth\",\n    \"keyframes\": [\n      {\n        \"at_ms\": 29500,\n        \"x\": 0.53,\n        \"y\": 0.57\n      },\n      {\n        \"at_ms\": 31500,\n        \"x\": 0.65,\n        \"y\": 0.49,\n        \"scale\": 1.35\n      },\n      {\n        \"at_ms\": 33600,\n        \"x\": 0.75,\n        \"y\": 0.3,\n        \"scale\": 0.82\n      }\n    ]\n  }\n}"
+          "text": "{\n  \"id\": \"detail\",\n  \"kind\": \"image\",\n  \"src\": \"assets/detail.jpg\",\n  \"start_ms\": 29500,\n  \"end_ms\": 33600,\n  \"z\": 4,\n  \"box\": {\n    \"x\": 0.69,\n    \"y\": 0.58,\n    \"width\": 0.155,\n    \"height\": 0.276\n  },\n  \"fit\": \"cover\",\n  \"radius\": 0.5,\n  \"shadow\": true,\n  \"enter\": {\n    \"kind\": \"fade\",\n    \"duration_ms\": 400\n  },\n  \"exit\": {\n    \"kind\": \"fade\",\n    \"duration_ms\": 580\n  },\n  \"motion\": {\n    \"interpolation\": \"smooth\",\n    \"keyframes\": [\n      {\n        \"at_ms\": 29500,\n        \"x\": 0.53,\n        \"y\": 0.57\n      },\n      {\n        \"at_ms\": 31500,\n        \"x\": 0.65,\n        \"y\": 0.49,\n        \"scale\": 1.35\n      },\n      {\n        \"at_ms\": 33600,\n        \"x\": 0.75,\n        \"y\": 0.3,\n        \"scale\": 0.82\n      }\n    ]\n  }\n}"
         }
       ],
       "links": []
@@ -1741,18 +1741,18 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "kind": "code",
           "language": "json",
           "label": "Music and speech ducking",
-          "code": "{\n  \"id\": \"score\",\n  \"kind\": \"music\",\n  \"src\": \"assets/score.mp3\",\n  \"duration_ms\": 24000,\n  \"volume\": 0.46,\n  \"fade_in_ms\": 1800,\n  \"fade_out_ms\": 2400,\n  \"ducking\": {\n    \"gain\": 0.23,\n    \"attack_ms\": 230,\n    \"release_ms\": 580\n  }\n}"
+          "text": "{\n  \"id\": \"score\",\n  \"kind\": \"music\",\n  \"src\": \"assets/score.mp3\",\n  \"duration_ms\": 24000,\n  \"volume\": 0.46,\n  \"fade_in_ms\": 1800,\n  \"fade_out_ms\": 2400,\n  \"ducking\": {\n    \"gain\": 0.23,\n    \"attack_ms\": 230,\n    \"release_ms\": 580\n  }\n}"
         },
         {
           "kind": "code",
           "language": "json",
           "label": "Synchronized note",
-          "code": "{\n  \"id\": \"ping-2\",\n  \"kind\": \"sfx\",\n  \"src\": \"assets/ping2.mp3\",\n  \"start_ms\": 47670,\n  \"end_ms\": 48920,\n  \"duration_ms\": 1250,\n  \"volume\": 0.54\n}"
+          "text": "{\n  \"id\": \"ping-2\",\n  \"kind\": \"sfx\",\n  \"src\": \"assets/ping2.mp3\",\n  \"start_ms\": 47670,\n  \"end_ms\": 48920,\n  \"duration_ms\": 1250,\n  \"volume\": 0.54\n}"
         }
       ],
       "links": []
@@ -1869,13 +1869,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "viewer-choice",
           "kind": "code",
           "language": "json",
           "label": "Viewer choice",
-          "code": "{\n  \"id\": \"choose\",\n  \"kind\": \"choice\",\n  \"label\": \"Explore a layer\",\n  \"start_ms\": 56500,\n  \"end_ms\": 64220,\n  \"point\": {\n    \"x\": 0.69,\n    \"y\": 0.45\n  },\n  \"choices\": [\n    {\n      \"id\": \"trace-the-bell\",\n      \"label\": \"Trace the bell\",\n      \"actions\": [\n        {\n          \"kind\": \"seek\",\n          \"at_ms\": 17120\n        }\n      ]\n    },\n    {\n      \"id\": \"replay-the-sound\",\n      \"label\": \"Replay the sound\",\n      \"actions\": [\n        {\n          \"kind\": \"seek\",\n          \"chapter\": \"audio\"\n        }\n      ]\n    },\n    {\n      \"id\": \"see-the-code\",\n      \"label\": \"See the code\",\n      \"actions\": [\n        {\n          \"kind\": \"seek\",\n          \"chapter\": \"code\"\n        }\n      ]\n    },\n    {\n      \"id\": \"inspect-json\",\n      \"label\": \"Inspect manifest JSON\",\n      \"actions\": [\n        {\n          \"kind\": \"reveal\",\n          \"snippet\": \"viewer-choice\"\n        }\n      ]\n    }\n  ]\n}"
+          "text": "{\n  \"id\": \"choose\",\n  \"kind\": \"choice\",\n  \"label\": \"Explore a layer\",\n  \"start_ms\": 56500,\n  \"end_ms\": 64220,\n  \"point\": {\n    \"x\": 0.69,\n    \"y\": 0.45\n  },\n  \"choices\": [\n    {\n      \"id\": \"trace-the-bell\",\n      \"label\": \"Trace the bell\",\n      \"actions\": [\n        {\n          \"kind\": \"seek\",\n          \"at_ms\": 17120\n        }\n      ]\n    },\n    {\n      \"id\": \"replay-the-sound\",\n      \"label\": \"Replay the sound\",\n      \"actions\": [\n        {\n          \"kind\": \"seek\",\n          \"chapter\": \"audio\"\n        }\n      ]\n    },\n    {\n      \"id\": \"see-the-code\",\n      \"label\": \"See the code\",\n      \"actions\": [\n        {\n          \"kind\": \"seek\",\n          \"chapter\": \"code\"\n        }\n      ]\n    },\n    {\n      \"id\": \"inspect-json\",\n      \"label\": \"Inspect manifest JSON\",\n      \"actions\": [\n        {\n          \"kind\": \"reveal\",\n          \"snippet\": \"viewer-choice\"\n        }\n      ]\n    }\n  ]\n}"
         }
       ],
       "links": []
@@ -2015,12 +2015,12 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "kind": "code",
           "language": "html",
           "label": "Embed this chapter",
-          "code": "<script type=\"module\" src=\"/player/v1/embed.js\"></script>\n<webvideo-player src=\"/examples/dive/\" chapter=\"layers\"></webvideo-player>"
+          "text": "<script type=\"module\" src=\"/player/v1/embed.js\"></script>\n<webvideo-player src=\"/examples/dive/\" chapter=\"layers\"></webvideo-player>"
         }
       ],
       "links": [
@@ -2122,7 +2122,7 @@
           ]
         }
       ],
-      "snippets": [],
+      "notes": [],
       "links": [
         {
           "label": "WebVideo specification",
@@ -2142,12 +2142,11 @@
         "x": 0.7225,
         "y": 0.3525
       },
-      "actions": [
-        {
-          "kind": "seek",
+      "action": {
+        "seek": {
           "chapter": "camera"
         }
-      ]
+      }
     },
     {
       "id": "choose",
@@ -2159,42 +2158,38 @@
         {
           "id": "trace-the-bell",
           "label": "Trace the bell",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "at_ms": 17120
             }
-          ]
+          }
         },
         {
           "id": "replay-the-sound",
           "label": "Replay the sound",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "audio"
             }
-          ]
+          }
         },
         {
           "id": "see-the-code",
           "label": "See the code",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "code"
             }
-          ]
+          }
         },
         {
           "id": "inspect-json",
           "label": "Inspect manifest JSON",
-          "actions": [
-            {
-              "kind": "reveal",
-              "snippet": "viewer-choice"
+          "action": {
+            "reveal": {
+              "note": "viewer-choice"
             }
-          ]
+          }
         }
       ],
       "point": {
@@ -2212,12 +2207,9 @@
         "x": 0.145,
         "y": 0.59
       },
-      "actions": [
-        {
-          "kind": "link",
-          "url": "https://webvideo.dev/spec.html"
-        }
-      ]
+      "action": {
+        "url": "https://webvideo.dev/spec.html"
+      }
     }
   ],
   "captions": [

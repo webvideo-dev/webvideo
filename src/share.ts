@@ -18,7 +18,7 @@ export interface ShareUrlOptions {
   startSec?: string;
   panel?: boolean;
   tab?: string;
-  snippet?: string;
+  note?: string;
   link?: string;
   captions?: boolean;
   cut?: string;
@@ -42,24 +42,24 @@ export function buildShareUrl(currentHref: string, options: ShareUrlOptions): UR
 
   if (options.panel) {
     u.searchParams.set('panel', '1');
-    if (options.snippet) {
-      u.searchParams.set('snippet', options.snippet);
+    if (options.note) {
+      u.searchParams.set('note', options.note);
       u.searchParams.delete('link');
       u.searchParams.delete('tab');
     } else if (options.link) {
       u.searchParams.set('link', options.link);
-      u.searchParams.delete('snippet');
+      u.searchParams.delete('note');
       u.searchParams.delete('tab');
     } else {
-      u.searchParams.delete('snippet');
+      u.searchParams.delete('note');
       u.searchParams.delete('link');
-      if (options.tab && options.tab !== 'all') u.searchParams.set('tab', options.tab);
+      if (options.tab && options.tab !== 'transcript') u.searchParams.set('tab', options.tab);
       else u.searchParams.delete('tab');
     }
   } else {
     u.searchParams.delete('panel');
     u.searchParams.delete('tab');
-    u.searchParams.delete('snippet');
+    u.searchParams.delete('note');
     u.searchParams.delete('link');
   }
 

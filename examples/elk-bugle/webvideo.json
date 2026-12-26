@@ -112,12 +112,11 @@
       },
       "start_ms": 8260,
       "end_ms": 12800,
-      "actions": [
-        {
-          "kind": "reveal",
-          "snippet": "field-note"
+      "action": {
+        "reveal": {
+          "note": "field-note"
         }
-      ]
+      }
     }
   ],
   "chapters": [
@@ -198,7 +197,7 @@
         }
       ],
       "links": [],
-      "snippets": []
+      "notes": []
     },
     {
       "id": "bugle",
@@ -303,7 +302,7 @@
           "url": "https://www.nps.gov/media/video/view.htm?id=D6BBF79D-155D-451F-67E2164CFD4ED5DB"
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "field-note",
           "kind": "note",

@@ -3668,7 +3668,7 @@
           ]
         }
       ],
-      "snippets": [],
+      "notes": [],
       "links": []
     },
     {
@@ -3768,7 +3768,7 @@
           ]
         }
       ],
-      "snippets": [],
+      "notes": [],
       "links": []
     },
     {
@@ -3828,7 +3828,7 @@
           ]
         }
       ],
-      "snippets": [],
+      "notes": [],
       "links": []
     },
     {
@@ -4092,7 +4092,7 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "recipe-tonkotsu",
           "kind": "note",
@@ -4110,7 +4110,7 @@
       "thumbnail": "assets/thumbs/tonkotsu.webp",
       "index": 5,
       "transcript": [],
-      "snippets": [],
+      "notes": [],
       "links": []
     },
     {
@@ -4217,7 +4217,7 @@
           ]
         }
       ],
-      "snippets": [],
+      "notes": [],
       "links": [
         {
           "label": "WebVideo 1.0 specification",
@@ -4470,7 +4470,7 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "recipe-shio",
           "kind": "note",
@@ -4488,7 +4488,7 @@
       "thumbnail": "assets/thumbs/shio.webp",
       "index": 8,
       "transcript": [],
-      "snippets": [],
+      "notes": [],
       "links": []
     },
     {
@@ -4595,7 +4595,7 @@
           ]
         }
       ],
-      "snippets": [],
+      "notes": [],
       "links": [
         {
           "label": "WebVideo 1.0 specification",
@@ -4853,7 +4853,7 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "recipe-miso",
           "kind": "note",
@@ -4871,7 +4871,7 @@
       "thumbnail": "assets/thumbs/miso.webp",
       "index": 11,
       "transcript": [],
-      "snippets": [],
+      "notes": [],
       "links": []
     },
     {
@@ -4978,7 +4978,7 @@
           ]
         }
       ],
-      "snippets": [],
+      "notes": [],
       "links": [
         {
           "label": "WebVideo 1.0 specification",
@@ -5003,32 +5003,29 @@
         {
           "id": "tonkotsu",
           "label": "Tonkotsu",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "tonkotsu"
             }
-          ]
+          }
         },
         {
           "id": "yuzu-shio",
           "label": "Yuzu Shio",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "shio"
             }
-          ]
+          }
         },
         {
           "id": "spicy-miso",
           "label": "Spicy Miso",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "miso"
             }
-          ]
+          }
         }
       ],
       "point": {
@@ -5047,11 +5044,9 @@
         "x": 0.875,
         "y": 0.5
       },
-      "actions": [
-        {
-          "kind": "resume"
-        }
-      ]
+      "action": {
+        "playback": "resume"
+      }
     },
     {
       "id": "next-tonkotsu",
@@ -5064,42 +5059,38 @@
         {
           "id": "serve-it",
           "label": "Serve it",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "finale-tonkotsu"
             }
-          ]
+          }
         },
         {
           "id": "try-yuzu-shio",
           "label": "Try Yuzu Shio",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "shio"
             }
-          ]
+          }
         },
         {
           "id": "try-spicy-miso",
           "label": "Try Spicy Miso",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "miso"
             }
-          ]
+          }
         },
         {
           "id": "view-recipe",
           "label": "Recipe card",
-          "actions": [
-            {
-              "kind": "reveal",
-              "snippet": "recipe-tonkotsu"
+          "action": {
+            "reveal": {
+              "note": "recipe-tonkotsu"
             }
-          ]
+          }
         }
       ],
       "point": {
@@ -5118,22 +5109,18 @@
         {
           "id": "cook-another-bowl",
           "label": "Cook another bowl",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "choose"
             }
-          ]
+          }
         },
         {
           "id": "build-your-own",
           "label": "Build your own",
-          "actions": [
-            {
-              "kind": "link",
-              "url": "https://webvideo.dev/start"
-            }
-          ]
+          "action": {
+            "url": "https://webvideo.dev/start"
+          }
         }
       ],
       "point": {
@@ -5152,11 +5139,9 @@
         "x": 0.875,
         "y": 0.5
       },
-      "actions": [
-        {
-          "kind": "resume"
-        }
-      ]
+      "action": {
+        "playback": "resume"
+      }
     },
     {
       "id": "next-shio",
@@ -5169,42 +5154,38 @@
         {
           "id": "serve-it",
           "label": "Serve it",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "finale-shio"
             }
-          ]
+          }
         },
         {
           "id": "try-tonkotsu",
           "label": "Try Tonkotsu",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "tonkotsu"
             }
-          ]
+          }
         },
         {
           "id": "try-spicy-miso",
           "label": "Try Spicy Miso",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "miso"
             }
-          ]
+          }
         },
         {
           "id": "view-recipe",
           "label": "Recipe card",
-          "actions": [
-            {
-              "kind": "reveal",
-              "snippet": "recipe-shio"
+          "action": {
+            "reveal": {
+              "note": "recipe-shio"
             }
-          ]
+          }
         }
       ],
       "point": {
@@ -5223,22 +5204,18 @@
         {
           "id": "cook-another-bowl",
           "label": "Cook another bowl",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "choose"
             }
-          ]
+          }
         },
         {
           "id": "build-your-own",
           "label": "Build your own",
-          "actions": [
-            {
-              "kind": "link",
-              "url": "https://webvideo.dev/start"
-            }
-          ]
+          "action": {
+            "url": "https://webvideo.dev/start"
+          }
         }
       ],
       "point": {
@@ -5257,11 +5234,9 @@
         "x": 0.875,
         "y": 0.5
       },
-      "actions": [
-        {
-          "kind": "resume"
-        }
-      ]
+      "action": {
+        "playback": "resume"
+      }
     },
     {
       "id": "next-miso",
@@ -5274,42 +5249,38 @@
         {
           "id": "serve-it",
           "label": "Serve it",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "finale-miso"
             }
-          ]
+          }
         },
         {
           "id": "try-tonkotsu",
           "label": "Try Tonkotsu",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "tonkotsu"
             }
-          ]
+          }
         },
         {
           "id": "try-yuzu-shio",
           "label": "Try Yuzu Shio",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "shio"
             }
-          ]
+          }
         },
         {
           "id": "view-recipe",
           "label": "Recipe card",
-          "actions": [
-            {
-              "kind": "reveal",
-              "snippet": "recipe-miso"
+          "action": {
+            "reveal": {
+              "note": "recipe-miso"
             }
-          ]
+          }
         }
       ],
       "point": {
@@ -5328,22 +5299,18 @@
         {
           "id": "cook-another-bowl",
           "label": "Cook another bowl",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "choose"
             }
-          ]
+          }
         },
         {
           "id": "build-your-own",
           "label": "Build your own",
-          "actions": [
-            {
-              "kind": "link",
-              "url": "https://webvideo.dev/start"
-            }
-          ]
+          "action": {
+            "url": "https://webvideo.dev/start"
+          }
         }
       ],
       "point": {

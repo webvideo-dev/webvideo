@@ -14,9 +14,9 @@ export type HostCommand =
   | { command: 'setPanel'; open: boolean }
   | {
       command: 'reveal';
-      tab?: 'all' | 'chapters' | 'notes' | 'links';
+      tab?: 'transcript' | 'chapters' | 'notes' | 'links';
       chapter?: string;
-      snippet?: string;
+      note?: string;
       link?: string;
     }
   | { command: 'setAppearance'; theme?: 'dark' | 'light'; accent?: string | null };
@@ -144,13 +144,13 @@ export function parseHostCommand(data: unknown): HostCommand | undefined {
     case 'reveal': {
       const hasTab = data.tab !== undefined;
       const hasChapter = data.chapter !== undefined;
-      const hasSnippet = data.snippet !== undefined;
+      const hasNote = data.note !== undefined;
       const hasLink = data.link !== undefined;
-      if ((hasTab ? 1 : 0) + (hasChapter ? 1 : 0) + (hasSnippet ? 1 : 0) + (hasLink ? 1 : 0) !== 1) {
+      if ((hasTab ? 1 : 0) + (hasChapter ? 1 : 0) + (hasNote ? 1 : 0) + (hasLink ? 1 : 0) !== 1) {
         return undefined;
       }
       if (hasTab) {
-        return data.tab === 'all' || data.tab === 'chapters' || data.tab === 'notes' || data.tab === 'links'
+        return data.tab === 'transcript' || data.tab === 'chapters' || data.tab === 'notes' || data.tab === 'links'
           ? { command: 'reveal', tab: data.tab }
           : undefined;
       }
@@ -159,9 +159,9 @@ export function parseHostCommand(data: unknown): HostCommand | undefined {
           ? { command: 'reveal', chapter: data.chapter }
           : undefined;
       }
-      if (hasSnippet) {
-        return typeof data.snippet === 'string' && data.snippet.length > 0 && data.snippet.length <= MAX_ID_LENGTH
-          ? { command: 'reveal', snippet: data.snippet }
+      if (hasNote) {
+        return typeof data.note === 'string' && data.note.length > 0 && data.note.length <= MAX_ID_LENGTH
+          ? { command: 'reveal', note: data.note }
           : undefined;
       }
       return typeof data.link === 'string' && data.link.length > 0 && data.link.length <= MAX_ID_LENGTH

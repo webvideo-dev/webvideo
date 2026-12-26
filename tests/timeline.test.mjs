@@ -569,7 +569,7 @@ test('collectCrossedCompanionCues and resolveActiveCompanionCueAt evaluate cues 
   // Outgoing cut flush excludes the half-open end boundary (1000ms) while incoming start includes 3000ms
   const cutCues = [
     { at_ms: 995, tab: 'notes' },
-    { at_ms: 1000, snippet: 'excluded-gap' },
+    { at_ms: 1000, note: 'excluded-gap' },
     { at_ms: 3000, tab: 'links' },
   ];
   const cutTriggered = new Set();
@@ -659,7 +659,7 @@ test('evaluateVideoSegmentTime holds the nearest source boundary in segment gaps
   assert.equal(subHold.timeMs, 7000);
 });
 
-test('prepareTimeline registers DOM measurement targets for cursor samples and clicks', () => {
+test('prepareTimeline registers DOM measurement targets for cursor samples', () => {
   const m = manifest({
     duration_ms: 4000,
     visuals: [{ id: 'app', kind: 'html', src: 'app.html', start_ms: 0, end_ms: 4000 }],
@@ -674,9 +674,7 @@ test('prepareTimeline registers DOM measurement targets for cursor samples and c
           { at_ms: 0, x: 0.1, y: 0.1 },
           { at_ms: 1000, target: { selector: '#deploy-btn' }, click: true },
           { at_ms: 2000, target: { box: { x: 0.5, y: 0.5, width: 0.1, height: 0.1 } } },
-        ],
-        clicks: [
-          { at_ms: 2200, target: { text: 'Status', occurrence: 0 } },
+          { at_ms: 2200, target: { text: 'Status', occurrence: 0 }, click: true, click_duration_ms: 350 },
         ],
       },
     ],
@@ -687,7 +685,7 @@ test('prepareTimeline registers DOM measurement targets for cursor samples and c
     targets.map(t => ({ id: t.id, selector: t.target.selector, text: t.target.text })),
     [
       { id: 'tour:sample:1', selector: '#deploy-btn', text: undefined },
-      { id: 'tour:click:0', selector: undefined, text: 'Status' },
+      { id: 'tour:sample:3', selector: undefined, text: 'Status' },
     ],
   );
 });

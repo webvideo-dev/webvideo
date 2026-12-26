@@ -15,6 +15,60 @@
       "type": "string",
       "pattern": "^#[0-9a-fA-F]{6}$"
     },
+    "Anchor": {
+      "type": "string",
+      "enum": [
+        "center",
+        "top",
+        "bottom",
+        "left",
+        "right",
+        "top-left",
+        "top-right",
+        "bottom-left",
+        "bottom-right"
+      ]
+    },
+    "CompanionTab": {
+      "type": "string",
+      "enum": ["transcript", "chapters", "notes", "links"]
+    },
+    "CompanionTarget": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tab"],
+          "properties": {
+            "tab": { "$ref": "#/definitions/CompanionTab" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["chapter"],
+          "properties": {
+            "chapter": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["note"],
+          "properties": {
+            "note": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["link"],
+          "properties": {
+            "link": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
     "Meta": {
       "type": "object",
       "additionalProperties": true
@@ -453,7 +507,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["id", "src", "start_ms", "end_ms", "duration_ms"],
+          "required": ["id", "src", "start_ms", "end_ms"],
           "properties": {
             "id": { "type": "string", "minLength": 1 },
             "kind": { "type": "string", "enum": ["speech", "sfx"] },
@@ -479,7 +533,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["id", "kind", "src", "duration_ms"],
+          "required": ["id", "kind", "src"],
           "properties": {
             "id": { "type": "string", "minLength": 1 },
             "kind": { "const": "music" },
@@ -500,6 +554,14 @@
             "loop": { "type": "boolean" },
             "ducking": { "$ref": "#/definitions/AudioDucking" },
             "continue_on_pause": { "type": "boolean" }
+          },
+          "if": {
+            "type": "object",
+            "not": { "required": ["end_ms"] }
+          },
+          "then": {
+            "type": "object",
+            "required": ["duration_ms"]
           }
         }
       ]
@@ -507,7 +569,7 @@
     "CaptionCue": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["index", "start_ms", "end_ms", "text"],
+      "required": ["start_ms", "end_ms", "text"],
       "properties": {
         "index": { "type": "integer", "minimum": 1 },
         "start_ms": { "type": "number", "minimum": 0 },
@@ -520,11 +582,15 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["lang", "label"],
+      "anyOf": [
+        { "required": ["src"] },
+        { "required": ["cues"] }
+      ],
       "properties": {
         "lang": { "type": "string", "minLength": 2 },
         "label": { "type": "string", "minLength": 1 },
         "default": { "type": "boolean" },
-        "vtt": { "type": "string", "minLength": 1 },
+        "src": { "type": "string", "minLength": 1 },
         "cues": {
           "type": "array",
           "items": { "$ref": "#/definitions/CaptionCue" }
@@ -603,7 +669,7 @@
           "required": ["target"],
           "properties": {
             "target": { "$ref": "#/definitions/EffectTarget" },
-            "anchor": { "type": "string" }
+            "anchor": { "$ref": "#/definitions/Anchor" }
           }
         }
       ]
@@ -626,7 +692,7 @@
           "required": ["target"],
           "properties": {
             "target": { "$ref": "#/definitions/EffectTarget" },
-            "anchor": { "type": "string" },
+            "anchor": { "$ref": "#/definitions/Anchor" },
             "dwell_ms": { "type": "number", "minimum": 0 }
           }
         }
@@ -677,35 +743,9 @@
           "properties": {
             "at_ms": { "type": "number", "minimum": 0 },
             "target": { "$ref": "#/definitions/EffectTarget" },
-            "anchor": { "type": "string" },
+            "anchor": { "$ref": "#/definitions/Anchor" },
             "click": { "type": "boolean" },
             "click_duration_ms": { "type": "number", "exclusiveMinimum": 0 }
-          }
-        }
-      ]
-    },
-    "CursorClick": {
-      "oneOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["at_ms", "x", "y"],
-          "properties": {
-            "at_ms": { "type": "number", "minimum": 0 },
-            "x": { "type": "number", "minimum": 0, "maximum": 1 },
-            "y": { "type": "number", "minimum": 0, "maximum": 1 },
-            "duration_ms": { "type": "number", "exclusiveMinimum": 0 }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["at_ms", "target"],
-          "properties": {
-            "at_ms": { "type": "number", "minimum": 0 },
-            "target": { "$ref": "#/definitions/EffectTarget" },
-            "anchor": { "type": "string" },
-            "duration_ms": { "type": "number", "exclusiveMinimum": 0 }
           }
         }
       ]
@@ -856,7 +896,7 @@
             "in_ms": { "type": "number", "minimum": 0 },
             "out_ms": { "type": "number", "minimum": 0 },
             "target": { "$ref": "#/definitions/EffectTarget" },
-            "anchor": { "type": "string" },
+            "anchor": { "$ref": "#/definitions/Anchor" },
             "icon": {
               "type": "string",
               "enum": ["check", "cross", "warning", "star", "info", "arrow-right"]
@@ -887,10 +927,6 @@
               "type": "array",
               "minItems": 1,
               "items": { "$ref": "#/definitions/CursorSample" }
-            },
-            "clicks": {
-              "type": "array",
-              "items": { "$ref": "#/definitions/CursorClick" }
             }
           }
         },
@@ -934,7 +970,7 @@
             "in_ms": { "type": "number", "minimum": 0 },
             "out_ms": { "type": "number", "minimum": 0 },
             "target": { "$ref": "#/definitions/EffectTarget" },
-            "anchor": { "type": "string" },
+            "anchor": { "$ref": "#/definitions/Anchor" },
             "title": { "type": "string", "minLength": 1 },
             "text": { "type": "string", "minLength": 1 },
             "badge": { "type": "string", "minLength": 1 },
@@ -1000,7 +1036,7 @@
             },
             "label": { "type": "string", "minLength": 1 },
             "target": { "$ref": "#/definitions/EffectTarget" },
-            "anchor": { "type": "string" },
+            "anchor": { "$ref": "#/definitions/Anchor" },
             "position": {
               "type": "string",
               "enum": ["bottom-center", "bottom-left", "bottom-right", "top-left", "top-right", "top-center"]
@@ -1101,7 +1137,7 @@
     "Chapter": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "title", "start_ms", "end_ms", "transcript", "snippets", "links"],
+      "required": ["id", "title", "start_ms", "end_ms"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "index": { "type": "integer", "minimum": 0 },
@@ -1137,7 +1173,7 @@
             }
           }
         },
-        "snippets": {
+        "notes": {
           "type": "array",
           "items": {
             "oneOf": [
@@ -1156,13 +1192,13 @@
               {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["kind", "code"],
+                "required": ["kind", "text"],
                 "properties": {
                   "id": { "type": "string", "minLength": 1 },
                   "kind": { "type": "string", "enum": ["code", "terminal"] },
                   "label": { "type": "string" },
                   "language": { "type": "string" },
-                  "code": { "type": "string" },
+                  "text": { "type": "string" },
                   "copy_text": { "type": "string" }
                 }
               }
@@ -1221,158 +1257,58 @@
       }
     },
     "Action": {
-      "oneOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind"],
-          "properties": {
-            "kind": { "const": "resume" }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind"],
-          "properties": {
-            "kind": { "const": "pause" }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind", "chapter"],
-          "properties": {
-            "kind": { "const": "seek" },
-            "chapter": { "type": "string", "minLength": 1 }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind", "at_ms"],
-          "properties": {
-            "kind": { "const": "seek" },
-            "at_ms": { "type": "number", "minimum": 0 }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind", "snippet"],
-          "properties": {
-            "kind": { "const": "reveal" },
-            "snippet": { "type": "string", "minLength": 1 }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind", "link"],
-          "properties": {
-            "kind": { "const": "reveal" },
-            "link": { "type": "string", "minLength": 1 }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind", "chapter"],
-          "properties": {
-            "kind": { "const": "reveal" },
-            "chapter": { "type": "string", "minLength": 1 }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind", "tab"],
-          "properties": {
-            "kind": { "const": "reveal" },
-            "tab": { "type": "string", "enum": ["all", "chapters", "notes", "links"] }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind", "url"],
-          "properties": {
-            "kind": { "const": "link" },
-            "url": { "type": "string", "minLength": 1 }
-          }
-        }
-      ]
-    },
-    "Actions": {
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 3,
-      "items": { "$ref": "#/definitions/Action" },
-      "oneOf": [
-        { "maxItems": 1 },
-        {
-          "minItems": 2,
-          "maxItems": 2,
-          "anyOf": [
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "playback": { "type": "string", "enum": ["resume", "pause"] },
+        "seek": {
+          "oneOf": [
             {
-              "allOf": [
-                { "contains": { "properties": { "kind": { "const": "seek" } }, "required": ["kind"] } },
-                { "contains": { "properties": { "kind": { "enum": ["resume", "pause"] } }, "required": ["kind"] } }
-              ]
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["chapter"],
+              "properties": {
+                "chapter": { "type": "string", "minLength": 1 }
+              }
             },
             {
-              "allOf": [
-                { "contains": { "properties": { "kind": { "const": "seek" } }, "required": ["kind"] } },
-                { "contains": { "properties": { "kind": { "const": "reveal" } }, "required": ["kind"] } }
-              ]
-            },
-            {
-              "allOf": [
-                { "contains": { "properties": { "kind": { "enum": ["resume", "pause"] } }, "required": ["kind"] } },
-                { "contains": { "properties": { "kind": { "const": "reveal" } }, "required": ["kind"] } }
-              ]
-            },
-            {
-              "allOf": [
-                { "contains": { "properties": { "kind": { "const": "link" } }, "required": ["kind"] } },
-                { "contains": { "properties": { "kind": { "const": "pause" } }, "required": ["kind"] } }
-              ]
-            },
-            {
-              "allOf": [
-                { "contains": { "properties": { "kind": { "const": "link" } }, "required": ["kind"] } },
-                { "contains": { "properties": { "kind": { "const": "reveal" } }, "required": ["kind"] } }
-              ]
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["at_ms"],
+              "properties": {
+                "at_ms": { "type": "number", "minimum": 0 }
+              }
             }
           ]
         },
-        {
-          "minItems": 3,
-          "maxItems": 3,
-          "contains": { "properties": { "kind": { "const": "reveal" } }, "required": ["kind"] },
+        "reveal": { "$ref": "#/definitions/CompanionTarget" },
+        "url": { "type": "string", "minLength": 1 }
+      },
+      "if": {
+        "type": "object",
+        "required": ["url"]
+      },
+      "then": {
+        "type": "object",
+        "not": {
           "anyOf": [
+            { "type": "object", "required": ["seek"] },
             {
-              "allOf": [
-                { "contains": { "properties": { "kind": { "const": "seek" } }, "required": ["kind"] } },
-                { "contains": { "properties": { "kind": { "enum": ["resume", "pause"] } }, "required": ["kind"] } }
-              ]
-            },
-            {
-              "allOf": [
-                { "contains": { "properties": { "kind": { "const": "link" } }, "required": ["kind"] } },
-                { "contains": { "properties": { "kind": { "const": "pause" } }, "required": ["kind"] } }
-              ]
+              "type": "object",
+              "required": ["playback"],
+              "properties": { "playback": { "const": "resume" } }
             }
           ]
         }
-      ]
+      }
     },
     "Interaction": {
       "oneOf": [
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["id", "start_ms", "end_ms", "kind", "actions"],
+          "required": ["id", "start_ms", "end_ms", "kind", "action"],
           "properties": {
             "id": { "type": "string", "minLength": 1 },
             "start_ms": { "type": "number", "minimum": 0 },
@@ -1382,32 +1318,38 @@
             "kind": { "const": "hotspot" },
             "label": { "type": "string" },
             "point": { "$ref": "#/definitions/NormalizedPoint" },
-            "selector": { "type": "string", "minLength": 1 },
-            "text": { "type": "string", "minLength": 1 },
-            "occurrence": { "type": "integer", "minimum": 0 },
-            "actions": { "$ref": "#/definitions/Actions" },
+            "target": { "$ref": "#/definitions/EffectTarget" },
+            "action": { "$ref": "#/definitions/Action" },
             "meta": { "$ref": "#/definitions/Meta" }
           },
           "allOf": [
             {
               "if": {
-                "anyOf": [
-                  { "required": ["selector"] },
-                  { "required": ["text"] }
-                ]
+                "type": "object",
+                "required": ["target"]
               },
               "then": {
-                "required": ["visual"],
+                "type": "object",
                 "not": { "required": ["point"] }
               }
             },
             {
-              "if": { "required": ["occurrence"] },
+              "if": {
+                "type": "object",
+                "required": ["target"],
+                "properties": {
+                  "target": {
+                    "type": "object",
+                    "anyOf": [
+                      { "required": ["selector"] },
+                      { "required": ["text"] }
+                    ]
+                  }
+                }
+              },
               "then": {
-                "anyOf": [
-                  { "required": ["selector"] },
-                  { "required": ["text"] }
-                ]
+                "type": "object",
+                "required": ["visual"]
               }
             }
           ]
@@ -1415,7 +1357,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["id", "start_ms", "end_ms", "kind", "actions"],
+          "required": ["id", "start_ms", "end_ms", "kind", "action"],
           "properties": {
             "id": { "type": "string", "minLength": 1 },
             "start_ms": { "type": "number", "minimum": 0 },
@@ -1425,7 +1367,7 @@
             "kind": { "const": "cta" },
             "label": { "type": "string" },
             "point": { "$ref": "#/definitions/NormalizedPoint" },
-            "actions": { "$ref": "#/definitions/Actions" },
+            "action": { "$ref": "#/definitions/Action" },
             "meta": { "$ref": "#/definitions/Meta" }
           }
         },
@@ -1448,11 +1390,11 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["label", "actions"],
+                "required": ["label", "action"],
                 "properties": {
                   "id": { "type": "string", "minLength": 1 },
                   "label": { "type": "string", "minLength": 1 },
-                  "actions": { "$ref": "#/definitions/Actions" }
+                  "action": { "$ref": "#/definitions/Action" }
                 }
               }
             },
@@ -1484,9 +1426,9 @@
       "properties": {
         "at_ms": { "type": "number", "minimum": 0 },
         "open": { "type": "boolean" },
-        "tab": { "type": "string", "enum": ["all", "chapters", "notes", "links"] },
+        "tab": { "$ref": "#/definitions/CompanionTab" },
         "chapter": { "type": "string", "minLength": 1 },
-        "snippet": { "type": "string", "minLength": 1 },
+        "note": { "type": "string", "minLength": 1 },
         "link": { "type": "string", "minLength": 1 }
       },
       "oneOf": [
@@ -1495,14 +1437,14 @@
             "anyOf": [
               { "required": ["tab"] },
               { "required": ["chapter"] },
-              { "required": ["snippet"] },
+              { "required": ["note"] },
               { "required": ["link"] }
             ]
           }
         },
         { "required": ["tab"] },
         { "required": ["chapter"] },
-        { "required": ["snippet"] },
+        { "required": ["note"] },
         { "required": ["link"] }
       ]
     },
@@ -1511,9 +1453,9 @@
       "additionalProperties": false,
       "properties": {
         "open": { "type": "boolean" },
-        "tab": { "type": "string", "enum": ["all", "chapters", "notes", "links"] },
+        "tab": { "$ref": "#/definitions/CompanionTab" },
         "chapter": { "type": "string", "minLength": 1 },
-        "snippet": { "type": "string", "minLength": 1 },
+        "note": { "type": "string", "minLength": 1 },
         "link": { "type": "string", "minLength": 1 },
         "cues": {
           "type": "array",
@@ -1526,14 +1468,14 @@
             "anyOf": [
               { "required": ["tab"] },
               { "required": ["chapter"] },
-              { "required": ["snippet"] },
+              { "required": ["note"] },
               { "required": ["link"] }
             ]
           }
         },
         { "required": ["tab"] },
         { "required": ["chapter"] },
-        { "required": ["snippet"] },
+        { "required": ["note"] },
         { "required": ["link"] }
       ]
     },
@@ -1549,6 +1491,7 @@
     }
   },
   "properties": {
+    "$schema": { "type": "string", "minLength": 1 },
     "version": { "const": 1 },
     "title": { "type": "string" },
     "description": { "type": "string" },
@@ -1562,8 +1505,8 @@
       "additionalProperties": false,
       "required": ["width", "height"],
       "properties": {
-        "width": { "type": "integer", "minimum": 640, "maximum": 3840, "multipleOf": 2 },
-        "height": { "type": "integer", "minimum": 360, "maximum": 2160, "multipleOf": 2 }
+        "width": { "type": "integer", "minimum": 240, "maximum": 4320, "multipleOf": 2 },
+        "height": { "type": "integer", "minimum": 240, "maximum": 4320, "multipleOf": 2 }
       }
     },
     "duration_ms": { "type": "number", "exclusiveMinimum": 0 },
@@ -1604,7 +1547,6 @@
       "type": "array",
       "items": { "$ref": "#/definitions/Locale" }
     },
-    "fonts": { "type": "string", "minLength": 1 },
     "files": {
       "type": "array",
       "items": { "$ref": "#/definitions/FileEntry" }

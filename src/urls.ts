@@ -51,8 +51,8 @@ export interface PlaybackQueryOptions {
   lang?: string;
   cut?: string;
   panel?: 'open' | 'closed' | 'none';
-  tab?: 'all' | 'chapters' | 'notes' | 'links';
-  snippet?: string;
+  tab?: 'transcript' | 'chapters' | 'notes' | 'links';
+  note?: string;
   link?: string;
   captions?: boolean;
   autoplay?: boolean;
@@ -93,10 +93,10 @@ export function parsePlaybackQuery(search: string): PlaybackQueryOptions {
   else if (panel === 'none' || panel === 'hidden' || panel === 'off') out.panel = 'none';
 
   const tab = params.get('tab')?.trim().toLowerCase();
-  if (tab === 'all' || tab === 'chapters' || tab === 'notes' || tab === 'links') out.tab = tab;
+  if (tab === 'transcript' || tab === 'chapters' || tab === 'notes' || tab === 'links') out.tab = tab;
 
-  const snippet = params.get('snippet')?.trim();
-  if (snippet) out.snippet = snippet;
+  const note = params.get('note')?.trim();
+  if (note) out.note = note;
 
   const link = params.get('link')?.trim();
   if (link) out.link = link;
@@ -190,9 +190,9 @@ export function resolveSameOriginHtmlUrl(
 
 /**
  * Checks every playback resource reference in a manifest (visuals, frames, SVG
- * masks, audio, VTT captions, posters, thumbnails, fonts, and locales) against
+ * masks, audio, VTT captions, posters, thumbnails, and locales) against
  * `allowedOrigin`. Ordinary user-activated outbound links (`chapters[].links[]`
- * and `action.kind === 'link'`) are intentionally excluded.
+ * and `action.url`) are intentionally excluded.
  * Returns the first disallowed reference and its field label, or `undefined`.
  */
 export function findDisallowedManifestResource(
@@ -208,7 +208,7 @@ export function findDisallowedManifestResource(
     return undefined;
   };
 
-  let bad = check('poster', manifest.poster) ?? check('fonts', manifest.fonts);
+  let bad = check('poster', manifest.poster);
   if (bad) return bad;
 
   for (const loc of manifest.locales ?? []) {
@@ -236,7 +236,7 @@ export function findDisallowedManifestResource(
     if (bad) return bad;
   }
   for (const c of manifest.captions ?? []) {
-    bad = check(`captions[${c.lang}].vtt`, c.vtt);
+    bad = check(`captions[${c.lang}].src`, c.src);
     if (bad) return bad;
   }
   for (const ch of manifest.chapters ?? []) {
@@ -248,7 +248,7 @@ export function findDisallowedManifestResource(
 
 /**
  * Validates a user-facing outbound hyperlink (`chapters[].links[]` or
- * `action.kind === 'link'`), permitting relative paths and `http:`, `https:`,
+ * `action.url`), permitting relative paths and `http:`, `https:`,
  * or `mailto:` URLs while rejecting `javascript:`, `data:`, protocol-relative
  * `//`, and malformed schemes.
  */

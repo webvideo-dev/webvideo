@@ -255,7 +255,7 @@
       "lang": "en",
       "label": "English",
       "default": true,
-      "vtt": "assets/captions.vtt",
+      "src": "assets/captions.vtt",
       "cues": [
         {
           "index": 1,
@@ -692,7 +692,7 @@
           ]
         }
       ],
-      "snippets": [],
+      "notes": [],
       "links": [],
       "thumbnail": "assets/thumbs/01-twilight.webp"
     },
@@ -792,12 +792,12 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "kind": "code",
           "label": "Word highlight with bottom border (webvideo.json)",
           "language": "json",
-          "code": "{\n  \"id\": \"name-moon\",\n  \"kind\": \"highlight\",\n  \"visual\": \"alignment\",\n  \"start_ms\": 5910,\n  \"end_ms\": 6730,\n  \"target\": {\n    \"selector\": \"#leg-moon\"\n  },\n  \"color\": \"#ffb444\",\n  \"opacity\": 0.36,\n  \"bottom_border\": {\n    \"color\": \"#ffd493\",\n    \"opacity\": 0.95,\n    \"height\": 0.004\n  }\n}"
+          "text": "{\n  \"id\": \"name-moon\",\n  \"kind\": \"highlight\",\n  \"visual\": \"alignment\",\n  \"start_ms\": 5910,\n  \"end_ms\": 6730,\n  \"target\": {\n    \"selector\": \"#leg-moon\"\n  },\n  \"color\": \"#ffb444\",\n  \"opacity\": 0.36,\n  \"bottom_border\": {\n    \"color\": \"#ffd493\",\n    \"opacity\": 0.95,\n    \"height\": 0.004\n  }\n}"
         }
       ],
       "links": [],
@@ -894,12 +894,12 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "kind": "code",
           "label": "Smooth Catmull-Rom SVG motion (webvideo.json)",
           "language": "json",
-          "code": "{\n  \"id\": \"umbra-pin\",\n  \"kind\": \"svg\",\n  \"src\": \"assets/umbra-marker.svg\",\n  \"start_ms\": 14100,\n  \"end_ms\": 16900,\n  \"motion\": {\n    \"interpolation\": \"smooth\",\n    \"keyframes\": [\n      {\n        \"at_ms\": 14100,\n        \"x\": 0.022,\n        \"y\": 0.64\n      },\n      {\n        \"at_ms\": 15340,\n        \"x\": 0.244,\n        \"y\": 0.395\n      },\n      {\n        \"at_ms\": 16580,\n        \"x\": 0.48,\n        \"y\": 0.192\n      }\n    ]\n  }\n}"
+          "text": "{\n  \"id\": \"umbra-pin\",\n  \"kind\": \"svg\",\n  \"src\": \"assets/umbra-marker.svg\",\n  \"start_ms\": 14100,\n  \"end_ms\": 16900,\n  \"motion\": {\n    \"interpolation\": \"smooth\",\n    \"keyframes\": [\n      {\n        \"at_ms\": 14100,\n        \"x\": 0.022,\n        \"y\": 0.64\n      },\n      {\n        \"at_ms\": 15340,\n        \"x\": 0.244,\n        \"y\": 0.395\n      },\n      {\n        \"at_ms\": 16580,\n        \"x\": 0.48,\n        \"y\": 0.192\n      }\n    ]\n  }\n}"
         }
       ],
       "links": [],
@@ -1122,12 +1122,12 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "kind": "terminal",
           "label": "Play locally with @webvideo/play",
           "language": "bash",
-          "code": "$ npx @webvideo/play examples/totality",
+          "text": "$ npx @webvideo/play examples/totality",
           "copy_text": "npx @webvideo/play examples/totality"
         }
       ],
@@ -1146,7 +1146,7 @@
       "start_ms": 46130,
       "end_ms": 48980,
       "transcript": [],
-      "snippets": [],
+      "notes": [],
       "links": [
         {
           "label": "WebVideo 1.0 Specification",
@@ -1329,12 +1329,9 @@
         "x": 0.62,
         "y": 0.31
       },
-      "actions": [
-        {
-          "kind": "link",
-          "url": "https://science.nasa.gov/eclipses/types/"
-        }
-      ]
+      "action": {
+        "url": "https://science.nasa.gov/eclipses/types/"
+      }
     },
     {
       "id": "replay-totality-cta",
@@ -1346,12 +1343,11 @@
         "x": 0.5,
         "y": 0.52
       },
-      "actions": [
-        {
-          "kind": "seek",
+      "action": {
+        "seek": {
           "chapter": "totality"
         }
-      ]
+      }
     }
   ]
 }

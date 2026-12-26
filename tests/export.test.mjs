@@ -721,9 +721,9 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
       viewport: { width: 640, height: 360 },
       locales: [{ lang: 'fr', label: 'Français', src: './fr/webvideo.json' }],
       chapters: [
-        { id: 'open', title: 'Opening', start_ms: 0, end_ms: 1000, transcript: [], snippets: [], links: [] },
-        { id: 'skip', title: 'Skipped', start_ms: 1000, end_ms: 2000, transcript: [], snippets: [], links: [] },
-        { id: 'close', title: 'Closing', start_ms: 2000, end_ms: 3000, transcript: [], snippets: [], links: [] },
+        { id: 'open', title: 'Opening', start_ms: 0, end_ms: 1000, transcript: [], notes: [], links: [] },
+        { id: 'skip', title: 'Skipped', start_ms: 1000, end_ms: 2000, transcript: [], notes: [], links: [] },
+        { id: 'close', title: 'Closing', start_ms: 2000, end_ms: 3000, transcript: [], notes: [], links: [] },
       ],
       cuts: [
         { id: 'brief', title: 'Brief Cut', segments: [{ chapter: 'open' }, { chapter: 'close' }] },
@@ -773,7 +773,7 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
         },
       ],
       captions: [
-        { lang: 'en', label: 'English', default: true, vtt: './captions.vtt' },
+        { lang: 'en', label: 'English', default: true, src: './captions.vtt' },
       ],
       interactions: [
         {
@@ -782,9 +782,9 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
           start_ms: 200,
           end_ms: 900,
           pause: 'start',
-          prompt: 'Pick one',
+          label: 'Pick one',
           choices: [
-            { id: 'go', label: 'Continue', actions: [{ kind: 'seek', chapter: 'close' }] },
+            { id: 'go', label: 'Continue', action: { seek: { chapter: 'close' } } },
           ],
         },
       ],
@@ -806,12 +806,12 @@ test('end-to-end MP4 export produces accurate frames, audio, soft/burned caption
       title: 'Locale Animated',
       lang: 'fr',
       duration_ms: 1000,
-      viewport: { width: 320, height: 180 },
+      viewport: { width: 640, height: 360 },
       chapters: [
-        { id: 'open', title: 'Opening', start_ms: 0, end_ms: 1000, transcript: [], snippets: [], links: [] },
+        { id: 'open', title: 'Opening', start_ms: 0, end_ms: 1000, transcript: [], notes: [], links: [] },
       ],
       visuals: [{ id: 's1', kind: 'svg', src: './slide.svg', start_ms: 0, end_ms: 1000 }],
-      captions: [{ lang: 'fr', label: 'Français', default: true, vtt: './captions.vtt' }],
+      captions: [{ lang: 'fr', label: 'Français', default: true, src: './captions.vtt' }],
     }, null, 2));
 
     // 1. Export cut with HTML + static SVG reuse, audio ducking, soft captions, and remapped chapters

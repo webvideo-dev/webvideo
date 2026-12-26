@@ -114,31 +114,32 @@
       "id": "open-rules",
       "kind": "hotspot",
       "visual": "approach",
-      "selector": "#rules-btn",
+      "target": {
+        "selector": "#rules-btn"
+      },
       "start_ms": 11000,
       "end_ms": 11050,
       "label": "Catch Rules",
-      "actions": [
-        {
-          "kind": "reveal",
-          "snippet": "catch-rules"
+      "action": {
+        "reveal": {
+          "note": "catch-rules"
         }
-      ]
+      }
     },
     {
       "id": "handoff",
       "kind": "hotspot",
       "visual": "approach",
-      "selector": "#top-resume",
+      "target": {
+        "selector": "#top-resume"
+      },
       "start_ms": 11000,
       "end_ms": 11050,
       "pause": "start",
       "label": "Take control of Starship",
-      "actions": [
-        {
-          "kind": "resume"
-        }
-      ]
+      "action": {
+        "playback": "resume"
+      }
     }
   ],
   "audio": [
@@ -306,7 +307,7 @@
           ]
         }
       ],
-      "snippets": [],
+      "notes": [],
       "links": []
     },
     {
@@ -430,7 +431,7 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "catch-rules",
           "kind": "note",
@@ -446,7 +447,7 @@
       "start_ms": 11000,
       "end_ms": 21500,
       "transcript": [],
-      "snippets": [],
+      "notes": [],
       "links": []
     },
     {
@@ -455,7 +456,7 @@
       "start_ms": 21500,
       "end_ms": 26000,
       "transcript": [],
-      "snippets": [],
+      "notes": [],
       "links": [
         {
           "id": "webvideo",
@@ -480,7 +481,7 @@
       {
         "at_ms": 3000,
         "open": true,
-        "snippet": "catch-rules"
+        "note": "catch-rules"
       },
       {
         "at_ms": 11000,

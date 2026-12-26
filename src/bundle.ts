@@ -225,7 +225,6 @@ export function collectManifestLocalRefs(manifest: WebVideoManifest): {
   };
 
   record('poster', manifest.poster);
-  record('fonts', manifest.fonts);
   for (const loc of manifest.locales ?? []) {
     record(`locales[${loc.lang}].src`, loc.src, { isLocale: true });
   }
@@ -246,7 +245,7 @@ export function collectManifestLocalRefs(manifest: WebVideoManifest): {
     record(`audio[${a.id}].src`, a.src);
   }
   for (const c of manifest.captions ?? []) {
-    record(`captions[${c.lang}].vtt`, c.vtt);
+    record(`captions[${c.lang}].src`, c.src);
   }
   for (const ch of manifest.chapters ?? []) {
     record(`chapters[${ch.id}].thumbnail`, ch.thumbnail);

@@ -332,7 +332,7 @@ export interface WebVideoPlayerController {
   setPanel(open: boolean): void;
   setAutoOpenCompanion(enabled: boolean): void;
   reveal(
-    target: { snippet: string } | { link: string } | { chapter: string } | { tab: CompanionTab },
+    target: { note: string } | { link: string } | { chapter: string } | { tab: CompanionTab },
     options?: { open?: boolean; userInitiated?: boolean },
   ): void;
   destroy(): void;
@@ -1146,11 +1146,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     onManualTabSelect: () => {
       if (!playing) suppressedBoundaryTargetAtMs = elapsedMs;
     },
-    onCopy: (snippet, chapterId) => emitParent('webvideo:copy', {
+    onCopy: (note, chapterId) => emitParent('webvideo:copy', {
       chapterId,
-      kind: snippet.kind,
-      label: snippet.label,
-      language: snippet.kind === 'note' ? undefined : snippet.language,
+      kind: note.kind,
+      label: note.label,
+      language: note.kind === 'note' ? undefined : note.language,
     }),
     onLink: (link, chapterId) => {
       if (playing || pauseReason === 'interaction') pause('user');
@@ -1195,7 +1195,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function revealCompanionTarget(
-    target: { snippet?: string; link?: string; chapter?: string; tab?: CompanionTab },
+    target: { note?: string; link?: string; chapter?: string; tab?: CompanionTab },
     options?: { open?: boolean; userInitiated?: boolean },
   ): void {
     if (!hasCompanion) return;
@@ -1211,7 +1211,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     companion.reveal({
       tab: target.tab,
       chapter: target.chapter,
-      snippet: target.snippet,
+      note: target.note,
       link: target.link,
       focus: userInitiated && shouldOpen,
       preserveSearch: !userInitiated,
@@ -1738,35 +1738,35 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           musicMuted,
           musicVolume,
         }),
-        onInteractionAction: (inter, actions, choice, handledByAnchor) => {
+        onInteractionAction: (inter, action, choice, handledByAnchor) => {
           if (buildRev !== revisionId) return false;
-          const effectiveActions = choice?.actions ?? actions;
+          const effectiveAction = choice?.action ?? action;
           emitParent('webvideo:interaction', {
             id: inter.id,
             kind: inter.kind,
             label: inter.label,
-            actions: effectiveActions,
+            action: effectiveAction,
             ...(choice ? {
               choice: { ...(choice.id !== undefined ? { id: choice.id } : {}), label: choice.label },
               ...(choice.id !== undefined ? { choiceId: choice.id } : {}),
             } : {}),
           });
-          const seekAct = effectiveActions.find(a => a.kind === 'seek');
-          const resumeAct = effectiveActions.find(a => a.kind === 'resume');
-          const pauseAct = effectiveActions.find(a => a.kind === 'pause');
-          const revealAct = effectiveActions.find(a => a.kind === 'reveal');
-          const linkAct = effectiveActions.find(a => a.kind === 'link');
+          const seekAct = effectiveAction.seek;
+          const resumeAct = effectiveAction.playback === 'resume';
+          const pauseAct = effectiveAction.playback === 'pause';
+          const revealAct = effectiveAction.reveal;
+          const linkUrl = effectiveAction.url;
           const returnMs = elapsedMs;
           const returnPauses = revealAct ? rootStage?.getTriggeredPauses() : undefined;
 
-          if ((pauseAct || linkAct) && (playing || pauseReason === 'interaction')) {
+          if ((pauseAct || linkUrl) && (playing || pauseReason === 'interaction')) {
             pause('user');
           }
           if (seekAct) {
             if (seekAct.chapter !== undefined) jumpToChapter(seekAct.chapter, { enterInteractionPause: false });
             else seek(seekAct.at_ms);
           }
-          if (!pauseAct && !linkAct) {
+          if (!pauseAct && !linkUrl) {
             if (seekAct) {
               if (!playing) play();
             } else if (resumeAct) {
@@ -1791,15 +1791,15 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
             savedReturnPauses = returnPauses;
             setPanelOpen(true);
             companion.reveal({
-              snippet: revealAct.snippet,
+              note: revealAct.note,
               link: revealAct.link,
               chapter: revealAct.chapter,
               tab: revealAct.tab,
               returnMs,
             });
           }
-          if (linkAct) {
-            const href = safeHref(linkAct.url);
+          if (linkUrl) {
+            const href = safeHref(linkUrl);
             if (!href) return false;
             const allowDefault = emitParent('webvideo:link', {
               interactionId: inter.id,
@@ -1871,14 +1871,14 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     });
 
     // Companion chapters & hero metadata
-    const chapters = manifest.chapters ?? [];
+    const chapters = [...preparedTimeline.chapters];
     companion.setChapters(chapters, manifest.duration_ms);
     companion.setRevealRefs(
-      preparedTimeline.revealRefsBySnippet,
+      preparedTimeline.revealRefsByNote,
       preparedTimeline.revealRefsByLink,
       preparedTimeline.revealRefsByChapter,
     );
-    const hasResources = chapters.some(c => c.snippets.length > 0 || c.links.length > 0);
+    const hasResources = chapters.some(c => (c.notes?.length ?? 0) > 0 || (c.links?.length ?? 0) > 0);
     panelBtn.dataset.resources = hasResources ? 'true' : 'false';
     musicBtn.hidden = !(rootStage?.hasAudibleMusic() ?? false);
     triggeredCompanionCues.clear();
@@ -1888,11 +1888,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       if (!initialCompanionInitialized) {
         if (query.panel === 'open') setPanelOpen(true);
         else if (query.panel === 'closed') setPanelOpen(false);
-        else if (query.snippet || query.link) setPanelOpen(true);
+        else if (query.note || query.link) setPanelOpen(true);
         else if (autoOpenCompanion && typeof manifest.companion?.open === 'boolean') {
           setPanelOpen(manifest.companion.open);
         }
-      } else if (!userToggledPanel && autoOpenCompanion && query.panel === undefined && !query.snippet && !query.link && typeof manifest.companion?.open === 'boolean') {
+      } else if (!userToggledPanel && autoOpenCompanion && query.panel === undefined && !query.note && !query.link && typeof manifest.companion?.open === 'boolean') {
         setPanelOpen(manifest.companion.open);
       }
     }
@@ -1907,9 +1907,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const metaParts: string[] = [formatTimeMs(manifest.duration_ms)];
     if (chapters.length > 0) metaParts.push(`${chapters.length} chapters`);
     if (hasCompanion) {
-      if (chapters.some(c => c.transcript.length > 0)) metaParts.push('Transcript (/)');
-      if (chapters.some(c => c.snippets.length > 0)) metaParts.push('Notes');
-      if (chapters.some(c => c.links.length > 0)) metaParts.push('Links');
+      if (chapters.some(c => (c.transcript?.length ?? 0) > 0)) metaParts.push('Transcript (/)');
+      if (chapters.some(c => (c.notes?.length ?? 0) > 0)) metaParts.push('Notes');
+      if (chapters.some(c => (c.links?.length ?? 0) > 0)) metaParts.push('Links');
     }
     heroMetaEl.textContent = metaParts.join(' · ');
     const hasChapters = (manifest.chapters?.length ?? 0) > 0;
@@ -1976,8 +1976,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     if (track.cues && track.cues.length > 0) {
       return track.cues;
     }
-    if (!track.vtt) return undefined;
-    const vttUrl = assetUrl(track.vtt);
+    if (!track.src) return undefined;
+    const vttUrl = assetUrl(track.src);
     if (!vttUrl) return undefined;
     if (loadedVttCues.has(vttUrl)) {
       return loadedVttCues.get(vttUrl) ?? undefined;
@@ -2044,13 +2044,13 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function applyCompanionTarget(
-    target: { tab?: CompanionTab; chapter?: string; snippet?: string; link?: string } | undefined,
+    target: { tab?: CompanionTab; chapter?: string; note?: string; link?: string } | undefined,
     options?: { preserveSearch?: boolean },
   ): boolean {
     if (!hasCompanion || !target) return false;
-    if (target.snippet || target.link || target.chapter) {
+    if (target.note || target.link || target.chapter) {
       companion.reveal({
-        snippet: target.snippet,
+        note: target.note,
         link: target.link,
         chapter: target.chapter,
         focus: false,
@@ -2083,12 +2083,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       applyCompanionTarget(activeCue, { preserveSearch: true });
       return;
     }
-    if (manifest.companion && (manifest.companion.snippet || manifest.companion.link || manifest.companion.chapter || manifest.companion.tab)) {
+    if (manifest.companion && (manifest.companion.note || manifest.companion.link || manifest.companion.chapter || manifest.companion.tab)) {
       applyCompanionTarget(manifest.companion, { preserveSearch: true });
       return;
     }
     if (manifest.companion?.cues && manifest.companion.cues.length > 0) {
-      companion.setTab('all');
+      companion.setTab('transcript');
     }
   }
 
@@ -2107,7 +2107,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       if (autoOpenCompanion && typeof item.cue.open === 'boolean') {
         setPanelOpen(item.cue.open);
       }
-      if (item.cue.tab !== undefined || item.cue.chapter !== undefined || item.cue.snippet !== undefined || item.cue.link !== undefined) {
+      if (item.cue.tab !== undefined || item.cue.chapter !== undefined || item.cue.note !== undefined || item.cue.link !== undefined) {
         if (suppressedBoundaryTargetAtMs !== undefined && item.cue.at_ms === suppressedBoundaryTargetAtMs) {
           continue;
         }
@@ -3098,7 +3098,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       startSec: shareTimeCheck.checked && shareMs > 0 && timeInCut ? shareSecStr : undefined,
       panel: sharePanelCheck.checked,
       tab: sharePanelCheck.checked ? activeTab : undefined,
-      snippet: activeReveal?.kind === 'snippet' && activeTab === 'notes' ? activeReveal.id : undefined,
+      note: activeReveal?.kind === 'note' && activeTab === 'notes' ? activeReveal.id : undefined,
       link: activeReveal?.kind === 'link' && activeTab === 'links' ? activeReveal.id : undefined,
       captions: !shareCaptionsRow.hidden && shareCaptionsCheck.checked,
       cut: chosenCut?.id,
@@ -3196,7 +3196,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       startSec: includeTime && shareMs > 0 && isTimeInCut(shareMs, activeCut) ? formatShareSeconds(shareMs) : undefined,
       panel: includePanel,
       tab: includePanel ? activeTab : undefined,
-      snippet: activeReveal?.kind === 'snippet' && activeTab === 'notes' ? activeReveal.id : undefined,
+      note: activeReveal?.kind === 'note' && activeTab === 'notes' ? activeReveal.id : undefined,
       link: activeReveal?.kind === 'link' && activeTab === 'links' ? activeReveal.id : undefined,
       captions: includeCaptions,
       cut: activeCut?.id,
@@ -3397,10 +3397,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
   elapsedMs = initialMs;
   if (hasCompanion) {
-    if (query.snippet) {
+    if (query.note) {
       markTriggeredCompanionCuesBefore(elapsedMs);
       suppressedBoundaryTargetAtMs = elapsedMs;
-      companion.reveal({ snippet: query.snippet, focus: false });
+      companion.reveal({ note: query.note, focus: false });
     } else if (query.link) {
       markTriggeredCompanionCuesBefore(elapsedMs);
       suppressedBoundaryTargetAtMs = elapsedMs;
@@ -3499,8 +3499,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         results.push({ lang: track.lang, label: track.label, default: track.default, cues: track.cues });
         continue;
       }
-      if (!track.vtt) continue;
-      const vttUrl = assetUrl(track.vtt);
+      if (!track.src) continue;
+      const vttUrl = assetUrl(track.src);
       if (!vttUrl) continue;
       if (loadedVttCues.has(vttUrl)) {
         const cached = loadedVttCues.get(vttUrl);

@@ -153,11 +153,10 @@ async function validateManifestAndAssets(folder, manifest, validate, label) {
     if (v.mask?.kind === 'svg' && v.mask.src) refs.add(v.mask.src)
   }
   for (const a of manifest.audio ?? []) refs.add(a.src)
-  for (const c of manifest.captions ?? []) if (c.vtt) refs.add(c.vtt)
+  for (const c of manifest.captions ?? []) if (c.src) refs.add(c.src)
   for (const ch of manifest.chapters ?? []) if (ch.thumbnail) refs.add(ch.thumbnail)
   for (const loc of manifest.locales ?? []) refs.add(loc.src)
   if (manifest.poster) refs.add(manifest.poster)
-  if (manifest.fonts) refs.add(manifest.fonts)
   for (const f of manifest.files ?? []) refs.add(f.path)
   for (const ref of refs) {
     if (/^https?:\/\//i.test(ref)) continue
@@ -194,7 +193,7 @@ for (const name of ['launch.js', 'shell.css']) {
 }
 
 const schema = await json(join(output, 'schemas/webvideo.v1.json'))
-const validate = new Ajv({ allErrors: true, strict: false }).compile(schema)
+const validate = new Ajv({ allErrors: true }).compile(schema)
 
 const examplesRoot = join(root, 'examples')
 const entries = (await readdir(examplesRoot, { withFileTypes: true }))

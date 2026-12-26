@@ -132,7 +132,7 @@ Place a small `webvideo.json` in front of an existing hosted MP4 to add chapters
       "pause": "end",
       "label": "Copy deploy command",
       "point": { "x": 0.5, "y": 0.84 },
-      "actions": [{ "kind": "reveal", "snippet": "deploy-cli" }]
+      "action": { "reveal": { "note": "deploy-cli" } }
     }
   ],
   "chapters": [
@@ -141,9 +141,8 @@ Place a small `webvideo.json` in front of an existing hosted MP4 to add chapters
       "title": "Configure environment",
       "start_ms": 0,
       "end_ms": 30000,
-      "transcript": [],
-      "snippets": [
-        { "id": "deploy-cli", "kind": "terminal", "label": "Deploy", "code": "npx deploy-cli --prod" }
+      "notes": [
+        { "id": "deploy-cli", "kind": "terminal", "label": "Deploy", "text": "npx deploy-cli --prod" }
       ],
       "links": [
         { "id": "docs", "label": "Deployment guide", "url": "https://docs.example.com/deploy" }
@@ -153,10 +152,7 @@ Place a small `webvideo.json` in front of an existing hosted MP4 to add chapters
       "id": "verify",
       "title": "Verify rollout",
       "start_ms": 30000,
-      "end_ms": 90000,
-      "transcript": [],
-      "snippets": [],
-      "links": []
+      "end_ms": 90000
     }
   ],
   "cuts": [

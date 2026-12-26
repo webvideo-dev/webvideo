@@ -100,7 +100,7 @@
       "start_ms": 0,
       "end_ms": 20000,
       "transcript": [],
-      "snippets": [],
+      "notes": [],
       "links": [
         {
           "label": "webvideo.dev — Home",
@@ -131,7 +131,7 @@
       "start_ms": 20000,
       "end_ms": 25000,
       "transcript": [],
-      "snippets": [],
+      "notes": [],
       "links": []
     },
     {
@@ -141,7 +141,7 @@
       "start_ms": 25000,
       "end_ms": 30000,
       "transcript": [],
-      "snippets": [],
+      "notes": [],
       "links": []
     }
   ],
@@ -156,12 +156,9 @@
         "x": 0.4,
         "y": 0.8875
       },
-      "actions": [
-        {
-          "kind": "link",
-          "url": "https://webvideo.dev/"
-        }
-      ]
+      "action": {
+        "url": "https://webvideo.dev/"
+      }
     },
     {
       "id": "cta-webvideo-start",
@@ -173,12 +170,9 @@
         "x": 0.6,
         "y": 0.8875
       },
-      "actions": [
-        {
-          "kind": "link",
-          "url": "https://webvideo.dev/start"
-        }
-      ]
+      "action": {
+        "url": "https://webvideo.dev/start"
+      }
     },
     {
       "id": "pause-custom-word",
@@ -191,11 +185,9 @@
         "x": 0.91,
         "y": 0.17
       },
-      "actions": [
-        {
-          "kind": "resume"
-        }
-      ]
+      "action": {
+        "playback": "resume"
+      }
     },
     {
       "id": "choice-like",
@@ -207,22 +199,20 @@
         {
           "id": "yes-i-like-it",
           "label": "Yes, I like it",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "ending-thumbs"
             }
-          ]
+          }
         },
         {
           "id": "nope",
           "label": "Nope",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "ending-blast"
             }
-          ]
+          }
         }
       ],
       "point": {
@@ -241,32 +231,27 @@
         {
           "id": "yes-i-like-it-3d-thumbs-up-fireworks",
           "label": "Yes, I like it (3D Thumbs Up + Fireworks)",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "ending-thumbs"
             }
-          ]
+          }
         },
         {
           "id": "replay-show",
           "label": "Replay Show",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "drone-formation"
             }
-          ]
+          }
         },
         {
           "id": "explore-webvideo-dev",
           "label": "Explore webvideo.dev →",
-          "actions": [
-            {
-              "kind": "link",
-              "url": "https://webvideo.dev/"
-            }
-          ]
+          "action": {
+            "url": "https://webvideo.dev/"
+          }
         }
       ],
       "point": {
@@ -285,32 +270,27 @@
         {
           "id": "see-what-nope-does-meltdown",
           "label": "See what Nope does (Meltdown)",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "ending-blast"
             }
-          ]
+          }
         },
         {
           "id": "replay-show",
           "label": "Replay Show",
-          "actions": [
-            {
-              "kind": "seek",
+          "action": {
+            "seek": {
               "chapter": "drone-formation"
             }
-          ]
+          }
         },
         {
           "id": "explore-webvideo-dev",
           "label": "Explore webvideo.dev →",
-          "actions": [
-            {
-              "kind": "link",
-              "url": "https://webvideo.dev/"
-            }
-          ]
+          "action": {
+            "url": "https://webvideo.dev/"
+          }
         }
       ],
       "point": {

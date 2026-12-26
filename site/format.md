@@ -28,11 +28,11 @@ my-video/
 
 - Every relative path in `webvideo.json` resolves against the directory containing the active manifest and stays inside the bundle directory.
 - Give each `kind: "html"` application its own subfolder under `views/` (for example `views/console/index.html`) so its relative scripts, stylesheets, and fonts remain isolated. `kind: "html"` `src` must stay on the declaring manifest’s own HTTP(S) origin.
-- Passive media (`kind: "video"`, `kind: "image"`, `kind: "svg"`, `mask.src`, `audio[].src`, `captions[].vtt`, `poster`, and `chapters[].thumbnail`) may reference either relative bundle files or direct external `https://` media URLs:
+- Passive media (`kind: "video"`, `kind: "image"`, `kind: "svg"`, `mask.src`, `audio[].src`, `captions[].src`, `poster`, and `chapters[].thumbnail`) may reference either relative bundle files or direct external `https://` media URLs:
   - External `kind: "video"` URLs must point directly to a browser-playable file (`MP4` or `WebM`) over HTTPS with HTTP `Range` (`206 Partial Content`) support so seeking, `cuts[]`, and `segments[]` stay accurate.
-  - External `audio[].src` and `captions[].vtt` URLs are loaded via `fetch()`, so the media host must send `Access-Control-Allow-Origin` (CORS) headers.
+  - External `audio[].src` and `captions[].src` URLs are loaded via `fetch()`, so the media host must send `Access-Control-Allow-Origin` (CORS) headers.
   - `files[]` inventories local bundle files only; titles that rely on external HTTPS media URLs should declare `"meta": { "offline": false }` so offline verifiers distinguish them from self-contained bundles.
-- Companion `links[]`, interaction `link` actions, localized manifests (`locales[].src`), and `kind: "webvideo"` sub-compositions may also reference sibling or cross-origin HTTP(S) URLs (with CORS enabled when fetching cross-origin manifests).
+- Companion `links[]`, interaction `url` actions, localized manifests (`locales[].src`), and `kind: "webvideo"` sub-compositions may also reference sibling or cross-origin HTTP(S) URLs (with CORS enabled when fetching cross-origin manifests).
 
 ## Master clock & determinism
 
@@ -54,6 +54,7 @@ Only `version`, `viewport`, `duration_ms` and `visuals` are required. This field
 
 ```json
 {
+  "$schema": "https://webvideo.dev/schemas/webvideo.v1.json",
   "version": 1,
   "title": "Architecture Tour",
   "description": "Interactive 30-second system walkthrough.",
@@ -82,8 +83,9 @@ Only `version`, `viewport`, `duration_ms` and `visuals` are required. This field
 
 | Field | Required | Purpose |
 | --- | --- | --- |
+| `$schema` | No | Optional JSON Schema URI (such as `"https://webvideo.dev/schemas/webvideo.v1.json"`) for editor validation and autocomplete. |
 | `version` | **Yes** | Always the integer `1` for WebVideo 1.0 manifests across all `1.x.y` releases of `@webvideo/player` and `@webvideo/play`. |
-| `viewport` | **Yes** | Logical stage dimensions in CSS pixels (`width`: even integer `640..3840`, `height`: even integer `360..2160`). Preserves aspect ratio at any display size. |
+| `viewport` | **Yes** | Logical stage dimensions in CSS pixels (even integers `240..4320` on both `width` and `height`, supporting landscape, square, and `9:16` vertical formats). Preserves aspect ratio at any display size. |
 | `duration_ms` | **Yes** | Total timeline length in milliseconds (`> 0`). |
 | `visuals[]` | **Yes** | Visual layers (`html`, `svg`, `image`, `video`, `webvideo`) ordered by `start_ms`, then ascending `z`. See [Visual layers & compositing](/layers). |
 | `title`, `description` | No | Human-readable title and summary shown on the hero screen and used for social card generators. |
@@ -91,18 +93,18 @@ Only `version`, `viewport`, `duration_ms` and `visuals` are required. This field
 | `poster` | No | Relative path to a preview image displayed before first playback and used for [social link previews](/publishing#poster-social-link-previews). |
 | `background`, `accent` | No | Stage backdrop hex color (default `#0b0f19`) and UI accent hex color. |
 | `audio[]` | No | Unified `"speech"`, `"sfx"`, and `"music"` clips with fades, keyframed `gain[]`, stereo `pan`, looping, speech-triggered `ducking`, and optional `continue_on_pause`. See [Audio, ducking & captions](/audio). |
-| `captions[]` | No | [Subtitle tracks](/audio#multi-track-captions-captions) with inline `cues[]` for the reference player. |
+| `captions[]` | No | [Subtitle tracks](/audio#multi-track-captions-captions) with external `src` WebVTT files and/or inline `cues[]` for the reference player. |
 | `camera[]` | No | Smooth stage pans and zooms across `space: "stage"` layers. See [Camera, effects & interactions](/effects). |
 | `effects[]` | No | Thirteen vector and masking overlays (`highlight`, `underline`, `spotlight`, `laser`, `arrow`, `stamp`, `cursor`, `outline`, `callout`, `redact`, `keys`, `dimension`, `loupe`). |
-| `chapters[]` | No | [Navigable timeline segments](/navigation) with optional `index`, `thumbnail`, word-timed `transcript[]`, copyable `snippets[]` (with optional `id`), and `links[]` (with optional `id`). |
+| `chapters[]` | No | [Navigable timeline segments](/navigation) with optional `index`, `thumbnail`, word-timed `transcript[]`, copyable `notes[]` (with optional `id`), and `links[]` (with optional `id`). |
 | `cuts[]` | No | Named sub-timeline edits (`segments[]` of `{ chapter }` or `{ start_ms, end_ms }`) sharing the same manifest. |
-| `interactions[]` | No | Timed clickable `cta`, `hotspot`, and branching `choice` overlays sharing one composable `kind`-discriminated `actions[]` model (`resume`, `pause`, `seek`, `reveal`, `link`) with optional auto-pause. |
-| `companion` | No | Default Companion panel `open` and initial target (`tab \| chapter \| snippet \| link`) plus timed `cues[]` (`{ at_ms, open?, tab?, chapter?, snippet?, link? }`). |
+| `interactions[]` | No | Timed clickable `cta`, `hotspot`, and branching `choice` overlays sharing one orthogonal `action` object (`playback`, `seek`, `reveal`, `url`) with optional auto-pause. |
+| `companion` | No | Default Companion panel `open` and initial target (`tab \| chapter \| note \| link`) plus timed `cues[]` (`{ at_ms, open?, tab?, chapter?, note?, link? }`). |
 | `locales[]` | No | Sibling localized manifests (`webvideo.<lang>.json`) sharing neutral `assets/`. |
-| `generated_at`, `fonts`, `files[]` | No | ISO-8601 build timestamp, relative font manifest path, and `{ path, bytes?, sha256? }` integrity inventory. |
+| `generated_at`, `files[]` | No | ISO-8601 build timestamp and `{ path, bytes?, sha256? }` integrity inventory. |
 | `meta` | No | Optional freeform JSON metadata object (also available on `chapters[]`, `visuals[]`, and `interactions[]`). Conforming players ignore `meta`. |
 
-Every discriminated union inside `webvideo.json` uses `kind` (`visuals[]`, `mask`, `effects[]`, `interactions[]`, `actions[]`, `snippets[]`, `audio[]`, and `enter` / `exit` transitions); `type` is reserved for `postMessage` bridge messages.
+Every discriminated union inside `webvideo.json` uses `kind` (`visuals[]`, `mask`, `effects[]`, `interactions[]`, `notes[]`, `audio[]`, and `enter` / `exit` transitions); `type` is reserved for `postMessage` bridge messages.
 
 ### Versioning
 
@@ -129,7 +131,7 @@ import Ajv from 'ajv'
 
 const schema = JSON.parse(fs.readFileSync('webvideo.v1.json', 'utf8'))
 const manifest = JSON.parse(fs.readFileSync('./my-video/webvideo.json', 'utf8'))
-const validate = new Ajv({ allErrors: true, strict: false }).compile(schema)
+const validate = new Ajv({ allErrors: true }).compile(schema)
 if (!validate(manifest)) throw new Error(JSON.stringify(validate.errors, null, 2))
 ```
 

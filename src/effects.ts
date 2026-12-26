@@ -1551,7 +1551,7 @@ function paintWebVideoEffectsInternal(
         const color = effect.color ?? '#38bdf8';
         const scale = height / 720;
 
-        // Collect click ripples from inline sample clicks and explicit clicks[]
+        // Collect click ripples from inline sample clicks
         const resolvedClicks: Array<{ at_ms: number; x: number; y: number; duration_ms: number }> = [];
         for (const s of resolvedSamples) {
           if (s.click) {
@@ -1561,20 +1561,6 @@ function paintWebVideoEffectsInternal(
               y: s.y,
               duration_ms: s.click_duration_ms ?? 450,
             });
-          }
-        }
-        if (effect.clicks) {
-          for (let idx = 0; idx < effect.clicks.length; idx++) {
-            const click = effect.clicks[idx];
-            const coord = resolveEndpoint(`${effect.id}:click:${idx}`, click, effect.visual, resolveGeometry);
-            if (coord) {
-              resolvedClicks.push({
-                at_ms: click.at_ms,
-                x: coord.x,
-                y: coord.y,
-                duration_ms: click.duration_ms ?? 450,
-              });
-            }
           }
         }
 

@@ -207,12 +207,12 @@
       "start_ms": 0,
       "end_ms": 9000,
       "transcript": [],
-      "snippets": [
+      "notes": [
         {
           "kind": "code",
           "label": "Nested kind: \"webvideo\" layer",
           "language": "json",
-          "code": "{\n  \"id\": \"totality-pip\",\n  \"kind\": \"webvideo\",\n  \"src\": \"../totality/webvideo.json\",\n  \"muted\": true,\n  \"music\": false,\n  \"start_ms\": 1200,\n  \"end_ms\": 16000,\n  \"box\": { \"x\": 0.67, \"y\": 0.16, \"width\": 0.29, \"height\": 0.29 },\n  \"segments\": [\n    { \"start_ms\": 1200, \"end_ms\": 6500, \"trim_start_ms\": 12600, \"rate\": 1.25 },\n    { \"start_ms\": 9000, \"end_ms\": 16000, \"trim_start_ms\": 23600, \"rate\": 1 }\n  ]\n}"
+          "text": "{\n  \"id\": \"totality-pip\",\n  \"kind\": \"webvideo\",\n  \"src\": \"../totality/webvideo.json\",\n  \"muted\": true,\n  \"music\": false,\n  \"start_ms\": 1200,\n  \"end_ms\": 16000,\n  \"box\": { \"x\": 0.67, \"y\": 0.16, \"width\": 0.29, \"height\": 0.29 },\n  \"segments\": [\n    { \"start_ms\": 1200, \"end_ms\": 6500, \"trim_start_ms\": 12600, \"rate\": 1.25 },\n    { \"start_ms\": 9000, \"end_ms\": 16000, \"trim_start_ms\": 23600, \"rate\": 1 }\n  ]\n}"
         }
       ],
       "links": []
@@ -224,7 +224,7 @@
       "start_ms": 9000,
       "end_ms": 16000,
       "transcript": [],
-      "snippets": [],
+      "notes": [],
       "links": []
     }
   ],

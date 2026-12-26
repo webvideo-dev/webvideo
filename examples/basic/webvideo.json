@@ -41,7 +41,7 @@
       "start_ms": 0,
       "end_ms": 5000,
       "transcript": [],
-      "snippets": [],
+      "notes": [],
       "links": [
         {
           "label": "WebVideo",
@@ -56,13 +56,13 @@
       "start_ms": 5000,
       "end_ms": 10000,
       "transcript": [],
-      "snippets": [
+      "notes": [
         {
           "id": "share-url",
           "kind": "code",
           "language": "html",
           "label": "Chapter link",
-          "code": "<a href=\"?chapter=link\">Watch this chapter</a>"
+          "text": "<a href=\"?chapter=link\">Watch this chapter</a>"
         }
       ],
       "links": []

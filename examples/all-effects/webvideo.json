@@ -16,55 +16,55 @@
     "cues": [
       {
         "at_ms": 5150,
-        "snippet": "snip-spotlight"
+        "note": "snip-spotlight"
       },
       {
         "at_ms": 8950,
-        "snippet": "snip-outline"
+        "note": "snip-outline"
       },
       {
         "at_ms": 12550,
-        "snippet": "snip-highlight"
+        "note": "snip-highlight"
       },
       {
         "at_ms": 16050,
-        "snippet": "snip-underline"
+        "note": "snip-underline"
       },
       {
         "at_ms": 19550,
-        "snippet": "snip-callout"
+        "note": "snip-callout"
       },
       {
         "at_ms": 23650,
-        "snippet": "snip-redact"
+        "note": "snip-redact"
       },
       {
         "at_ms": 27550,
-        "snippet": "snip-cursor"
+        "note": "snip-cursor"
       },
       {
         "at_ms": 31850,
-        "snippet": "snip-keys"
+        "note": "snip-keys"
       },
       {
         "at_ms": 35550,
-        "snippet": "snip-arrow"
+        "note": "snip-arrow"
       },
       {
         "at_ms": 39650,
-        "snippet": "snip-dimension"
+        "note": "snip-dimension"
       },
       {
         "at_ms": 43550,
-        "snippet": "snip-loupe"
+        "note": "snip-loupe"
       },
       {
         "at_ms": 47850,
-        "snippet": "snip-laser"
+        "note": "snip-laser"
       },
       {
         "at_ms": 51550,
-        "snippet": "snip-stamp"
+        "note": "snip-stamp"
       },
       {
         "at_ms": 57200,
@@ -1989,7 +1989,7 @@
           ]
         }
       ],
-      "snippets": [],
+      "notes": [],
       "links": [
         {
           "id": "link-spec",
@@ -2020,13 +2020,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-spotlight",
           "kind": "code",
           "label": "spotlight — dual & ellipse cutouts",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-spotlight-2\",\n  \"kind\": \"spotlight\",\n  \"visual\": \"v-spotlight\",\n  \"start_ms\": 6750,\n  \"end_ms\": 7800,\n  \"targets\": [\n    {\n      \"selector\": \"#kpi-rev\"\n    },\n    {\n      \"selector\": \"#filter-pill\"\n    }\n  ],\n  \"opacity\": 0.78,\n  \"shape\": \"rounded-rect\",\n  \"softness\": 16\n}"
+          "text": "{\n  \"id\": \"fx-spotlight-2\",\n  \"kind\": \"spotlight\",\n  \"visual\": \"v-spotlight\",\n  \"start_ms\": 6750,\n  \"end_ms\": 7800,\n  \"targets\": [\n    {\n      \"selector\": \"#kpi-rev\"\n    },\n    {\n      \"selector\": \"#filter-pill\"\n    }\n  ],\n  \"opacity\": 0.78,\n  \"shape\": \"rounded-rect\",\n  \"softness\": 16\n}"
         }
       ],
       "links": []
@@ -2053,13 +2053,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-outline",
           "kind": "code",
           "label": "outline — solid, brackets & dashed",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-outline-2\",\n  \"kind\": \"outline\",\n  \"visual\": \"v-outline\",\n  \"start_ms\": 10500,\n  \"end_ms\": 11450,\n  \"target\": {\n    \"selector\": \"#preview-card\"\n  },\n  \"color\": \"#34d399\",\n  \"opacity\": 0.98,\n  \"width\": 4,\n  \"style\": \"brackets\"\n}"
+          "text": "{\n  \"id\": \"fx-outline-2\",\n  \"kind\": \"outline\",\n  \"visual\": \"v-outline\",\n  \"start_ms\": 10500,\n  \"end_ms\": 11450,\n  \"target\": {\n    \"selector\": \"#preview-card\"\n  },\n  \"color\": \"#34d399\",\n  \"opacity\": 0.98,\n  \"width\": 4,\n  \"style\": \"brackets\"\n}"
         }
       ],
       "links": []
@@ -2086,13 +2086,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-highlight",
           "kind": "code",
           "label": "highlight — word-cue words[] marker",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-highlight-2-cue\",\n  \"kind\": \"highlight\",\n  \"visual\": \"v-highlight\",\n  \"start_ms\": 14000,\n  \"end_ms\": 14840,\n  \"target\": {\n    \"selector\": \"#sla-response\"\n  },\n  \"color\": \"#10b981\",\n  \"opacity\": 0.48,\n  \"bottom_border\": {\n    \"color\": \"#047857\",\n    \"height\": 0.0055\n  },\n  \"words\": [\n    {\n      \"index\": 0,\n      \"start_ms\": 14000,\n      \"end_ms\": 14210\n    },\n    {\n      \"index\": 1,\n      \"start_ms\": 14210,\n      \"end_ms\": 14420\n    },\n    {\n      \"index\": 2,\n      \"start_ms\": 14420,\n      \"end_ms\": 14630\n    },\n    {\n      \"index\": 3,\n      \"start_ms\": 14630,\n      \"end_ms\": 14840\n    }\n  ]\n}"
+          "text": "{\n  \"id\": \"fx-highlight-2-cue\",\n  \"kind\": \"highlight\",\n  \"visual\": \"v-highlight\",\n  \"start_ms\": 14000,\n  \"end_ms\": 14840,\n  \"target\": {\n    \"selector\": \"#sla-response\"\n  },\n  \"color\": \"#10b981\",\n  \"opacity\": 0.48,\n  \"bottom_border\": {\n    \"color\": \"#047857\",\n    \"height\": 0.0055\n  },\n  \"words\": [\n    {\n      \"index\": 0,\n      \"start_ms\": 14000,\n      \"end_ms\": 14210\n    },\n    {\n      \"index\": 1,\n      \"start_ms\": 14210,\n      \"end_ms\": 14420\n    },\n    {\n      \"index\": 2,\n      \"start_ms\": 14420,\n      \"end_ms\": 14630\n    },\n    {\n      \"index\": 3,\n      \"start_ms\": 14630,\n      \"end_ms\": 14840\n    }\n  ]\n}"
         }
       ],
       "links": []
@@ -2119,13 +2119,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-underline",
           "kind": "code",
           "label": "underline — solid & dashed strokes",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-underline-2\",\n  \"kind\": \"underline\",\n  \"visual\": \"v-underline\",\n  \"start_ms\": 17550,\n  \"end_ms\": 19400,\n  \"target\": {\n    \"selector\": \"#breaking-note\"\n  },\n  \"color\": \"#f59e0b\",\n  \"opacity\": 0.98,\n  \"style\": \"dashed\",\n  \"width\": 3.5\n}"
+          "text": "{\n  \"id\": \"fx-underline-2\",\n  \"kind\": \"underline\",\n  \"visual\": \"v-underline\",\n  \"start_ms\": 17550,\n  \"end_ms\": 19400,\n  \"target\": {\n    \"selector\": \"#breaking-note\"\n  },\n  \"color\": \"#f59e0b\",\n  \"opacity\": 0.98,\n  \"style\": \"dashed\",\n  \"width\": 3.5\n}"
         }
       ],
       "links": []
@@ -2152,13 +2152,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-callout",
           "kind": "code",
           "label": "callout — auto-flip coachmark",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-callout-1\",\n  \"kind\": \"callout\",\n  \"visual\": \"v-callout\",\n  \"start_ms\": 20050,\n  \"end_ms\": 21200,\n  \"target\": {\n    \"selector\": \"#deploy-btn\"\n  },\n  \"anchor\": \"right\",\n  \"badge\": \"NEW\",\n  \"title\": \"Zero-downtime deploy\",\n  \"text\": \"Anchored to #deploy-btn with instant edge rollback.\",\n  \"placement\": \"right\",\n  \"offset\": 34,\n  \"color\": \"#38bdf8\"\n}"
+          "text": "{\n  \"id\": \"fx-callout-1\",\n  \"kind\": \"callout\",\n  \"visual\": \"v-callout\",\n  \"start_ms\": 20050,\n  \"end_ms\": 21200,\n  \"target\": {\n    \"selector\": \"#deploy-btn\"\n  },\n  \"anchor\": \"right\",\n  \"badge\": \"NEW\",\n  \"title\": \"Zero-downtime deploy\",\n  \"text\": \"Anchored to #deploy-btn with instant edge rollback.\",\n  \"placement\": \"right\",\n  \"offset\": 34,\n  \"color\": \"#38bdf8\"\n}"
         }
       ],
       "links": []
@@ -2185,13 +2185,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-redact",
           "kind": "code",
           "label": "redact — blur & solid DOM masks",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-redact-1\",\n  \"kind\": \"redact\",\n  \"visual\": \"v-redact\",\n  \"start_ms\": 24200,\n  \"end_ms\": 27400,\n  \"targets\": [\n    {\n      \"selector\": \"#api-key-val\"\n    }\n  ],\n  \"mode\": \"blur\",\n  \"blur\": 14,\n  \"radius\": 8\n}"
+          "text": "{\n  \"id\": \"fx-redact-1\",\n  \"kind\": \"redact\",\n  \"visual\": \"v-redact\",\n  \"start_ms\": 24200,\n  \"end_ms\": 27400,\n  \"targets\": [\n    {\n      \"selector\": \"#api-key-val\"\n    }\n  ],\n  \"mode\": \"blur\",\n  \"blur\": 14,\n  \"radius\": 8\n}"
         }
       ],
       "links": []
@@ -2218,13 +2218,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-cursor",
           "kind": "code",
           "label": "cursor — self-healing DOM waypoints",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-cursor-tour\",\n  \"kind\": \"cursor\",\n  \"visual\": \"v-cursor\",\n  \"start_ms\": 27900,\n  \"end_ms\": 31700,\n  \"samples\": [\n    {\n      \"at_ms\": 28500,\n      \"target\": {\n        \"selector\": \"#primary-cta\"\n      },\n      \"click\": true\n    },\n    {\n      \"at_ms\": 30850,\n      \"target\": {\n        \"selector\": \"#primary-cta\"\n      },\n      \"click\": true\n    }\n  ]\n}"
+          "text": "{\n  \"id\": \"fx-cursor-tour\",\n  \"kind\": \"cursor\",\n  \"visual\": \"v-cursor\",\n  \"start_ms\": 27900,\n  \"end_ms\": 31700,\n  \"samples\": [\n    {\n      \"at_ms\": 28500,\n      \"target\": {\n        \"selector\": \"#primary-cta\"\n      },\n      \"click\": true\n    },\n    {\n      \"at_ms\": 30850,\n      \"target\": {\n        \"selector\": \"#primary-cta\"\n      },\n      \"click\": true\n    }\n  ]\n}"
         }
       ],
       "links": []
@@ -2251,13 +2251,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-keys",
           "kind": "code",
           "label": "keys — vector shortcut keycaps",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-keys-ide\",\n  \"kind\": \"keys\",\n  \"visual\": \"v-keys\",\n  \"start_ms\": 32350,\n  \"end_ms\": 35400,\n  \"position\": \"bottom-center\",\n  \"steps\": [\n    {\n      \"at_ms\": 32350,\n      \"keys\": [\n        \"Cmd\",\n        \"K\"\n      ],\n      \"label\": \"Open Command Palette\"\n    },\n    {\n      \"at_ms\": 33350,\n      \"keys\": [\n        \"g\",\n        \"d\"\n      ],\n      \"label\": \"Go to Definition\"\n    },\n    {\n      \"at_ms\": 34350,\n      \"keys\": [\n        \"Shift\",\n        \"Enter\"\n      ],\n      \"label\": \"Run Test Suite\"\n    }\n  ]\n}"
+          "text": "{\n  \"id\": \"fx-keys-ide\",\n  \"kind\": \"keys\",\n  \"visual\": \"v-keys\",\n  \"start_ms\": 32350,\n  \"end_ms\": 35400,\n  \"position\": \"bottom-center\",\n  \"steps\": [\n    {\n      \"at_ms\": 32350,\n      \"keys\": [\n        \"Cmd\",\n        \"K\"\n      ],\n      \"label\": \"Open Command Palette\"\n    },\n    {\n      \"at_ms\": 33350,\n      \"keys\": [\n        \"g\",\n        \"d\"\n      ],\n      \"label\": \"Go to Definition\"\n    },\n    {\n      \"at_ms\": 34350,\n      \"keys\": [\n        \"Shift\",\n        \"Enter\"\n      ],\n      \"label\": \"Run Test Suite\"\n    }\n  ]\n}"
         }
       ],
       "links": []
@@ -2284,13 +2284,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-arrow",
           "kind": "code",
           "label": "arrow — draw_ms & flow packets",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-arrow-2\",\n  \"kind\": \"arrow\",\n  \"visual\": \"v-arrow\",\n  \"start_ms\": 37150,\n  \"end_ms\": 39500,\n  \"from\": {\n    \"target\": {\n      \"selector\": \"#svc-gateway\"\n    },\n    \"anchor\": \"right\"\n  },\n  \"to\": {\n    \"target\": {\n      \"selector\": \"#svc-cache\"\n    },\n    \"anchor\": \"left\"\n  },\n  \"color\": \"#34d399\",\n  \"opacity\": 0.98,\n  \"width\": 4,\n  \"draw_ms\": 320,\n  \"flow\": {\n    \"style\": \"dots\",\n    \"speed\": 1.8,\n    \"count\": 4\n  }\n}"
+          "text": "{\n  \"id\": \"fx-arrow-2\",\n  \"kind\": \"arrow\",\n  \"visual\": \"v-arrow\",\n  \"start_ms\": 37150,\n  \"end_ms\": 39500,\n  \"from\": {\n    \"target\": {\n      \"selector\": \"#svc-gateway\"\n    },\n    \"anchor\": \"right\"\n  },\n  \"to\": {\n    \"target\": {\n      \"selector\": \"#svc-cache\"\n    },\n    \"anchor\": \"left\"\n  },\n  \"color\": \"#34d399\",\n  \"opacity\": 0.98,\n  \"width\": 4,\n  \"draw_ms\": 320,\n  \"flow\": {\n    \"style\": \"dots\",\n    \"speed\": 1.8,\n    \"count\": 4\n  }\n}"
         }
       ],
       "links": []
@@ -2317,13 +2317,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-dimension",
           "kind": "code",
           "label": "dimension — live spacing & touch guides",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-dim-gap-16\",\n  \"kind\": \"dimension\",\n  \"visual\": \"v-dimension\",\n  \"start_ms\": 40150,\n  \"end_ms\": 42100,\n  \"axis\": \"x\",\n  \"from\": {\n    \"target\": {\n      \"selector\": \"#card-a\"\n    },\n    \"anchor\": \"right\"\n  },\n  \"to\": {\n    \"target\": {\n      \"selector\": \"#card-b\"\n    },\n    \"anchor\": \"left\"\n  },\n  \"color\": \"#f43f5e\",\n  \"label\": \"16 px\",\n  \"guide_lines\": true\n}"
+          "text": "{\n  \"id\": \"fx-dim-gap-16\",\n  \"kind\": \"dimension\",\n  \"visual\": \"v-dimension\",\n  \"start_ms\": 40150,\n  \"end_ms\": 42100,\n  \"axis\": \"x\",\n  \"from\": {\n    \"target\": {\n      \"selector\": \"#card-a\"\n    },\n    \"anchor\": \"right\"\n  },\n  \"to\": {\n    \"target\": {\n      \"selector\": \"#card-b\"\n    },\n    \"anchor\": \"left\"\n  },\n  \"color\": \"#f43f5e\",\n  \"label\": \"16 px\",\n  \"guide_lines\": true\n}"
         }
       ],
       "links": []
@@ -2350,13 +2350,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-loupe",
           "kind": "code",
           "label": "loupe — 3x inset magnifier & leader cone",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-loupe-offset\",\n  \"kind\": \"loupe\",\n  \"visual\": \"v-loupe-map\",\n  \"start_ms\": 46500,\n  \"end_ms\": 47700,\n  \"zoom\": 3.2,\n  \"shape\": \"circle\",\n  \"radius\": 116,\n  \"lens_offset\": {\n    \"x\": -0.18,\n    \"y\": -0.16\n  },\n  \"points\": [\n    {\n      \"x\": 0.71,\n      \"y\": 0.52\n    }\n  ]\n}"
+          "text": "{\n  \"id\": \"fx-loupe-offset\",\n  \"kind\": \"loupe\",\n  \"visual\": \"v-loupe-map\",\n  \"start_ms\": 46500,\n  \"end_ms\": 47700,\n  \"zoom\": 3.2,\n  \"shape\": \"circle\",\n  \"radius\": 116,\n  \"lens_offset\": {\n    \"x\": -0.18,\n    \"y\": -0.16\n  },\n  \"points\": [\n    {\n      \"x\": 0.71,\n      \"y\": 0.52\n    }\n  ]\n}"
         }
       ],
       "links": []
@@ -2383,13 +2383,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-laser",
           "kind": "code",
           "label": "laser — comet trail & dwell path",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-laser-bus\",\n  \"kind\": \"laser\",\n  \"visual\": \"v-laser\",\n  \"start_ms\": 48350,\n  \"end_ms\": 51400,\n  \"color\": \"#fb7185\",\n  \"opacity\": 0.98,\n  \"radius\": 7,\n  \"glow\": 22,\n  \"trail_ms\": 480,\n  \"points\": [\n    {\n      \"target\": {\n        \"selector\": \"#node-adc\"\n      }\n    },\n    {\n      \"target\": {\n        \"selector\": \"#node-bottleneck\"\n      },\n      \"dwell_ms\": 560\n    },\n    {\n      \"target\": {\n        \"selector\": \"#node-out\"\n      }\n    }\n  ]\n}"
+          "text": "{\n  \"id\": \"fx-laser-bus\",\n  \"kind\": \"laser\",\n  \"visual\": \"v-laser\",\n  \"start_ms\": 48350,\n  \"end_ms\": 51400,\n  \"color\": \"#fb7185\",\n  \"opacity\": 0.98,\n  \"radius\": 7,\n  \"glow\": 22,\n  \"trail_ms\": 480,\n  \"points\": [\n    {\n      \"target\": {\n        \"selector\": \"#node-adc\"\n      }\n    },\n    {\n      \"target\": {\n        \"selector\": \"#node-bottleneck\"\n      },\n      \"dwell_ms\": 560\n    },\n    {\n      \"target\": {\n        \"selector\": \"#node-out\"\n      }\n    }\n  ]\n}"
         }
       ],
       "links": []
@@ -2416,13 +2416,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "snip-stamp",
           "kind": "code",
           "label": "stamp — pop release readiness badge",
           "language": "json",
-          "code": "{\n  \"id\": \"fx-stamp-release\",\n  \"kind\": \"stamp\",\n  \"visual\": \"v-stamp\",\n  \"start_ms\": 53900,\n  \"end_ms\": 55000,\n  \"target\": {\n    \"selector\": \"#gate-release\"\n  },\n  \"anchor\": \"top-right\",\n  \"icon\": \"star\",\n  \"text\": \"SHIP IT\",\n  \"color\": \"#fbbf24\",\n  \"motion\": \"pop\"\n}"
+          "text": "{\n  \"id\": \"fx-stamp-release\",\n  \"kind\": \"stamp\",\n  \"visual\": \"v-stamp\",\n  \"start_ms\": 53900,\n  \"end_ms\": 55000,\n  \"target\": {\n    \"selector\": \"#gate-release\"\n  },\n  \"anchor\": \"top-right\",\n  \"icon\": \"star\",\n  \"text\": \"SHIP IT\",\n  \"color\": \"#fbbf24\",\n  \"motion\": \"pop\"\n}"
         }
       ],
       "links": []
@@ -2434,7 +2434,7 @@
       "start_ms": 55000,
       "end_ms": 60000,
       "transcript": [],
-      "snippets": [],
+      "notes": [],
       "links": [
         {
           "id": "link-home",
@@ -2489,7 +2489,7 @@
       "lang": "en",
       "label": "English",
       "default": true,
-      "vtt": "assets/captions/en.vtt",
+      "src": "assets/captions/en.vtt",
       "cues": [
         {
           "index": 1,
