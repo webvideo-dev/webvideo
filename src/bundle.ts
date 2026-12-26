@@ -700,19 +700,15 @@ export async function generateBundleInventory(
   const initialScan = await scanTransitiveDependencies(bundleDir, manifestRefs.localRefs);
   const includes = options.include ?? [];
   const excludes = options.exclude ?? [];
-  const siblingLocaleRefs = await collectSiblingLocaleExclusiveFiles(bundleDir, manifestName, manifest);
 
   const candidatePaths = new Set<string>(initialScan.discovered);
 
-  // Preserve valid explicit declarations already listed in manifest.files[] (excluding self/manifests/sibling-locale-only files)
+  // Preserve valid explicit declarations already listed in manifest.files[] (excluding self/manifests)
   for (const entry of Array.isArray(manifest.files) ? manifest.files : []) {
     if (!entry || typeof entry !== 'object' || typeof entry.path !== 'string') continue;
     const norm = normalizeBundleRelPath(entry.path);
     if (!norm) continue;
     if (norm.toLowerCase() === manifestName.toLowerCase() || isWebVideoManifestFilename(norm)) continue;
-    if (siblingLocaleRefs.has(norm) && !initialScan.discovered.has(norm) && !matchesExplicitInclude(norm, includes)) {
-      continue;
-    }
     try {
       const st = await stat(join(bundleDir, norm));
       if (st.isFile()) candidatePaths.add(norm);
@@ -746,6 +742,7 @@ export async function generateBundleInventory(
 
   // Prefer inventorying the complete publishable directory tree (excluding dev/shell/sibling-locale-only files)
   if (options.scanDirectory !== false) {
+    const siblingLocaleRefs = await collectSiblingLocaleExclusiveFiles(bundleDir, manifestName, manifest);
     const diskFiles = await walkBundleFiles(bundleDir, includes);
     for (const rel of diskFiles) {
       if (isExcludedPublishPath(rel, manifestName, excludes)) {

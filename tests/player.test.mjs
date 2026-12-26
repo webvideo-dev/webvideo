@@ -6466,6 +6466,12 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
   });
 
   test('asymmetric locales[] switch retains all languages and preserves relative intra-chapter offset and interaction pause', async t => {
+    const nestedQuizManifest = manifest({
+      duration_ms: 2000,
+      interactions: [
+        button('nested-check', 500, 1200, undefined, 'start'),
+      ],
+    });
     const enManifest = manifest({
       lang: 'en',
       duration_ms: 8000,
@@ -6473,6 +6479,20 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         chapter('intro', 0, 2000),
         chapter('main', 2000, 6000),
         chapter('outro', 6000, 8000),
+      ],
+      visuals: [
+        { id: 'bg', kind: 'svg', src: 'slide.svg', start_ms: 0, end_ms: 8000 },
+        {
+          id: 'sub-quiz',
+          kind: 'webvideo',
+          src: 'nested.json',
+          start_ms: 3000,
+          end_ms: 5500,
+          segments: [
+            { start_ms: 3000, end_ms: 4000, trim_start_ms: 0 },
+            { start_ms: 4200, end_ms: 5200, trim_start_ms: 0 },
+          ],
+        },
       ],
       interactions: [
         button('mid-check', 2500, 3200, undefined, 'start'),
@@ -6482,7 +6502,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         { lang: 'de', label: 'Deutsch', src: 'webvideo.de.json' },
       ],
     });
-    // Asymmetric DE manifest: omits locales[] completely and has different chapter timings
+    // Asymmetric DE manifest: omits locales[] completely and shifts chapters & repeated nested pauses to different fractions
     const deManifest = manifest({
       lang: 'de',
       duration_ms: 14000,
@@ -6490,6 +6510,20 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         chapter('intro', 0, 3000),
         chapter('main', 3000, 11000),
         chapter('outro', 11000, 14000),
+      ],
+      visuals: [
+        { id: 'bg', kind: 'svg', src: 'slide.svg', start_ms: 0, end_ms: 14000 },
+        {
+          id: 'sub-quiz',
+          kind: 'webvideo',
+          src: 'nested.json',
+          start_ms: 7000,
+          end_ms: 10500,
+          segments: [
+            { start_ms: 7000, end_ms: 8000, trim_start_ms: 0 },
+            { start_ms: 9000, end_ms: 10000, trim_start_ms: 0 },
+          ],
+        },
       ],
       interactions: [
         button('mid-check', 5500, 6200, undefined, 'start'),
@@ -6501,6 +6535,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       video: enManifest,
       files: {
         'webvideo.de.json': JSON.stringify(deManifest),
+        'nested.json': JSON.stringify(nestedQuizManifest),
       },
     });
 
@@ -6522,7 +6557,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       const enElapsedMs = ctrl.getElapsedMs();
       const enOptions = [...langSel.options].map(o => o.value);
 
-      // 3. Pause at scheduled interaction pause 'mid-check' (2500ms in EN) and switch to DE -> lands on DE 'mid-check' (5500ms) paused
+      // 3. Pause at root interaction pause 'mid-check' (2500ms in EN) and switch to DE -> lands on DE 'mid-check' (5500ms) paused
       ctrl.seek(2400);
       await play();
       advance(3);
@@ -6531,6 +6566,44 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       await until(() => ctrl.getState().lang === 'de' && langSel.value === 'de');
       const pauseLandingMs = ctrl.getElapsedMs();
       const pauseReasonAfterSwitch = ctrl.getPauseReason();
+
+      // 4. Pause at 2nd repeated occurrence of nested interaction 'sub-quiz/nested-check' (4700ms in EN) and switch to DE -> restores 2nd occurrence (9500ms, not 1st at 7500ms)
+      await ctrl.setLang('en');
+      await until(() => ctrl.getState().lang === 'en' && langSel.value === 'en');
+      await until(() => Boolean(get('.wv-scrub-marker[data-ms="4700"]')));
+      ctrl.seek(4600);
+      await play();
+      advance(3);
+      await until(() => ctrl.getPauseReason() === 'interaction' && Math.abs(ctrl.getElapsedMs() - 4700) < 50);
+      await ctrl.setLang('de');
+      await until(() => ctrl.getState().lang === 'de' && ctrl.getPauseReason() === 'interaction' && Math.abs(ctrl.getElapsedMs() - 9500) < 50);
+      const nestedPauseLandingMs = ctrl.getElapsedMs();
+      const nestedPauseReasonAfterSwitch = ctrl.getPauseReason();
+
+      // 5. Independent reload() resets knownLocales so removed locales are dropped (unlike switchLocale())
+      await ctrl.setLang('en');
+      await until(() => ctrl.getState().lang === 'en' && langSel.value === 'en');
+      const origFetch = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (href.includes('_wv_rev=')) {
+          const res = await origFetch(input, init);
+          const data = await res.json();
+          delete data.locales;
+          return new Response(JSON.stringify(data), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return origFetch(input, init);
+      };
+      try {
+        await ctrl.reload();
+      } finally {
+        window.fetch = origFetch;
+      }
+      const afterReloadHidden = langSel.hidden;
+      const afterReloadOptions = [...langSel.options].map(o => o.value);
 
       return {
         deHidden,
@@ -6541,6 +6614,10 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         enOptions,
         pauseLandingMs,
         pauseReasonAfterSwitch,
+        nestedPauseLandingMs,
+        nestedPauseReasonAfterSwitch,
+        afterReloadHidden,
+        afterReloadOptions,
       };
     });
 
@@ -6552,5 +6629,9 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     assert.deepEqual(result.enOptions, ['en', 'de']);
     assert.ok(Math.abs(result.pauseLandingMs - 5500) < 20, `expected DE interaction pause landing at 5500ms, got ${result.pauseLandingMs}`);
     assert.equal(result.pauseReasonAfterSwitch, 'interaction');
+    assert.ok(Math.abs(result.nestedPauseLandingMs - 9500) < 20, `expected DE 2nd nested interaction pause landing at 9500ms, got ${result.nestedPauseLandingMs}`);
+    assert.equal(result.nestedPauseReasonAfterSwitch, 'interaction');
+    assert.equal(result.afterReloadHidden, true, 'reload() dropping locales[] must hide #wv-lang-select');
+    assert.deepEqual(result.afterReloadOptions, [], 'reload() dropping locales[] must clear removed locales');
   });
 });

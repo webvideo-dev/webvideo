@@ -303,7 +303,7 @@ export interface WebVideoPlayerController {
   replaceManifest(
     nextManifest: unknown,
     nextUrl?: URL | string,
-    options?: { cacheBust?: string; preserveTime?: boolean },
+    options?: { cacheBust?: string; preserveTime?: boolean; preserveLocales?: boolean },
   ): void;
   reload(options?: { cacheBust?: string; preserveTime?: boolean }): Promise<void>;
   getRevisionId(): number;
@@ -830,6 +830,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let playing = false;
   let pauseReason: StagePauseReason = 'user';
   let pendingInitialDeepLinkPause = !query.autoplay && (query.startSec !== undefined || Boolean(query.chapter));
+  let pendingLocalePauseRestore: {
+    revisionId: number;
+    keyOccurrences: ReadonlyMap<string, number>;
+    chapterId?: string;
+  } | undefined;
   let waitingForAudio = false;
   let waitingForVideo = false;
   let scrubDragging = false;
@@ -1565,6 +1570,66 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     lastCaptionText = captionsEl.textContent ?? '';
   }
 
+  function collectScopedPauseKeys(
+    snapshot: TriggeredPausesSnapshot,
+    prefix = '',
+    out: string[] = [],
+  ): string[] {
+    for (const key of snapshot.own) {
+      out.push(prefix ? `${prefix}/${key}` : key);
+    }
+    for (const [childId, childSnap] of Object.entries(snapshot.children)) {
+      const childPrefix = prefix ? `${prefix}/${childId}` : childId;
+      collectScopedPauseKeys(childSnap, childPrefix, out);
+    }
+    return out;
+  }
+
+  function collectMarkerScopedKeyOccurrences(
+    markers: readonly PlayerPauseMarker[],
+    targetMarker: PlayerPauseMarker,
+    chapter?: WebVideoChapter,
+  ): Map<string, number> {
+    const counts = new Map<string, number>();
+    const targetKeys = new Set(collectScopedPauseKeys(targetMarker.triggered));
+    const result = new Map<string, number>();
+    for (const m of markers) {
+      if (chapter && (m.sourceMs < chapter.start_ms || m.sourceMs >= chapter.end_ms)) continue;
+      const keys = new Set(collectScopedPauseKeys(m.triggered));
+      if (m === targetMarker) {
+        for (const k of targetKeys) {
+          result.set(k, counts.get(k) ?? 0);
+        }
+        break;
+      }
+      for (const k of keys) {
+        if (targetKeys.has(k)) counts.set(k, (counts.get(k) ?? 0) + 1);
+      }
+    }
+    return result;
+  }
+
+  function findMatchingLocalePauseMarker(
+    keyOccurrences: ReadonlyMap<string, number>,
+    targetChapter?: WebVideoChapter,
+  ): PlayerPauseMarker | undefined {
+    const seen = new Map<string, number>();
+    let fallback: PlayerPauseMarker | undefined;
+    for (const m of activePauseMarkers) {
+      if (targetChapter && (m.sourceMs < targetChapter.start_ms || m.sourceMs >= targetChapter.end_ms)) continue;
+      const keys = new Set(collectScopedPauseKeys(m.triggered));
+      for (const k of keys) {
+        const wantOcc = keyOccurrences.get(k);
+        if (wantOcc === undefined) continue;
+        const curOcc = seen.get(k) ?? 0;
+        seen.set(k, curOcc + 1);
+        if (curOcc === wantOcc) return m;
+        fallback = m;
+      }
+    }
+    return fallback;
+  }
+
   function mergeTriggeredPausesSnapshots(
     target: TriggeredPausesSnapshot,
     incoming: TriggeredPausesSnapshot,
@@ -1895,6 +1960,20 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           if (buildRev !== revisionId) return;
           musicBtn.hidden = !(rootStage?.hasAudibleMusic() ?? false);
           refreshPauseMarkers();
+          if (pendingLocalePauseRestore && pendingLocalePauseRestore.revisionId === revisionId && !playing) {
+            const restoreTargetChapter = pendingLocalePauseRestore.chapterId
+              ? preparedTimeline.chaptersById.get(pendingLocalePauseRestore.chapterId)?.chapter
+              : undefined;
+            const marker = findMatchingLocalePauseMarker(
+              pendingLocalePauseRestore.keyOccurrences,
+              restoreTargetChapter,
+            );
+            if (marker) {
+              pendingLocalePauseRestore = undefined;
+              jumpToInteractionPause(marker);
+              return;
+            }
+          }
           if (pendingInitialDeepLinkPause && !playing) {
             const marker = activePauseMarkers.find(m => Math.abs(m.sourceMs - elapsedMs) < 1);
             if (marker) {
@@ -2422,6 +2501,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
     const session = ++playSessionId;
     pendingInitialDeepLinkPause = false;
+    pendingLocalePauseRestore = undefined;
     lastCompanionPlayMs = undefined;
     pauseReason = 'user';
     scrubDragging = false;
@@ -2476,6 +2556,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   function pause(reason: StagePauseReason = 'user'): void {
     playSessionId++;
     pendingInitialDeepLinkPause = false;
+    pendingLocalePauseRestore = undefined;
     waitingForAudio = false;
     waitingForVideo = false;
     scrubDragging = false;
@@ -2516,6 +2597,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     },
   ): void {
     pendingInitialDeepLinkPause = false;
+    pendingLocalePauseRestore = undefined;
     posterImg.hidden = true;
     let targetMs = clamp(ms, 0, manifest.duration_ms);
     if (activeCutIntervals.length > 0) {
@@ -2633,6 +2715,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function setCut(cutId: string): void {
+    pendingLocalePauseRestore = undefined;
     applyCut(cutId);
     if (activeCutIntervals.length > 0) {
       const snapped = snapSourceTimeToCut(activeCutIntervals, elapsedMs);
@@ -2650,7 +2733,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   function replaceManifest(
     nextManifestData: unknown,
     nextUrl?: URL | string,
-    options?: { cacheBust?: string; preserveTime?: boolean },
+    options?: { cacheBust?: string; preserveTime?: boolean; preserveLocales?: boolean },
   ): void {
     if (destroyed) return;
     // 1. Validate and prepare the replacement revision before touching active playback
@@ -2683,6 +2766,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     stopAllAudio();
 
     revisionId++;
+    pendingLocalePauseRestore = undefined;
     loadedVttCues.clear();
     pendingVttLoads.clear();
     lastChapterId = undefined;
@@ -2691,7 +2775,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     manifest = nextManifestData;
     manifestUrl = resolvedUrl;
     currentCacheBust = options?.cacheBust ?? String(revisionId);
-    activeLang = manifest.lang ?? activeLang;
+    activeLang = manifest.lang ?? (options?.preserveLocales ? activeLang : undefined);
+    if (!options?.preserveLocales) knownLocales.clear();
     recordManifestLocales(manifest, manifestUrl);
     preparedTimeline = nextPrepared;
 
@@ -2744,15 +2829,14 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const reqSeq = ++reloadSeq;
     const prevElapsedMs = elapsedMs;
     const wasInteractionPaused = !playing && pauseReason === 'interaction';
-    const prevPauseKeys = wasInteractionPaused
-      ? new Set(
-          activePauseMarkers
-            .filter(m => Math.abs(m.sourceMs - prevElapsedMs) < 1)
-            .flatMap(m => m.triggered.own),
-        )
-      : undefined;
     const prevChapterId = lastChapterId;
     const prevChapter = prevChapterId ? preparedTimeline.chaptersById.get(prevChapterId)?.chapter : undefined;
+    const prevPausedMarker = wasInteractionPaused
+      ? activePauseMarkers.find(m => Math.abs(m.sourceMs - prevElapsedMs) < 1)
+      : undefined;
+    const prevPauseKeyOccurrences = prevPausedMarker
+      ? collectMarkerScopedKeyOccurrences(activePauseMarkers, prevPausedMarker, prevChapter)
+      : undefined;
     const prevChapterSpan = prevChapter ? Math.max(1, prevChapter.end_ms - prevChapter.start_ms) : 0;
     const prevChapterFrac = prevChapter
       ? clamp((prevElapsedMs - prevChapter.start_ms) / prevChapterSpan, 0, 1)
@@ -2763,7 +2847,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       if (destroyed || expectedRev !== revisionId || reqSeq !== reloadSeq) return;
       const shouldResume = playing;
       if (playing) pause();
-      replaceManifest(nextLoaded.manifest, nextLoaded.finalUrl, { preserveTime: false });
+      replaceManifest(nextLoaded.manifest, nextLoaded.finalUrl, {
+        preserveTime: false,
+        preserveLocales: true,
+      });
       activeLang = manifest.lang ?? target.lang;
       if (langSelect.value.toLowerCase() !== activeLang.toLowerCase()) {
         const matchOpt = [...langSelect.options].find(o => o.value.toLowerCase() === activeLang!.toLowerCase());
@@ -2771,11 +2858,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       }
       if (prevChapterId) {
         const targetChapter = preparedTimeline.chaptersById.get(prevChapterId)?.chapter;
-        const matchingPauseMarker = wasInteractionPaused && prevPauseKeys && prevPauseKeys.size > 0
-          ? activePauseMarkers.find(m =>
-              m.triggered.own.some(k => prevPauseKeys.has(k))
-              && (!targetChapter || (m.sourceMs >= targetChapter.start_ms && m.sourceMs < targetChapter.end_ms)),
-            )
+        const matchingPauseMarker = wasInteractionPaused && prevPauseKeyOccurrences && prevPauseKeyOccurrences.size > 0
+          ? findMatchingLocalePauseMarker(prevPauseKeyOccurrences, targetChapter)
           : undefined;
         if (matchingPauseMarker) {
           jumpToInteractionPause(matchingPauseMarker);
@@ -2805,6 +2889,18 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
             jumpToInteractionPause(marker);
           } else {
             seek(targetMs);
+          }
+          if (
+            wasInteractionPaused
+            && !shouldResume
+            && prevPauseKeyOccurrences
+            && [...prevPauseKeyOccurrences.keys()].some(k => k.includes('/'))
+          ) {
+            pendingLocalePauseRestore = {
+              revisionId,
+              keyOccurrences: prevPauseKeyOccurrences,
+              chapterId: prevChapterId,
+            };
           }
         } else {
           jumpToChapter(prevChapterId, { enterInteractionPause: !shouldResume });

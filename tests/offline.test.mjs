@@ -315,6 +315,24 @@ test('bundle inventory excludes transitive sibling-locale-only assets, keeps sha
   assert.equal((await verifyBundle(enPath)).ok, true);
   assert.equal((await verifyBundle(dePath)).ok, true);
 
+  // Explicitly declared dynamically-loaded shared asset in EN files[] is preserved even when statically referenced by sibling DE
+  await writeFile(join(dir, 'views/shared/dynamic.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  await writeFile(
+    join(dir, 'views/de/index.html'),
+    '<!doctype html><link rel="stylesheet" href="../shared/common.css"><img src="../shared/dynamic.svg"><script type="module" src="./de-only.js"></script>',
+  );
+  const enWithDynamic = JSON.parse(await readFile(enPath, 'utf8'));
+  enWithDynamic.files.push({ path: 'views/shared/dynamic.svg' });
+  await writeFile(enPath, JSON.stringify(enWithDynamic, null, 2));
+  const enResynced = await syncBundleManifest(enPath);
+  await syncBundleManifest(dePath);
+  assert.ok(
+    enResynced.files.some(f => f.path === 'views/shared/dynamic.svg'),
+    'Explicitly declared dynamic shared asset must not be stripped by sibling static ref',
+  );
+  assert.equal((await verifyBundle(enPath)).ok, true);
+  assert.equal((await verifyBundle(dePath)).ok, true);
+
   // Removing back-link in webvideo.de.json must fail symmetry verification from both manifests
   const asymDe = JSON.parse(await readFile(dePath, 'utf8'));
   asymDe.locales = [{ lang: 'de', label: 'Deutsch', src: 'webvideo.de.json' }];
