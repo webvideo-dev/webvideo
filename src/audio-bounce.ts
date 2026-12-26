@@ -7,6 +7,7 @@ import type {
 } from './contracts.js';
 import {
   clamp,
+  clipSpeechWindowsToCut,
   computeAudioClipBufferOffsetSec,
   evaluateAudioClipGainSorted,
   evaluateAudioClipPan,
@@ -44,7 +45,10 @@ interface ScheduledInterval {
 
 const GAIN_SAMPLE_STEP_MS = 10;
 
-export function collectSpeechWindows(node: BounceStageNode): SpeechWindow[] {
+export function collectSpeechWindows(
+  node: BounceStageNode,
+  cutIntervals?: readonly CutInterval[],
+): SpeechWindow[] {
   const own: SpeechWindow[] = [];
   for (const clip of node.manifest.audio ?? []) {
     if (clip.kind !== 'music' && isAudibleSpeechClip(clip)) {
@@ -52,7 +56,7 @@ export function collectSpeechWindows(node: BounceStageNode): SpeechWindow[] {
     }
   }
   for (const child of node.children.values()) {
-    const childSpeech = collectSpeechWindows(child.node);
+    const childSpeech = collectSpeechWindows(child.node, child.cutIntervals);
     if (childSpeech.length === 0) continue;
     const projected = projectChildSpeechWindows(
       child.visual,
@@ -63,7 +67,9 @@ export function collectSpeechWindows(node: BounceStageNode): SpeechWindow[] {
     );
     for (const w of projected) own.push(w);
   }
-  return own;
+  return cutIntervals && cutIntervals.length > 0
+    ? clipSpeechWindowsToCut(own, cutIntervals)
+    : own;
 }
 
 export function buildGainCurve(
@@ -430,9 +436,10 @@ export async function renderOfflineAudioMix(
   const scheduleNode = async (
     node: BounceStageNode,
     runs: readonly ScheduledInterval[],
+    nodeCutIntervals?: readonly CutInterval[],
   ): Promise<void> => {
     const manifest = node.manifest;
-    const speechWindows = collectSpeechWindows(node);
+    const speechWindows = collectSpeechWindows(node, nodeCutIntervals);
     const clips = manifest.audio ?? [];
 
     for (const clip of clips) {
@@ -486,6 +493,7 @@ export async function renderOfflineAudioMix(
               ms,
               manifest.duration_ms,
               run.extraSpeechWindows,
+              nodeCutIntervals,
             )
             : evaluateAudioClipGainSorted(clip, sortedGain, ms, manifest.duration_ms)
         );
@@ -602,7 +610,7 @@ export async function renderOfflineAudioMix(
         for (const r of subRuns) childRuns.push(r);
       }
       if (childRuns.length > 0) {
-        await scheduleNode(child.node, childRuns);
+        await scheduleNode(child.node, childRuns, child.cutIntervals);
       }
     }
   };
@@ -622,7 +630,7 @@ export async function renderOfflineAudioMix(
     outCursorMs += span;
   }
 
-  await scheduleNode(rootNode, rootRuns);
+  await scheduleNode(rootNode, rootRuns, cutIntervals.length > 0 ? intervals : undefined);
   if (scheduledCount === 0) return null;
 
   const rendered = await offlineCtx.startRendering();

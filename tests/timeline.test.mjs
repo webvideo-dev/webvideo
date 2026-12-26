@@ -17,9 +17,10 @@ import {
   sampleCursorPosition,
   sampleLaserPosition,
 } from '../dist/effects.js';
-import { findContainingChapterAt, prepareTimeline } from '../dist/timeline.js';
+import { evaluatePreparedMusicClipGain, findContainingChapterAt, prepareTimeline } from '../dist/timeline.js';
 import { parseWebVtt } from '../dist/vtt.js';
 import {
+  clipSpeechWindowsToCut,
   resolveSubVideoNesting,
   collectCrossedCompanionCues,
   resolveActiveCompanionCueAt,
@@ -1130,4 +1131,54 @@ test('terminal hold keeps items ending at endBoundary active at exact t = endBou
   );
   assert.equal(subChildCutAtParentHold.timeMs, 1000);
   assert.equal(subChildCutAtParentHold.active, true);
+});
+
+test('excluded cut intervals clip speech windows and prevent ghost music ducking near cut boundaries', () => {
+  const cutIntervals = [
+    { startMs: 0, endMs: 1000 },
+    { startMs: 4000, endMs: 8000 },
+  ];
+  const musicClip = {
+    id: 'score',
+    kind: 'music',
+    src: 'bed.wav',
+    duration_ms: 8000,
+    volume: 1,
+    ducking: { gain: 0.2, attack_ms: 250, release_ms: 500 },
+  };
+  const excludedSpeech = { id: 'sp-skip', kind: 'speech', src: 'skip.wav', start_ms: 1000, end_ms: 4000, duration_ms: 3000 };
+  const spanningSpeech = { id: 'sp-span', kind: 'speech', src: 'span.wav', start_ms: 3500, end_ms: 5000, duration_ms: 1500 };
+  const nestedExcludedSpeech = [{ start_ms: 1050, end_ms: 3950 }];
+
+  // Clipping removes speech strictly inside skipped cut intervals and trims spanning speech to included slices
+  assert.deepEqual(clipSpeechWindowsToCut([{ start_ms: 1000, end_ms: 4000 }], cutIntervals), []);
+  assert.deepEqual(
+    clipSpeechWindowsToCut([{ start_ms: 3500, end_ms: 5000 }], cutIntervals),
+    [{ start_ms: 4000, end_ms: 5000 }],
+  );
+
+  // Without a cut, skipped speech ducks at 900ms (attack) and 4100ms (release)
+  assert.ok(evaluateMusicClipGain(musicClip, [excludedSpeech], 900, 8000) < 0.8);
+  assert.ok(evaluateMusicClipGain(musicClip, [excludedSpeech], 4100, 8000) < 0.5);
+
+  // With the active cut, neither own speech nor projected nested child speech in [1000, 4000) ducks near boundaries
+  assert.equal(evaluateMusicClipGain(musicClip, [excludedSpeech], 900, 8000, nestedExcludedSpeech, cutIntervals), 1);
+  assert.equal(evaluateMusicClipGain(musicClip, [excludedSpeech], 4100, 8000, nestedExcludedSpeech, cutIntervals), 1);
+
+  // Prepared timeline music gain respects active cut intervals identically
+  const tl = prepareTimeline(
+    manifest({
+      duration_ms: 8000,
+      audio: [musicClip, excludedSpeech, spanningSpeech],
+    }),
+    new URL('http://127.0.0.1/webvideo.json'),
+  );
+  const preparedMusic = tl.audioClips.find(c => c.isMusic);
+  assert.ok(preparedMusic);
+  // Before cut gap (900ms): no ghost attack from excludedSpeech [1000, 4000)
+  assert.equal(evaluatePreparedMusicClipGain(tl, preparedMusic, 900, nestedExcludedSpeech, cutIntervals), 1);
+  // Inside included portion of spanningSpeech [4000, 5000): still ducks to 0.2
+  assert.ok(Math.abs(evaluatePreparedMusicClipGain(tl, preparedMusic, 4200, nestedExcludedSpeech, cutIntervals) - 0.2) < 1e-6);
+  // After spanningSpeech release (> 5500ms): returns to full gain
+  assert.equal(evaluatePreparedMusicClipGain(tl, preparedMusic, 5600, nestedExcludedSpeech, cutIntervals), 1);
 });

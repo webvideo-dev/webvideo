@@ -710,6 +710,7 @@ export interface WebVideoContextMessage {
   type: 'webvideo:context';
   lang?: string;
   durationMs: number;
+  cutDurationMs?: number;
   chapterId?: string;
   cutId?: string;
   theme: 'dark' | 'light';

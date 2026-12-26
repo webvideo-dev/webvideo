@@ -19,6 +19,7 @@ import { isWebVideoManifest, validateWebVideoManifest } from './contracts.js';
 import { findDisallowedManifestResource, resolveHttpUrl, resolveSameOriginHtmlUrl, safeHref } from './urls.js';
 import {
   clamp,
+  clipSpeechWindowsToCut,
   computeAudioClipBufferOffsetSec,
   computeCroppedMediaLayout,
   DEFAULT_MAX_NESTING_DEPTH,
@@ -306,6 +307,7 @@ interface SubVideoEntry {
   childSpeech?: readonly SpeechWindow[];
   parentSpeech?: {
     external?: readonly SpeechWindow[];
+    cutIntervals?: readonly CutInterval[];
     startMs: number;
     endMs: number;
     windows: readonly SpeechWindow[];
@@ -919,15 +921,17 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     const delivery = resolveHtmlMessageTarget(entry);
     if (!delivery.isOpaque && !entry.expectedOrigin) return;
     const runtimeCtx = host.getRuntimeContext?.();
+    const cutId = host.getActiveCutId?.();
     const cutIntervals = host.getActiveCutIntervals?.() ?? [];
-    const durationMs = cutIntervals.length > 0
+    const cutDurationMs = cutId && cutIntervals.length > 0
       ? getCutTotalDuration(cutIntervals)
-      : manifest.duration_ms;
+      : undefined;
     const nextContext = buildViewContextMessage({
       lang: manifest.lang,
-      durationMs,
+      durationMs: manifest.duration_ms,
+      cutDurationMs,
       chapterId,
-      cutId: host.getActiveCutId?.(),
+      cutId,
       theme: runtimeCtx?.theme ?? 'dark',
       accent: runtimeCtx?.accent,
       captionsEnabled: runtimeCtx?.captionsEnabled ?? false,
@@ -4607,16 +4611,26 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   ): readonly SpeechWindow[] | undefined {
     const child = sub.stage;
     if (!child?.hasAudibleMusic()) return undefined;
+    const cutIntervals = host.getActiveCutIntervals?.();
     const cached = sub.parentSpeech;
-    if (cached && cached.external === external && nowMs >= cached.startMs && nowMs < cached.endMs) {
+    if (
+      cached
+      && cached.external === external
+      && cached.cutIntervals === cutIntervals
+      && nowMs >= cached.startMs
+      && nowMs < cached.endMs
+    ) {
       return cached.windows;
     }
 
-    const speech = external?.length ? timeline.speechWindows.concat(external) : [...timeline.speechWindows];
+    const rawSpeech = external?.length ? timeline.speechWindows.concat(external) : [...timeline.speechWindows];
     for (const sibling of subVideos.values()) {
       if (sibling === sub) continue;
-      for (const w of getChildSpeech(sibling)) speech.push(w);
+      for (const w of getChildSpeech(sibling)) rawSpeech.push(w);
     }
+    const speech = cutIntervals && cutIntervals.length > 0
+      ? clipSpeechWindowsToCut(rawSpeech, cutIntervals)
+      : rawSpeech;
 
     // Repeated and overlapping segments can map the same child time to different
     // parent speech. The active set is stable between consecutive boundaries.
@@ -4629,7 +4643,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       else endMs = Math.min(endMs, seg.end_ms);
     }
     const windows = projectParentSpeechToChild(sub.visual, speech, child.manifest.duration_ms, sub.cutIntervals, nowMs);
-    sub.parentSpeech = { external, startMs, endMs, windows };
+    sub.parentSpeech = { external, cutIntervals, startMs, endMs, windows };
     return windows;
   }
 
@@ -4806,6 +4820,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     if (forceRestart) stopNonContinuingAudio();
     maintainAudioWindow(nowMs, true, playbackRate, forceRestart);
 
+    const cutIntervals = host.getActiveCutIntervals?.();
     const extraSpeech = timeline.hasMusic && playMusic ? getMusicSpeech(externalSpeechWindows) : undefined;
     const musicBusGain = audioState.musicMuted ? 0 : audioState.musicVolume;
 
@@ -4824,7 +4839,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         continue;
       }
       const targetClipGain = pc.isMusic
-        ? evaluatePreparedMusicClipGain(timeline, pc, nowMs, extraSpeech) * musicBusGain * effectiveScale
+        ? evaluatePreparedMusicClipGain(timeline, pc, nowMs, extraSpeech, cutIntervals) * musicBusGain * effectiveScale
         : evaluateAudioClipGainSorted(clip, pc.gainKeyframes, nowMs, manifest.duration_ms) * effectiveScale;
 
       if (existing && existing.pausedContinue) {

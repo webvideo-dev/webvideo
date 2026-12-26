@@ -15,7 +15,8 @@ export interface BundleIssue {
     | 'bytes-mismatch'
     | 'sha256-mismatch'
     | 'stale-inventory'
-    | 'undeclared-external';
+    | 'undeclared-external'
+    | 'asymmetric-locales';
   severity: 'error' | 'warning';
   message: string;
   path?: string;
@@ -482,12 +483,117 @@ async function collectSiblingLocaleExclusiveFiles(
       const raw = await readFile(join(bundleDir, norm), 'utf8');
       const other = JSON.parse(raw) as WebVideoManifest;
       const refs = collectManifestLocalRefs(other);
-      for (const r of refs.localRefs) otherLocaleRefs.add(r);
+      const siblingDirRel = posix.dirname(norm);
+      const siblingDir = siblingDirRel === '.' ? bundleDir : join(bundleDir, siblingDirRel);
+      const scanned = await scanTransitiveDependencies(siblingDir, refs.localRefs);
+      for (const dep of scanned.discovered) {
+        const mapped = siblingDirRel === '.'
+          ? dep
+          : normalizeBundleRelPath(posix.join(siblingDirRel, dep));
+        if (mapped) otherLocaleRefs.add(mapped);
+      }
     } catch {
       // Missing or unreadable sibling locale manifest is caught when that manifest is verified
     }
   }
   return otherLocaleRefs;
+}
+
+function buildEffectiveLocaleMap(
+  manifest: WebVideoManifest,
+  fileName: string,
+): Map<string, string> {
+  const map = new Map<string, string>();
+  const declared = Array.isArray(manifest.locales) ? manifest.locales : [];
+  for (const loc of declared) {
+    if (!loc || typeof loc.lang !== 'string' || typeof loc.src !== 'string') continue;
+    const key = loc.lang.trim().toLowerCase();
+    if (!key) continue;
+    const norm = normalizeBundleRelPath(loc.src);
+    map.set(key, norm ?? loc.src.trim());
+  }
+  if (declared.length > 0 && typeof manifest.lang === 'string' && manifest.lang.trim()) {
+    const selfKey = manifest.lang.trim().toLowerCase();
+    if (!map.has(selfKey)) {
+      map.set(selfKey, fileName);
+    }
+  }
+  return map;
+}
+
+async function checkSiblingLocaleSymmetry(
+  bundleDir: string,
+  manifestName: string,
+  manifest: WebVideoManifest,
+  issues: BundleIssue[],
+): Promise<void> {
+  const currentMap = buildEffectiveLocaleMap(manifest, manifestName);
+  const siblingNames = new Set<string>();
+
+  for (const loc of manifest.locales ?? []) {
+    if (!loc || typeof loc.src !== 'string') continue;
+    const norm = normalizeBundleRelPath(loc.src);
+    if (!norm || norm.includes('/') || norm.toLowerCase() === manifestName.toLowerCase()) continue;
+    siblingNames.add(norm);
+  }
+
+  let dirManifests: string[] = [];
+  try {
+    dirManifests = await findManifestFiles(bundleDir);
+  } catch {
+    dirManifests = [];
+  }
+  const siblingManifestCache = new Map<string, WebVideoManifest>();
+  for (const absPath of dirManifests) {
+    const sibName = posix.basename(absPath.replace(/\\/g, '/'));
+    if (sibName.toLowerCase() === manifestName.toLowerCase()) continue;
+    try {
+      const parsed = JSON.parse(await readFile(absPath, 'utf8')) as WebVideoManifest;
+      siblingManifestCache.set(sibName, parsed);
+      const linksCurrent = (parsed.locales ?? []).some(loc => {
+        if (!loc || typeof loc.src !== 'string') return false;
+        const norm = normalizeBundleRelPath(loc.src);
+        return Boolean(norm && !norm.includes('/') && norm.toLowerCase() === manifestName.toLowerCase());
+      });
+      if (linksCurrent) siblingNames.add(sibName);
+    } catch {
+      // Malformed sibling manifest is caught when that manifest is verified
+    }
+  }
+
+  for (const sibName of [...siblingNames].sort()) {
+    let sibling = siblingManifestCache.get(sibName);
+    if (!sibling) {
+      try {
+        sibling = JSON.parse(await readFile(join(bundleDir, sibName), 'utf8')) as WebVideoManifest;
+      } catch {
+        continue;
+      }
+    }
+    const sibMap = buildEffectiveLocaleMap(sibling, sibName);
+    const diffs: string[] = [];
+    const allLangs = [...new Set([...currentMap.keys(), ...sibMap.keys()])].sort();
+    for (const lang of allLangs) {
+      const curSrc = currentMap.get(lang);
+      const sibSrc = sibMap.get(lang);
+      if (curSrc !== undefined && sibSrc === undefined) {
+        diffs.push(`"${sibName}" is missing locale "${lang}" (${curSrc})`);
+      } else if (curSrc === undefined && sibSrc !== undefined) {
+        diffs.push(`"${manifestName}" is missing locale "${lang}" (${sibSrc})`);
+      } else if (curSrc !== sibSrc) {
+        diffs.push(`locale "${lang}" points to "${curSrc}" in "${manifestName}" vs "${sibSrc}" in "${sibName}"`);
+      }
+    }
+    if (diffs.length > 0) {
+      issues.push({
+        code: 'asymmetric-locales',
+        severity: 'error',
+        message: `Asymmetric locales[] table between "${manifestName}" and sibling "${sibName}": ${diffs.join('; ')}`,
+        path: sibName,
+        source: manifestName,
+      });
+    }
+  }
 }
 
 async function scanTransitiveDependencies(
@@ -592,15 +698,21 @@ export async function generateBundleInventory(
 
   const manifestRefs = collectManifestLocalRefs(manifest);
   const initialScan = await scanTransitiveDependencies(bundleDir, manifestRefs.localRefs);
+  const includes = options.include ?? [];
+  const excludes = options.exclude ?? [];
+  const siblingLocaleRefs = await collectSiblingLocaleExclusiveFiles(bundleDir, manifestName, manifest);
 
   const candidatePaths = new Set<string>(initialScan.discovered);
 
-  // Preserve valid explicit declarations already listed in manifest.files[] (excluding self/manifests)
+  // Preserve valid explicit declarations already listed in manifest.files[] (excluding self/manifests/sibling-locale-only files)
   for (const entry of Array.isArray(manifest.files) ? manifest.files : []) {
     if (!entry || typeof entry !== 'object' || typeof entry.path !== 'string') continue;
     const norm = normalizeBundleRelPath(entry.path);
     if (!norm) continue;
     if (norm.toLowerCase() === manifestName.toLowerCase() || isWebVideoManifestFilename(norm)) continue;
+    if (siblingLocaleRefs.has(norm) && !initialScan.discovered.has(norm) && !matchesExplicitInclude(norm, includes)) {
+      continue;
+    }
     try {
       const st = await stat(join(bundleDir, norm));
       if (st.isFile()) candidatePaths.add(norm);
@@ -610,8 +722,6 @@ export async function generateBundleInventory(
   }
 
   // Add explicit --include entries (both individual files and directory prefixes)
-  const includes = options.include ?? [];
-  const excludes = options.exclude ?? [];
   for (const inc of includes) {
     const cleanInc = inc.replace(/\\/g, '/').replace(/^\.\//, '');
     if (!cleanInc) continue;
@@ -636,7 +746,6 @@ export async function generateBundleInventory(
 
   // Prefer inventorying the complete publishable directory tree (excluding dev/shell/sibling-locale-only files)
   if (options.scanDirectory !== false) {
-    const siblingLocaleRefs = await collectSiblingLocaleExclusiveFiles(bundleDir, manifestName, manifest);
     const diskFiles = await walkBundleFiles(bundleDir, includes);
     for (const rel of diskFiles) {
       if (isExcludedPublishPath(rel, manifestName, excludes)) {
@@ -919,6 +1028,9 @@ export async function verifyBundle(
       });
     }
   }
+
+  // Check symmetric locales[] tables across sibling localized manifests in the same bundle directory
+  await checkSiblingLocaleSymmetry(bundleDir, manifestName, manifest, issues);
 
   // Check for dependencies that escape the bundle directory
   for (const outRef of generated.outsideRefs) {
