@@ -810,7 +810,7 @@
       "fit": "cover",
       "filter": {
         "brightness": 0.62,
-        "blur": 3
+        "blur": 4.5
       },
       "start_ms": 111500,
       "end_ms": 140200,
@@ -937,7 +937,7 @@
       "src": "assets/layers/ch4-layer0-room.webp",
       "fit": "cover",
       "shadow": true,
-      "radius": 0.018,
+      "corner_radius": 19.5,
       "start_ms": 168100,
       "end_ms": 212000,
       "z": 14,
@@ -954,14 +954,14 @@
             "scale": 1,
             "x": 0,
             "y": 0,
-            "radius": 0
+            "corner_radius": 0
           },
           {
             "at_ms": 169600,
             "scale": 0.72,
             "x": -0.17,
             "y": -0.11,
-            "radius": 0.022,
+            "corner_radius": 24,
             "easing": [
               0.22,
               1,
@@ -974,14 +974,14 @@
             "scale": 0.72,
             "x": -0.17,
             "y": -0.11,
-            "radius": 0.022
+            "corner_radius": 24
           },
           {
             "at_ms": 206800,
             "scale": 1.02,
             "x": -0.008,
             "y": 0,
-            "radius": 0,
+            "corner_radius": 0,
             "easing": [
               0.22,
               1,
@@ -994,7 +994,7 @@
             "scale": 1.03,
             "x": 0.008,
             "y": 0,
-            "radius": 0,
+            "corner_radius": 0,
             "easing": "ease-in-out"
           }
         ]
@@ -1387,7 +1387,7 @@
       "end_ms": 260000,
       "z": 22,
       "space": "stage",
-      "radius": 0.008,
+      "corner_radius": 3,
       "box": {
         "x": 0.227,
         "y": 0.15,
@@ -2199,7 +2199,7 @@
       ],
       "opacity": 0.4,
       "shape": "rounded-rect",
-      "radius": 0.03,
+      "corner_radius": 0.045,
       "softness": 0.04,
       "in_ms": 450,
       "out_ms": 500
@@ -2211,8 +2211,8 @@
       "end_ms": 93800,
       "color": "#22d3ee",
       "opacity": 0.9,
-      "radius": 0.009,
-      "glow": 0.025,
+      "radius": 0.0135,
+      "glow": 0.0375,
       "trail_ms": 520,
       "interpolation": "smooth",
       "points": [
@@ -2253,7 +2253,7 @@
       },
       "color": "#22d3ee",
       "opacity": 0.16,
-      "radius": 0.02,
+      "corner_radius": 0.03,
       "bottom_border": {
         "color": "#fbbf24",
         "opacity": 0.95,
@@ -2275,7 +2275,7 @@
       ],
       "opacity": 0.52,
       "shape": "rounded-rect",
-      "radius": 0.025,
+      "corner_radius": 0.0375,
       "softness": 0.035,
       "in_ms": 320,
       "out_ms": 420

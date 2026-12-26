@@ -37,7 +37,7 @@
         "width": 0.6,
         "height": 0.6
       },
-      "radius": 0.025,
+      "corner_radius": 16,
       "shadow": true,
       "enter": {
         "kind": "wipe-right",
@@ -74,7 +74,7 @@
         "width": 0.29,
         "height": 0.29
       },
-      "radius": 0.04,
+      "corner_radius": 12.5,
       "shadow": true,
       "enter": {
         "kind": "scale",
@@ -112,7 +112,7 @@
         "width": 0.29,
         "height": 0.28
       },
-      "radius": 0.04,
+      "corner_radius": 12,
       "shadow": true,
       "enter": {
         "kind": "blur",
@@ -135,8 +135,8 @@
         "width": 0.34,
         "height": 0.075
       },
-      "radius": 0.48,
-      "backdrop_blur": 12,
+      "corner_radius": 39,
+      "backdrop_blur": 18,
       "shadow": true,
       "enter": {
         "kind": "slide-up",

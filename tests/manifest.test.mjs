@@ -590,7 +590,7 @@ test('outline, callout, and redact effects conform to both validators', () => {
         width: 3,
         style: 'brackets',
         shape: 'rounded-rect',
-        radius: 8,
+        corner_radius: 12,
         padding: { x: 0.01, y: 0.01 },
         draw_ms: 400,
       },
@@ -628,9 +628,9 @@ test('outline, callout, and redact effects conform to both validators', () => {
           { selector: '.api-key', box: { x: 0.1, y: 0.7, width: 0.3, height: 0.06 } },
         ],
         mode: 'blur',
-        blur: 14,
+        blur: 21,
         padding: { x: 0.005, y: 0.005 },
-        radius: 6,
+        corner_radius: 9,
       },
       {
         id: 'rd-solid',
@@ -644,12 +644,12 @@ test('outline, callout, and redact effects conform to both validators', () => {
         opacity: 1,
       },
       {
-        id: 'rd-pixelate',
+        id: 'rd-pattern',
         kind: 'redact',
         start_ms: 0,
         end_ms: 5000,
         targets: [{ box: { x: 0.5, y: 0.8, width: 0.25, height: 0.06 } }],
-        mode: 'pixelate',
+        mode: 'pattern',
       },
     ],
   });
@@ -680,7 +680,10 @@ test('outline, callout, and redact effects conform to both validators', () => {
   rejectBoth('callout with non-hex color', m => { m.effects[1].color = 'white'; });
   rejectBoth('outline with non-hex color', m => { m.effects[0].color = 'blue'; });
   rejectBoth('redact with non-hex color', m => { m.effects[4].color = 'black'; });
-  rejectBoth('redact with negative radius', m => { m.effects[3].radius = -2; });
+  rejectBoth('redact with negative corner_radius', m => { m.effects[3].corner_radius = -2; });
+  rejectBoth('redact with legacy mode pixelate', m => { m.effects[5].mode = 'pixelate'; });
+  rejectBoth('redact with legacy radius', m => { delete m.effects[3].corner_radius; m.effects[3].radius = 6; });
+  rejectBoth('outline with legacy radius', m => { delete m.effects[0].corner_radius; m.effects[0].radius = 8; });
 });
 
 test('keys, dimension, and loupe effects conform to both validators', () => {
@@ -791,4 +794,86 @@ test('keys, dimension, and loupe effects conform to both validators', () => {
   rejectBoth('keys with invalid anchor', m => { m.effects[1].anchor = 'middle'; });
   rejectBoth('keys with non-string anchor', m => { m.effects[1].anchor = 42; });
   rejectBoth('dimension with non-hex color', m => { m.effects[2].color = 'blue'; });
+});
+
+test('camera[].target rejects selector/text/boxes and visual/effect corner_radius disambiguation is enforced', () => {
+  const valid = manifest({
+    viewport: { width: 1920, height: 1080 },
+    duration_ms: 4000,
+    visuals: [
+      {
+        id: 'v1',
+        kind: 'svg',
+        src: 'slide.svg',
+        start_ms: 0,
+        end_ms: 4000,
+        corner_radius: 24,
+        motion: {
+          keyframes: [
+            { at_ms: 0, corner_radius: 0 },
+            { at_ms: 4000, corner_radius: 48 },
+          ],
+        },
+      },
+    ],
+    camera: [
+      {
+        id: 'cam1',
+        start_ms: 0,
+        end_ms: 4000,
+        visual: 'v1',
+        target: { box: { x: 0.1, y: 0.1, width: 0.5, height: 0.5 } },
+      },
+    ],
+    effects: [
+      {
+        id: 'hl',
+        kind: 'highlight',
+        start_ms: 0,
+        end_ms: 2000,
+        target: { box: { x: 0.1, y: 0.1, width: 0.3, height: 0.1 } },
+        color: '#60a5fa',
+        opacity: 0.4,
+        corner_radius: 9,
+      },
+      {
+        id: 'sp',
+        kind: 'spotlight',
+        start_ms: 0,
+        end_ms: 2000,
+        targets: [{ box: { x: 0.1, y: 0.1, width: 0.3, height: 0.1 } }],
+        opacity: 0.7,
+        corner_radius: 21,
+      },
+      {
+        id: 'ls',
+        kind: 'laser',
+        start_ms: 0,
+        end_ms: 2000,
+        points: [{ x: 0.5, y: 0.5 }],
+        color: '#ef4444',
+        opacity: 1,
+        radius: 9,
+      },
+    ],
+  });
+  assertValid(valid, 'camera box target + corner_radius visuals/effects + circular laser radius');
+
+  const rejectBoth = (label, mutate) => {
+    const m = structuredClone(valid);
+    mutate(m);
+    assert.equal(validate(m), false, `Ajv should reject: ${label}`);
+    assert.notEqual(validateWebVideoManifest(m), null, `Runtime should reject: ${label}`);
+  };
+
+  rejectBoth('camera target with selector', m => { m.camera[0].target = { selector: '#hero' }; });
+  rejectBoth('camera target with text', m => { m.camera[0].target = { text: 'Hello' }; });
+  rejectBoth('camera target with boxes', m => { m.camera[0].target = { boxes: [{ x: 0, y: 0, width: 0.5, height: 0.5 }] }; });
+  rejectBoth('camera target mixing box and selector', m => { m.camera[0].target = { box: { x: 0, y: 0, width: 0.5, height: 0.5 }, selector: '#hero' }; });
+  rejectBoth('camera target missing box', m => { m.camera[0].target = {}; });
+  rejectBoth('visual with legacy radius', m => { delete m.visuals[0].corner_radius; m.visuals[0].radius = 0.2; });
+  rejectBoth('visual with negative corner_radius', m => { m.visuals[0].corner_radius = -4; });
+  rejectBoth('motion keyframe with legacy radius', m => { m.visuals[0].motion.keyframes[1] = { at_ms: 4000, radius: 0.2 }; });
+  rejectBoth('highlight with legacy radius', m => { delete m.effects[0].corner_radius; m.effects[0].radius = 6; });
+  rejectBoth('spotlight with legacy radius', m => { delete m.effects[1].corner_radius; m.effects[1].radius = 14; });
 });

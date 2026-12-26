@@ -13,7 +13,7 @@ A WebVideo bundle is a folder with a JSON timeline and its assets. You can write
 my-video/
   webvideo.json             # Primary timeline manifest (required)
   webvideo.de.json          # Optional localized manifest sharing assets/
-  poster.jpg                # Optional 1280×720 preview frame
+  poster.jpg                # Optional 1920×1080 preview frame
   assets/
     backdrop.mp4
     diagram.svg
@@ -38,12 +38,15 @@ my-video/
 
 Every `start_ms`, `end_ms`, and `at_ms` timestamp across visuals, audio, camera moves, effects, chapters, and interactions shares **one master clock** measured in milliseconds from `0`:
 
-- **Half-open intervals `[start_ms, end_ms)`** — A layer, clip, or effect is active when `start_ms <= t < end_ms`. At `t === duration_ms`, players hold the final visual frame so the video never flashes blank when playback finishes.
+- **Half-open intervals `[start_ms, end_ms)`** — A layer, clip, or effect is active when `start_ms <= t < end_ms`. At `t === duration_ms` (or the active cut's final `end_ms`), players hold the final visual frame while evaluating motion keyframes, exit transitions, and `webvideo:step.elapsedMs` at exact `t = endBoundary`.
 - **Deterministic seeking** — Scrubbing or jumping to any millisecond `t` must reconstruct the exact visual, camera, effect, and audio state at `t` without depending on prior playback history. Animated [HTML views](/html-views) compute motion purely from `elapsedMs` rather than wall-clock timers.
 
 ## Normalized coordinates & spaces
 
-The visible viewport runs from `(0, 0)` at the top left to `(1, 1)` at the bottom right. A box can extend off screen. Its `x` and `y` can range from `-1` to `2`, and its width and height must be positive and at most `2`.
+WebVideo standardizes visual measurements on two unit systems:
+
+- **Normalized coordinates (`0..1`)** — The visible viewport runs from `(0, 0)` at the top left to `(1, 1)` at the bottom right. A box can extend off screen (`x` and `y` from `-1` to `2`, positive `width` and `height` at most `2`).
+- **`1080p`-reference pixels** — Corner radii (`corner_radius`), circular radii (`laser.radius`, `loupe.radius`), strokes, blurs (`filter.blur`, `backdrop_blur`, `"blur"` transitions, `redact.blur`), offsets, and effect HUD dimensions scale proportionally from the full stage's shorter edge (`Math.min(stageWidth, stageHeight) / 1080`), making `1920×1080` and `1080×1920` native `1:1`.
 
 - **`space: "stage"`** *(default)* — Moves and scales with scheduled `camera[]` pans and zooms.
 - **`space: "frame"`** — Stays pinned to the player frame (for HUD overlays, titles, corner watermarks, and picture-in-picture insets).
@@ -62,7 +65,7 @@ Only `version`, `viewport`, `duration_ms` and `visuals` are required. This field
   "poster": "poster.jpg",
   "background": "#0b0f19",
   "accent": "#60a5fa",
-  "viewport": { "width": 1280, "height": 720 },
+  "viewport": { "width": 1920, "height": 1080 },
   "duration_ms": 30000,
   "visuals": [],
   "audio": [

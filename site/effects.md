@@ -9,7 +9,7 @@ WebVideo separates vector camera moves, vector attention overlays, and interacti
 
 ## Stage camera (`camera[]`)
 
-Camera moves pan and zoom all `space: "stage"` layers. Frame layers stay pinned. Use `target.box` for the reference player. A selector alone leaves the camera at full stage.
+Camera moves pan and zoom all `space: "stage"` layers. Frame layers stay pinned. `camera[].target` accepts strictly `{ box: NormalizedBox }` (omitting `target` frames the whole stage). When `visual` is set alongside `target.box`, `target.box` projects through that visual's active box, offset, `scale`, and `rotation_deg`.
 
 ```json
 "camera": [
@@ -47,7 +47,7 @@ Thirteen built-in vector and masking effects render cleanly at any display DPI w
 - **`cursor`** — Pointer path and click ripples driven by `samples[]`. Each sample accepts either `{ at_ms, x, y }` or `{ at_ms, target, anchor? }` (so paths automatically track live measured elements across layouts and languages) plus optional `click: true` and `click_duration_ms` (default `450`).
 - **`outline`** — Crisp undimmed border (`solid`, `dashed`, or HUD corner `brackets`) in `rounded-rect` or `ellipse` shape around `target`, with optional progressive `draw_ms` wipe. Leaves both the target interior and surrounding context untouched.
 - **`callout`** — Theme-aware coachmark card (`title` and/or `text`, optional step `badge`) connected by a vector leader line to `target`, automatically flipped and clamped inside stage bounds without blocking `interactive_on_pause` clicks.
-- **`redact`** — Live DOM and region privacy masking over `targets[]` using `mode: "blur"` (`backdrop-filter: blur(...)`), `"solid"` (opaque bar with optional `label`), or `"pixelate"` (deterministic mosaic). Defaults to zero-ms fades and applies fallback `box` immediately before measurement completes.
+- **`redact`** — Live DOM and region privacy masking over `targets[]` using `mode: "blur"` (`backdrop-filter: blur(...)`), `"solid"` (opaque bar with optional `label`), or `"pattern"` (opaque deterministic mosaic pattern). Defaults to zero-ms fades, applies fallback `box` immediately before measurement completes, and respects authored `effects[]` z-order relative to sibling effects on the same target surface.
 - **`keys`** — Theme-aware vector keycap HUD for single shortcuts (`keys: ["Cmd", "K"]`) or timed multi-chord sequences (`steps[]`) with an optional localized `label`, placed at a HUD `position` or anchored near a `target`.
 - **`dimension`** — Live spacing and measurement guides (`target` with `axis`/`side` or span between `from` and `to`) with dashed extension `guide_lines` and either an explicit `label` or automatic `px`/`percent` readout.
 - **`loupe`** — Inset magnifier (`zoom`, `circle` or `rounded-rect`, optional `lens_offset` with leader cone) inspecting a `target` or panning along `points[]` over `image`, `svg`, and `video` layers without zooming the whole stage (renders a clean reticle fallback on `html` iframes and cross-origin media).
@@ -61,7 +61,7 @@ Bind `cursor` waypoints and `arrow` endpoints to live HTML selectors (with optio
 ```json
 {
   "version": 1,
-  "viewport": { "width": 1280, "height": 720 },
+  "viewport": { "width": 1920, "height": 1080 },
   "duration_ms": 5000,
   "visuals": [
     { "id": "app", "kind": "html", "src": "views/app.html", "start_ms": 0, "end_ms": 5000 }
@@ -105,7 +105,7 @@ Bind `cursor` waypoints and `arrow` endpoints to live HTML selectors (with optio
       "to": { "target": { "selector": "#db-primary" }, "anchor": "left" },
       "color": "#38bdf8",
       "opacity": 0.95,
-      "width": 3,
+      "width": 4.5,
       "curve": -0.14,
       "draw_ms": 600,
       "flow": { "style": "pulse", "speed": 1.2, "count": 3, "color": "#f8fafc" }
@@ -121,7 +121,7 @@ Combine `outline` (undimmed framing), `callout` (self-localizing leader-line too
 ```json
 {
   "version": 1,
-  "viewport": { "width": 1280, "height": 720 },
+  "viewport": { "width": 1920, "height": 1080 },
   "duration_ms": 5000,
   "visuals": [
     { "id": "console", "kind": "html", "src": "views/console.html", "start_ms": 0, "end_ms": 5000 }
@@ -137,8 +137,8 @@ Combine `outline` (undimmed framing), `callout` (self-localizing leader-line too
         { "selector": ".api-key", "box": { "x": 0.12, "y": 0.68, "width": 0.36, "height": 0.06 } }
       ],
       "mode": "blur",
-      "blur": 14,
-      "radius": 6
+      "blur": 21,
+      "corner_radius": 9
     },
     {
       "id": "frame-region",
@@ -149,7 +149,7 @@ Combine `outline` (undimmed framing), `callout` (self-localizing leader-line too
       "target": { "selector": "#region-select" },
       "color": "#38bdf8",
       "opacity": 1,
-      "width": 3,
+      "width": 4.5,
       "style": "brackets",
       "draw_ms": 450
     },
@@ -165,7 +165,7 @@ Combine `outline` (undimmed framing), `callout` (self-localizing leader-line too
       "title": "Select deployment region",
       "text": "Pick the cluster closest to your users before copying the webhook URL.",
       "placement": "auto",
-      "max_width": 260
+      "max_width": 390
     }
   ]
 }
@@ -178,7 +178,7 @@ Combine `keys`, `dimension`, and `loupe` for shortcut tutorials, design-system r
 ```json
 {
   "version": 1,
-  "viewport": { "width": 1280, "height": 720 },
+  "viewport": { "width": 1920, "height": 1080 },
   "duration_ms": 5000,
   "visuals": [
     { "id": "diagram", "kind": "svg", "src": "assets/intro.svg", "start_ms": 0, "end_ms": 5000 }
@@ -219,7 +219,7 @@ Combine `keys`, `dimension`, and `loupe` for shortcut tutorials, design-system r
       ],
       "zoom": 2.5,
       "shape": "circle",
-      "radius": 88,
+      "radius": 132,
       "lens_offset": { "x": 0.14, "y": -0.14 },
       "border_color": "#38bdf8"
     }

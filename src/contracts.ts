@@ -3,7 +3,7 @@ export interface Viewport {
   height: number;
 }
 
-export const defaultViewport: Viewport = { width: 1280, height: 720 };
+export const defaultViewport: Viewport = { width: 1920, height: 1080 };
 
 export interface NormalizedBox {
   x: number;
@@ -88,7 +88,7 @@ export interface VisualMotionKeyframe {
   x?: number;
   y?: number;
   crop?: NormalizedBox;
-  radius?: number;
+  corner_radius?: number;
   opacity?: number;
   scale?: number;
   rotation_deg?: number;
@@ -112,7 +112,7 @@ export interface VisualLayerBase {
   opacity?: number;
   fit?: 'contain' | 'cover';
   crop?: NormalizedBox;
-  radius?: number;
+  corner_radius?: number;
   shadow?: boolean;
   background?: string;
   blend?: BlendMode;
@@ -264,12 +264,16 @@ export interface EffectTarget {
   boxes?: NormalizedBox[];
 }
 
+export interface CameraTarget {
+  box: NormalizedBox;
+}
+
 export interface WebVideoCameraMove {
   id: string;
   start_ms: number;
   end_ms: number;
   visual?: string;
-  target?: EffectTarget;
+  target?: CameraTarget;
   padding?: { x: number; y: number };
   transition_ms?: number;
   easing?: Easing;
@@ -326,7 +330,7 @@ export type StampIcon = 'check' | 'cross' | 'warning' | 'star' | 'info' | 'arrow
 
 export type OutlineStyle = 'solid' | 'dashed' | 'brackets';
 export type CalloutPlacement = 'auto' | 'top' | 'bottom' | 'left' | 'right';
-export type RedactMode = 'blur' | 'solid' | 'pixelate';
+export type RedactMode = 'blur' | 'solid' | 'pattern';
 export type KeysPosition = 'bottom-center' | 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right' | 'top-center';
 export type DimensionAxis = 'x' | 'y';
 export type DimensionSide = 'top' | 'bottom' | 'left' | 'right';
@@ -346,7 +350,7 @@ export type WebVideoEffect =
       color: string;
       opacity: number;
       blend?: 'source-over' | 'darken';
-      radius?: number;
+      corner_radius?: number;
       padding?: { x: number; y: number };
       bottom_border?: { color: string; opacity?: number; height?: number };
       words?: EffectWordSchedule[];
@@ -368,7 +372,7 @@ export type WebVideoEffect =
       color?: string;
       opacity: number;
       shape?: 'rounded-rect' | 'ellipse';
-      radius?: number;
+      corner_radius?: number;
       softness?: number;
       padding?: { x: number; y: number };
     })
@@ -419,7 +423,7 @@ export type WebVideoEffect =
       width: number;
       style?: OutlineStyle;
       shape?: 'rounded-rect' | 'ellipse';
-      radius?: number;
+      corner_radius?: number;
       padding?: { x: number; y: number };
       draw_ms?: number;
     })
@@ -445,7 +449,7 @@ export type WebVideoEffect =
       color?: string;
       label?: string;
       padding?: { x: number; y: number };
-      radius?: number;
+      corner_radius?: number;
       opacity?: number;
     })
   | (EffectBase & {
@@ -811,7 +815,7 @@ const VALID_ARROW_FLOW_STYLES = new Set<string>(['dots', 'dash', 'pulse']);
 const VALID_OUTLINE_STYLES = new Set<string>(['solid', 'dashed', 'brackets']);
 const VALID_OUTLINE_SHAPES = new Set<string>(['rounded-rect', 'ellipse']);
 const VALID_CALLOUT_PLACEMENTS = new Set<string>(['auto', 'top', 'bottom', 'left', 'right']);
-const VALID_REDACT_MODES = new Set<string>(['blur', 'solid', 'pixelate']);
+const VALID_REDACT_MODES = new Set<string>(['blur', 'solid', 'pattern']);
 const VALID_KEYS_POSITIONS = new Set<string>(['bottom-center', 'bottom-left', 'bottom-right', 'top-left', 'top-right', 'top-center']);
 const VALID_DIMENSION_AXES = new Set<string>(['x', 'y']);
 const VALID_DIMENSION_SIDES = new Set<string>(['top', 'bottom', 'left', 'right']);
@@ -901,6 +905,10 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
       if (!isValidEffectTarget(e.target)) return `${label} (highlight) requires a valid target`;
       if (!isHexColor(e.color)) return `${label} (highlight) requires a #rrggbb hex color`;
       if (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1) return `${label} (highlight) requires opacity in [0, 1]`;
+      if ('radius' in e && e.radius !== undefined) return `${label} (highlight) must use "corner_radius" instead of "radius"`;
+      if (e.corner_radius !== undefined && (!isFiniteNumber(e.corner_radius) || e.corner_radius < 0)) {
+        return `${label} (highlight) corner_radius must be >= 0`;
+      }
       if (e.bottom_border !== undefined) {
         if (!isPlainObject(e.bottom_border)) return `${label} (highlight) bottom_border must be an object`;
         if (!isHexColor(e.bottom_border.color)) return `${label} (highlight) bottom_border.color must be a #rrggbb hex color`;
@@ -918,6 +926,10 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
       }
       if (e.color !== undefined && !isHexColor(e.color)) return `${label} (spotlight) color must be a #rrggbb hex color`;
       if (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1) return `${label} (spotlight) requires opacity in [0, 1]`;
+      if ('radius' in e && e.radius !== undefined) return `${label} (spotlight) must use "corner_radius" instead of "radius"`;
+      if (e.corner_radius !== undefined && (!isFiniteNumber(e.corner_radius) || e.corner_radius < 0)) {
+        return `${label} (spotlight) corner_radius must be >= 0`;
+      }
       return null;
     case 'laser':
       if (!Array.isArray(e.points) || e.points.length === 0 || !e.points.every(isValidEffectPoint)) {
@@ -971,8 +983,11 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
       if (e.shape !== undefined && (typeof e.shape !== 'string' || !VALID_OUTLINE_SHAPES.has(e.shape))) {
         return `${label} (outline) shape must be rounded-rect or ellipse`;
       }
-      if (e.radius !== undefined && (!isFiniteNumber(e.radius) || e.radius < 0)) {
-        return `${label} (outline) radius must be >= 0`;
+      if ('radius' in e && e.radius !== undefined) {
+        return `${label} (outline) must use "corner_radius" instead of "radius"`;
+      }
+      if (e.corner_radius !== undefined && (!isFiniteNumber(e.corner_radius) || e.corner_radius < 0)) {
+        return `${label} (outline) corner_radius must be >= 0`;
       }
       if (e.draw_ms !== undefined && (!isFiniteNumber(e.draw_ms) || e.draw_ms < 0)) {
         return `${label} (outline) draw_ms must be >= 0`;
@@ -1007,14 +1022,17 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
         return `${label} (redact) requires a non-empty targets array`;
       }
       if (e.mode !== undefined && (typeof e.mode !== 'string' || !VALID_REDACT_MODES.has(e.mode))) {
-        return `${label} (redact) mode must be blur, solid, or pixelate`;
+        return `${label} (redact) mode must be blur, solid, or pattern`;
       }
       if (e.blur !== undefined && (!isFiniteNumber(e.blur) || e.blur <= 0)) {
         return `${label} (redact) blur must be > 0`;
       }
       if (e.color !== undefined && !isHexColor(e.color)) return `${label} (redact) color must be a #rrggbb hex color`;
-      if (e.radius !== undefined && (!isFiniteNumber(e.radius) || e.radius < 0)) {
-        return `${label} (redact) radius must be >= 0`;
+      if ('radius' in e && e.radius !== undefined) {
+        return `${label} (redact) must use "corner_radius" instead of "radius"`;
+      }
+      if (e.corner_radius !== undefined && (!isFiniteNumber(e.corner_radius) || e.corner_radius < 0)) {
+        return `${label} (redact) corner_radius must be >= 0`;
       }
       if (e.opacity !== undefined && (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1)) {
         return `${label} (redact) opacity must be in [0, 1]`;
@@ -1364,6 +1382,27 @@ export function validateWebVideoManifest(value: unknown): string | null {
     if (v.background !== undefined && !isHexColor(v.background)) {
       return `Visual "${v.id}" background must be a #rrggbb hex color`;
     }
+    if ('radius' in v && v.radius !== undefined) {
+      return `Visual "${v.id}" must use "corner_radius" instead of "radius"`;
+    }
+    if (v.corner_radius !== undefined && (!isFiniteNumber(v.corner_radius) || v.corner_radius < 0)) {
+      return `Visual "${v.id}" corner_radius must be >= 0`;
+    }
+    if (v.motion !== undefined) {
+      if (!isPlainObject(v.motion) || !Array.isArray(v.motion.keyframes) || v.motion.keyframes.length === 0) {
+        return `Visual "${v.id}" motion requires a non-empty keyframes array`;
+      }
+      for (let k = 0; k < v.motion.keyframes.length; k++) {
+        const kf = v.motion.keyframes[k];
+        if (!isPlainObject(kf)) return `Visual "${v.id}" motion.keyframes[${k}] must be an object`;
+        if ('radius' in kf && kf.radius !== undefined) {
+          return `Visual "${v.id}" motion.keyframes[${k}] must use "corner_radius" instead of "radius"`;
+        }
+        if (kf.corner_radius !== undefined && (!isFiniteNumber(kf.corner_radius) || kf.corner_radius < 0)) {
+          return `Visual "${v.id}" motion.keyframes[${k}] corner_radius must be >= 0`;
+        }
+      }
+    }
     const enterErr = validateTransition(`Visual "${v.id}" enter`, v.enter);
     if (enterErr) return enterErr;
     const exitErr = validateTransition(`Visual "${v.id}" exit`, v.exit);
@@ -1702,6 +1741,19 @@ export function validateWebVideoManifest(value: unknown): string | null {
       if (intervalErr) return intervalErr;
       if (cam.visual !== undefined && (!isNonEmptyString(cam.visual) || !visualIds.has(cam.visual))) {
         return `Camera "${cam.id}" references missing visual "${String(cam.visual)}"`;
+      }
+      if (cam.target !== undefined) {
+        if (!isPlainObject(cam.target)) {
+          return `Camera "${cam.id}" target must be an object with box`;
+        }
+        for (const key of Object.keys(cam.target)) {
+          if (key !== 'box') {
+            return `Camera "${cam.id}" target has unsupported field "${key}"`;
+          }
+        }
+        if (!isNormalizedBox(cam.target.box)) {
+          return `Camera "${cam.id}" target requires a valid box`;
+        }
       }
     }
   }

@@ -238,7 +238,7 @@
         "height": 0.276
       },
       "fit": "cover",
-      "radius": 0.5,
+      "corner_radius": 149,
       "shadow": true,
       "enter": {
         "kind": "scale",
@@ -807,8 +807,8 @@
         }
       ],
       "interpolation": "smooth",
-      "radius": 5,
-      "glow": 12,
+      "radius": 7.5,
+      "glow": 18,
       "color": "#ffffff",
       "opacity": 0.95,
       "trail_ms": 540
@@ -856,7 +856,7 @@
         }
       ],
       "color": "#85f5d2",
-      "radius": 3,
+      "corner_radius": 4.5,
       "padding": {
         "x": 0.001,
         "y": 0.002
@@ -879,7 +879,7 @@
           "height": 0.13
         }
       },
-      "width": 3,
+      "width": 4.5,
       "color": "#85f5d2",
       "opacity": 0.9
     },
@@ -946,7 +946,7 @@
         }
       ],
       "color": "#ffae6c",
-      "radius": 3,
+      "corner_radius": 4.5,
       "padding": {
         "x": 0.001,
         "y": 0.002
@@ -1013,7 +1013,7 @@
       },
       "color": "#85f5d2",
       "opacity": 1,
-      "width": 3,
+      "width": 4.5,
       "curve": 0.25
     },
     {
@@ -1034,7 +1034,7 @@
       ],
       "shape": "ellipse",
       "opacity": 0.34,
-      "softness": 22,
+      "softness": 33,
       "in_ms": 500,
       "out_ms": 600
     }
@@ -1462,13 +1462,13 @@
           "kind": "code",
           "language": "json",
           "label": "Highlight spoken words",
-          "text": "{\n  \"id\": \"spoken\",\n  \"kind\": \"highlight\",\n  \"visual\": \"labels\",\n  \"start_ms\": 21720,\n  \"end_ms\": 24980,\n  \"target\": {\n    \"selector\": \"#spoken\",\n    \"box\": {\n      \"x\": 0.07,\n      \"y\": 0.51,\n      \"width\": 0.33,\n      \"height\": 0.06\n    }\n  },\n  \"words\": [\n    {\n      \"index\": 0,\n      \"start_ms\": 21720,\n      \"end_ms\": 21835\n    },\n    {\n      \"index\": 1,\n      \"start_ms\": 21860,\n      \"end_ms\": 21975\n    },\n    {\n      \"index\": 2,\n      \"start_ms\": 22640,\n      \"end_ms\": 22755\n    },\n    {\n      \"index\": 3,\n      \"start_ms\": 22820,\n      \"end_ms\": 22935\n    },\n    {\n      \"index\": 4,\n      \"start_ms\": 23450,\n      \"end_ms\": 23565\n    }\n  ],\n  \"color\": \"#85f5d2\",\n  \"radius\": 3,\n  \"padding\": {\n    \"x\": 0.001,\n    \"y\": 0.002\n  },\n  \"opacity\": 0.38,\n  \"out_ms\": 240\n}"
+          "text": "{\n  \"id\": \"spoken\",\n  \"kind\": \"highlight\",\n  \"visual\": \"labels\",\n  \"start_ms\": 21720,\n  \"end_ms\": 24980,\n  \"target\": {\n    \"selector\": \"#spoken\",\n    \"box\": {\n      \"x\": 0.07,\n      \"y\": 0.51,\n      \"width\": 0.33,\n      \"height\": 0.06\n    }\n  },\n  \"words\": [\n    {\n      \"index\": 0,\n      \"start_ms\": 21720,\n      \"end_ms\": 21835\n    },\n    {\n      \"index\": 1,\n      \"start_ms\": 21860,\n      \"end_ms\": 21975\n    },\n    {\n      \"index\": 2,\n      \"start_ms\": 22640,\n      \"end_ms\": 22755\n    },\n    {\n      \"index\": 3,\n      \"start_ms\": 22820,\n      \"end_ms\": 22935\n    },\n    {\n      \"index\": 4,\n      \"start_ms\": 23450,\n      \"end_ms\": 23565\n    }\n  ],\n  \"color\": \"#85f5d2\",\n  \"corner_radius\": 4.5,\n  \"padding\": {\n    \"x\": 0.001,\n    \"y\": 0.002\n  },\n  \"opacity\": 0.38,\n  \"out_ms\": 240\n}"
         },
         {
           "kind": "code",
           "language": "json",
           "label": "Highlight spoken words",
-          "text": "{\n  \"id\": \"instruction\",\n  \"kind\": \"highlight\",\n  \"visual\": \"labels\",\n  \"start_ms\": 25010,\n  \"end_ms\": 28590,\n  \"target\": {\n    \"selector\": \"#instruction\",\n    \"box\": {\n      \"x\": 0.07,\n      \"y\": 0.6,\n      \"width\": 0.39,\n      \"height\": 0.13\n    }\n  },\n  \"words\": [\n    {\n      \"index\": 0,\n      \"start_ms\": 25010,\n      \"end_ms\": 25125\n    },\n    {\n      \"index\": 1,\n      \"start_ms\": 25290,\n      \"end_ms\": 25405\n    },\n    {\n      \"index\": 2,\n      \"start_ms\": 25960,\n      \"end_ms\": 26075\n    },\n    {\n      \"index\": 3,\n      \"start_ms\": 26230,\n      \"end_ms\": 26345\n    },\n    {\n      \"index\": 4,\n      \"start_ms\": 26530,\n      \"end_ms\": 26645\n    },\n    {\n      \"index\": 5,\n      \"start_ms\": 27230,\n      \"end_ms\": 27290\n    },\n    {\n      \"index\": 6,\n      \"start_ms\": 27290,\n      \"end_ms\": 27405\n    },\n    {\n      \"index\": 7,\n      \"start_ms\": 27590,\n      \"end_ms\": 27690\n    },\n    {\n      \"index\": 8,\n      \"start_ms\": 27690,\n      \"end_ms\": 27805\n    }\n  ],\n  \"color\": \"#ffae6c\",\n  \"radius\": 3,\n  \"padding\": {\n    \"x\": 0.001,\n    \"y\": 0.002\n  },\n  \"opacity\": 0.38,\n  \"out_ms\": 240\n}"
+          "text": "{\n  \"id\": \"instruction\",\n  \"kind\": \"highlight\",\n  \"visual\": \"labels\",\n  \"start_ms\": 25010,\n  \"end_ms\": 28590,\n  \"target\": {\n    \"selector\": \"#instruction\",\n    \"box\": {\n      \"x\": 0.07,\n      \"y\": 0.6,\n      \"width\": 0.39,\n      \"height\": 0.13\n    }\n  },\n  \"words\": [\n    {\n      \"index\": 0,\n      \"start_ms\": 25010,\n      \"end_ms\": 25125\n    },\n    {\n      \"index\": 1,\n      \"start_ms\": 25290,\n      \"end_ms\": 25405\n    },\n    {\n      \"index\": 2,\n      \"start_ms\": 25960,\n      \"end_ms\": 26075\n    },\n    {\n      \"index\": 3,\n      \"start_ms\": 26230,\n      \"end_ms\": 26345\n    },\n    {\n      \"index\": 4,\n      \"start_ms\": 26530,\n      \"end_ms\": 26645\n    },\n    {\n      \"index\": 5,\n      \"start_ms\": 27230,\n      \"end_ms\": 27290\n    },\n    {\n      \"index\": 6,\n      \"start_ms\": 27290,\n      \"end_ms\": 27405\n    },\n    {\n      \"index\": 7,\n      \"start_ms\": 27590,\n      \"end_ms\": 27690\n    },\n    {\n      \"index\": 8,\n      \"start_ms\": 27690,\n      \"end_ms\": 27805\n    }\n  ],\n  \"color\": \"#ffae6c\",\n  \"corner_radius\": 4.5,\n  \"padding\": {\n    \"x\": 0.001,\n    \"y\": 0.002\n  },\n  \"opacity\": 0.38,\n  \"out_ms\": 240\n}"
         }
       ],
       "links": []
@@ -1611,7 +1611,7 @@
           "kind": "code",
           "language": "json",
           "label": "Macro lens",
-          "text": "{\n  \"id\": \"detail\",\n  \"kind\": \"image\",\n  \"src\": \"assets/detail.jpg\",\n  \"start_ms\": 29500,\n  \"end_ms\": 33600,\n  \"z\": 4,\n  \"box\": {\n    \"x\": 0.69,\n    \"y\": 0.58,\n    \"width\": 0.155,\n    \"height\": 0.276\n  },\n  \"fit\": \"cover\",\n  \"radius\": 0.5,\n  \"shadow\": true,\n  \"enter\": {\n    \"kind\": \"fade\",\n    \"duration_ms\": 400\n  },\n  \"exit\": {\n    \"kind\": \"fade\",\n    \"duration_ms\": 580\n  },\n  \"motion\": {\n    \"interpolation\": \"smooth\",\n    \"keyframes\": [\n      {\n        \"at_ms\": 29500,\n        \"x\": 0.53,\n        \"y\": 0.57\n      },\n      {\n        \"at_ms\": 31500,\n        \"x\": 0.65,\n        \"y\": 0.49,\n        \"scale\": 1.35\n      },\n      {\n        \"at_ms\": 33600,\n        \"x\": 0.75,\n        \"y\": 0.3,\n        \"scale\": 0.82\n      }\n    ]\n  }\n}"
+          "text": "{\n  \"id\": \"detail\",\n  \"kind\": \"image\",\n  \"src\": \"assets/detail.jpg\",\n  \"start_ms\": 29500,\n  \"end_ms\": 33600,\n  \"z\": 4,\n  \"box\": {\n    \"x\": 0.69,\n    \"y\": 0.58,\n    \"width\": 0.155,\n    \"height\": 0.276\n  },\n  \"fit\": \"cover\",\n  \"corner_radius\": 149,\n  \"shadow\": true,\n  \"enter\": {\n    \"kind\": \"fade\",\n    \"duration_ms\": 400\n  },\n  \"exit\": {\n    \"kind\": \"fade\",\n    \"duration_ms\": 580\n  },\n  \"motion\": {\n    \"interpolation\": \"smooth\",\n    \"keyframes\": [\n      {\n        \"at_ms\": 29500,\n        \"x\": 0.53,\n        \"y\": 0.57\n      },\n      {\n        \"at_ms\": 31500,\n        \"x\": 0.65,\n        \"y\": 0.49,\n        \"scale\": 1.35\n      },\n      {\n        \"at_ms\": 33600,\n        \"x\": 0.75,\n        \"y\": 0.3,\n        \"scale\": 0.82\n      }\n    ]\n  }\n}"
         }
       ],
       "links": []
@@ -1875,7 +1875,7 @@
           "kind": "code",
           "language": "json",
           "label": "Viewer choice",
-          "text": "{\n  \"id\": \"choose\",\n  \"kind\": \"choice\",\n  \"label\": \"Explore a layer\",\n  \"start_ms\": 56500,\n  \"end_ms\": 64220,\n  \"point\": {\n    \"x\": 0.69,\n    \"y\": 0.45\n  },\n  \"choices\": [\n    {\n      \"id\": \"trace-the-bell\",\n      \"label\": \"Trace the bell\",\n      \"actions\": [\n        {\n          \"kind\": \"seek\",\n          \"at_ms\": 17120\n        }\n      ]\n    },\n    {\n      \"id\": \"replay-the-sound\",\n      \"label\": \"Replay the sound\",\n      \"actions\": [\n        {\n          \"kind\": \"seek\",\n          \"chapter\": \"audio\"\n        }\n      ]\n    },\n    {\n      \"id\": \"see-the-code\",\n      \"label\": \"See the code\",\n      \"actions\": [\n        {\n          \"kind\": \"seek\",\n          \"chapter\": \"code\"\n        }\n      ]\n    },\n    {\n      \"id\": \"inspect-json\",\n      \"label\": \"Inspect manifest JSON\",\n      \"actions\": [\n        {\n          \"kind\": \"reveal\",\n          \"snippet\": \"viewer-choice\"\n        }\n      ]\n    }\n  ]\n}"
+          "text": "{\n  \"id\": \"choose\",\n  \"kind\": \"choice\",\n  \"label\": \"Explore a layer\",\n  \"start_ms\": 56500,\n  \"end_ms\": 64220,\n  \"point\": {\n    \"x\": 0.69,\n    \"y\": 0.45\n  },\n  \"choices\": [\n    {\n      \"id\": \"trace-the-bell\",\n      \"label\": \"Trace the bell\",\n      \"action\": {\n        \"seek\": {\n          \"at_ms\": 17120\n        }\n      }\n    },\n    {\n      \"id\": \"replay-the-sound\",\n      \"label\": \"Replay the sound\",\n      \"action\": {\n        \"seek\": {\n          \"chapter\": \"audio\"\n        }\n      }\n    },\n    {\n      \"id\": \"see-the-code\",\n      \"label\": \"See the code\",\n      \"action\": {\n        \"seek\": {\n          \"chapter\": \"code\"\n        }\n      }\n    },\n    {\n      \"id\": \"inspect-json\",\n      \"label\": \"Inspect manifest JSON\",\n      \"action\": {\n        \"reveal\": {\n          \"note\": \"viewer-choice\"\n        }\n      }\n    }\n  ]\n}"
         }
       ],
       "links": []

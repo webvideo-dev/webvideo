@@ -12,10 +12,10 @@ Create a six-second video that pauses for a **Continue** button. The complete bu
 Create a folder called `my-video` and save this as `my-video/title.svg`.
 
 ```xml
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
-  <rect width="1280" height="720" fill="#0b0f19"/>
-  <text x="640" y="270" text-anchor="middle" fill="#fff"
-        font-family="sans-serif" font-size="72">Hello WebVideo</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+  <rect width="1920" height="1080" fill="#0b0f19"/>
+  <text x="960" y="405" text-anchor="middle" fill="#fff"
+        font-family="sans-serif" font-size="108">Hello WebVideo</text>
 </svg>
 ```
 
@@ -27,7 +27,7 @@ Save this as `my-video/webvideo.json`. The manifest uses milliseconds, so the bu
 {
   "version": 1,
   "title": "Hello WebVideo",
-  "viewport": { "width": 1280, "height": 720 },
+  "viewport": { "width": 1920, "height": 1080 },
   "duration_ms": 6000,
   "visuals": [
     {

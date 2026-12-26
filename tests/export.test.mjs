@@ -653,6 +653,34 @@ test('static frame key reuses unchanged svg/image frames and invalidates on anim
     dupTracks,
   );
   assert.equal(picked?.label, 'English (first)');
+
+  // Terminal hold at exact sourceMs === duration_ms evaluates keyframes at 100% completion (distinct from duration_ms - 1)
+  const termManifest = {
+    version: 1,
+    duration_ms: 1000,
+    viewport: { width: 1920, height: 1080 },
+    visuals: [
+      {
+        id: 'slide',
+        kind: 'image',
+        src: './still.png',
+        start_ms: 0,
+        end_ms: 1000,
+        motion: {
+          keyframes: [
+            { at_ms: 0, x: 0, y: 0 },
+            { at_ms: 1000, x: 0.5, y: 0 },
+          ],
+        },
+      },
+    ],
+  };
+  const termTimeline = prepareTimeline(termManifest, maskBase);
+  const keyAt999 = computeStaticFrameKey(termManifest, termTimeline, 999, '', onlyImgStatic, maskBase);
+  const keyAt1000 = computeStaticFrameKey(termManifest, termTimeline, 1000, '', onlyImgStatic, maskBase);
+  assert.ok(keyAt999 !== null && keyAt1000 !== null);
+  assert.notEqual(keyAt1000, keyAt999, 'Terminal frame at duration_ms must evaluate exact keyframe state instead of clamping to duration_ms - 1');
+  assert.match(keyAt1000, /,50000,/);
 });
 
 test('end-to-end MP4 export produces accurate frames, audio, soft/burned captions, and remapped chapters', async t => {

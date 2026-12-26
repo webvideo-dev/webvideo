@@ -17,6 +17,134 @@ import type {
 } from './contracts.js';
 
 export const FULL_STAGE_BOX: NormalizedBox = { x: 0, y: 0, width: 1, height: 1 };
+export const STAGE_REFERENCE_PX = 1080;
+
+export function stageReferenceScale(stageWidthPx: number, stageHeightPx: number): number {
+  return Math.min(Math.max(1, stageWidthPx), Math.max(1, stageHeightPx)) / STAGE_REFERENCE_PX;
+}
+
+/**
+ * Half-open [startMs, endMs) interval membership with terminal-frame hold at holdEndMs.
+ * When holding at t === holdEndMs, items whose active interval covers the final instant
+ * (startMs < holdEndMs && endMs >= holdEndMs) remain active while items starting at
+ * holdEndMs remain excluded.
+ */
+export function isIntervalActive(
+  startMs: number,
+  endMs: number,
+  t: number,
+  holdEndMs?: number,
+): boolean {
+  if (holdEndMs !== undefined && t === holdEndMs) {
+    return startMs < holdEndMs && endMs >= holdEndMs;
+  }
+  return t >= startMs && t < endMs;
+}
+
+export interface CroppedMediaLayout {
+  /** Cropped media viewport rect inside the visual box (CSS/canvas px, relative to visual box top-left). */
+  cropBoxX: number;
+  cropBoxY: number;
+  cropBoxW: number;
+  cropBoxH: number;
+  /** Full uncropped source media rect relative to cropBox top-left (CSS/canvas px). */
+  mediaX: number;
+  mediaY: number;
+  mediaW: number;
+  mediaH: number;
+}
+
+/**
+ * Applies normalized source `crop` (0..1 of intrinsic source dimensions) BEFORE `fit`
+ * ("contain" | "cover" | "fill") fits that cropped sub-rectangle into `(boxW, boxH)`.
+ */
+export function computeCroppedMediaLayout(
+  boxW: number,
+  boxH: number,
+  srcW: number,
+  srcH: number,
+  fit: 'contain' | 'cover' | 'fill',
+  crop?: NormalizedBox,
+): CroppedMediaLayout {
+  const cX = crop ? crop.x : 0;
+  const cY = crop ? crop.y : 0;
+  const cW = crop ? Math.max(0.001, crop.width) : 1;
+  const cH = crop ? Math.max(0.001, crop.height) : 1;
+
+  const subSrcW = Math.max(1e-6, cW * srcW);
+  const subSrcH = Math.max(1e-6, cH * srcH);
+
+  let cropBoxW = boxW;
+  let cropBoxH = boxH;
+  let cropBoxX = 0;
+  let cropBoxY = 0;
+  if (fit !== 'fill') {
+    const s = fit === 'cover'
+      ? Math.max(boxW / subSrcW, boxH / subSrcH)
+      : Math.min(boxW / subSrcW, boxH / subSrcH);
+    cropBoxW = subSrcW * s;
+    cropBoxH = subSrcH * s;
+    cropBoxX = (boxW - cropBoxW) / 2;
+    cropBoxY = (boxH - cropBoxH) / 2;
+  }
+
+  const mediaW = cropBoxW / cW;
+  const mediaH = cropBoxH / cH;
+  const mediaX = -cX * mediaW;
+  const mediaY = -cY * mediaH;
+  return { cropBoxX, cropBoxY, cropBoxW, cropBoxH, mediaX, mediaY, mediaW, mediaH };
+}
+
+/**
+ * Projects a visual-local normalized box through a visual's evaluated box, offset,
+ * uniform scale, and rotationDeg (around the visual's center in stage pixel aspect space),
+ * returning the stage-space axis-aligned bounding box of the 4 transformed corners.
+ */
+export function projectBoxThroughVisualState(
+  localBox: NormalizedBox,
+  vs: Pick<EvaluatedVisualState, 'box' | 'offsetX' | 'offsetY' | 'scale' | 'rotationDeg'>,
+  aspect = 1,
+): NormalizedBox {
+  const vx = vs.box.x + vs.offsetX;
+  const vy = vs.box.y + vs.offsetY;
+  const vw = vs.box.width;
+  const vh = vs.box.height;
+  const vcx = vx + vw / 2;
+  const vcy = vy + vh / 2;
+  const s = vs.scale;
+  const safeAspect = aspect > 0 ? aspect : 1;
+  const rad = (vs.rotationDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+
+  const xs = [localBox.x, localBox.x + localBox.width];
+  const ys = [localBox.y, localBox.y + localBox.height];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  for (let ix = 0; ix < 2; ix++) {
+    for (let iy = 0; iy < 2; iy++) {
+      const sdx = (xs[ix] - 0.5) * vw * s;
+      const sdy = (ys[iy] - 0.5) * vh * s;
+      const px = sdx * safeAspect;
+      const sx = vcx + (px * cos - sdy * sin) / safeAspect;
+      const sy = vcy + (px * sin + sdy * cos);
+      if (sx < minX) minX = sx;
+      if (sy < minY) minY = sy;
+      if (sx > maxX) maxX = sx;
+      if (sy > maxY) maxY = sy;
+    }
+  }
+
+  return {
+    x: minX,
+    y: minY,
+    width: Math.max(0.001, maxX - minX),
+    height: Math.max(0.001, maxY - minY),
+  };
+}
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -129,7 +257,7 @@ export interface ClipInset {
 export interface EvaluatedVisualState {
   box: NormalizedBox;
   crop?: NormalizedBox;
-  radius: number;
+  cornerRadius: number;
   opacity: number;
   scale: number;
   rotationDeg: number;
@@ -143,7 +271,7 @@ export interface ResolvedKeyframe {
   at_ms: number;
   box: NormalizedBox;
   crop?: NormalizedBox;
-  radius: number;
+  cornerRadius: number;
   opacity: number;
   scale: number;
   rotationDeg: number;
@@ -151,7 +279,7 @@ export interface ResolvedKeyframe {
   easing: Easing;
 }
 
-const TRANSITION_BLUR_PX = 16;
+const TRANSITION_BLUR_PX = 24;
 
 /** Binary search: largest index i in [0, len-1] with getTime(items[i]) <= targetMs, or -1 if none. */
 export function findLastAtOrBefore<T>(
@@ -186,7 +314,7 @@ function lerpBox(a: NormalizedBox, b: NormalizedBox, t: number): NormalizedBox {
 export function resolveKeyframes(layer: VisualLayerBase): ResolvedKeyframe[] {
   const baseBox = layer.box ?? FULL_STAGE_BOX;
   const baseCrop = layer.crop;
-  const baseRadius = layer.radius ?? 0;
+  const baseCornerRadius = layer.corner_radius ?? 0;
   const baseOpacity = layer.opacity ?? 1;
   const baseBlur = layer.filter?.blur ?? 0;
   const raw = layer.motion?.keyframes;
@@ -195,7 +323,7 @@ export function resolveKeyframes(layer: VisualLayerBase): ResolvedKeyframe[] {
   const sorted = [...raw].sort((a, b) => a.at_ms - b.at_ms);
   let curBox = { ...baseBox };
   let curCrop = baseCrop ? { ...baseCrop } : undefined;
-  let curRadius = baseRadius;
+  let curCornerRadius = baseCornerRadius;
   let curOpacity = baseOpacity;
   let curScale = 1;
   let curRot = 0;
@@ -212,7 +340,7 @@ export function resolveKeyframes(layer: VisualLayerBase): ResolvedKeyframe[] {
       };
     }
     if (kf.crop) curCrop = { ...kf.crop };
-    if (kf.radius !== undefined) curRadius = kf.radius;
+    if (kf.corner_radius !== undefined) curCornerRadius = kf.corner_radius;
     if (kf.opacity !== undefined) curOpacity = kf.opacity;
     if (kf.scale !== undefined) curScale = kf.scale;
     if (kf.rotation_deg !== undefined) curRot = kf.rotation_deg;
@@ -221,7 +349,7 @@ export function resolveKeyframes(layer: VisualLayerBase): ResolvedKeyframe[] {
       at_ms: kf.at_ms,
       box: { ...curBox },
       crop: curCrop ? { ...curCrop } : undefined,
-      radius: curRadius,
+      cornerRadius: curCornerRadius,
       opacity: curOpacity,
       scale: curScale,
       rotationDeg: curRot,
@@ -262,7 +390,7 @@ export function evaluateOwnVisualStateWithKeyframes(
   const baseBox = layer.box ?? FULL_STAGE_BOX;
   let box: NormalizedBox = { ...baseBox };
   let crop: NormalizedBox | undefined = layer.crop ? { ...layer.crop } : undefined;
-  let radius = layer.radius ?? 0;
+  let cornerRadius = layer.corner_radius ?? 0;
   let opacity = layer.opacity ?? 1;
   let scale = 1;
   let rotationDeg = 0;
@@ -273,7 +401,7 @@ export function evaluateOwnVisualStateWithKeyframes(
       const k = kfs[0];
       box = { ...k.box };
       crop = k.crop ? { ...k.crop } : undefined;
-      radius = k.radius;
+      cornerRadius = k.cornerRadius;
       opacity = k.opacity;
       scale = k.scale;
       rotationDeg = k.rotationDeg;
@@ -282,7 +410,7 @@ export function evaluateOwnVisualStateWithKeyframes(
       const k = kfs[kfs.length - 1];
       box = { ...k.box };
       crop = k.crop ? { ...k.crop } : undefined;
-      radius = k.radius;
+      cornerRadius = k.cornerRadius;
       opacity = k.opacity;
       scale = k.scale;
       rotationDeg = k.rotationDeg;
@@ -314,7 +442,7 @@ export function evaluateOwnVisualStateWithKeyframes(
       } else if (k1.crop || k2.crop) {
         crop = lerpBox(k1.crop ?? FULL_STAGE_BOX, k2.crop ?? FULL_STAGE_BOX, t);
       }
-      radius = lerp(k1.radius, k2.radius, t);
+      cornerRadius = lerp(k1.cornerRadius, k2.cornerRadius, t);
       opacity = lerp(k1.opacity, k2.opacity, t);
       scale = lerp(k1.scale, k2.scale, t);
       rotationDeg = lerp(k1.rotationDeg, k2.rotationDeg, t);
@@ -443,7 +571,7 @@ export function evaluateOwnVisualStateWithKeyframes(
           height: Math.max(0.001, crop.height),
         }
       : undefined,
-    radius: clamp(radius, 0, 0.5),
+    cornerRadius: Math.max(0, cornerRadius),
     opacity: clamp(opacity, 0, 1),
     scale: Math.max(0.001, scale),
     rotationDeg,
@@ -620,6 +748,7 @@ export function evaluateCameraPrepared(
   prevIdxTable: readonly number[],
   elapsedMs: number,
   resolveBox: (move: WebVideoCameraMove, atMs: number) => NormalizedBox,
+  holdEndMs?: number,
 ): CameraTransform {
   if (ordered.length === 0) {
     return { scale: 1, tx: 0, ty: 0 };
@@ -628,7 +757,7 @@ export function evaluateCameraPrepared(
   const lastStartIdx = findLastAtOrBefore(ordered, elapsedMs, m => m.start_ms);
   let activeIdx = -1;
   for (let i = lastStartIdx; i >= 0; i--) {
-    if (elapsedMs < ordered[i].end_ms) {
+    if (isIntervalActive(ordered[i].start_ms, ordered[i].end_ms, elapsedMs, holdEndMs)) {
       activeIdx = i;
       break;
     }
@@ -643,6 +772,7 @@ export function evaluateCamera(
   moves: WebVideoCameraMove[] | undefined,
   elapsedMs: number,
   resolveBox: (move: WebVideoCameraMove, atMs: number) => NormalizedBox,
+  holdEndMs?: number,
 ): CameraTransform {
   if (!moves || moves.length === 0) {
     return { scale: 1, tx: 0, ty: 0 };
@@ -656,7 +786,7 @@ export function evaluateCamera(
   let activeIdx = -1;
   for (let i = 0; i < ordered.length; i++) {
     const m = ordered[i];
-    if (elapsedMs >= m.start_ms && elapsedMs < m.end_ms) {
+    if (isIntervalActive(m.start_ms, m.end_ms, elapsedMs, holdEndMs)) {
       activeIdx = i;
     }
   }
@@ -684,6 +814,7 @@ export function evaluateVideoSegmentTimeSorted(
   masterRate: number,
   defaultMuted: boolean,
   defaultVolume: number,
+  holdEndMs?: number,
 ): EvaluatedVideoSegment {
   if (!sorted || sorted.length === 0) {
     return {
@@ -696,12 +827,12 @@ export function evaluateVideoSegmentTimeSorted(
     };
   }
 
-  // Find active segment: first segment with start_ms <= elapsedMs && elapsedMs < end_ms
+  // Find active segment: first segment matching [start_ms, end_ms) (or terminal hold at holdEndMs)
   // Note: segments may overlap; scan up to lastStartIdx to preserve exact first-match tie behavior
   const lastStartIdx = findLastAtOrBefore(sorted, elapsedMs, s => s.start_ms);
   for (let i = 0; i <= lastStartIdx; i++) {
     const seg = sorted[i];
-    if (elapsedMs < seg.end_ms) {
+    if (isIntervalActive(seg.start_ms, seg.end_ms, elapsedMs, holdEndMs)) {
       const rate = seg.rate ?? 1;
       const trim = seg.trim_start_ms ?? 0;
       const timeSec = Math.max(0, (trim + (elapsedMs - seg.start_ms) * rate) / 1000);
@@ -765,12 +896,13 @@ export function evaluateVideoSegmentTime(
   masterRate: number,
   defaultMuted: boolean,
   defaultVolume: number,
+  holdEndMs?: number,
 ): EvaluatedVideoSegment {
   if (!segments || segments.length === 0) {
-    return evaluateVideoSegmentTimeSorted(undefined, layerStartMs, elapsedMs, isPlaying, masterRate, defaultMuted, defaultVolume);
+    return evaluateVideoSegmentTimeSorted(undefined, layerStartMs, elapsedMs, isPlaying, masterRate, defaultMuted, defaultVolume, holdEndMs);
   }
   const sorted = [...segments].sort((a, b) => a.start_ms - b.start_ms);
-  return evaluateVideoSegmentTimeSorted(sorted, layerStartMs, elapsedMs, isPlaying, masterRate, defaultMuted, defaultVolume);
+  return evaluateVideoSegmentTimeSorted(sorted, layerStartMs, elapsedMs, isPlaying, masterRate, defaultMuted, defaultVolume, holdEndMs);
 }
 
 export function resolveAudioClipBounds(
@@ -912,24 +1044,29 @@ export function mapCutLocalTime(
   localMs: number,
   cutIntervals: readonly CutInterval[] | undefined,
   childDurationMs: number,
+  holdEnd = false,
 ): { timeMs: number; ended: boolean } {
   const clamped = Math.max(0, localMs);
   if (!cutIntervals || cutIntervals.length === 0) {
     if (childDurationMs > 0 && clamped >= childDurationMs) {
-      return { timeMs: Math.max(0, childDurationMs - 1), ended: true };
+      return { timeMs: childDurationMs, ended: true };
     }
     return { timeMs: clamped, ended: false };
   }
   let remaining = clamped;
-  for (const seg of cutIntervals) {
+  for (let i = 0; i < cutIntervals.length; i++) {
+    const seg = cutIntervals[i];
     const span = Math.max(0, seg.endMs - seg.startMs);
     if (remaining < span) {
       return { timeMs: seg.startMs + remaining, ended: false };
     }
+    if (holdEnd && remaining === span && span > 0 && i < cutIntervals.length - 1) {
+      return { timeMs: seg.endMs, ended: false };
+    }
     remaining -= span;
   }
   const last = cutIntervals[cutIntervals.length - 1];
-  return { timeMs: Math.max(last.startMs, last.endMs - 1), ended: true };
+  return { timeMs: last.endMs, ended: true };
 }
 
 export function evaluateSubVideoClock(
@@ -939,6 +1076,7 @@ export function evaluateSubVideoClock(
   masterRate: number,
   childDurationMs: number,
   cutIntervals?: readonly CutInterval[],
+  holdEndMs?: number,
 ): EvaluatedSubVideoClock {
   const seg = evaluateVideoSegmentTime(
     layer.segments,
@@ -948,8 +1086,10 @@ export function evaluateSubVideoClock(
     masterRate,
     layer.muted ?? false,
     layer.volume ?? 1,
+    holdEndMs,
   );
-  const mapped = mapCutLocalTime(seg.timeSec * 1000, cutIntervals, childDurationMs);
+  const holdEnd = holdEndMs !== undefined && elapsedMs === holdEndMs && seg.active;
+  const mapped = mapCutLocalTime(seg.timeSec * 1000, cutIntervals, childDurationMs, holdEnd);
   return {
     active: seg.active && !mapped.ended,
     ended: mapped.ended,
@@ -1294,7 +1434,7 @@ export function cutToSourceTime(intervals: readonly CutInterval[], cutMs: number
     remaining -= span;
   }
   const last = intervals[intervals.length - 1];
-  return Math.max(last.startMs, last.endMs - 1);
+  return last.endMs;
 }
 
 export function snapSourceTimeToCut(
@@ -1311,7 +1451,7 @@ export function snapSourceTimeToCut(
     }
   }
   const last = intervals[intervals.length - 1];
-  return { timeMs: Math.max(last.startMs, last.endMs - 1), ended: true };
+  return { timeMs: last.endMs, ended: true };
 }
 
 // Validated cuts are chronological and disjoint. At a shared boundary the

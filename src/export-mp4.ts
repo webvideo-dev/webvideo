@@ -10,7 +10,9 @@ import {
   cutToSourceTime,
   FULL_STAGE_BOX,
   getCutTotalDuration,
+  isIntervalActive,
   projectChapterSlicesForCut,
+  projectBoxThroughVisualState,
   resolveCutIntervals,
   type CutInterval,
 } from './motion.js';
@@ -289,21 +291,22 @@ export function computeStaticFrameKey(
   staticAssetUrls?: ReadonlySet<string>,
   manifestUrl?: URL,
 ): string | null {
-  const visualNowMs = manifest.duration_ms > 0 && sourceMs >= manifest.duration_ms
-    ? Math.max(0, manifest.duration_ms - 1)
-    : Math.max(0, sourceMs);
+  const holdEndMs = manifest.duration_ms > 0 && sourceMs >= manifest.duration_ms
+    ? manifest.duration_ms
+    : undefined;
+  const visualNowMs = holdEndMs ?? Math.max(0, sourceMs);
 
   for (const eff of manifest.effects ?? []) {
-    if (visualNowMs >= eff.start_ms && visualNowMs < eff.end_ms) return null;
+    if (isIntervalActive(eff.start_ms, eff.end_ms, visualNowMs, holdEndMs)) return null;
   }
   for (const inter of manifest.interactions ?? []) {
-    if (visualNowMs >= inter.start_ms && visualNowMs < inter.end_ms) return null;
+    if (isIntervalActive(inter.start_ms, inter.end_ms, visualNowMs, holdEndMs)) return null;
   }
 
   const layers: unknown[] = [];
   for (const pv of timeline.visualsOrdered) {
     const v = pv.visual;
-    if (visualNowMs < v.start_ms || visualNowMs >= v.end_ms) continue;
+    if (!isIntervalActive(v.start_ms, v.end_ms, visualNowMs, holdEndMs)) continue;
     if (v.kind === 'html' || v.kind === 'video' || v.kind === 'webvideo') return null;
 
     const frameUrl = v.kind === 'image' ? evaluatePreparedImageFrameUrl(pv, visualNowMs) : undefined;
@@ -341,7 +344,7 @@ export function computeStaticFrameKey(
       roundKey(st.opacity),
       roundKey(st.rotationDeg),
       roundKey(st.scale),
-      roundKey(st.radius),
+      roundKey(st.cornerRadius),
       roundKey(st.offsetX),
       roundKey(st.offsetY),
       roundKey(st.blur),
@@ -365,25 +368,20 @@ export function computeStaticFrameKey(
     ]);
   }
 
-  // Mirror src/stage.ts camera target resolution (visual-local target.box mapping)
+  // Mirror src/stage.ts camera target resolution (visual-local target.box projection)
   const cam = evaluatePreparedCamera(timeline, visualNowMs, (move, atMs) => {
     if (move.target?.box) {
       if (move.visual) {
         const pv = timeline.visualsById.get(move.visual);
         if (pv) {
           const vs = evaluatePreparedVisualState(timeline, pv, atMs);
-          return {
-            x: vs.box.x + vs.offsetX + move.target.box.x * vs.box.width,
-            y: vs.box.y + vs.offsetY + move.target.box.y * vs.box.height,
-            width: move.target.box.width * vs.box.width,
-            height: move.target.box.height * vs.box.height,
-          };
+          return projectBoxThroughVisualState(move.target.box, vs, timeline.aspect);
         }
       }
       return move.target.box;
     }
     return FULL_STAGE_BOX;
-  });
+  }, holdEndMs);
 
   return JSON.stringify([
     roundKey(cam.scale),

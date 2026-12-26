@@ -24,6 +24,7 @@ import {
   findLastAtOrBefore,
   formatMaskCss,
   isAudibleSpeechClip,
+  isIntervalActive,
   resolveAudioClipBounds,
   resolveKeyframes,
   type CameraTransform,
@@ -53,7 +54,7 @@ export interface PreparedVisual {
   readonly htmlMedia?: readonly PreparedHtmlMediaTrack[];
   readonly maskCss: string;
   readonly staticFilterParts: readonly string[];
-  readonly backdropBlurCss: string;
+  readonly backdropBlur: number;
   readonly blendCss: string;
   readonly backgroundCss: string;
   readonly isStaticEffective: boolean;
@@ -239,7 +240,7 @@ export function prepareTimeline(manifest: WebVideoManifest, manifestUrl: URL): P
       htmlMedia,
       maskCss: formatMaskCss(v.mask, assetUrl),
       staticFilterParts,
-      backdropBlurCss: v.backdrop_blur !== undefined && v.backdrop_blur > 0 ? `blur(${v.backdrop_blur}px)` : '',
+      backdropBlur: v.backdrop_blur !== undefined && v.backdrop_blur > 0 ? v.backdrop_blur : 0,
       blendCss: v.blend && v.blend !== 'normal' ? v.blend : '',
       backgroundCss: v.background ?? 'transparent',
       isStaticEffective,
@@ -495,8 +496,9 @@ export function evaluatePreparedCamera(
   timeline: PreparedTimeline,
   elapsedMs: number,
   resolveBox: (move: WebVideoCameraMove, atMs: number) => NormalizedBox,
+  holdEndMs?: number,
 ): CameraTransform {
-  return evaluateCameraPrepared(timeline.cameraMoves, timeline.cameraPrevIdx, elapsedMs, resolveBox);
+  return evaluateCameraPrepared(timeline.cameraMoves, timeline.cameraPrevIdx, elapsedMs, resolveBox, holdEndMs);
 }
 
 export function evaluatePreparedVideoSegment(
@@ -506,6 +508,7 @@ export function evaluatePreparedVideoSegment(
   masterRate: number,
   defaultMuted: boolean,
   defaultVolume: number,
+  holdEndMs?: number,
 ): EvaluatedVideoSegment {
   return evaluateVideoSegmentTimeSorted(
     pv.segments,
@@ -515,6 +518,7 @@ export function evaluatePreparedVideoSegment(
     masterRate,
     defaultMuted,
     defaultVolume,
+    holdEndMs,
   );
 }
 
@@ -525,6 +529,7 @@ export function evaluatePreparedSubVideoClock(
   masterRate: number,
   childDurationMs: number,
   cutIntervals?: readonly CutInterval[],
+  holdEndMs?: number,
 ): EvaluatedSubVideoClock {
   const v = pv.visual as Extract<WebVideoVisual, { kind: 'webvideo' }>;
   const seg = evaluateVideoSegmentTimeSorted(
@@ -535,8 +540,10 @@ export function evaluatePreparedSubVideoClock(
     masterRate,
     v.muted ?? false,
     v.volume ?? 1,
+    holdEndMs,
   );
-  const mapped = mapCutLocalTime(seg.timeSec * 1000, cutIntervals, childDurationMs);
+  const holdEnd = holdEndMs !== undefined && elapsedMs === holdEndMs && seg.active;
+  const mapped = mapCutLocalTime(seg.timeSec * 1000, cutIntervals, childDurationMs, holdEnd);
   return {
     active: seg.active && !mapped.ended,
     ended: mapped.ended,
@@ -595,15 +602,25 @@ function isSortedNonOverlappingChapters(chapters: readonly WebVideoChapter[]): b
   return ok;
 }
 
-export function findChapterIndexAt(chapters: readonly WebVideoChapter[], elapsedMs: number): number {
+export function findChapterIndexAt(
+  chapters: readonly WebVideoChapter[],
+  elapsedMs: number,
+  holdEndMs?: number,
+): number {
   if (chapters.length === 0) return -1;
   if (isSortedNonOverlappingChapters(chapters)) {
+    if (holdEndMs !== undefined && elapsedMs === holdEndMs) {
+      for (let i = chapters.length - 1; i >= 0; i--) {
+        if (chapters[i].start_ms < holdEndMs && chapters[i].end_ms >= holdEndMs) return i;
+      }
+      return chapters.length - 1;
+    }
     const idx = findLastAtOrBefore(chapters, elapsedMs, ch => ch.start_ms);
     if (idx >= 0 && elapsedMs < chapters[idx].end_ms) return idx;
     return chapters.length - 1;
   }
   for (let i = 0; i < chapters.length; i++) {
-    if (elapsedMs >= chapters[i].start_ms && elapsedMs < chapters[i].end_ms) return i;
+    if (isIntervalActive(chapters[i].start_ms, chapters[i].end_ms, elapsedMs, holdEndMs)) return i;
   }
   return chapters.length - 1;
 }
@@ -611,9 +628,10 @@ export function findChapterIndexAt(chapters: readonly WebVideoChapter[], elapsed
 export function findContainingChapterAt(
   chapters: readonly WebVideoChapter[],
   elapsedMs: number,
+  holdEndMs?: number,
 ): WebVideoChapter | undefined {
-  const idx = findChapterIndexAt(chapters, elapsedMs);
+  const idx = findChapterIndexAt(chapters, elapsedMs, holdEndMs);
   if (idx < 0) return undefined;
   const ch = chapters[idx];
-  return elapsedMs >= ch.start_ms && elapsedMs < ch.end_ms ? ch : undefined;
+  return isIntervalActive(ch.start_ms, ch.end_ms, elapsedMs, holdEndMs) ? ch : undefined;
 }

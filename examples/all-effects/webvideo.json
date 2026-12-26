@@ -1007,8 +1007,8 @@
       "color": "#020617",
       "opacity": 0.78,
       "shape": "rounded-rect",
-      "radius": 16,
-      "softness": 18,
+      "corner_radius": 24,
+      "softness": 27,
       "padding": {
         "x": 0.008,
         "y": 0.012
@@ -1033,8 +1033,8 @@
       "color": "#020617",
       "opacity": 0.78,
       "shape": "rounded-rect",
-      "radius": 16,
-      "softness": 16,
+      "corner_radius": 24,
+      "softness": 24,
       "padding": {
         "x": 0.008,
         "y": 0.01
@@ -1056,7 +1056,7 @@
       "color": "#020617",
       "opacity": 0.82,
       "shape": "ellipse",
-      "softness": 20,
+      "softness": 30,
       "padding": {
         "x": 0.022,
         "y": 0.036
@@ -1075,10 +1075,10 @@
       },
       "color": "#38bdf8",
       "opacity": 0.96,
-      "width": 3.5,
+      "width": 5.25,
       "style": "solid",
       "shape": "rounded-rect",
-      "radius": 16,
+      "corner_radius": 24,
       "padding": {
         "x": 0.006,
         "y": 0.01
@@ -1098,9 +1098,9 @@
       },
       "color": "#34d399",
       "opacity": 0.98,
-      "width": 4,
+      "width": 6,
       "style": "brackets",
-      "radius": 18,
+      "corner_radius": 27,
       "padding": {
         "x": 0.01,
         "y": 0.015
@@ -1119,9 +1119,9 @@
       },
       "color": "#f59e0b",
       "opacity": 0.98,
-      "width": 3,
+      "width": 4.5,
       "style": "dashed",
-      "radius": 20,
+      "corner_radius": 30,
       "padding": {
         "x": 0.008,
         "y": 0.01
@@ -1141,7 +1141,7 @@
       "color": "#facc15",
       "opacity": 0.44,
       "blend": "source-over",
-      "radius": 5,
+      "corner_radius": 7.5,
       "padding": {
         "x": 0.004,
         "y": 0.004
@@ -1188,7 +1188,7 @@
       "color": "#10b981",
       "opacity": 0.48,
       "blend": "source-over",
-      "radius": 5,
+      "corner_radius": 7.5,
       "padding": {
         "x": 0.004,
         "y": 0.004
@@ -1235,7 +1235,7 @@
       "color": "#34d399",
       "opacity": 0.34,
       "blend": "source-over",
-      "radius": 5,
+      "corner_radius": 7.5,
       "padding": {
         "x": 0.004,
         "y": 0.004
@@ -1260,7 +1260,7 @@
       "color": "#38bdf8",
       "opacity": 0.42,
       "blend": "source-over",
-      "radius": 5,
+      "corner_radius": 7.5,
       "padding": {
         "x": 0.004,
         "y": 0.004
@@ -1312,8 +1312,8 @@
       "color": "#38bdf8",
       "opacity": 0.98,
       "style": "solid",
-      "width": 4,
-      "offset": 4,
+      "width": 6,
+      "offset": 6,
       "words": [
         {
           "index": 0,
@@ -1351,8 +1351,8 @@
       "color": "#f59e0b",
       "opacity": 0.98,
       "style": "dashed",
-      "width": 3.5,
-      "offset": 4
+      "width": 5.25,
+      "offset": 6
     },
     {
       "id": "fx-underline-3",
@@ -1368,8 +1368,8 @@
       "color": "#10b981",
       "opacity": 0.98,
       "style": "solid",
-      "width": 4,
-      "offset": 4
+      "width": 6,
+      "offset": 6
     },
     {
       "id": "fx-callout-1",
@@ -1387,8 +1387,8 @@
       "title": "Zero-downtime deploy",
       "text": "Anchored to #deploy-btn with instant edge rollback.",
       "placement": "right",
-      "offset": 34,
-      "max_width": 260,
+      "offset": 51,
+      "max_width": 390,
       "color": "#38bdf8",
       "background": "#0f172a"
     },
@@ -1408,8 +1408,8 @@
       "title": "Viewport clamped",
       "text": "Compact layout repositions cleanly outside the card.",
       "placement": "bottom",
-      "offset": 44,
-      "max_width": 270,
+      "offset": 66,
+      "max_width": 405,
       "color": "#34d399",
       "background": "#0f172a"
     },
@@ -1429,8 +1429,8 @@
       "title": "Lokalisiertes Label",
       "text": "Bleibt auch auf Deutsch exakt am Button verankert.",
       "placement": "left",
-      "offset": 42,
-      "max_width": 270,
+      "offset": 63,
+      "max_width": 405,
       "color": "#fbbf24",
       "background": "#0f172a"
     },
@@ -1448,12 +1448,12 @@
         }
       ],
       "mode": "blur",
-      "blur": 14,
+      "blur": 21,
       "padding": {
         "x": 0.006,
         "y": 0.008
       },
-      "radius": 8
+      "corner_radius": 12
     },
     {
       "id": "fx-redact-2",
@@ -1475,7 +1475,7 @@
         "x": 0.006,
         "y": 0.008
       },
-      "radius": 8
+      "corner_radius": 12
     },
     {
       "id": "fx-redact-3",
@@ -1490,12 +1490,12 @@
           "selector": "#cycle-amount"
         }
       ],
-      "mode": "pixelate",
+      "mode": "pattern",
       "padding": {
         "x": 0.006,
         "y": 0.008
       },
-      "radius": 8
+      "corner_radius": 12
     },
     {
       "id": "fx-cursor-tour",
@@ -1607,7 +1607,7 @@
       },
       "color": "#38bdf8",
       "opacity": 0.98,
-      "width": 4,
+      "width": 6,
       "curve": -0.18,
       "draw_ms": 460
     },
@@ -1633,7 +1633,7 @@
       },
       "color": "#34d399",
       "opacity": 0.98,
-      "width": 4,
+      "width": 6,
       "curve": -0.22,
       "draw_ms": 320,
       "flow": {
@@ -1665,7 +1665,7 @@
       },
       "color": "#f59e0b",
       "opacity": 0.98,
-      "width": 4,
+      "width": 6,
       "curve": 0.22,
       "draw_ms": 320,
       "flow": {
@@ -1697,11 +1697,11 @@
         "anchor": "left"
       },
       "color": "#f43f5e",
-      "width": 2.5,
+      "width": 3.75,
       "label": "16 px",
       "guide_lines": true,
       "side": "top",
-      "offset": 20
+      "offset": 30
     },
     {
       "id": "fx-dim-touch-44",
@@ -1717,10 +1717,10 @@
       "axis": "y",
       "side": "right",
       "color": "#38bdf8",
-      "width": 2.5,
+      "width": 3.75,
       "label": "44 px",
       "guide_lines": true,
-      "offset": 18
+      "offset": 27
     },
     {
       "id": "fx-dim-gap-24",
@@ -1744,11 +1744,11 @@
         "anchor": "left"
       },
       "color": "#34d399",
-      "width": 2.5,
+      "width": 3.75,
       "label": "24 px",
       "guide_lines": true,
       "side": "top",
-      "offset": 20
+      "offset": 30
     },
     {
       "id": "fx-loupe-pan",
@@ -1760,9 +1760,9 @@
       "out_ms": 60,
       "zoom": 3,
       "shape": "circle",
-      "radius": 108,
+      "radius": 162,
       "border_color": "#38bdf8",
-      "border_width": 4,
+      "border_width": 6,
       "interpolation": "smooth",
       "points": [
         {
@@ -1787,9 +1787,9 @@
       "out_ms": 120,
       "zoom": 3.2,
       "shape": "circle",
-      "radius": 116,
+      "radius": 174,
       "border_color": "#34d399",
-      "border_width": 4,
+      "border_width": 6,
       "lens_offset": {
         "x": -0.18,
         "y": -0.16
@@ -1811,8 +1811,8 @@
       "out_ms": 120,
       "color": "#fb7185",
       "opacity": 0.98,
-      "radius": 7,
-      "glow": 22,
+      "radius": 10.5,
+      "glow": 33,
       "trail_ms": 480,
       "interpolation": "smooth",
       "points": [
@@ -2026,7 +2026,7 @@
           "kind": "code",
           "label": "spotlight — dual & ellipse cutouts",
           "language": "json",
-          "text": "{\n  \"id\": \"fx-spotlight-2\",\n  \"kind\": \"spotlight\",\n  \"visual\": \"v-spotlight\",\n  \"start_ms\": 6750,\n  \"end_ms\": 7800,\n  \"targets\": [\n    {\n      \"selector\": \"#kpi-rev\"\n    },\n    {\n      \"selector\": \"#filter-pill\"\n    }\n  ],\n  \"opacity\": 0.78,\n  \"shape\": \"rounded-rect\",\n  \"softness\": 16\n}"
+          "text": "{\n  \"id\": \"fx-spotlight-2\",\n  \"kind\": \"spotlight\",\n  \"visual\": \"v-spotlight\",\n  \"start_ms\": 6750,\n  \"end_ms\": 7800,\n  \"targets\": [\n    {\n      \"selector\": \"#kpi-rev\"\n    },\n    {\n      \"selector\": \"#filter-pill\"\n    }\n  ],\n  \"opacity\": 0.78,\n  \"shape\": \"rounded-rect\",\n  \"softness\": 24\n}"
         }
       ],
       "links": []
@@ -2059,7 +2059,7 @@
           "kind": "code",
           "label": "outline — solid, brackets & dashed",
           "language": "json",
-          "text": "{\n  \"id\": \"fx-outline-2\",\n  \"kind\": \"outline\",\n  \"visual\": \"v-outline\",\n  \"start_ms\": 10500,\n  \"end_ms\": 11450,\n  \"target\": {\n    \"selector\": \"#preview-card\"\n  },\n  \"color\": \"#34d399\",\n  \"opacity\": 0.98,\n  \"width\": 4,\n  \"style\": \"brackets\"\n}"
+          "text": "{\n  \"id\": \"fx-outline-2\",\n  \"kind\": \"outline\",\n  \"visual\": \"v-outline\",\n  \"start_ms\": 10500,\n  \"end_ms\": 11450,\n  \"target\": {\n    \"selector\": \"#preview-card\"\n  },\n  \"color\": \"#34d399\",\n  \"opacity\": 0.98,\n  \"width\": 6,\n  \"style\": \"brackets\"\n}"
         }
       ],
       "links": []
@@ -2125,7 +2125,7 @@
           "kind": "code",
           "label": "underline — solid & dashed strokes",
           "language": "json",
-          "text": "{\n  \"id\": \"fx-underline-2\",\n  \"kind\": \"underline\",\n  \"visual\": \"v-underline\",\n  \"start_ms\": 17550,\n  \"end_ms\": 19400,\n  \"target\": {\n    \"selector\": \"#breaking-note\"\n  },\n  \"color\": \"#f59e0b\",\n  \"opacity\": 0.98,\n  \"style\": \"dashed\",\n  \"width\": 3.5\n}"
+          "text": "{\n  \"id\": \"fx-underline-2\",\n  \"kind\": \"underline\",\n  \"visual\": \"v-underline\",\n  \"start_ms\": 17550,\n  \"end_ms\": 19400,\n  \"target\": {\n    \"selector\": \"#breaking-note\"\n  },\n  \"color\": \"#f59e0b\",\n  \"opacity\": 0.98,\n  \"style\": \"dashed\",\n  \"width\": 5.25\n}"
         }
       ],
       "links": []
@@ -2158,7 +2158,7 @@
           "kind": "code",
           "label": "callout — auto-flip coachmark",
           "language": "json",
-          "text": "{\n  \"id\": \"fx-callout-1\",\n  \"kind\": \"callout\",\n  \"visual\": \"v-callout\",\n  \"start_ms\": 20050,\n  \"end_ms\": 21200,\n  \"target\": {\n    \"selector\": \"#deploy-btn\"\n  },\n  \"anchor\": \"right\",\n  \"badge\": \"NEW\",\n  \"title\": \"Zero-downtime deploy\",\n  \"text\": \"Anchored to #deploy-btn with instant edge rollback.\",\n  \"placement\": \"right\",\n  \"offset\": 34,\n  \"color\": \"#38bdf8\"\n}"
+          "text": "{\n  \"id\": \"fx-callout-1\",\n  \"kind\": \"callout\",\n  \"visual\": \"v-callout\",\n  \"start_ms\": 20050,\n  \"end_ms\": 21200,\n  \"target\": {\n    \"selector\": \"#deploy-btn\"\n  },\n  \"anchor\": \"right\",\n  \"badge\": \"NEW\",\n  \"title\": \"Zero-downtime deploy\",\n  \"text\": \"Anchored to #deploy-btn with instant edge rollback.\",\n  \"placement\": \"right\",\n  \"offset\": 51,\n  \"color\": \"#38bdf8\"\n}"
         }
       ],
       "links": []
@@ -2191,7 +2191,7 @@
           "kind": "code",
           "label": "redact — blur & solid DOM masks",
           "language": "json",
-          "text": "{\n  \"id\": \"fx-redact-1\",\n  \"kind\": \"redact\",\n  \"visual\": \"v-redact\",\n  \"start_ms\": 24200,\n  \"end_ms\": 27400,\n  \"targets\": [\n    {\n      \"selector\": \"#api-key-val\"\n    }\n  ],\n  \"mode\": \"blur\",\n  \"blur\": 14,\n  \"radius\": 8\n}"
+          "text": "{\n  \"id\": \"fx-redact-1\",\n  \"kind\": \"redact\",\n  \"visual\": \"v-redact\",\n  \"start_ms\": 24200,\n  \"end_ms\": 27400,\n  \"targets\": [\n    {\n      \"selector\": \"#api-key-val\"\n    }\n  ],\n  \"mode\": \"blur\",\n  \"blur\": 21,\n  \"corner_radius\": 12\n}"
         }
       ],
       "links": []
@@ -2290,7 +2290,7 @@
           "kind": "code",
           "label": "arrow — draw_ms & flow packets",
           "language": "json",
-          "text": "{\n  \"id\": \"fx-arrow-2\",\n  \"kind\": \"arrow\",\n  \"visual\": \"v-arrow\",\n  \"start_ms\": 37150,\n  \"end_ms\": 39500,\n  \"from\": {\n    \"target\": {\n      \"selector\": \"#svc-gateway\"\n    },\n    \"anchor\": \"right\"\n  },\n  \"to\": {\n    \"target\": {\n      \"selector\": \"#svc-cache\"\n    },\n    \"anchor\": \"left\"\n  },\n  \"color\": \"#34d399\",\n  \"opacity\": 0.98,\n  \"width\": 4,\n  \"draw_ms\": 320,\n  \"flow\": {\n    \"style\": \"dots\",\n    \"speed\": 1.8,\n    \"count\": 4\n  }\n}"
+          "text": "{\n  \"id\": \"fx-arrow-2\",\n  \"kind\": \"arrow\",\n  \"visual\": \"v-arrow\",\n  \"start_ms\": 37150,\n  \"end_ms\": 39500,\n  \"from\": {\n    \"target\": {\n      \"selector\": \"#svc-gateway\"\n    },\n    \"anchor\": \"right\"\n  },\n  \"to\": {\n    \"target\": {\n      \"selector\": \"#svc-cache\"\n    },\n    \"anchor\": \"left\"\n  },\n  \"color\": \"#34d399\",\n  \"opacity\": 0.98,\n  \"width\": 6,\n  \"draw_ms\": 320,\n  \"flow\": {\n    \"style\": \"dots\",\n    \"speed\": 1.8,\n    \"count\": 4\n  }\n}"
         }
       ],
       "links": []
@@ -2356,7 +2356,7 @@
           "kind": "code",
           "label": "loupe — 3x inset magnifier & leader cone",
           "language": "json",
-          "text": "{\n  \"id\": \"fx-loupe-offset\",\n  \"kind\": \"loupe\",\n  \"visual\": \"v-loupe-map\",\n  \"start_ms\": 46500,\n  \"end_ms\": 47700,\n  \"zoom\": 3.2,\n  \"shape\": \"circle\",\n  \"radius\": 116,\n  \"lens_offset\": {\n    \"x\": -0.18,\n    \"y\": -0.16\n  },\n  \"points\": [\n    {\n      \"x\": 0.71,\n      \"y\": 0.52\n    }\n  ]\n}"
+          "text": "{\n  \"id\": \"fx-loupe-offset\",\n  \"kind\": \"loupe\",\n  \"visual\": \"v-loupe-map\",\n  \"start_ms\": 46500,\n  \"end_ms\": 47700,\n  \"zoom\": 3.2,\n  \"shape\": \"circle\",\n  \"radius\": 174,\n  \"lens_offset\": {\n    \"x\": -0.18,\n    \"y\": -0.16\n  },\n  \"points\": [\n    {\n      \"x\": 0.71,\n      \"y\": 0.52\n    }\n  ]\n}"
         }
       ],
       "links": []
@@ -2389,7 +2389,7 @@
           "kind": "code",
           "label": "laser — comet trail & dwell path",
           "language": "json",
-          "text": "{\n  \"id\": \"fx-laser-bus\",\n  \"kind\": \"laser\",\n  \"visual\": \"v-laser\",\n  \"start_ms\": 48350,\n  \"end_ms\": 51400,\n  \"color\": \"#fb7185\",\n  \"opacity\": 0.98,\n  \"radius\": 7,\n  \"glow\": 22,\n  \"trail_ms\": 480,\n  \"points\": [\n    {\n      \"target\": {\n        \"selector\": \"#node-adc\"\n      }\n    },\n    {\n      \"target\": {\n        \"selector\": \"#node-bottleneck\"\n      },\n      \"dwell_ms\": 560\n    },\n    {\n      \"target\": {\n        \"selector\": \"#node-out\"\n      }\n    }\n  ]\n}"
+          "text": "{\n  \"id\": \"fx-laser-bus\",\n  \"kind\": \"laser\",\n  \"visual\": \"v-laser\",\n  \"start_ms\": 48350,\n  \"end_ms\": 51400,\n  \"color\": \"#fb7185\",\n  \"opacity\": 0.98,\n  \"radius\": 10.5,\n  \"glow\": 33,\n  \"trail_ms\": 480,\n  \"points\": [\n    {\n      \"target\": {\n        \"selector\": \"#node-adc\"\n      }\n    },\n    {\n      \"target\": {\n        \"selector\": \"#node-bottleneck\"\n      },\n      \"dwell_ms\": 560\n    },\n    {\n      \"target\": {\n        \"selector\": \"#node-out\"\n      }\n    }\n  ]\n}"
         }
       ],
       "links": []
