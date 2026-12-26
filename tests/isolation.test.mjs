@@ -1893,3 +1893,223 @@ test('HTML bridge enforces strict expectedOrigin scoping and withholds redact ta
     }
   }
 });
+
+test('HTTP Content-Security-Policy sandbox opaque HTML views work both pre-load and waiting for webvideo:step', { timeout: 60000 }, async t => {
+  const browserPath = findBrowser();
+  if (!browserPath) {
+    t.skip('No local Chromium/Chrome binary available');
+    return;
+  }
+
+  // View 1: posts webvideo:applied from inline script BEFORE iframe load completes (delayed by slow image)
+  const preLoadAppliedView = `<!doctype html><meta charset="utf-8"><style>
+    html, body { margin: 0; width: 100%; height: 100%; }
+    .public-badge { position: absolute; left: 10%; top: 10%; width: 20%; height: 10%; }
+    .secret-token { position: absolute; left: 10%; top: 40%; width: 30%; height: 10%; }
+  </style>
+  <div class="public-badge">Public</div>
+  <div class="secret-token">CSP_SECRET_PRE</div>
+  <img src="/slow.svg" alt="">
+  <script>
+    window.addEventListener('message', ev => {
+      const msg = ev.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'webvideo:context' || msg.type === 'webvideo:step' || msg.type === 'webvideo:measure') {
+        window.top.postMessage({ type: 'test:csp-echo', view: 'pre', origin: window.origin, msg }, '*');
+      }
+    });
+    window.parent.postMessage({ type: 'webvideo:applied', view: 'pre', step: 0 }, '*');
+  </script>`;
+
+  // View 2: waits for initial webvideo:step before posting webvideo:applied
+  const waitForStepView = `<!doctype html><meta charset="utf-8"><style>
+    html, body { margin: 0; width: 100%; height: 100%; }
+    .public-badge { position: absolute; left: 10%; top: 10%; width: 20%; height: 10%; }
+    .secret-token { position: absolute; left: 10%; top: 40%; width: 30%; height: 10%; }
+  </style>
+  <div class="public-badge">Public</div>
+  <div class="secret-token">CSP_SECRET_WAIT</div>
+  <script>
+    let applied = false;
+    window.addEventListener('message', ev => {
+      const msg = ev.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'webvideo:context' || msg.type === 'webvideo:step' || msg.type === 'webvideo:measure') {
+        window.top.postMessage({ type: 'test:csp-echo', view: 'wait', origin: window.origin, msg }, '*');
+      }
+      if (msg.type === 'webvideo:step' && !applied) {
+        applied = true;
+        window.parent.postMessage({ type: 'webvideo:applied', view: 'wait', step: msg.step ?? 0 }, '*');
+      }
+    });
+  </script>`;
+
+  const cspManifest = {
+    version: 1,
+    title: 'CSP Sandbox Views',
+    viewport: { width: 1280, height: 720 },
+    duration_ms: 4000,
+    visuals: [
+      { id: 'v-pre', kind: 'html', src: 'views/pre/index.html', view: 'pre', start_ms: 0, end_ms: 2000 },
+      { id: 'v-wait', kind: 'html', src: 'views/wait/index.html', view: 'wait', start_ms: 2000, end_ms: 4000 },
+    ],
+    effects: [
+      {
+        id: 'hl-pre',
+        kind: 'highlight',
+        visual: 'v-pre',
+        start_ms: 0,
+        end_ms: 2000,
+        target: { selector: '.public-badge', box: { x: 0.1, y: 0.1, width: 0.2, height: 0.1 } },
+        color: '#38bdf8',
+        opacity: 0.35,
+      },
+      {
+        id: 'rd-pre',
+        kind: 'redact',
+        visual: 'v-pre',
+        start_ms: 0,
+        end_ms: 2000,
+        targets: [{ selector: '.secret-token', text: 'CSP_SECRET_PRE', box: { x: 0.12, y: 0.45, width: 0.3, height: 0.1 } }],
+      },
+      {
+        id: 'hl-wait',
+        kind: 'highlight',
+        visual: 'v-wait',
+        start_ms: 2000,
+        end_ms: 4000,
+        target: { selector: '.public-badge', box: { x: 0.1, y: 0.1, width: 0.2, height: 0.1 } },
+        color: '#38bdf8',
+        opacity: 0.35,
+      },
+      {
+        id: 'rd-wait',
+        kind: 'redact',
+        visual: 'v-wait',
+        start_ms: 2000,
+        end_ms: 4000,
+        targets: [{ selector: '.secret-token', text: 'CSP_SECRET_WAIT', box: { x: 0.14, y: 0.55, width: 0.32, height: 0.1 } }],
+      },
+    ],
+  };
+
+  const playerJs = readFileSync(resolve('packages/player/player.js'), 'utf8');
+  const slowSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#fff"/></svg>';
+  const cspServer = createServer((req, res) => {
+    const url = new URL(req.url, 'http://publisher.localhost');
+    if (url.pathname === '/webvideo.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(cspManifest));
+      return;
+    }
+    if (url.pathname === '/player.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(playerJs);
+      return;
+    }
+    if (url.pathname === '/index.html' || url.pathname === '/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html><meta charset="utf-8">
+        <script>
+          window.__cspLog = {
+            pre: { origin: null, contexts: [], steps: [], measures: [] },
+            wait: { origin: null, contexts: [], steps: [], measures: [] },
+          };
+          window.addEventListener('message', ev => {
+            const d = ev.data;
+            if (!d || d.type !== 'test:csp-echo') return;
+            const bucket = window.__cspLog[d.view];
+            if (!bucket) return;
+            bucket.origin = d.origin;
+            if (d.msg.type === 'webvideo:context') bucket.contexts.push(d.msg);
+            else if (d.msg.type === 'webvideo:step') bucket.steps.push(d.msg);
+            else if (d.msg.type === 'webvideo:measure') bucket.measures.push(d.msg);
+          });
+        </script>
+        <div id="webvideo-root" data-aspect="16 / 9"></div>
+        <script type="module" src="./player.js"></script>`);
+      return;
+    }
+    if (url.pathname === '/slow.svg') {
+      setTimeout(() => {
+        if (!res.writableEnded) {
+          res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
+          res.end(slowSvg);
+        }
+      }, 180);
+      return;
+    }
+    if (url.pathname === '/views/pre/index.html') {
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': 'sandbox allow-scripts',
+      });
+      res.end(preLoadAppliedView);
+      return;
+    }
+    if (url.pathname === '/views/wait/index.html') {
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': 'sandbox allow-scripts',
+      });
+      res.end(waitForStepView);
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  try {
+    const port = await listen(cspServer);
+    const origin = `http://publisher.localhost:${port}`;
+    const cdp = await getSharedCdp(browserPath);
+    const { openTab, evaluate } = cdp;
+
+    const tab = await openTab(`${origin}/index.html`);
+    // Wait until slow.svg finishes loading AND pre-load view continues receiving post-load seek steps
+    await waitFor(() => evaluate(tab.sessionId, `window.__cspLog.pre.contexts.length > 0 && window.__cspLog.pre.measures.length > 0`));
+    await new Promise(r => setTimeout(r, 260));
+    await evaluate(tab.sessionId, `(async () => { const ctrl = await window.__webvideoReady; ctrl.seek(750); })()`);
+    await waitFor(() => evaluate(tab.sessionId, `window.__cspLog.pre.steps.some(s => s.elapsedMs === 750)`));
+
+    // Switch to v-wait (a CSP: sandbox view that waits for webvideo:step before posting webvideo:applied)
+    await evaluate(tab.sessionId, `(async () => { const ctrl = await window.__webvideoReady; ctrl.seek(2500); })()`);
+    await waitFor(() => evaluate(tab.sessionId, `
+      window.__cspLog.wait.contexts.length > 0
+      && window.__cspLog.wait.steps.some(s => s.elapsedMs === 2500)
+      && window.__cspLog.wait.measures.length > 0
+    `));
+
+    const result = await evaluate(tab.sessionId, `({
+      playerOrigin: window.origin,
+      pre: window.__cspLog.pre,
+      wait: window.__cspLog.wait,
+      redactBox: (() => {
+        const box = [...document.querySelectorAll('.wv-redact-box')].find(
+          el => el.closest('.wv-redact-layer')?.style.display !== 'none',
+        );
+        return box ? { left: parseFloat(box.style.left), top: parseFloat(box.style.top) } : null;
+      })(),
+    })`);
+
+    assert.equal(result.playerOrigin, origin, 'outer player page itself is non-opaque');
+    for (const [label, bucket, pubId, secretText] of [
+      ['pre-load webvideo:applied', result.pre, 'hl-pre', 'CSP_SECRET_PRE'],
+      ['wait-for-step', result.wait, 'hl-wait', 'CSP_SECRET_WAIT'],
+    ]) {
+      assert.equal(bucket.origin, 'null', `${label}: CSP sandbox view must have opaque origin`);
+      const ctx = bucket.contexts[bucket.contexts.length - 1];
+      assert.equal('manifestUrl' in ctx, false, `${label}: opaque CSP context must omit manifestUrl`);
+      assert.equal('shareUrl' in ctx, false, `${label}: opaque CSP context must omit shareUrl`);
+      const targetIds = bucket.measures.flatMap(m => (m.targets || []).map(x => x.id));
+      assert.ok(targetIds.includes(pubId), `${label}: must still receive public measurement target ${pubId}`);
+      assert.equal(targetIds.some(id => id.startsWith('rd-')), false, `${label}: must withhold redact targets`);
+      assert.equal(JSON.stringify(bucket.measures).includes(secretText), false, `${label}: must never leak redact text`);
+    }
+    assert.ok(result.redactBox && Math.abs(result.redactBox.left - 14) < 1, 'v-wait redact falls back to static box');
+
+    await cdp.send('Target.disposeBrowserContext', { browserContextId: tab.browserContextId });
+  } finally {
+    cspServer.closeAllConnections?.();
+    cspServer.close();
+  }
+});

@@ -1309,8 +1309,10 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         if (entry.loadWaiters.length > 0) {
           for (const resolveLoad of entry.loadWaiters.splice(0)) resolveLoad();
         }
-        if (wasLoaded) entry.lastContext = undefined;
-        entry.observedOpaqueOrigin = false;
+        if (wasLoaded) {
+          entry.lastContext = undefined;
+          entry.observedOpaqueOrigin = false;
+        }
         entry.suppressedBridgeKeys.length = 0;
         retirePendingMeasurements(entry);
         entry.measured.clear();
@@ -1321,15 +1323,34 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             entry.iframe.style.opacity = '1';
           }
         }, 120);
+        let contentDoc: Document | null = null;
+        let docInaccessible = false;
         try {
-          const fonts = iframe.contentDocument?.fonts;
-          if (fonts && typeof fonts.ready?.then === 'function') {
-            void fonts.ready.then(() => {
-              if (!destroyed && entry.assignedVisualId) requestHtmlMeasurements(entry, entry.assignedVisualId, true);
-            });
-          }
+          contentDoc = iframe.contentDocument;
+          if (!contentDoc) docInaccessible = true;
         } catch {
-          // Cross-origin iframe handles document.fonts.ready itself
+          docInaccessible = true;
+        }
+        if (
+          !wasLoaded
+          && docInaccessible
+          && entry.expectedOrigin
+          && typeof window !== 'undefined'
+          && entry.expectedOrigin === window.location.origin
+        ) {
+          entry.observedOpaqueOrigin = true;
+        }
+        if (contentDoc) {
+          try {
+            const fonts = contentDoc.fonts;
+            if (fonts && typeof fonts.ready?.then === 'function') {
+              void fonts.ready.then(() => {
+                if (!destroyed && entry.assignedVisualId) requestHtmlMeasurements(entry, entry.assignedVisualId, true);
+              });
+            }
+          } catch {
+            // Cross-origin iframe handles document.fonts.ready itself
+          }
         }
         const st = host.getAudioState();
         const vt = currentVisualTime();
