@@ -19,7 +19,7 @@ const OBSERVED_ATTRIBUTES = [
   'src', 'player-src', 'title', 'aspect-ratio',
   'chapter', 'start', 'lang', 'cut',
   'autoplay', 'muted', 'loop', 'rate', 'volume',
-  'captions', 'panel', 'tab', 'snippet', 'link', 'transcript',
+  'captions', 'panel', 'tab', 'note', 'link', 'transcript',
   'theme', 'accent', 'background', 'controls',
 ] as const;
 
@@ -176,12 +176,12 @@ class WebVideoPlayerElement extends HTMLElement {
   setCut(cutId: string): void { if (typeof cutId === 'string') this.#send('setCut', { cutId }); }
   setLang(lang: string): void { if (typeof lang === 'string') this.#send('setLang', { lang }); }
   setPanel(open: boolean): void { if (typeof open === 'boolean') this.#send('setPanel', { open }); }
-  reveal(target: { tab?: 'all' | 'chapters' | 'notes' | 'links'; chapter?: string; snippet?: string; link?: string }): void {
+  reveal(target: { tab?: 'transcript' | 'chapters' | 'notes' | 'links'; chapter?: string; note?: string; link?: string }): void {
     if (!target || typeof target !== 'object' || Array.isArray(target)) return;
     const payload: Record<string, string> = {};
     if (typeof target.tab === 'string' && target.tab) payload.tab = target.tab;
     if (typeof target.chapter === 'string' && target.chapter) payload.chapter = target.chapter;
-    if (typeof target.snippet === 'string' && target.snippet) payload.snippet = target.snippet;
+    if (typeof target.note === 'string' && target.note) payload.note = target.note;
     if (typeof target.link === 'string' && target.link) payload.link = target.link;
     if (Object.keys(payload).length !== 1) return;
     this.#send('reveal', payload);
@@ -252,8 +252,8 @@ class WebVideoPlayerElement extends HTMLElement {
     const tab = this.getAttribute('tab')?.trim().toLowerCase();
     if (tab) target.searchParams.set('tab', tab);
 
-    const snippet = this.getAttribute('snippet')?.trim();
-    if (snippet) target.searchParams.set('snippet', snippet);
+    const note = this.getAttribute('note')?.trim();
+    if (note) target.searchParams.set('note', note);
 
     const link = this.getAttribute('link')?.trim();
     if (link) target.searchParams.set('link', link);

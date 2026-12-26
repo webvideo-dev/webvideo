@@ -1466,7 +1466,7 @@ export function resolveActiveCompanionCueAt(
   for (const item of ordered) {
     if (item.cue.at_ms > nowMs) break;
     if (hasCut && !isTimeInCutIntervals(cutIntervals!, item.cue.at_ms)) continue;
-    if (item.cue.tab !== undefined || item.cue.chapter !== undefined || item.cue.snippet !== undefined || item.cue.link !== undefined) {
+    if (item.cue.tab !== undefined || item.cue.chapter !== undefined || item.cue.note !== undefined || item.cue.link !== undefined) {
       active = item.cue;
     }
   }

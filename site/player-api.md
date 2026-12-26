@@ -62,7 +62,7 @@ import '@webvideo/player'
 | `autoplay`, `muted`, `loop` | Boolean attributes (pair `autoplay` with `muted` where browsers restrict unmuted autoplay). |
 | `rate`, `volume` | Playback speed multiplier (`0.25..4`) and volume (`0..1`). |
 | `captions` | `on` or `off`. |
-| `panel`, `tab`, `snippet`, `link`, `transcript` | Companion surface mode (`open`, `closed`, or `none` to disable Companion and stage `reveal` actions), initial Companion tab (`all`, `chapters`, `notes`, `links`), or initial revealed `snippet` / `link` card ID. `transcript="open"` is a shorthand that opens the Companion panel. |
+| `panel`, `tab`, `note`, `link`, `transcript` | Companion surface mode (`open`, `closed`, or `none` to disable Companion and stage `reveal` actions), initial Companion tab (`transcript`, `chapters`, `notes`, `links`), or initial revealed `note` / `link` card ID. `transcript="open"` is a shorthand that opens the Companion panel. |
 | `theme`, `accent` | `dark` or `light` UI theme and hex accent color (updates live via `postMessage` without reloading). |
 | `background`, `controls` | `transparent` frame background or `controls="hidden"` to hide the transport bar (which also defaults `panel` to `none` unless `panel="open"` or `panel="closed"` is explicitly set). |
 
@@ -95,7 +95,7 @@ player.addEventListener('webvideo:interaction', event => {
 | `setCut(id)` | Switch to a named cut (`cuts[].id`, or `""` for full timeline). |
 | `setLang(lang)` | Switch to a localized manifest (`locales[].lang`) while preserving the active chapter. |
 | `setPanel(open)` | Open (`true`) or close (`false`) the Companion panel when available on the surface (`panel !== "none"`). |
-| `reveal(target)` | Open the Companion panel and jump directly to `{ snippet }`, `{ link }`, `{ chapter }`, or `{ tab }` (`"all" \| "chapters" \| "notes" \| "links"`). |
+| `reveal(target)` | Open the Companion panel and jump directly to `{ note }`, `{ link }`, `{ chapter }`, or `{ tab }` (`"transcript" \| "chapters" \| "notes" \| "links"`). |
 | `player.state` | Latest state snapshot: `{ status, pauseReason?, elapsedMs, durationMs, chapterId, cutId, lang, playbackRate, muted, panelOpen?, autoOpenCompanion? }`. |
 
 When mounting `player.js` directly on `#webvideo-root` (for example in standalone pages or native `WebView` wrappers), `window.__webvideoReady` resolves to `WebVideoPlayerController` (`getState()`, `getPauseReason()`, `getShareUrl(options?)`, `setPanel(open)`, `setAutoOpenCompanion(enabled)`, `reveal(target, { open?, userInitiated? })`, and transport controls), and `#webvideo-root` dispatches the same `webvideo:*` `CustomEvent`s directly (with `webvideo:link` cancelable via `event.preventDefault()`).
@@ -109,9 +109,9 @@ When mounting `player.js` directly on `#webvideo-root` (for example in standalon
 | `webvideo:ready` | First playable state and manifest metadata are ready. |
 | `webvideo:state` | Playback status (`"ready"`, `"playing"`, `"buffering"`, `"paused"` with `pauseReason: "user" \| "interaction" \| "ended"`), rate, mute, locale, cut, `panelOpen`, or `autoOpenCompanion` changed. |
 | `webvideo:chapter` | Active chapter changed (`chapterId`, `index`, `title`, `startMs`). |
-| `webvideo:copy` | Viewer copied a Companion code or terminal snippet (`chapterId`, `kind`, `label`, `language`). |
-| `webvideo:link` | Viewer activated a Companion reference link or stage `link` action (`source: "companion" \| "stage"`, `label`, `url`, plus `chapterId` or `interactionId`). |
-| `webvideo:interaction` | Viewer activated a stage `cta`, `hotspot`, or `choice` (`id`, `kind`, `label`, `actions`, plus `choice` and optional `choiceId` when `choices[].id` is set). |
+| `webvideo:copy` | Viewer copied a Companion note, code, or terminal card (`chapterId`, `kind`, `label`, `language`). |
+| `webvideo:link` | Viewer activated a Companion reference link or stage `url` action (`source: "companion" \| "stage"`, `label`, `url`, plus `chapterId` or `interactionId`). |
+| `webvideo:interaction` | Viewer activated a stage `cta`, `hotspot`, or `choice` (`id`, `kind`, `label`, `action`, plus `choice` and optional `choiceId` when `choices[].id` is set). |
 | `webvideo:fullscreen` | The player entered or left its viewport-filling fallback (`active`) because the browser has no usable Fullscreen API, for example Brave or other WebKit views on iPadOS/iOS. `<webvideo-player>` grows itself to the viewport while `active` is `true`. |
 | `webvideo:ended` | Playback reached the end of the timeline or active cut (`elapsedMs`). |
 | `webvideo:error` | Manifest or locale load failed (`message`), or an individual `kind: "video"` layer failed to load/decode (`message`, `visualId`, `src` with query strings and credentials stripped) as a non-fatal notice while playback continues. Check browser requests separately for missing images, SVGs, audio, or captions. |
@@ -120,6 +120,6 @@ When mounting `player.js` directly on `#webvideo-root` (for example in standalon
 
 `<webvideo-player>` and `player.js` communicate over a narrow `postMessage` bridge following [MDN’s messaging security guidance](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns):
 
-- **Host → Player (`webvideo:cmd`)**: Only accepted when the player is embedded (`window.parent !== window`), `event.source === window.parent`, and `event.origin` matches the embedding parent origin when available (accounting for opaque `'null'` sandbox origins). Commands are limited to `play`, `pause`, `restart`, `seek` (`ms >= 0`), `setRate` (`0.25..4`), `setMuted` (boolean), `setVolume` (`0..1`), `setChapter`, `setCut`, `setLang`, `setPanel` (boolean), `reveal` (exactly one of `tab`, `chapter`, `snippet`, or `link`), and `setAppearance` (`theme` / `accent`). Unknown commands and out-of-range payloads are ignored.
+- **Host → Player (`webvideo:cmd`)**: Only accepted when the player is embedded (`window.parent !== window`), `event.source === window.parent`, and `event.origin` matches the embedding parent origin when available (accounting for opaque `'null'` sandbox origins). Commands are limited to `play`, `pause`, `restart`, `seek` (`ms >= 0`), `setRate` (`0.25..4`), `setMuted` (boolean), `setVolume` (`0..1`), `setChapter`, `setCut`, `setLang`, `setPanel` (boolean), `reveal` (exactly one of `tab`, `chapter`, `note`, or `link`), and `setAppearance` (`theme` / `accent`). Unknown commands and out-of-range payloads are ignored.
 - **Player → Host (forwarded events)**: `<webvideo-player>` accepts only the nine documented `webvideo:*` event types from `event.source === iframe.contentWindow` matching the expected player origin (allowing opaque `'null'` sandbox origins). Non-`ready`/`error` events arriving before the current frame reaches `webvideo:ready` are ignored, and `player.state` merges only validated state fields.
 - **Separation from HTML views**: `kind: "html"` views inside the stage cannot send `webvideo:cmd` to the player or emit host events directly; they are restricted to the [HTML view bridge](/html-views#bridge-security-scoping-guarantees).

@@ -111,7 +111,7 @@ try {
   const schemaText = await readFile(schemaPath, 'utf8');
   const schema = JSON.parse(schemaText);
   assert.equal(schema.$id, 'https://webvideo.dev/schemas/webvideo.v1.json');
-  const validate = new Ajv({ strict: false }).compile(schema);
+  const validate = new Ajv().compile(schema);
 
   const basicDir = join(root, 'examples/basic');
   const basicData = JSON.parse(await readFile(join(basicDir, 'webvideo.json'), 'utf8'));

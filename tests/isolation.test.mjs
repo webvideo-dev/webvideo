@@ -513,7 +513,7 @@ test('host/player/view bridges allow controls, choices, and active geometry whil
         end_ms: 2000,
         label: 'Pick destination',
         point: { x: 0.6, y: 0.55 },
-        choices: [{ id: 'jump-v2', label: 'Jump to v2', actions: [{ kind: 'seek', at_ms: 2500 }] }],
+        choices: [{ id: 'jump-v2', label: 'Jump to v2', action: { seek: { at_ms: 2500 } } }],
       },
     ],
   };
@@ -665,8 +665,8 @@ test('nested, localized, and mixed-origin fixtures preserve origin boundaries, e
         viewport: { width: 1280, height: 720 },
         duration_ms: 4000,
         chapters: [
-          { id: 'intro', index: 1, title: 'Einleitung', start_ms: 0, end_ms: 2000, transcript: [], snippets: [], links: [] },
-          { id: 'part2', index: 2, title: 'Teil 2', start_ms: 2000, end_ms: 4000, transcript: [], snippets: [], links: [] },
+          { id: 'intro', index: 1, title: 'Einleitung', start_ms: 0, end_ms: 2000, transcript: [], notes: [], links: [] },
+          { id: 'part2', index: 2, title: 'Teil 2', start_ms: 2000, end_ms: 4000, transcript: [], notes: [], links: [] },
         ],
         visuals: [
           { id: 'de-html', kind: 'html', src: 'views/de-app/index.html', view: 'de', start_ms: 0, end_ms: 4000 },
@@ -709,8 +709,8 @@ test('nested, localized, and mixed-origin fixtures preserve origin boundaries, e
         viewport: { width: 1280, height: 720 },
         duration_ms: 4000,
         chapters: [
-          { id: 'intro', index: 1, title: 'Intro', start_ms: 0, end_ms: 2000, transcript: [], snippets: [], links: [] },
-          { id: 'part2', index: 2, title: 'Part 2', start_ms: 2000, end_ms: 4000, transcript: [], snippets: [], links: [] },
+          { id: 'intro', index: 1, title: 'Intro', start_ms: 0, end_ms: 2000, transcript: [], notes: [], links: [] },
+          { id: 'part2', index: 2, title: 'Part 2', start_ms: 2000, end_ms: 4000, transcript: [], notes: [], links: [] },
         ],
         captions: [
           {
@@ -933,7 +933,7 @@ test('same-origin URL helpers check playback resources while preserving outbound
       label: 'Read docs',
       start_ms: 0,
       end_ms: 4000,
-      actions: [{ kind: 'link', url: 'https://external.example/article' }],
+      action: { url: 'https://external.example/article' },
     }],
     chapters: [{
       id: 'ch1',
@@ -942,7 +942,7 @@ test('same-origin URL helpers check playback resources while preserving outbound
       end_ms: 4000,
       transcript: [],
       links: [{ label: 'External credit', url: 'https://external.example/credit' }],
-      snippets: [],
+      notes: [],
     }],
   };
   assert.equal(findDisallowedManifestResource(cleanManifest, base, origin), undefined);
@@ -959,9 +959,9 @@ test('same-origin URL helpers check playback resources while preserving outbound
     ref: 'https://external.example/webvideo.de.json',
   });
 
-  const crossVtt = { ...cleanManifest, captions: [{ lang: 'en', label: 'English', vtt: 'https://external.example/en.vtt' }] };
+  const crossVtt = { ...cleanManifest, captions: [{ lang: 'en', label: 'English', src: 'https://external.example/en.vtt' }] };
   assert.deepEqual(findDisallowedManifestResource(crossVtt, base, origin), {
-    field: 'captions[en].vtt',
+    field: 'captions[en].src',
     ref: 'https://external.example/en.vtt',
   });
 });
@@ -994,7 +994,7 @@ test('same-origin deployment policy blocks cross-origin playback and redirects w
         viewport: { width: 1280, height: 720 },
         duration_ms: 4000,
         visuals: [{ id: 'ext-v1', kind: 'svg', src: 'slide.svg', start_ms: 0, end_ms: 4000 }],
-        chapters: [{ id: 'ext-ch1', title: 'External Chapter', start_ms: 0, end_ms: 4000, transcript: [], links: [], snippets: [] }],
+        chapters: [{ id: 'ext-ch1', title: 'External Chapter', start_ms: 0, end_ms: 4000, transcript: [], links: [], notes: [] }],
       }));
       return;
     }
@@ -1078,7 +1078,7 @@ test('same-origin deployment policy blocks cross-origin playback and redirects w
           end_ms: 4000,
           transcript: [],
           links: [{ label: 'External outbound link', url: `${externalOrigin}/article` }],
-          snippets: [],
+          notes: [],
         }],
       }));
       return;
@@ -1098,7 +1098,7 @@ test('same-origin deployment policy blocks cross-origin playback and redirects w
         viewport: { width: 1280, height: 720 },
         duration_ms: 4000,
         visuals: [{ id: 'v1', kind: 'svg', src: `${externalOrigin}/slide.svg`, start_ms: 0, end_ms: 4000 }],
-        chapters: [{ id: 'ch1', title: 'Intro', start_ms: 0, end_ms: 4000, transcript: [], links: [], snippets: [] }],
+        chapters: [{ id: 'ch1', title: 'Intro', start_ms: 0, end_ms: 4000, transcript: [], links: [], notes: [] }],
       }));
       return;
     }
@@ -1432,8 +1432,8 @@ test('webvideo:context delivers sanitized same-origin URLs, omits shareUrl cross
     viewport: { width: 1280, height: 720 },
     duration_ms: 4000,
     chapters: [
-      { id: 'c1', title: 'One', start_ms: 0, end_ms: 2000, transcript: [], snippets: [], links: [] },
-      { id: 'c2', title: 'Two', start_ms: 2000, end_ms: 4000, transcript: [], snippets: [], links: [] },
+      { id: 'c1', title: 'One', start_ms: 0, end_ms: 2000, transcript: [], notes: [], links: [] },
+      { id: 'c2', title: 'Two', start_ms: 2000, end_ms: 4000, transcript: [], notes: [], links: [] },
     ],
     cuts: [
       { id: 'short', label: 'Short', segments: [{ chapter: 'c1' }] },

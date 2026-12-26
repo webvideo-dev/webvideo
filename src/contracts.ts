@@ -208,7 +208,7 @@ export interface WebVideoAudioDucking {
 export interface WebVideoAudioClipBase {
   id: string;
   src: string;
-  duration_ms: number;
+  duration_ms?: number;
   trim_start_ms?: number;
   volume?: number;
   fade_in_ms?: number;
@@ -241,7 +241,7 @@ export interface WebVideoMusicClip extends WebVideoAudioClipBase {
 export type WebVideoAudioClip = WebVideoSpeechOrSfxClip | WebVideoMusicClip;
 
 export interface WebVideoCaptionCue {
-  index: number;
+  index?: number;
   start_ms: number;
   end_ms: number;
   text: string;
@@ -252,7 +252,7 @@ export interface WebVideoCaptionTrack {
   lang: string;
   label: string;
   default?: boolean;
-  vtt?: string;
+  src?: string;
   cues?: WebVideoCaptionCue[];
 }
 
@@ -290,13 +290,24 @@ export interface EffectWordSchedule {
   end_ms: number;
 }
 
+export type EffectAnchor =
+  | 'center'
+  | 'top'
+  | 'bottom'
+  | 'left'
+  | 'right'
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right';
+
 export type EffectPoint =
   | { x: number; y: number; dwell_ms?: number }
-  | { target: EffectTarget; anchor?: string; dwell_ms?: number };
+  | { target: EffectTarget; anchor?: EffectAnchor; dwell_ms?: number };
 
 export type EffectEndpoint =
   | { x: number; y: number }
-  | { target: EffectTarget; anchor?: string };
+  | { target: EffectTarget; anchor?: EffectAnchor };
 
 export type ArrowFlowStyle = 'dots' | 'dash' | 'pulse';
 
@@ -309,11 +320,7 @@ export interface ArrowFlow {
 
 export type CursorSample =
   | { at_ms: number; x: number; y: number; click?: boolean; click_duration_ms?: number }
-  | { at_ms: number; target: EffectTarget; anchor?: string; click?: boolean; click_duration_ms?: number };
-
-export type CursorClick =
-  | { at_ms: number; x: number; y: number; duration_ms?: number }
-  | { at_ms: number; target: EffectTarget; anchor?: string; duration_ms?: number };
+  | { at_ms: number; target: EffectTarget; anchor?: EffectAnchor; click?: boolean; click_duration_ms?: number };
 
 export type StampIcon = 'check' | 'cross' | 'warning' | 'star' | 'info' | 'arrow-right';
 
@@ -389,7 +396,7 @@ export type WebVideoEffect =
   | (EffectBase & {
       kind: 'stamp';
       target: EffectTarget;
-      anchor?: string;
+      anchor?: EffectAnchor;
       icon?: StampIcon;
       text?: string;
       color: string;
@@ -403,7 +410,6 @@ export type WebVideoEffect =
       kind: 'cursor';
       color?: string;
       samples: CursorSample[];
-      clicks?: CursorClick[];
     })
   | (EffectBase & {
       kind: 'outline';
@@ -420,7 +426,7 @@ export type WebVideoEffect =
   | (EffectBase & {
       kind: 'callout';
       target: EffectTarget;
-      anchor?: string;
+      anchor?: EffectAnchor;
       title?: string;
       text?: string;
       badge?: string;
@@ -448,7 +454,7 @@ export type WebVideoEffect =
       steps?: KeysStep[];
       label?: string;
       target?: EffectTarget;
-      anchor?: string;
+      anchor?: EffectAnchor;
       position?: KeysPosition;
       color?: string;
       background?: string;
@@ -500,7 +506,7 @@ export interface WebVideoTranscriptBlock {
   words: WebVideoTranscriptWord[];
 }
 
-export type WebVideoSnippet =
+export type WebVideoNote =
   | {
       id?: string;
       kind: 'note';
@@ -508,16 +514,14 @@ export type WebVideoSnippet =
       text: string;
       copy_text?: string;
       language?: never;
-      code?: never;
     }
   | {
       id?: string;
       kind: 'code' | 'terminal';
       label?: string;
       language?: string;
-      code: string;
+      text: string;
       copy_text?: string;
-      text?: never;
     };
 
 export interface WebVideoLink {
@@ -533,9 +537,9 @@ export interface WebVideoChapter {
   start_ms: number;
   end_ms: number;
   thumbnail?: string;
-  transcript: WebVideoTranscriptBlock[];
-  snippets: WebVideoSnippet[];
-  links: WebVideoLink[];
+  transcript?: WebVideoTranscriptBlock[];
+  notes?: WebVideoNote[];
+  links?: WebVideoLink[];
   meta?: WebVideoMeta;
 }
 
@@ -549,95 +553,29 @@ export interface WebVideoCut {
   segments: WebVideoCutSegment[];
 }
 
-export type WebVideoCompanionTab = 'all' | 'chapters' | 'notes' | 'links';
+export type WebVideoCompanionTab = 'transcript' | 'chapters' | 'notes' | 'links';
 
-export type WebVideoAction =
-  | {
-      kind: 'resume';
-      chapter?: never;
-      at_ms?: never;
-      snippet?: never;
-      link?: never;
-      tab?: never;
-      url?: never;
-    }
-  | {
-      kind: 'pause';
-      chapter?: never;
-      at_ms?: never;
-      snippet?: never;
-      link?: never;
-      tab?: never;
-      url?: never;
-    }
-  | {
-      kind: 'seek';
-      chapter: string;
-      at_ms?: never;
-      snippet?: never;
-      link?: never;
-      tab?: never;
-      url?: never;
-    }
-  | {
-      kind: 'seek';
-      at_ms: number;
-      chapter?: never;
-      snippet?: never;
-      link?: never;
-      tab?: never;
-      url?: never;
-    }
-  | {
-      kind: 'reveal';
-      snippet: string;
-      link?: never;
-      tab?: never;
-      chapter?: never;
-      at_ms?: never;
-      url?: never;
-    }
-  | {
-      kind: 'reveal';
-      link: string;
-      snippet?: never;
-      tab?: never;
-      chapter?: never;
-      at_ms?: never;
-      url?: never;
-    }
-  | {
-      kind: 'reveal';
-      chapter: string;
-      snippet?: never;
-      link?: never;
-      tab?: never;
-      at_ms?: never;
-      url?: never;
-    }
-  | {
-      kind: 'reveal';
-      tab: WebVideoCompanionTab;
-      snippet?: never;
-      link?: never;
-      chapter?: never;
-      at_ms?: never;
-      url?: never;
-    }
-  | {
-      kind: 'link';
-      url: string;
-      chapter?: never;
-      at_ms?: never;
-      snippet?: never;
-      link?: never;
-      tab?: never;
-    };
+export type WebVideoCompanionTarget =
+  | { tab: WebVideoCompanionTab; chapter?: never; note?: never; link?: never }
+  | { chapter: string; tab?: never; note?: never; link?: never }
+  | { note: string; tab?: never; chapter?: never; link?: never }
+  | { link: string; tab?: never; chapter?: never; note?: never };
+
+export type WebVideoActionSeek =
+  | { chapter: string; at_ms?: never }
+  | { at_ms: number; chapter?: never };
+
+export interface WebVideoAction {
+  playback?: 'resume' | 'pause';
+  seek?: WebVideoActionSeek;
+  reveal?: WebVideoCompanionTarget;
+  url?: string;
+}
 
 export interface WebVideoInteractionChoice {
   id?: string;
   label: string;
-  actions: WebVideoAction[];
+  action: WebVideoAction;
 }
 
 export interface WebVideoInteractionBase {
@@ -654,48 +592,36 @@ export interface WebVideoInteractionBase {
 export type WebVideoInteraction =
   | (WebVideoInteractionBase & {
       kind: 'hotspot';
-      selector?: string;
-      text?: string;
-      occurrence?: number;
-      actions: WebVideoAction[];
+      target?: EffectTarget;
+      action: WebVideoAction;
       choices?: never;
     })
   | (WebVideoInteractionBase & {
       kind: 'cta';
-      selector?: never;
-      text?: never;
-      occurrence?: never;
-      actions: WebVideoAction[];
+      target?: never;
+      action: WebVideoAction;
       choices?: never;
     })
   | (WebVideoInteractionBase & {
       kind: 'choice';
-      selector?: never;
-      text?: never;
-      occurrence?: never;
+      target?: never;
       choices: WebVideoInteractionChoice[];
-      actions?: never;
+      action?: never;
     });
-
-export type WebVideoCompanionTarget =
-  | { tab: WebVideoCompanionTab; chapter?: never; snippet?: never; link?: never }
-  | { chapter: string; tab?: never; snippet?: never; link?: never }
-  | { snippet: string; tab?: never; chapter?: never; link?: never }
-  | { link: string; tab?: never; chapter?: never; snippet?: never };
 
 export type WebVideoCompanionCue = {
   at_ms: number;
   open?: boolean;
 } & (
   | WebVideoCompanionTarget
-  | { open: boolean; tab?: never; chapter?: never; snippet?: never; link?: never }
+  | { open: boolean; tab?: never; chapter?: never; note?: never; link?: never }
 );
 
 export interface WebVideoCompanionConfig {
   open?: boolean;
   tab?: WebVideoCompanionTab;
   chapter?: string;
-  snippet?: string;
+  note?: string;
   link?: string;
   cues?: WebVideoCompanionCue[];
 }
@@ -713,6 +639,7 @@ export interface WebVideoFileEntry {
 }
 
 export interface WebVideoManifest {
+  $schema?: string;
   version: 1;
   title?: string;
   description?: string;
@@ -733,7 +660,6 @@ export interface WebVideoManifest {
   interactions?: WebVideoInteraction[];
   companion?: WebVideoCompanionConfig;
   locales?: WebVideoLocale[];
-  fonts?: string;
   files?: WebVideoFileEntry[];
   meta?: WebVideoMeta;
 }
@@ -852,6 +778,22 @@ function isValidEffectTarget(value: unknown): value is EffectTarget {
   return hasSelector || hasText || hasBox || hasBoxes;
 }
 
+const VALID_ANCHORS = new Set<string>([
+  'center',
+  'top',
+  'bottom',
+  'left',
+  'right',
+  'top-left',
+  'top-right',
+  'bottom-left',
+  'bottom-right',
+]);
+
+function isValidAnchor(value: unknown): value is EffectAnchor {
+  return typeof value === 'string' && VALID_ANCHORS.has(value);
+}
+
 function isValidEffectEndpoint(value: unknown): value is EffectEndpoint {
   if (!value || typeof value !== 'object') return false;
   const ep = value as Record<string, unknown>;
@@ -861,7 +803,7 @@ function isValidEffectEndpoint(value: unknown): value is EffectEndpoint {
       && isFiniteNumber(ep.y) && ep.y >= 0 && ep.y <= 1;
   }
   if (!('target' in ep) || !isValidEffectTarget(ep.target)) return false;
-  if (ep.anchor !== undefined && typeof ep.anchor !== 'string') return false;
+  if (ep.anchor !== undefined && !isValidAnchor(ep.anchor)) return false;
   return true;
 }
 
@@ -901,7 +843,7 @@ function isValidArrowFlow(value: unknown): value is ArrowFlow {
   if (f.style !== undefined && (typeof f.style !== 'string' || !VALID_ARROW_FLOW_STYLES.has(f.style))) return false;
   if (f.speed !== undefined && (!isFiniteNumber(f.speed) || f.speed <= 0)) return false;
   if (f.count !== undefined && (!isFiniteNumber(f.count) || !Number.isInteger(f.count) || f.count < 1)) return false;
-  if (f.color !== undefined && !isNonEmptyString(f.color)) return false;
+  if (f.color !== undefined && !isHexColor(f.color)) return false;
   return true;
 }
 
@@ -911,14 +853,6 @@ function isValidCursorSample(value: unknown): value is CursorSample {
   if (!isFiniteNumber(s.at_ms) || s.at_ms < 0) return false;
   if (s.click !== undefined && typeof s.click !== 'boolean') return false;
   if (s.click_duration_ms !== undefined && (!isFiniteNumber(s.click_duration_ms) || s.click_duration_ms <= 0)) return false;
-  return true;
-}
-
-function isValidCursorClick(value: unknown): value is CursorClick {
-  if (!isValidEffectEndpoint(value)) return false;
-  const c = value as Record<string, unknown>;
-  if (!isFiniteNumber(c.at_ms) || c.at_ms < 0) return false;
-  if (c.duration_ms !== undefined && (!isFiniteNumber(c.duration_ms) || c.duration_ms <= 0)) return false;
   return true;
 }
 
@@ -965,12 +899,16 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
   switch (e.kind) {
     case 'highlight':
       if (!isValidEffectTarget(e.target)) return `${label} (highlight) requires a valid target`;
-      if (!isNonEmptyString(e.color)) return `${label} (highlight) requires a color`;
+      if (!isHexColor(e.color)) return `${label} (highlight) requires a #rrggbb hex color`;
       if (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1) return `${label} (highlight) requires opacity in [0, 1]`;
+      if (e.bottom_border !== undefined) {
+        if (!isPlainObject(e.bottom_border)) return `${label} (highlight) bottom_border must be an object`;
+        if (!isHexColor(e.bottom_border.color)) return `${label} (highlight) bottom_border.color must be a #rrggbb hex color`;
+      }
       return null;
     case 'underline':
       if (!isValidEffectTarget(e.target)) return `${label} (underline) requires a valid target`;
-      if (!isNonEmptyString(e.color)) return `${label} (underline) requires a color`;
+      if (!isHexColor(e.color)) return `${label} (underline) requires a #rrggbb hex color`;
       if (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1) return `${label} (underline) requires opacity in [0, 1]`;
       if (!isFiniteNumber(e.width) || e.width <= 0) return `${label} (underline) requires width > 0`;
       return null;
@@ -978,20 +916,21 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
       if (!Array.isArray(e.targets) || e.targets.length === 0 || !e.targets.every(isValidEffectTarget)) {
         return `${label} (spotlight) requires a non-empty targets array`;
       }
+      if (e.color !== undefined && !isHexColor(e.color)) return `${label} (spotlight) color must be a #rrggbb hex color`;
       if (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1) return `${label} (spotlight) requires opacity in [0, 1]`;
       return null;
     case 'laser':
       if (!Array.isArray(e.points) || e.points.length === 0 || !e.points.every(isValidEffectPoint)) {
         return `${label} (laser) requires a non-empty points array`;
       }
-      if (!isNonEmptyString(e.color)) return `${label} (laser) requires a color`;
+      if (!isHexColor(e.color)) return `${label} (laser) requires a #rrggbb hex color`;
       if (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1) return `${label} (laser) requires opacity in [0, 1]`;
       if (!isFiniteNumber(e.radius) || e.radius <= 0) return `${label} (laser) requires radius > 0`;
       return null;
     case 'arrow':
       if (!isValidEffectEndpoint(e.from)) return `${label} (arrow) requires a valid from endpoint`;
       if (!isValidEffectEndpoint(e.to)) return `${label} (arrow) requires a valid to endpoint`;
-      if (!isNonEmptyString(e.color)) return `${label} (arrow) requires a color`;
+      if (!isHexColor(e.color)) return `${label} (arrow) requires a #rrggbb hex color`;
       if (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1) return `${label} (arrow) requires opacity in [0, 1]`;
       if (!isFiniteNumber(e.width) || e.width <= 0) return `${label} (arrow) requires width > 0`;
       if (e.draw_ms !== undefined && (!isFiniteNumber(e.draw_ms) || e.draw_ms < 0)) {
@@ -1003,9 +942,12 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
       return null;
     case 'stamp':
       if (!isValidEffectTarget(e.target)) return `${label} (stamp) requires a valid target`;
-      if (!isNonEmptyString(e.color)) return `${label} (stamp) requires a color`;
+      if (e.anchor !== undefined && !isValidAnchor(e.anchor)) return `${label} (stamp) has an unsupported anchor`;
+      if (!isHexColor(e.color)) return `${label} (stamp) requires a #rrggbb hex color`;
+      if (e.background !== undefined && !isHexColor(e.background)) return `${label} (stamp) background must be a #rrggbb hex color`;
       return null;
     case 'cursor':
+      if (e.color !== undefined && !isHexColor(e.color)) return `${label} (cursor) color must be a #rrggbb hex color`;
       if (!Array.isArray(e.samples) || e.samples.length === 0) {
         return `${label} (cursor) requires a non-empty samples array`;
       }
@@ -1015,17 +957,12 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
         }
       }
       if (e.clicks !== undefined) {
-        if (!Array.isArray(e.clicks)) return `${label} (cursor) clicks must be an array`;
-        for (let i = 0; i < e.clicks.length; i++) {
-          if (!isValidCursorClick(e.clicks[i])) {
-            return `${label} (cursor) click[${i}] requires at_ms >= 0 and a valid endpoint`;
-          }
-        }
+        return `${label} (cursor) clicks[] is not supported; use click on samples[]`;
       }
       return null;
     case 'outline':
       if (!isValidEffectTarget(e.target)) return `${label} (outline) requires a valid target`;
-      if (!isNonEmptyString(e.color)) return `${label} (outline) requires a color`;
+      if (!isHexColor(e.color)) return `${label} (outline) requires a #rrggbb hex color`;
       if (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1) return `${label} (outline) requires opacity in [0, 1]`;
       if (!isFiniteNumber(e.width) || e.width <= 0) return `${label} (outline) requires width > 0`;
       if (e.style !== undefined && (typeof e.style !== 'string' || !VALID_OUTLINE_STYLES.has(e.style))) {
@@ -1043,6 +980,7 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
       return null;
     case 'callout':
       if (!isValidEffectTarget(e.target)) return `${label} (callout) requires a valid target`;
+      if (e.anchor !== undefined && !isValidAnchor(e.anchor)) return `${label} (callout) has an unsupported anchor`;
       if (!isNonEmptyString(e.title) && !isNonEmptyString(e.text)) {
         return `${label} (callout) requires a non-empty title or text`;
       }
@@ -1058,6 +996,8 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
       if (e.max_width !== undefined && (!isFiniteNumber(e.max_width) || e.max_width <= 0)) {
         return `${label} (callout) max_width must be > 0`;
       }
+      if (e.color !== undefined && !isHexColor(e.color)) return `${label} (callout) color must be a #rrggbb hex color`;
+      if (e.background !== undefined && !isHexColor(e.background)) return `${label} (callout) background must be a #rrggbb hex color`;
       if (e.opacity !== undefined && (!isFiniteNumber(e.opacity) || e.opacity < 0 || e.opacity > 1)) {
         return `${label} (callout) opacity must be in [0, 1]`;
       }
@@ -1072,6 +1012,7 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
       if (e.blur !== undefined && (!isFiniteNumber(e.blur) || e.blur <= 0)) {
         return `${label} (redact) blur must be > 0`;
       }
+      if (e.color !== undefined && !isHexColor(e.color)) return `${label} (redact) color must be a #rrggbb hex color`;
       if (e.radius !== undefined && (!isFiniteNumber(e.radius) || e.radius < 0)) {
         return `${label} (redact) radius must be >= 0`;
       }
@@ -1089,7 +1030,7 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
       }
       if (e.label !== undefined && !isNonEmptyString(e.label)) return `${label} (keys) label must be a non-empty string`;
       if (e.target !== undefined && !isValidEffectTarget(e.target)) return `${label} (keys) target must be a valid EffectTarget`;
-      if (e.anchor !== undefined && typeof e.anchor !== 'string') return `${label} (keys) anchor must be a string`;
+      if (e.anchor !== undefined && !isValidAnchor(e.anchor)) return `${label} (keys) has an unsupported anchor`;
       if (e.position !== undefined && (typeof e.position !== 'string' || !VALID_KEYS_POSITIONS.has(e.position))) {
         return `${label} (keys) has an unsupported position`;
       }
@@ -1197,7 +1138,9 @@ function validateEffect(eff: unknown, index: number, visualIds: ReadonlySet<stri
 const VALID_VISUAL_KINDS = new Set(['html', 'svg', 'image', 'video', 'webvideo']);
 const VALID_INTERACTION_KINDS = new Set(['cta', 'hotspot', 'choice']);
 const VALID_AUDIO_KINDS = new Set(['speech', 'sfx', 'music']);
-const VALID_COMPANION_TABS = new Set(['all', 'chapters', 'notes', 'links']);
+const VALID_COMPANION_TABS = new Set(['transcript', 'chapters', 'notes', 'links']);
+const VALID_ACTION_KEYS = new Set(['playback', 'seek', 'reveal', 'url']);
+const VALID_COMPANION_TARGET_KEYS = new Set(['tab', 'chapter', 'note', 'link']);
 const VALID_TRANSITION_KINDS = new Set([
   'fade',
   'scale',
@@ -1242,21 +1185,32 @@ function validateCompanionTarget(
   value: Record<string, unknown>,
   options: {
     required: boolean;
+    strictKeys?: boolean;
     chapterIds: ReadonlySet<string>;
-    snippetIds: ReadonlySet<string>;
+    noteIds: ReadonlySet<string>;
     linkIds: ReadonlySet<string>;
   },
 ): string | null {
+  if (options.strictKeys) {
+    for (const key of Object.keys(value)) {
+      if (!VALID_COMPANION_TARGET_KEYS.has(key)) {
+        return `${label} has unknown field "${key}"`;
+      }
+    }
+  }
+  if ('snippet' in value && value.snippet !== undefined) {
+    return `${label} must use "note" instead of "snippet"`;
+  }
   const hasTab = value.tab !== undefined;
   const hasChapter = value.chapter !== undefined;
-  const hasSnippet = value.snippet !== undefined;
+  const hasNote = value.note !== undefined;
   const hasLink = value.link !== undefined;
-  const count = (hasTab ? 1 : 0) + (hasChapter ? 1 : 0) + (hasSnippet ? 1 : 0) + (hasLink ? 1 : 0);
+  const count = (hasTab ? 1 : 0) + (hasChapter ? 1 : 0) + (hasNote ? 1 : 0) + (hasLink ? 1 : 0);
   if (options.required && count !== 1) {
-    return `${label} must specify exactly one of tab, chapter, snippet, or link`;
+    return `${label} must specify exactly one of tab, chapter, note, or link`;
   }
   if (!options.required && count > 1) {
-    return `${label} may specify at most one of tab, chapter, snippet, or link`;
+    return `${label} may specify at most one of tab, chapter, note, or link`;
   }
   if (hasTab && (!isNonEmptyString(value.tab) || !VALID_COMPANION_TABS.has(value.tab))) {
     return `${label} has invalid tab "${String(value.tab)}"`;
@@ -1264,8 +1218,8 @@ function validateCompanionTarget(
   if (hasChapter && (!isNonEmptyString(value.chapter) || !options.chapterIds.has(value.chapter))) {
     return `${label} references missing chapter "${String(value.chapter)}"`;
   }
-  if (hasSnippet && (!isNonEmptyString(value.snippet) || !options.snippetIds.has(value.snippet))) {
-    return `${label} references missing snippet "${String(value.snippet)}"`;
+  if (hasNote && (!isNonEmptyString(value.note) || !options.noteIds.has(value.note))) {
+    return `${label} references missing note "${String(value.note)}"`;
   }
   if (hasLink && (!isNonEmptyString(value.link) || !options.linkIds.has(value.link))) {
     return `${label} references missing link "${String(value.link)}"`;
@@ -1277,122 +1231,96 @@ function validateAction(
   label: string,
   value: unknown,
   chapterIds: ReadonlySet<string>,
-  snippetIds: ReadonlySet<string>,
+  noteIds: ReadonlySet<string>,
   linkIds: ReadonlySet<string>,
 ): string | null {
   if (!isPlainObject(value)) return `${label} action must be an object`;
-  if ('type' in value && value.type !== undefined) {
-    return `${label} action must use "kind" instead of "type"`;
+  const keys = Object.keys(value);
+  if (keys.length === 0) return `${label} action must specify at least one property`;
+  for (const key of keys) {
+    if (!VALID_ACTION_KEYS.has(key)) {
+      return `${label} action has unknown field "${key}"`;
+    }
   }
-  const kind = value.kind;
-  const hasChapter = value.chapter !== undefined;
-  const hasAtMs = value.at_ms !== undefined;
-  const hasSnippet = value.snippet !== undefined;
-  const hasLink = value.link !== undefined;
-  const hasTab = value.tab !== undefined;
+
   const hasPlayback = value.playback !== undefined;
+  const hasSeek = value.seek !== undefined;
+  const hasReveal = value.reveal !== undefined;
   const hasUrl = value.url !== undefined;
 
   if (hasPlayback) {
-    return `${label} action must not use playback; compose with pause/resume in actions[]`;
+    if (value.playback !== 'resume' && value.playback !== 'pause') {
+      return `${label} action playback must be "resume" or "pause"`;
+    }
   }
 
-  switch (kind) {
-    case 'resume':
-    case 'pause':
-      if (hasChapter || hasAtMs || hasSnippet || hasLink || hasTab || hasUrl) {
-        return `${label} ${kind} action must not specify any target fields`;
+  if (hasSeek) {
+    if (!isPlainObject(value.seek)) return `${label} action seek must be an object`;
+    const seekKeys = Object.keys(value.seek);
+    for (const sk of seekKeys) {
+      if (sk !== 'chapter' && sk !== 'at_ms') {
+        return `${label} action seek has unknown field "${sk}"`;
       }
-      return null;
-    case 'link':
-      if (hasChapter || hasAtMs || hasSnippet || hasLink || hasTab) {
-        return `${label} link action must only specify url`;
-      }
-      if (!isNonEmptyString(value.url)) {
-        return `${label} link action requires a non-empty url`;
-      }
-      return null;
-    case 'seek': {
-      if (hasSnippet || hasLink || hasTab || hasUrl) {
-        return `${label} seek action may only specify chapter or at_ms`;
-      }
-      const targetCount = (hasChapter ? 1 : 0) + (hasAtMs ? 1 : 0);
-      if (targetCount !== 1) {
-        return `${label} seek action must specify exactly one of chapter or at_ms`;
-      }
-      if (hasChapter) {
-        if (!isNonEmptyString(value.chapter) || !chapterIds.has(value.chapter)) {
-          return `${label} seek action references missing chapter "${String(value.chapter)}"`;
-        }
-      } else if (!isFiniteNumber(value.at_ms) || value.at_ms < 0) {
-        return `${label} seek action requires at_ms >= 0`;
-      }
-      return null;
     }
-    case 'reveal': {
-      if (hasAtMs || hasUrl) {
-        return `${label} reveal action may only specify tab, chapter, snippet, or link`;
-      }
-      return validateCompanionTarget(`${label} reveal action`, value, {
-        required: true,
-        chapterIds,
-        snippetIds,
-        linkIds,
-      });
+    const hasChapter = value.seek.chapter !== undefined;
+    const hasAtMs = value.seek.at_ms !== undefined;
+    if ((hasChapter ? 1 : 0) + (hasAtMs ? 1 : 0) !== 1) {
+      return `${label} action seek must specify exactly one of chapter or at_ms`;
     }
-    default:
-      return `${label} action has unsupported kind "${String(kind)}"`;
+    if (hasChapter) {
+      if (!isNonEmptyString(value.seek.chapter) || !chapterIds.has(value.seek.chapter)) {
+        return `${label} action seek references missing chapter "${String(value.seek.chapter)}"`;
+      }
+    } else if (!isFiniteNumber(value.seek.at_ms) || value.seek.at_ms < 0) {
+      return `${label} action seek requires at_ms >= 0`;
+    }
   }
-}
 
-function validateActions(
-  label: string,
-  value: unknown,
-  chapterIds: ReadonlySet<string>,
-  snippetIds: ReadonlySet<string>,
-  linkIds: ReadonlySet<string>,
-): string | null {
-  if (!Array.isArray(value) || value.length === 0) {
-    return `${label} requires a non-empty actions array`;
+  if (hasReveal) {
+    if (!isPlainObject(value.reveal)) return `${label} action reveal must be an object`;
+    const revErr = validateCompanionTarget(`${label} action reveal`, value.reveal, {
+      required: true,
+      strictKeys: true,
+      chapterIds,
+      noteIds,
+      linkIds,
+    });
+    if (revErr) return revErr;
   }
-  let seekCount = 0;
-  let playbackCount = 0;
-  let hasResume = false;
-  let revealCount = 0;
-  let linkCount = 0;
-  for (let i = 0; i < value.length; i++) {
-    const item = value[i];
-    const err = validateAction(`${label} actions[${i}]`, item, chapterIds, snippetIds, linkIds);
-    if (err) return err;
-    const kind = (item as { kind: string }).kind;
-    if (kind === 'seek') seekCount++;
-    else if (kind === 'resume') {
-      playbackCount++;
-      hasResume = true;
-    } else if (kind === 'pause') {
-      playbackCount++;
-    } else if (kind === 'reveal') {
-      revealCount++;
-    } else if (kind === 'link') {
-      linkCount++;
+
+  if (hasUrl) {
+    if (!isNonEmptyString(value.url)) {
+      return `${label} action url must be a non-empty string`;
+    }
+    if (hasSeek) {
+      return `${label} action may not combine url with seek`;
+    }
+    if (value.playback === 'resume') {
+      return `${label} action may not combine url with playback "resume"`;
     }
   }
-  if (seekCount > 1) return `${label} actions[] may contain at most one seek action`;
-  if (playbackCount > 1) return `${label} actions[] may contain at most one resume or pause action`;
-  if (revealCount > 1) return `${label} actions[] may contain at most one reveal action`;
-  if (linkCount > 1) return `${label} actions[] may contain at most one link action`;
-  if (linkCount > 0 && (seekCount > 0 || hasResume)) {
-    return `${label} actions[] may not combine link with seek or resume`;
-  }
+
   return null;
 }
 
 export function validateWebVideoManifest(value: unknown): string | null {
   if (!isPlainObject(value)) return 'Manifest must be a JSON object';
   const candidate = value;
+  if (candidate.$schema !== undefined && !isNonEmptyString(candidate.$schema)) {
+    return 'Manifest $schema must be a non-empty string';
+  }
   if (candidate.version !== 1) return 'Manifest version must be 1';
+  if ('fonts' in candidate && candidate.fonts !== undefined) {
+    return 'Manifest fonts is not supported';
+  }
   if ('soundtrack' in candidate && candidate.soundtrack !== undefined) {
     return 'Manifest soundtrack is not supported; use audio[] with kind "music"';
+  }
+  if (candidate.background !== undefined && !isHexColor(candidate.background)) {
+    return 'Manifest background must be a #rrggbb hex color';
+  }
+  if (candidate.accent !== undefined && !isHexColor(candidate.accent)) {
+    return 'Manifest accent must be a #rrggbb hex color';
   }
   const rootMetaErr = validateMeta('Manifest', candidate.meta);
   if (rootMetaErr) return rootMetaErr;
@@ -1402,8 +1330,20 @@ export function validateWebVideoManifest(value: unknown): string | null {
   }
   const durationMs = candidate.duration_ms;
   const vp = candidate.viewport as Record<string, unknown> | undefined;
-  if (!vp || typeof vp !== 'object' || !isFiniteNumber(vp.width) || !isFiniteNumber(vp.height) || vp.width <= 0 || vp.height <= 0) {
-    return 'Manifest viewport requires positive width and height';
+  if (
+    !isPlainObject(vp)
+    || !isFiniteNumber(vp.width)
+    || !isFiniteNumber(vp.height)
+    || !Number.isInteger(vp.width)
+    || !Number.isInteger(vp.height)
+    || vp.width < 240
+    || vp.width > 4320
+    || vp.width % 2 !== 0
+    || vp.height < 240
+    || vp.height > 4320
+    || vp.height % 2 !== 0
+  ) {
+    return 'Manifest viewport requires even integer width and height in [240, 4320]';
   }
 
   const byId = new Map<string, { space: string; parent?: string }>();
@@ -1418,6 +1358,12 @@ export function validateWebVideoManifest(value: unknown): string | null {
     }
     const intervalErr = validateInterval(`Visual "${v.id}"`, v.start_ms, v.end_ms);
     if (intervalErr) return intervalErr;
+    if ((v.end_ms as number) > durationMs) {
+      return `Visual "${v.id}" end_ms cannot exceed manifest duration_ms`;
+    }
+    if (v.background !== undefined && !isHexColor(v.background)) {
+      return `Visual "${v.id}" background must be a #rrggbb hex color`;
+    }
     const enterErr = validateTransition(`Visual "${v.id}" enter`, v.enter);
     if (enterErr) return enterErr;
     const exitErr = validateTransition(`Visual "${v.id}" exit`, v.exit);
@@ -1478,7 +1424,9 @@ export function validateWebVideoManifest(value: unknown): string | null {
       if (!isNonEmptyString(kind) || !VALID_AUDIO_KINDS.has(kind)) {
         return `Audio "${a.id}" has unsupported kind "${String(a.kind)}"`;
       }
-      if (!isFiniteNumber(a.duration_ms) || a.duration_ms <= 0) return `Audio "${a.id}" requires duration_ms > 0`;
+      if (a.duration_ms !== undefined && (!isFiniteNumber(a.duration_ms) || a.duration_ms <= 0)) {
+        return `Audio "${a.id}" duration_ms must be > 0`;
+      }
       if (a.loop !== undefined && typeof a.loop !== 'boolean') {
         return `Audio "${a.id}" loop must be a boolean`;
       }
@@ -1509,6 +1457,9 @@ export function validateWebVideoManifest(value: unknown): string | null {
         }
       }
       if (kind === 'music') {
+        if (a.end_ms === undefined && a.duration_ms === undefined) {
+          return `Audio "${a.id}" (music) requires duration_ms when end_ms is omitted`;
+        }
         const startMs = a.start_ms === undefined ? 0 : a.start_ms;
         const endMs = a.end_ms === undefined ? durationMs : a.end_ms;
         const intervalErr = validateInterval(`Audio "${a.id}"`, startMs, endMs);
@@ -1550,8 +1501,52 @@ export function validateWebVideoManifest(value: unknown): string | null {
     }
   }
 
+  if (candidate.captions !== undefined) {
+    if (!Array.isArray(candidate.captions)) return 'Manifest captions must be an array';
+    for (let i = 0; i < candidate.captions.length; i++) {
+      const item = candidate.captions[i];
+      if (!isPlainObject(item)) return `Caption[${i}] must be an object`;
+      const track = item;
+      if (typeof track.lang !== 'string' || track.lang.length < 2) {
+        return `Caption[${i}] requires lang with at least 2 characters`;
+      }
+      if (!isNonEmptyString(track.label)) {
+        return `Caption[${i}] requires a non-empty label`;
+      }
+      if ('vtt' in track && track.vtt !== undefined) {
+        return `Caption[${i}] must use "src" instead of "vtt"`;
+      }
+      const hasSrc = track.src !== undefined;
+      const hasCues = track.cues !== undefined;
+      if (!hasSrc && !hasCues) {
+        return `Caption[${i}] requires at least one of src or cues`;
+      }
+      if (hasSrc && !isNonEmptyString(track.src)) {
+        return `Caption[${i}] src must be a non-empty string`;
+      }
+      if (hasCues) {
+        if (!Array.isArray(track.cues)) return `Caption[${i}] cues must be an array`;
+        for (let c = 0; c < track.cues.length; c++) {
+          const cue = track.cues[c];
+          if (!isPlainObject(cue)) return `Caption[${i}] cue[${c}] must be an object`;
+          if (cue.index !== undefined && (!Number.isInteger(cue.index) || (cue.index as number) < 1)) {
+            return `Caption[${i}] cue[${c}] index must be an integer >= 1`;
+          }
+          const cueErr = validateInterval(`Caption[${i}] cue[${c}]`, cue.start_ms, cue.end_ms);
+          if (cueErr) return cueErr;
+          if (typeof cue.text !== 'string') {
+            return `Caption[${i}] cue[${c}] requires a string text`;
+          }
+          if (cue.speaker !== undefined && typeof cue.speaker !== 'string') {
+            return `Caption[${i}] cue[${c}] speaker must be a string`;
+          }
+        }
+      }
+    }
+  }
+
   const chapterMap = new Map<string, { startMs: number; endMs: number }>();
-  const snippetIds = new Set<string>();
+  const noteIds = new Set<string>();
   const linkIds = new Set<string>();
   if (candidate.chapters !== undefined) {
     if (!Array.isArray(candidate.chapters)) return 'Manifest chapters must be an array';
@@ -1573,47 +1568,52 @@ export function validateWebVideoManifest(value: unknown): string | null {
       if (metaErr) return metaErr;
       chapterMap.set(ch.id, { startMs: ch.start_ms as number, endMs: ch.end_ms as number });
 
-      if (ch.snippets !== undefined) {
-        if (!Array.isArray(ch.snippets)) return `Chapter "${ch.id}" snippets must be an array`;
-        const allowedSnippetKeys = new Set(['id', 'kind', 'label', 'language', 'code', 'text', 'copy_text']);
-        for (let s = 0; s < ch.snippets.length; s++) {
-          const snip = ch.snippets[s];
-          if (!isPlainObject(snip)) return `Chapter "${ch.id}" snippet[${s}] must be an object`;
-          for (const key of Object.keys(snip)) {
-            if (!allowedSnippetKeys.has(key)) {
-              return `Chapter "${ch.id}" snippet[${s}] has unknown field "${key}"`;
+      if (ch.transcript !== undefined && !Array.isArray(ch.transcript)) {
+        return `Chapter "${ch.id}" transcript must be an array`;
+      }
+
+      if ('snippets' in ch && ch.snippets !== undefined) {
+        return `Chapter "${ch.id}" must use "notes" instead of "snippets"`;
+      }
+
+      if (ch.notes !== undefined) {
+        if (!Array.isArray(ch.notes)) return `Chapter "${ch.id}" notes must be an array`;
+        const allowedNoteKeys = new Set(['id', 'kind', 'label', 'language', 'text', 'copy_text']);
+        for (let s = 0; s < ch.notes.length; s++) {
+          const note = ch.notes[s];
+          if (!isPlainObject(note)) return `Chapter "${ch.id}" note[${s}] must be an object`;
+          for (const key of Object.keys(note)) {
+            if (!allowedNoteKeys.has(key)) {
+              return `Chapter "${ch.id}" note[${s}] has unknown field "${key}"`;
             }
           }
-          if (snip.id !== undefined) {
-            if (!isNonEmptyString(snip.id)) return `Chapter "${ch.id}" snippet[${s}] id must be a non-empty string`;
-            if (snippetIds.has(snip.id)) return `Duplicate snippet id "${snip.id}"`;
-            snippetIds.add(snip.id);
+          if (note.id !== undefined) {
+            if (!isNonEmptyString(note.id)) return `Chapter "${ch.id}" note[${s}] id must be a non-empty string`;
+            if (noteIds.has(note.id)) return `Duplicate note id "${note.id}"`;
+            noteIds.add(note.id);
           }
-          if (snip.label !== undefined && typeof snip.label !== 'string') {
-            return `Chapter "${ch.id}" snippet[${s}] label must be a string`;
+          if (note.label !== undefined && typeof note.label !== 'string') {
+            return `Chapter "${ch.id}" note[${s}] label must be a string`;
           }
-          if (snip.copy_text !== undefined && typeof snip.copy_text !== 'string') {
-            return `Chapter "${ch.id}" snippet[${s}] copy_text must be a string`;
+          if (note.copy_text !== undefined && typeof note.copy_text !== 'string') {
+            return `Chapter "${ch.id}" note[${s}] copy_text must be a string`;
           }
-          if (snip.kind === 'note') {
-            if (typeof snip.text !== 'string') {
-              return `Chapter "${ch.id}" snippet[${s}] kind "note" requires a string "text" field`;
+          if (note.kind === 'note') {
+            if (typeof note.text !== 'string') {
+              return `Chapter "${ch.id}" note[${s}] kind "note" requires a string "text" field`;
             }
-            if (snip.code !== undefined || snip.language !== undefined) {
-              return `Chapter "${ch.id}" snippet[${s}] kind "note" may not specify "code" or "language"`;
+            if (note.language !== undefined) {
+              return `Chapter "${ch.id}" note[${s}] kind "note" may not specify "language"`;
             }
-          } else if (snip.kind === 'code' || snip.kind === 'terminal') {
-            if (typeof snip.code !== 'string') {
-              return `Chapter "${ch.id}" snippet[${s}] kind "${snip.kind}" requires a string "code" field`;
+          } else if (note.kind === 'code' || note.kind === 'terminal') {
+            if (typeof note.text !== 'string') {
+              return `Chapter "${ch.id}" note[${s}] kind "${note.kind}" requires a string "text" field`;
             }
-            if (snip.language !== undefined && typeof snip.language !== 'string') {
-              return `Chapter "${ch.id}" snippet[${s}] language must be a string`;
-            }
-            if (snip.text !== undefined) {
-              return `Chapter "${ch.id}" snippet[${s}] kind "${snip.kind}" may not specify "text"`;
+            if (note.language !== undefined && typeof note.language !== 'string') {
+              return `Chapter "${ch.id}" note[${s}] language must be a string`;
             }
           } else {
-            return `Chapter "${ch.id}" snippet[${s}] has invalid kind "${String(snip.kind)}"`;
+            return `Chapter "${ch.id}" note[${s}] has invalid kind "${String(note.kind)}"`;
           }
         }
       }
@@ -1735,8 +1735,8 @@ export function validateWebVideoManifest(value: unknown): string | null {
       if (inter.visual !== undefined && (!isNonEmptyString(inter.visual) || !visualIds.has(inter.visual))) {
         return `Interaction "${inter.id}" references missing visual "${String(inter.visual)}"`;
       }
-      if ('target' in inter && inter.target !== undefined) {
-        return `Interaction "${inter.id}" must use point or visual instead of target`;
+      if (inter.selector !== undefined || inter.text !== undefined || inter.occurrence !== undefined) {
+        return `Interaction "${inter.id}" must use target instead of top-level selector, text, or occurrence`;
       }
       if (inter.point !== undefined) {
         if (
@@ -1751,38 +1751,24 @@ export function validateWebVideoManifest(value: unknown): string | null {
           return `Interaction "${inter.id}" has invalid point coordinates`;
         }
       }
-      const hasSelector = inter.selector !== undefined;
-      const hasText = inter.text !== undefined;
-      const hasOccurrence = inter.occurrence !== undefined;
       if (inter.kind !== 'hotspot') {
-        if (hasSelector || hasText || hasOccurrence) {
-          return `Interaction "${inter.id}" (${inter.kind}) must not specify selector, text, or occurrence`;
+        if (inter.target !== undefined) {
+          return `Interaction "${inter.id}" (${inter.kind}) must not specify target`;
         }
-      } else {
-        if (hasSelector && !isNonEmptyString(inter.selector)) {
-          return `Interaction "${inter.id}" selector must be a non-empty string`;
+      } else if (inter.target !== undefined) {
+        if (!isValidEffectTarget(inter.target)) {
+          return `Interaction "${inter.id}" target must be a valid EffectTarget`;
         }
-        if (hasText && !isNonEmptyString(inter.text)) {
-          return `Interaction "${inter.id}" text must be a non-empty string`;
+        if (inter.point !== undefined) {
+          return `Interaction "${inter.id}" must not combine point with target`;
         }
-        if (hasOccurrence && (!isFiniteNumber(inter.occurrence) || !Number.isInteger(inter.occurrence) || inter.occurrence < 0)) {
-          return `Interaction "${inter.id}" occurrence must be a non-negative integer`;
-        }
-        if (hasOccurrence && !hasSelector && !hasText) {
-          return `Interaction "${inter.id}" occurrence requires selector or text`;
-        }
-        if (hasSelector || hasText) {
-          if (inter.visual === undefined) {
-            return `Interaction "${inter.id}" selector/text requires visual`;
-          }
-          if (inter.point !== undefined) {
-            return `Interaction "${inter.id}" must not combine point with selector/text`;
-          }
+        if ((inter.target.selector !== undefined || inter.target.text !== undefined) && inter.visual === undefined) {
+          return `Interaction "${inter.id}" selector/text target requires visual`;
         }
       }
       if (inter.kind === 'choice') {
         if (inter.actions !== undefined || inter.action !== undefined) {
-          return `Interaction "${inter.id}" (choice) must not specify top-level actions`;
+          return `Interaction "${inter.id}" (choice) must not specify top-level action`;
         }
         if (!Array.isArray(inter.choices) || inter.choices.length === 0) {
           return `Interaction "${inter.id}" (choice) requires a non-empty choices array`;
@@ -1797,23 +1783,23 @@ export function validateWebVideoManifest(value: unknown): string | null {
             if (choiceIds.has(choice.id)) return `Interaction "${inter.id}" has duplicate choice id "${choice.id}"`;
             choiceIds.add(choice.id);
           }
-          if (choice.action !== undefined) {
-            return `Interaction "${inter.id}" choice[${c}] must use actions[] instead of action`;
+          if (choice.actions !== undefined) {
+            return `Interaction "${inter.id}" choice[${c}] must use action instead of actions[]`;
           }
           if (choice.chapter !== undefined || choice.at_ms !== undefined || choice.url !== undefined) {
-            return `Interaction "${inter.id}" choice[${c}] must use actions[] instead of flat chapter/at_ms/url`;
+            return `Interaction "${inter.id}" choice[${c}] must use action instead of flat chapter/at_ms/url`;
           }
-          const actionErr = validateActions(`Interaction "${inter.id}" choice[${c}]`, choice.actions, chapterIds, snippetIds, linkIds);
+          const actionErr = validateAction(`Interaction "${inter.id}" choice[${c}]`, choice.action, chapterIds, noteIds, linkIds);
           if (actionErr) return actionErr;
         }
       } else {
         if (inter.choices !== undefined) {
           return `Interaction "${inter.id}" (${inter.kind}) must not specify choices`;
         }
-        if (inter.action !== undefined) {
-          return `Interaction "${inter.id}" (${inter.kind}) must use actions[] instead of action`;
+        if (inter.actions !== undefined) {
+          return `Interaction "${inter.id}" (${inter.kind}) must use action instead of actions[]`;
         }
-        const actionErr = validateActions(`Interaction "${inter.id}"`, inter.actions, chapterIds, snippetIds, linkIds);
+        const actionErr = validateAction(`Interaction "${inter.id}"`, inter.action, chapterIds, noteIds, linkIds);
         if (actionErr) return actionErr;
       }
     }
@@ -1828,7 +1814,7 @@ export function validateWebVideoManifest(value: unknown): string | null {
     const compTargetErr = validateCompanionTarget('Manifest companion', comp, {
       required: false,
       chapterIds,
-      snippetIds,
+      noteIds,
       linkIds,
     });
     if (compTargetErr) return compTargetErr;
@@ -1842,14 +1828,14 @@ export function validateWebVideoManifest(value: unknown): string | null {
         if (hasOpen && typeof cue.open !== 'boolean') {
           return `Companion cue[${i}] open must be a boolean`;
         }
-        const hasTarget = cue.tab !== undefined || cue.chapter !== undefined || cue.snippet !== undefined || cue.link !== undefined;
+        const hasTarget = cue.tab !== undefined || cue.chapter !== undefined || cue.note !== undefined || cue.link !== undefined;
         if (!hasOpen && !hasTarget) {
-          return `Companion cue[${i}] must specify open or one of tab, chapter, snippet, or link`;
+          return `Companion cue[${i}] must specify open or one of tab, chapter, note, or link`;
         }
         const cueTargetErr = validateCompanionTarget(`Companion cue[${i}]`, cue, {
           required: false,
           chapterIds,
-          snippetIds,
+          noteIds,
           linkIds,
         });
         if (cueTargetErr) return cueTargetErr;

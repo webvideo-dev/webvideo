@@ -448,7 +448,7 @@
       "lang": "en",
       "label": "English",
       "default": true,
-      "vtt": "captions/en.vtt",
+      "src": "captions/en.vtt",
       "cues": [
         {
           "index": 1,
@@ -738,13 +738,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "spec-cfd",
           "kind": "code",
           "label": "Test Bay 4 — Aerodynamic Flow Grid",
           "language": "yaml",
-          "code": "grid_resolution: 160x90 (float16 vx, vy, mach, kpa)\nsea_level_mass_flow: 400.0 kg/s\nfreestream_mach: 0.48\nfan_blade_tip_mach: 1.44\nbypass_ratio: 0.58"
+          "text": "grid_resolution: 160x90 (float16 vx, vy, mach, kpa)\nsea_level_mass_flow: 400.0 kg/s\nfreestream_mach: 0.48\nfan_blade_tip_mach: 1.44\nbypass_ratio: 0.58"
         }
       ],
       "links": [
@@ -897,41 +897,41 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "spec-fan",
           "kind": "code",
           "label": "Stage 1 — Swept Titanium Fan (#FF4040)",
           "language": "yaml",
-          "code": "stage: 1 (Low-Pressure Fan Spool)\nalloy: Forged Grade-5 Ti-6Al-4V\nblades: 22 wide-chord swept transonic airfoils\nfan_pressure_ratio: 3.8:1\nmass_flow: 400.0 kg/s @ 9,400 RPM"
+          "text": "stage: 1 (Low-Pressure Fan Spool)\nalloy: Forged Grade-5 Ti-6Al-4V\nblades: 22 wide-chord swept transonic airfoils\nfan_pressure_ratio: 3.8:1\nmass_flow: 400.0 kg/s @ 9,400 RPM"
         },
         {
           "id": "spec-compressor",
           "kind": "code",
           "label": "Stage 2 — 8-Stage Axial HPC (#40C7FF)",
           "language": "yaml",
-          "code": "stage: 2 (High-Pressure Compressor)\nstages: 8 axial rotors + variable inlet guide vanes\noverall_pressure_ratio: 30.4:1\nexit_pressure: 3,080 kPa\nexit_temperature: 820 K"
+          "text": "stage: 2 (High-Pressure Compressor)\nstages: 8 axial rotors + variable inlet guide vanes\noverall_pressure_ratio: 30.4:1\nexit_pressure: 3,080 kPa\nexit_temperature: 820 K"
         },
         {
           "id": "spec-combustor",
           "kind": "code",
           "label": "Stage 3 — Annular Inconel Combustor (#FFA120)",
           "language": "yaml",
-          "code": "stage: 3 (Perforated Annular Flame Tube)\nalloy: Heat-treated Inconel 718 nickel superalloy\ninjectors: 18 high-shear coaxial swirl atomizers\ncore_flame_temperature: 1,873 K (1,600 C)\ncooling: Multi-row effusion & dilution air film"
+          "text": "stage: 3 (Perforated Annular Flame Tube)\nalloy: Heat-treated Inconel 718 nickel superalloy\ninjectors: 18 high-shear coaxial swirl atomizers\ncore_flame_temperature: 1,873 K (1,600 C)\ncooling: Multi-row effusion & dilution air film"
         },
         {
           "id": "spec-turbine",
           "kind": "code",
           "label": "Stage 4 — Single-Crystal HP/LP Turbine (#BF4FFF)",
           "language": "yaml",
-          "code": "stage: 4 (1-Stage HPT + 2-Stage Counter-Rotating LPT)\nblade_alloy: CMSX-4 single-crystal nickel + TBC\nshaft_speed: 14,800 RPM (HP Spool)\nturbine_inlet_temperature: 1,540 K\nshaft_power_extracted: 42.6 MW"
+          "text": "stage: 4 (1-Stage HPT + 2-Stage Counter-Rotating LPT)\nblade_alloy: CMSX-4 single-crystal nickel + TBC\nshaft_speed: 14,800 RPM (HP Spool)\nturbine_inlet_temperature: 1,540 K\nshaft_power_extracted: 42.6 MW"
         },
         {
           "id": "spec-nozzle",
           "kind": "code",
           "label": "Stage 5 — Variable Convergent-Divergent Nozzle (#40FF8C)",
           "language": "yaml",
-          "code": "stage: 5 (Augmentor & 16-Petal Variable Nozzle)\nactuation: 16 synchronized hydraulic pushrod servos\ndry_military_thrust: 84.5 kN\naugmented_wet_thrust: 131.2 kN\nexhaust_exit_velocity: Mach 2.02"
+          "text": "stage: 5 (Augmentor & 16-Petal Variable Nozzle)\nactuation: 16 synchronized hydraulic pushrod servos\ndry_military_thrust: 84.5 kN\naugmented_wet_thrust: 131.2 kN\nexhaust_exit_velocity: Mach 2.02"
         }
       ],
       "links": [
@@ -1093,13 +1093,13 @@
           ]
         }
       ],
-      "snippets": [
+      "notes": [
         {
           "id": "spec-shock-diamonds",
           "kind": "code",
           "label": "Supersonic Over-Expanded Shock Diamonds",
           "language": "yaml",
-          "code": "plume_regime: Supersonic under/over-expanded Mach wave train\nstanding_shock_nodes: 6 oblique bicone Mach discs\nshock_cell_wavelength: 0.42 m\nradical_emission: CH / C2 violet-blue shear + 2,400 K core"
+          "text": "plume_regime: Supersonic under/over-expanded Mach wave train\nstanding_shock_nodes: 6 oblique bicone Mach discs\nshock_cell_wavelength: 0.42 m\nradical_emission: CH / C2 violet-blue shear + 2,400 K core"
         }
       ],
       "links": [
@@ -1152,11 +1152,9 @@
         "x": 0.87,
         "y": 0.9
       },
-      "actions": [
-        {
-          "kind": "resume"
-        }
-      ]
+      "action": {
+        "playback": "resume"
+      }
     },
     {
       "id": "pause-xray-lens",
@@ -1169,11 +1167,9 @@
         "x": 0.86,
         "y": 0.9
       },
-      "actions": [
-        {
-          "kind": "resume"
-        }
-      ]
+      "action": {
+        "playback": "resume"
+      }
     },
     {
       "id": "pause-axial-teardown",
@@ -1186,16 +1182,14 @@
         "x": 0.85,
         "y": 0.9
       },
-      "actions": [
-        {
-          "kind": "resume"
-        }
-      ]
+      "action": {
+        "playback": "resume"
+      }
     }
   ],
   "companion": {
     "open": false,
-    "tab": "all",
+    "tab": "transcript",
     "cues": [
       {
         "at_ms": 35980,
@@ -1205,27 +1199,27 @@
       {
         "at_ms": 36020,
         "open": true,
-        "snippet": "spec-fan"
+        "note": "spec-fan"
       },
       {
         "at_ms": 36035,
         "open": true,
-        "snippet": "spec-compressor"
+        "note": "spec-compressor"
       },
       {
         "at_ms": 36050,
         "open": true,
-        "snippet": "spec-combustor"
+        "note": "spec-combustor"
       },
       {
         "at_ms": 36065,
         "open": true,
-        "snippet": "spec-turbine"
+        "note": "spec-turbine"
       },
       {
         "at_ms": 36080,
         "open": true,
-        "snippet": "spec-nozzle"
+        "note": "spec-nozzle"
       },
       {
         "at_ms": 36180,

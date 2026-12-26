@@ -237,14 +237,14 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
   });
 
   test('reveal clears search and Return restores a consumed pause after a scene jump', async t => {
-    const actions = [{ kind: 'reveal', snippet: 'demo' }];
+    const action = { reveal: { note: 'demo' } };
     const run = await openPlayer(t, browser, {
       video: manifest({
-        chapters: [chapter('chapter', 0, 6000, { snippets: [{ id: 'demo', kind: 'code', code: 'play()' }] })],
+        chapters: [chapter('chapter', 0, 6000, { notes: [{ id: 'demo', kind: 'code', text: 'play()' }] })],
         interactions: [
           { id: 'choose', kind: 'choice', start_ms: 1000, end_ms: 2000, pause: 'start',
-            choices: [{ id: 'inspect', label: 'Show code', actions }] },
-          button('revisit', 4000, 5000, actions),
+            choices: [{ id: 'inspect', label: 'Show code', action }] },
+          button('revisit', 4000, 5000, action),
         ],
       }),
       embed: 'start="0.95" panel="0"',
@@ -258,7 +258,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       await until(() => host.state.status === 'paused' && host.state.elapsedMs === 1000);
       get('[data-choice-id="inspect"]').click();
       await until(() => window.events.some(e => e.choiceId === 'inspect'));
-      const card = get('[data-snippet-id="demo"].wv-reveal-highlight');
+      const card = get('[data-note-id="demo"].wv-reveal-highlight');
       const visible = get('#wv-workspace').classList.contains('panel-open') && input.value === '';
       const focused = card.ownerDocument.activeElement === card;
       const chips = [...card.querySelectorAll('.wv-scene-chip')];
@@ -274,7 +274,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
   });
 
   test('nested playback suppresses unusable reveal actions and forwards reachable choices', async t => {
-    const reveal = { kind: 'reveal', tab: 'notes' };
+    const reveal = { reveal: { tab: 'notes' } };
     const run = await openPlayer(t, browser, {
       video: manifest({ visuals: [subvideo({ cut: 'cut' })] }),
       child: manifest({
@@ -282,8 +282,8 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         interactions: [
           button('hidden', 4050, 4300, reveal, 'start'),
           { id: 'choice', kind: 'choice', start_ms: 4000, end_ms: 5000, choices: [
-            { id: 'hidden-code', label: 'Code', actions: [reveal] },
-            { id: 'jump', label: 'Jump', actions: [{ kind: 'seek', chapter: 'full' }] },
+            { id: 'hidden-code', label: 'Code', action: reveal },
+            { id: 'jump', label: 'Jump', action: { seek: { chapter: 'full' } } },
           ] },
         ],
       }),
@@ -324,7 +324,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             end_ms: 3000,
             pause: 'start',
             point: { x: 0.5, y: 0.5 },
-            actions: [{ kind: 'seek', at_ms: 0 }],
+            action: { seek: { at_ms: 0 } },
           },
         ],
       }),
@@ -348,7 +348,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     });
   });
 
-  test('companion cues synchronize snippets, links, chapters, and tabs deterministically across playback and seeks without hijacking open state or focus', async t => {
+  test('companion cues synchronize notes, links, chapters, and tabs deterministically across playback and seeks without hijacking open state or focus', async t => {
     const run = await openPlayer(t, browser, {
       video: manifest({
         chapters: [
@@ -361,7 +361,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
               text: 'Hello world',
               words: [{ text: 'Hello', start_ms: 0, end_ms: 500 }, { text: 'world', start_ms: 500, end_ms: 1000 }],
             }],
-            snippets: [{ id: 's1', kind: 'code', label: 'Setup', language: 'json', code: '{}' }],
+            notes: [{ id: 's1', kind: 'code', label: 'Setup', language: 'json', text: '{}' }],
           },
           {
             ...chapter('Two', 3000, 6000),
@@ -370,10 +370,10 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         ],
         companion: {
           open: false,
-          tab: 'all',
+          tab: 'transcript',
           cues: [
-            { at_ms: 50, snippet: 's1' },
-            { at_ms: 150, tab: 'all' },
+            { at_ms: 50, note: 's1' },
+            { at_ms: 150, tab: 'transcript' },
             { at_ms: 250, chapter: 'Two' },
             { at_ms: 350, link: 'l1' },
           ],
@@ -387,18 +387,18 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       const isOpen = () => get('#wv-workspace').classList.contains('panel-open');
       const press = key => frameWin.dispatchEvent(new frameWin.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
       await play();
-      advance(1); // t=100ms: crosses { at_ms: 50, snippet: 's1' } -> stays closed, pre-stages s1
+      advance(1); // t=100ms: crosses { at_ms: 50, note: 's1' } -> stays closed, pre-stages s1
       const step1 = {
         open: isOpen(),
         notesSelected: get('.wv-tab[data-tab="notes"]').classList.contains('active'),
-        highlighted: Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight')),
+        highlighted: Boolean(get('[data-note-id="s1"].wv-reveal-highlight')),
       };
-      // Viewer opens Companion manually via T, crosses { at_ms: 150, tab: 'all' } -> stays open
+      // Viewer opens Companion manually via T, crosses { at_ms: 150, tab: 'transcript' } -> stays open
       press('t');
       advance(1); // t=200ms
       await new Promise(r => setTimeout(r, 720));
       get('.wv-body').dispatchEvent(new frameWin.WheelEvent('wheel'));
-      const followVisibleOnAll = !get('.wv-follow-btn').hidden;
+      const followVisibleOnTranscript = !get('.wv-follow-btn').hidden;
       const playBtn = get('#wv-play-btn');
       playBtn.focus();
       advance(1); // t=300ms: crosses { at_ms: 250, chapter: 'Two' }
@@ -415,7 +415,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         linksSelected: get('.wv-tab[data-tab="links"]').classList.contains('active'),
         linkHighlighted: Boolean(get('[data-link-id="l1"].wv-reveal-highlight')),
       };
-      // External seek rewinds deterministically to the cue active at 270ms (chapter: 'Two') and 10ms (initial tab: 'all')
+      // External seek rewinds deterministically to the cue active at 270ms (chapter: 'Two') and 10ms (initial tab: 'transcript')
       host.pause();
       await until(() => host.state.status === 'paused');
       host.seek(270);
@@ -424,8 +424,8 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         && Boolean(get('[data-chapter-id="Two"].wv-reveal-highlight'));
       host.seek(10);
       await until(() => host.state.elapsedMs === 10);
-      const seekTo10 = get('.wv-tab[data-tab="all"]').classList.contains('active');
-      return { step1, followVisibleOnAll, step3, step4, seekTo270, seekTo10 };
+      const seekTo10 = get('.wv-tab[data-tab="transcript"]').classList.contains('active');
+      return { step1, followVisibleOnAll: followVisibleOnTranscript, step3, step4, seekTo270, seekTo10 };
     });
     assert.deepEqual(result.step1, { open: false, notesSelected: true, highlighted: true });
     assert.equal(result.followVisibleOnAll, true);
@@ -765,9 +765,9 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
           },
         ],
         chapters: [chapter('ch1', 0, 6000, {
-          snippets: [
-            { id: 'scale-code', kind: 'code', label: 'Scale', code: 'scale(2)' },
-            { id: 'pause-code', kind: 'code', label: 'Pause', code: 'pause()' },
+          notes: [
+            { id: 'scale-code', kind: 'code', label: 'Scale', text: 'scale(2)' },
+            { id: 'pause-code', kind: 'code', label: 'Pause', text: 'pause()' },
           ],
         })],
         interactions: [
@@ -778,7 +778,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             visual: 'card',
             start_ms: 0,
             end_ms: 3000,
-            actions: [{ kind: 'reveal', snippet: 'scale-code' }],
+            action: { reveal: { note: 'scale-code' } },
           },
           {
             id: 'whole-card',
@@ -787,7 +787,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             visual: 'scaled-card',
             start_ms: 1200,
             end_ms: 1800,
-            actions: [{ kind: 'reveal', snippet: 'scale-code' }],
+            action: { reveal: { note: 'scale-code' } },
           },
           {
             id: 'read-break',
@@ -796,7 +796,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             start_ms: 1400,
             end_ms: 1700,
             pause: 'start',
-            actions: [{ kind: 'resume' }],
+            action: { playback: 'resume' },
           },
           {
             id: 'pause-reveal',
@@ -805,7 +805,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             start_ms: 2000,
             end_ms: 5000,
             point: { x: 0.65, y: 0.6 },
-            actions: [{ kind: 'pause' }, { kind: 'reveal', snippet: 'pause-code' }],
+            action: { playback: 'pause', reveal: { note: 'pause-code' } },
           },
         ],
       }),
@@ -829,7 +829,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       cornerEl.click();
       const afterRevealPlaying = playing();
       const revealedOpen = get('#wv-workspace').classList.contains('panel-open')
-        && Boolean(get('[data-snippet-id="scale-code"].wv-reveal-highlight'));
+        && Boolean(get('[data-note-id="scale-code"].wv-reveal-highlight'));
       const returnText = get('.wv-reveal-return')?.textContent?.trim() ?? '';
 
       // Advance to scheduled reading pause at 1400ms and verify scale+rotation hotspot bounds
@@ -862,7 +862,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         && pointLbl.getBoundingClientRect().width > 70
         && getComputedStyle(pointBtn).cursor === 'pointer';
       pointBtn.click();
-      const pausedAfterOptIn = !playing() && Boolean(get('[data-snippet-id="pause-code"].wv-reveal-highlight'));
+      const pausedAfterOptIn = !playing() && Boolean(get('[data-note-id="pause-code"].wv-reveal-highlight'));
 
       // Empty stage click toggles playback once
       get('#wv-stage').click();
@@ -916,7 +916,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
           transcript: [
             { id: 't1', start_ms: 4000, end_ms: 6000, text: 'Jump target line', words: [] },
           ],
-          snippets: [{ id: 's1', kind: 'code', code: 'x = 1' }],
+          notes: [{ id: 's1', kind: 'code', text: 'x = 1' }],
         })],
         interactions: [
           {
@@ -926,7 +926,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             start_ms: 0,
             end_ms: 10000,
             point: { x: 0.22, y: 0.2 },
-            actions: [{ kind: 'seek', at_ms: 12000 }],
+            action: { seek: { at_ms: 12000 } },
           },
         ],
       }),
@@ -1516,9 +1516,9 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             end_ms: 2000,
             point: { x: 0.85, y: 0.5 },
             choices: [
-              { id: 'c1', label: 'Tonkotsu', actions: [{ kind: 'resume' }] },
-              { id: 'c2', label: 'Yuzu Shio', actions: [{ kind: 'resume' }] },
-              { id: 'c3', label: 'Spicy Miso', actions: [{ kind: 'resume' }] },
+              { id: 'c1', label: 'Tonkotsu', action: { playback: 'resume' } },
+              { id: 'c2', label: 'Yuzu Shio', action: { playback: 'resume' } },
+              { id: 'c3', label: 'Spicy Miso', action: { playback: 'resume' } },
             ],
           },
           {
@@ -1528,7 +1528,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             start_ms: 0,
             end_ms: 2000,
             point: { x: 0.875, y: 0.9 },
-            actions: [{ kind: 'resume' }],
+            action: { playback: 'resume' },
           },
           {
             id: 'hs1',
@@ -1537,7 +1537,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             start_ms: 0,
             end_ms: 2000,
             point: { x: 0.92, y: 0.92 },
-            actions: [{ kind: 'resume' }],
+            action: { playback: 'resume' },
           },
         ],
       }),
@@ -1721,7 +1721,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             pause: 'start',
             label: 'Continue',
             point: { x: 0.85, y: 0.85 },
-            actions: [{ kind: 'resume' }],
+            action: { playback: 'resume' },
           },
         ],
       }),
@@ -1980,7 +1980,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         ],
         cuts: [cut('intro')],
         captions: [
-          { lang: 'en', label: 'English', default: true, cues: [{ index: 0, start_ms: 0, end_ms: 6000, text: 'Hello' }] },
+          { lang: 'en', label: 'English', default: true, cues: [{ start_ms: 0, end_ms: 6000, text: 'Hello' }] },
         ],
         locales: [
           { lang: 'en', label: 'English', src: 'webvideo.json' },
@@ -3261,11 +3261,11 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
                 { text: 'hour.', start_ms: 4800, end_ms: 6000 },
               ],
             }],
-            snippets: [{
+            notes: [{
               id: 'sn1',
               kind: 'code',
               label: 'Video helper',
-              code: 'const tag = "<video>";',
+              text: 'const tag = "<video>";',
             }],
             links: [{
               id: 'ln1',
@@ -3854,7 +3854,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         chapters: [
           chapter('One', 0, 4000, {
             id: 'ch-1',
-            snippets: [{ id: 's1', kind: 'code', label: 'Config', language: 'json', code: '{"ok":true}' }],
+            notes: [{ id: 's1', kind: 'code', label: 'Config', language: 'json', text: '{"ok":true}' }],
           }),
           chapter('Two', 4000, 8000, {
             id: 'ch-2',
@@ -3869,7 +3869,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             start_ms: 0,
             end_ms: 8000,
             point: { x: 0.5, y: 0.5 },
-            actions: [{ kind: 'reveal', chapter: 'ch-2' }],
+            action: { reveal: { chapter: 'ch-2' } },
           },
           {
             id: 'scene-pause',
@@ -3879,13 +3879,13 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             end_ms: 1000,
             pause: 'start',
             point: { x: 0.5, y: 0.88 },
-            actions: [{ kind: 'resume' }],
+            action: { playback: 'resume' },
           },
         ],
         companion: {
           open: true,
           cues: [
-            { at_ms: 150, open: true, snippet: 's1' },
+            { at_ms: 150, open: true, note: 's1' },
             { at_ms: 700, open: true, link: 'l1' },
           ],
         },
@@ -3946,7 +3946,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       const autoOpenedInS = isOpen()
         && !isShown(footer)
         && get('.wv-tab[aria-selected="true"]')?.dataset.tab === 'notes'
-        && Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight'))
+        && Boolean(get('[data-note-id="s1"].wv-reveal-highlight'))
         && stageWrap.getBoundingClientRect().right <= compRectOpen.left + 8;
 
       divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
@@ -4055,10 +4055,10 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       const autoOpenCheck = get('#wv-auto-open-companion-check');
       autoOpenCheck.click(); // re-enable Auto-open companion (true)
       const closedAndStagedBeforePlay = !workspace.classList.contains('panel-open')
-        && Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight'));
+        && Boolean(get('[data-note-id="s1"].wv-reveal-highlight'));
       await play();
       const openedAtInitialBoundaryOnPlay = workspace.classList.contains('panel-open')
-        && Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight'));
+        && Boolean(get('[data-note-id="s1"].wv-reveal-highlight'));
       autoOpenCheck.click(); // disable again for next reload check
       return { closedAndStagedBeforePlay, openedAtInitialBoundaryOnPlay };
     });
@@ -4074,9 +4074,9 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       const autoOpenUnchecked = !get('#wv-auto-open-companion-check').checked;
       const suppressedInitialOpen = !workspace.classList.contains('panel-open');
       await play();
-      advance(2); // crosses { at_ms: 150, open: true, snippet: 's1' }
+      advance(2); // crosses { at_ms: 150, open: true, note: 's1' }
       const suppressedCueOpen = !workspace.classList.contains('panel-open')
-        && Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight'));
+        && Boolean(get('[data-note-id="s1"].wv-reveal-highlight'));
       get('[data-interaction-id="reveal-chapter-spot"] button').click();
       const explicitRevealOpened = workspace.classList.contains('panel-open');
       return { autoOpenUnchecked, suppressedInitialOpen, suppressedCueOpen, explicitRevealOpened };
@@ -4096,7 +4096,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       chapters: [
         chapter('One', 0, 2500, {
           id: 'ch-1',
-          snippets: [{ id: 's1', kind: 'code', label: 'Config', language: 'json', code: '{"env":"prod"}' }],
+          notes: [{ id: 's1', kind: 'code', label: 'Config', language: 'json', text: '{"env":"prod"}' }],
         }),
         chapter('Two', 2500, 5000, {
           id: 'ch-2',
@@ -4111,7 +4111,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
           start_ms: 0,
           end_ms: 5000,
           point: { x: 0.3, y: 0.4 },
-          actions: [{ kind: 'reveal', link: 'l1' }],
+          action: { reveal: { link: 'l1' } },
         },
         {
           id: 'mixed-cta',
@@ -4121,7 +4121,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
           end_ms: 700,
           pause: 'end',
           point: { x: 0.5, y: 0.8 },
-          actions: [{ kind: 'seek', at_ms: 900 }, { kind: 'reveal', snippet: 's1' }],
+          action: { seek: { at_ms: 900 }, reveal: { note: 's1' } },
         },
         {
           id: 'stop-music-cta',
@@ -4131,12 +4131,12 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
           end_ms: 1400,
           pause: 'start',
           point: { x: 0.7, y: 0.8 },
-          actions: [{ kind: 'pause' }],
+          action: { playback: 'pause' },
         },
       ],
       companion: {
         open: true,
-        snippet: 's1',
+        note: 's1',
         cues: [{ at_ms: 150, link: 'l1' }],
       },
     });
@@ -4155,7 +4155,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       press('t');
       press('/');
       host.setPanel(true);
-      host.reveal({ snippet: 's1' });
+      host.reveal({ note: 's1' });
       await play();
       advance(8); // pauses at mixed-cta end (699ms)
       await until(() => host.state.status === 'paused');
@@ -4172,23 +4172,23 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       soughtWithoutCompanion: true,
     });
 
-    // 2. Deep-linking via snippet="s1" attribute opens Companion directly to s1 (and Share URL preserves snippet=s1), host.reveal/setPanel control it, and pause action stops continue_on_pause music from an interaction pause
+    // 2. Deep-linking via note="s1" attribute opens Companion directly to s1 (and Share URL preserves note=s1), host.reveal/setPanel control it, and pause action stops continue_on_pause music from an interaction pause
     const interactive = await run(async ({ get, play, advance, host, until, audio }) => {
       window.events.length = 0;
       host.removeAttribute('controls');
-      host.setAttribute('snippet', 's1');
+      host.setAttribute('note', 's1');
       await until(() => window.events.some(e => e.name === 'ready'));
       const frameWin = host.shadowRoot.querySelector('iframe').contentWindow;
       const q = sel => frameWin.document.querySelector(sel);
       const workspace = q('#wv-workspace');
       const openedToSnippet = workspace.classList.contains('panel-open')
         && q('.wv-tab[aria-selected="true"]')?.dataset.tab === 'notes'
-        && Boolean(q('[data-snippet-id="s1"].wv-reveal-highlight'));
+        && Boolean(q('[data-note-id="s1"].wv-reveal-highlight'));
 
       q('#wv-share-btn').click();
       const sharedUrl = new URL(q('#wv-share-url').value);
       const shareIncludesSnippet = sharedUrl.searchParams.get('panel') === '1'
-        && sharedUrl.searchParams.get('snippet') === 's1';
+        && sharedUrl.searchParams.get('note') === 's1';
       q('#wv-share-btn').click();
 
       host.setPanel(false);
@@ -4252,9 +4252,9 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             text: 'searchable alpha beta gamma',
             words: [{ text: 'searchable', start_ms: 100, end_ms: 400 }],
           }],
-          snippets: [
-            { id: 's-top', kind: 'code', label: 'Top snippet', language: 'json', code: '{\n  "line": 1\n}\n'.repeat(18) },
-            { id: 's-bottom', kind: 'code', label: 'Bottom snippet', language: 'json', code: '{\n  "bottom": true\n}\n'.repeat(18) },
+          notes: [
+            { id: 's-top', kind: 'code', label: 'Top note', language: 'json', text: '{\n  "line": 1\n}\n'.repeat(18) },
+            { id: 's-bottom', kind: 'code', label: 'Bottom note', language: 'json', text: '{\n  "bottom": true\n}\n'.repeat(18) },
           ],
         }),
         chapter('Docs', 2400, 6000, {
@@ -4270,7 +4270,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
           start_ms: 0,
           end_ms: 2000,
           point: { x: 0.3, y: 0.4 },
-          actions: [{ kind: 'seek', at_ms: 2400 }],
+          action: { seek: { at_ms: 2400 } },
         },
         {
           id: 'stage-link-cta',
@@ -4280,15 +4280,15 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
           end_ms: 4000,
           pause: 'start',
           point: { x: 0.5, y: 0.8 },
-          actions: [{ kind: 'link', url: 'https://example.com/stage-link' }],
+          action: { url: 'https://example.com/stage-link' },
         },
       ],
       companion: {
         open: false,
         cues: [
-          { at_ms: 500, snippet: 's-top' },
+          { at_ms: 500, note: 's-top' },
           { at_ms: 2400, open: true, link: 'doc' },
-          { at_ms: 4500, snippet: 's-bottom' },
+          { at_ms: 4500, note: 's-bottom' },
         ],
       },
     });
@@ -4329,15 +4329,15 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       openedAtBoundaryKeepingExplicitTab: true,
     });
 
-    // 2. Load at boundary with explicit ?t=2.4&panel=0&snippet=s-top: stays closed with s-top selected, and opens on play keeping s-top
-    await run.reload('t=2.4&panel=0&snippet=s-top');
+    // 2. Load at boundary with explicit ?t=2.4&panel=0&note=s-top: stays closed with s-top selected, and opens on play keeping s-top
+    await run.reload('t=2.4&panel=0&note=s-top');
     const boundarySnippetResult = await run(async ({ get, play }) => {
       const ctrl = await window.__webvideoReady;
       const closedBeforePlay = !ctrl.getState().panelOpen
-        && Boolean(get('[data-snippet-id="s-top"].wv-reveal-highlight'));
+        && Boolean(get('[data-note-id="s-top"].wv-reveal-highlight'));
       await play();
       const openedKeepingSnippet = ctrl.getState().panelOpen
-        && Boolean(get('[data-snippet-id="s-top"].wv-reveal-highlight'));
+        && Boolean(get('[data-note-id="s-top"].wv-reveal-highlight'));
       return { closedBeforePlay, openedKeepingSnippet };
     });
     assert.deepEqual(boundarySnippetResult, {
@@ -4416,7 +4416,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
 
       // Container-scoped scrolling on reveal('s-bottom') scrolls .wv-body without displacing #wv-workspace or window
       ctrl.pause();
-      ctrl.reveal({ snippet: 's-bottom' });
+      ctrl.reveal({ note: 's-bottom' });
       await until(() => body.scrollTop > 0);
       const bodyScrolledWithoutOuterShift = body.scrollTop > 0
         && workspace.scrollTop === 0
@@ -4426,7 +4426,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       const sharedHref = ctrl.getShareUrl();
       const sharedParams = new URL(sharedHref).searchParams;
       const sharePreservedContext = sharedParams.get('panel') === '1'
-        && sharedParams.get('snippet') === 's-bottom'
+        && sharedParams.get('note') === 's-bottom'
         && sharedParams.get('t') === '2.4';
       ctrl.setAutoOpenCompanion(false);
       const syncedAutoOpenOff = !ctrl.getState().autoOpenCompanion
@@ -4623,12 +4623,12 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       video: manifest({
         duration_ms: 4000,
         chapters: [
-          chapter('One', 0, 1000, { snippets: [{ id: 's1', kind: 'code', code: 'demo()' }] }),
+          chapter('One', 0, 1000, { notes: [{ id: 's1', kind: 'code', text: 'demo()' }] }),
           chapter('Two', 2000, 3000),
         ],
         cuts: [cut([0, 450], [2000, 2700])],
-        companion: { open: false, cues: [{ at_ms: 200, open: true, snippet: 's1' }] },
-        interactions: [button('gate', 2200, 2400, [{ kind: 'resume' }], 'start')],
+        companion: { open: false, cues: [{ at_ms: 200, open: true, note: 's1' }] },
+        interactions: [button('gate', 2200, 2400, { playback: 'resume' }, 'start')],
       }),
       embed: 'cut="cut"',
       realClock: true,
@@ -4647,7 +4647,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       const atPause = {
         elapsedMs: host.state.elapsedMs,
         panelOpen: get('#wv-workspace').classList.contains('panel-open'),
-        snippetHighlighted: Boolean(get('[data-snippet-id="s1"].wv-reveal-highlight')),
+        snippetHighlighted: Boolean(get('[data-note-id="s1"].wv-reveal-highlight')),
       };
 
       // Resume from interaction while rAF remains suspended -> reaches cut end (2700ms) cleanly
@@ -5472,11 +5472,11 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         chapters: [
           chapter('intro', 0, 1500, {
             title: 'Cold Open',
-            snippets: [{ id: 'note-1', kind: 'note', label: 'Field note', text: 'Autumn rut observation\nLine two' }],
+            notes: [{ id: 'note-1', kind: 'note', label: 'Field note', text: 'Autumn rut observation\nLine two' }],
           }),
           chapter('lab', 1500, 4000, {
             title: 'Aerodynamics Lab',
-            snippets: [{ id: 'code-1', kind: 'code', label: 'Flow grid', language: 'json', code: '{"mach":2}' }],
+            notes: [{ id: 'code-1', kind: 'code', label: 'Flow grid', language: 'json', text: '{"mach":2}' }],
           }),
           chapter('outro', 4000, 6000, { title: 'Outro' }),
           chapter('sandbox', 6000, 8000, { title: 'Sandbox' }),
@@ -5488,10 +5488,10 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
           cues: [{ at_ms: 1800, tab: 'notes' }],
         },
         interactions: [
-          { id: 'done-probe', kind: 'cta', label: 'Done playing →', start_ms: 2200, end_ms: 2600, pause: 'start', actions: [{ kind: 'resume' }] },
-          { id: 'pause-self-reveal', kind: 'hotspot', label: 'Lab overview', point: { x: 0.2, y: 0.2 }, start_ms: 2800, end_ms: 3000, pause: 'start', actions: [{ kind: 'reveal', chapter: 'lab' }] },
-          { id: 'hs-tip', kind: 'hotspot', label: 'Inspect shockcone', point: { x: 0.5, y: 0.5 }, start_ms: 3100, end_ms: 3700, actions: [{ kind: 'reveal', snippet: 'note-1' }] },
-          { id: 'passive-link', kind: 'cta', label: 'Read docs ↗', start_ms: 4500, end_ms: 5500, actions: [{ kind: 'link', url: 'https://example.com' }] },
+          { id: 'done-probe', kind: 'cta', label: 'Done playing →', start_ms: 2200, end_ms: 2600, pause: 'start', action: { playback: 'resume' } },
+          { id: 'pause-self-reveal', kind: 'hotspot', label: 'Lab overview', point: { x: 0.2, y: 0.2 }, start_ms: 2800, end_ms: 3000, pause: 'start', action: { reveal: { chapter: 'lab' } } },
+          { id: 'hs-tip', kind: 'hotspot', label: 'Inspect shockcone', point: { x: 0.5, y: 0.5 }, start_ms: 3100, end_ms: 3700, action: { reveal: { note: 'note-1' } } },
+          { id: 'passive-link', kind: 'cta', label: 'Read docs ↗', start_ms: 4500, end_ms: 5500, action: { url: 'https://example.com' } },
         ],
       }),
       files: {
@@ -5503,8 +5503,8 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     const result = await run(async ({ host, get, playing, until }) => {
       const notesTabBtn = get('.wv-tab[data-tab="notes"]');
       const notesTabText = notesTabBtn?.textContent;
-      const noteText = get('[data-snippet-id="note-1"] .wv-snippet-note')?.textContent;
-      const codeText = get('[data-snippet-id="code-1"] .wv-snippet-code')?.textContent;
+      const noteText = get('[data-note-id="note-1"] .wv-note-text')?.textContent;
+      const codeText = get('[data-note-id="code-1"] .wv-note-code')?.textContent;
 
       // Switch to Chapters tab and inspect interactive badges + nested jump chips (and zero duplicate reveal chip for pause-self-reveal)
       get('.wv-tab[data-tab="chapters"]').click();

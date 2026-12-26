@@ -366,6 +366,12 @@ function buildEqualPowerFadeIn(toGain: number): Float32Array {
   return curve;
 }
 
+function stripRevealFromAction(action: WebVideoAction): WebVideoAction | undefined {
+  if (action.reveal === undefined) return action;
+  const { reveal: _ignored, ...rest } = action;
+  return rest.playback !== undefined || rest.seek !== undefined || rest.url !== undefined ? rest : undefined;
+}
+
 function filterInteractionForSurface(
   inter: WebVideoInteraction,
   allowReveal: boolean,
@@ -375,14 +381,14 @@ function filterInteractionForSurface(
     let changed = false;
     const usable: WebVideoInteractionChoice[] = [];
     for (const ch of inter.choices) {
-      const filtered = ch.actions.filter(a => a.kind !== 'reveal');
-      if (filtered.length === 0) {
+      const filtered = stripRevealFromAction(ch.action);
+      if (!filtered) {
         changed = true;
         continue;
       }
-      if (filtered.length !== ch.actions.length) {
+      if (filtered !== ch.action) {
         changed = true;
-        usable.push({ ...ch, actions: filtered });
+        usable.push({ ...ch, action: filtered });
       } else {
         usable.push(ch);
       }
@@ -390,9 +396,9 @@ function filterInteractionForSurface(
     if (usable.length === 0) return undefined;
     return changed ? { ...inter, choices: usable } : inter;
   }
-  const filtered = inter.actions.filter(a => a.kind !== 'reveal');
-  if (filtered.length === 0) return undefined;
-  return filtered.length === inter.actions.length ? inter : { ...inter, actions: filtered };
+  const filtered = stripRevealFromAction(inter.action);
+  if (!filtered) return undefined;
+  return filtered === inter.action ? inter : { ...inter, action: filtered };
 }
 
 export interface StageMediaError {
@@ -551,7 +557,7 @@ export interface WebVideoStageHost {
   };
   onInteractionAction?: (
     inter: WebVideoInteraction,
-    actions: readonly WebVideoAction[],
+    action: WebVideoAction,
     choice?: WebVideoInteractionChoice,
     handledByAnchor?: boolean,
   ) => boolean | void;
@@ -1038,8 +1044,8 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
             return sub.gainNode;
           },
           getAudioState: host.getAudioState,
-          onInteractionAction: (inter, actions, choice, handledByAnchor) => {
-            const effectiveActions = choice?.actions ?? actions;
+          onInteractionAction: (inter, action, choice, handledByAnchor) => {
+            const effectiveAction = choice?.action ?? action;
             const resolveChildChapterMs = (id: string): number | undefined => {
               const ch = (childManifest.chapters ?? []).find(c => c.id === id);
               if (ch) {
@@ -1050,39 +1056,38 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
               const vis = childManifest.visuals.find(item => item.id === id);
               return vis?.start_ms;
             };
-            const mapChildActions = (list: readonly WebVideoAction[]): WebVideoAction[] | undefined => {
-              const mapped: WebVideoAction[] = [];
-              for (const act of list) {
-                if (act.kind === 'reveal') continue;
-                if (act.kind === 'seek') {
-                  const rawChildTarget = act.chapter !== undefined
-                    ? resolveChildChapterMs(act.chapter)
-                    : act.at_ms;
-                  const childTarget = rawChildTarget !== undefined && sub.cutIntervals && sub.cutIntervals.length > 0
-                    ? snapSourceTimeToCut(sub.cutIntervals, rawChildTarget).timeMs
-                    : rawChildTarget;
-                  const parentMs = childTarget !== undefined ? mapChildTimeToParent(v, childTarget, sub.cutIntervals, lastRenderedNowMs) : undefined;
-                  if (parentMs === undefined) return undefined;
-                  mapped.push({ kind: 'seek', at_ms: parentMs });
-                } else {
-                  mapped.push(act);
-                }
+            const mapChildAction = (act: WebVideoAction): WebVideoAction | undefined => {
+              const mapped: WebVideoAction = {};
+              if (act.playback !== undefined) mapped.playback = act.playback;
+              if (act.url !== undefined) mapped.url = act.url;
+              if (act.seek !== undefined) {
+                const rawChildTarget = act.seek.chapter !== undefined
+                  ? resolveChildChapterMs(act.seek.chapter)
+                  : act.seek.at_ms;
+                const childTarget = rawChildTarget !== undefined && sub.cutIntervals && sub.cutIntervals.length > 0
+                  ? snapSourceTimeToCut(sub.cutIntervals, rawChildTarget).timeMs
+                  : rawChildTarget;
+                const parentMs = childTarget !== undefined ? mapChildTimeToParent(v, childTarget, sub.cutIntervals, lastRenderedNowMs) : undefined;
+                if (parentMs === undefined) return undefined;
+                mapped.seek = { at_ms: parentMs };
               }
-              return mapped.length > 0 ? mapped : undefined;
+              return mapped.playback !== undefined || mapped.seek !== undefined || mapped.url !== undefined
+                ? mapped
+                : undefined;
             };
-            const mappedActions = mapChildActions(effectiveActions);
-            if (!mappedActions) return false;
+            const mappedAction = mapChildAction(effectiveAction);
+            if (!mappedAction) return false;
             const mappedEndMs = mapChildTimeToParent(v, inter.end_ms, sub.cutIntervals, lastRenderedNowMs) ?? v.end_ms;
             const mappedInter: WebVideoInteraction = { ...inter, end_ms: mappedEndMs };
             if (choice) {
               const mappedChoice: WebVideoInteractionChoice = {
                 ...(choice.id !== undefined ? { id: choice.id } : {}),
                 label: choice.label,
-                actions: mappedActions,
+                action: mappedAction,
               };
-              return host.onInteractionAction?.(mappedInter, mappedActions, mappedChoice, handledByAnchor);
+              return host.onInteractionAction?.(mappedInter, mappedAction, mappedChoice, handledByAnchor);
             }
-            return host.onInteractionAction?.(mappedInter, mappedActions, undefined, handledByAnchor);
+            return host.onInteractionAction?.(mappedInter, mappedAction, undefined, handledByAnchor);
           },
           onPauseRequest: childPauseAtMs => {
             const parentMs = childPauseAtMs !== undefined
@@ -2303,7 +2308,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   }
 
   function resolvePausePointLabel(inter: WebVideoInteraction, pauseAtMs: number): string | undefined {
-    const isPureResumeCta = inter.kind === 'cta' && inter.actions.length > 0 && inter.actions.every(a => a.kind === 'resume');
+    const isPureResumeCta = inter.kind === 'cta'
+      && inter.action.playback === 'resume'
+      && inter.action.seek === undefined
+      && inter.action.reveal === undefined
+      && inter.action.url === undefined;
     if (isPureResumeCta) {
       let bestTitle: string | undefined;
       let bestSpan = Infinity;
@@ -2452,17 +2461,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
   ): { box: NormalizedBox; rotationDeg: number; visible: boolean } {
     let box: NormalizedBox;
     if (isAttached) {
-      if (inter.kind === 'hotspot' && (inter.selector || inter.text)) {
-        const measureId = timeline.interactionMeasureIdById.get(inter.id);
-        const resolved = measureId
-          ? resolveGeometry(
-              measureId,
-              { selector: inter.selector, text: inter.text, occurrence: inter.occurrence },
-              inter.visual,
-            )
-          : undefined;
+      if (inter.kind === 'hotspot' && inter.target) {
+        const measureId = timeline.interactionMeasureIdById.get(inter.id) ?? `wv-inter:${inter.id}`;
+        const resolved = resolveGeometry(measureId, inter.target, inter.visual);
         let measured = resolved?.box;
-        if (!measured && resolved?.boxes && resolved.boxes.length > 0) {
+        if (resolved?.boxes && resolved.boxes.length > 0 && (resolved.boxes.length > 1 || !measured)) {
           let minX = Infinity;
           let minY = Infinity;
           let maxX = -Infinity;
@@ -2659,7 +2662,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
     for (let i = 0; i < activeInteractions.length; i++) {
       const inter = activeInteractions[i];
       const existing = renderedInteractions.get(inter.id);
-      const isAttached = inter.kind === 'hotspot' && Boolean(inter.visual) && !inter.point;
+      const isAttached = inter.kind === 'hotspot' && !inter.point && (Boolean(inter.target) || Boolean(inter.visual));
       const geom = resolveInteractionGeometry(inter, isAttached, nowMs, cam);
       if (existing && existing.isAttached === isAttached) {
         positionInteractionElement(existing, geom);
@@ -2674,19 +2677,18 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
       wrap.className = isAttached ? 'wv-inter-item wv-inter-item-attached' : 'wv-inter-item';
       wrap.dataset.interactionId = inter.id;
 
-      const runActions = (
-        actions: readonly WebVideoAction[],
+      const runAction = (
+        action: WebVideoAction,
         choice?: WebVideoInteractionChoice,
         handledByAnchor?: boolean,
-      ): boolean | void => host.onInteractionAction?.(inter, actions, choice, handledByAnchor);
+      ): boolean | void => host.onInteractionAction?.(inter, action, choice, handledByAnchor);
 
       const createInteractiveTrigger = (
-        actions: readonly WebVideoAction[],
+        action: WebVideoAction,
         className: string,
         choice?: WebVideoInteractionChoice,
       ): HTMLElement => {
-        const linkAct = actions.find(a => a.kind === 'link');
-        const linkHref = linkAct ? safeHref(linkAct.url) : undefined;
+        const linkHref = action.url ? safeHref(action.url) : undefined;
         let el: HTMLElement;
         if (linkHref) {
           const anchor = document.createElement('a');
@@ -2703,7 +2705,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         }
         el.addEventListener('click', e => {
           e.stopPropagation();
-          const allowDefault = runActions(actions, choice, Boolean(linkHref));
+          const allowDefault = runAction(action, choice, Boolean(linkHref));
           if (linkHref && allowDefault === false) {
             e.preventDefault();
           }
@@ -2713,11 +2715,11 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
 
       let labelEl: HTMLElement | undefined;
       if (inter.kind === 'cta') {
-        const btn = createInteractiveTrigger(inter.actions, 'wv-inter-cta');
+        const btn = createInteractiveTrigger(inter.action, 'wv-inter-cta');
         btn.textContent = inter.label || 'Continue';
         wrap.appendChild(btn);
       } else if (inter.kind === 'hotspot') {
-        const btn = createInteractiveTrigger(inter.actions, isAttached ? 'wv-inter-hotspot-attached' : 'wv-inter-hotspot');
+        const btn = createInteractiveTrigger(inter.action, isAttached ? 'wv-inter-hotspot-attached' : 'wv-inter-hotspot');
         btn.setAttribute('aria-label', inter.label || 'Interactive hotspot');
         if (!isAttached && inter.label) {
           const lbl = document.createElement('span');
@@ -2739,7 +2741,7 @@ export function createWebVideoStage(options: WebVideoStageOptions): WebVideoStag
         const list = document.createElement('div');
         list.className = 'wv-inter-choice-list';
         for (const ch of inter.choices ?? []) {
-          const btn = createInteractiveTrigger(ch.actions, 'wv-inter-choice-btn', ch);
+          const btn = createInteractiveTrigger(ch.action, 'wv-inter-choice-btn', ch);
           if (ch.id) btn.dataset.choiceId = ch.id;
           btn.textContent = ch.label;
           list.appendChild(btn);

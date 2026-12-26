@@ -1,4 +1,4 @@
-import type { WebVideoChapter, WebVideoCut, WebVideoSnippet, WebVideoLink } from './contracts.js';
+import type { WebVideoChapter, WebVideoCut, WebVideoNote, WebVideoLink } from './contracts.js';
 import {
   cutToSourceTime,
   findLastAtOrBefore,
@@ -16,7 +16,7 @@ import { safeHref } from './urls.js';
 
 export { safeHref };
 
-export type CompanionTab = 'all' | 'chapters' | 'notes' | 'links';
+export type CompanionTab = 'transcript' | 'chapters' | 'notes' | 'links';
 
 export interface CompanionInteractionPoint {
   readonly id: string;
@@ -29,7 +29,7 @@ export interface CompanionInteractionPoint {
 
 export interface CompanionRevealOptions {
   chapter?: string;
-  snippet?: string;
+  note?: string;
   link?: string;
   tab?: CompanionTab;
   returnMs?: number;
@@ -45,7 +45,7 @@ export interface CompanionCallbacks {
   onChapterSelect(chapter: WebVideoChapter): void;
   onCutSelect?(cutId: string): void;
   onManualTabSelect?(tab: CompanionTab): void;
-  onCopy(snippet: WebVideoSnippet, chapterId: string): void;
+  onCopy(note: WebVideoNote, chapterId: string): void;
   onLink(link: WebVideoLink, chapterId: string): boolean | void;
   onClose(): void;
   resolveThumbnail?(chapter: WebVideoChapter): string | undefined;
@@ -59,7 +59,7 @@ export interface CompanionController {
     interactiveChapterIds?: ReadonlySet<string>,
   ): void;
   setRevealRefs(
-    refsBySnippet: ReadonlyMap<string, readonly PreparedRevealReference[]>,
+    refsByNote: ReadonlyMap<string, readonly PreparedRevealReference[]>,
     refsByLink: ReadonlyMap<string, readonly PreparedRevealReference[]>,
     refsByChapter?: ReadonlyMap<string, readonly PreparedRevealReference[]>,
   ): void;
@@ -68,7 +68,7 @@ export interface CompanionController {
   setVisible?(visible: boolean): void;
   setTab(tab: CompanionTab): void;
   getTab(): CompanionTab;
-  getActiveReveal?(): { kind: 'chapter' | 'snippet' | 'link'; id: string } | undefined;
+  getActiveReveal?(): { kind: 'chapter' | 'note' | 'link'; id: string } | undefined;
   hasActiveSearch?(): boolean;
   focusSearch(): void;
   getActiveChapter(): WebVideoChapter | undefined;
@@ -281,14 +281,14 @@ export const companionCss = `
 .wv-word-past { opacity:.92 }
 .wv-word-active { background:var(--wv-accent, #60a5fa); color:var(--wv-accent-ink, #0b0f19); opacity:1 }
 .wv-word-future { opacity:.62 }
-.wv-snippet { margin-top:8px; border:1px solid var(--wv-line, #8996aa42); border-radius:8px; overflow:hidden; background:var(--wv-canvas, #0b1018) }
-.wv-snippet-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; font:600 11px/1 ui-monospace,monospace; border-bottom:1px solid var(--wv-line, #8996aa42); background:#8596ad16 }
-.wv-snippet-head-note { font-family:system-ui,-apple-system,sans-serif; font-size:12px }
-.wv-snippet-title { display:inline-flex; align-items:center; gap:6px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.wv-note { margin-top:8px; border:1px solid var(--wv-line, #8996aa42); border-radius:8px; overflow:hidden; background:var(--wv-canvas, #0b1018) }
+.wv-note-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; font:600 11px/1 ui-monospace,monospace; border-bottom:1px solid var(--wv-line, #8996aa42); background:#8596ad16 }
+.wv-note-head-prose { font-family:system-ui,-apple-system,sans-serif; font-size:12px }
+.wv-note-title { display:inline-flex; align-items:center; gap:6px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .wv-term-badge { display:inline-flex; align-items:center; justify-content:center; padding:2px 5px; border-radius:4px; background:#8596ad30; font:700 10px/1 ui-monospace,monospace }
 .wv-copy-btn { border:0; background:var(--wv-accent, #60a5fa); color:var(--wv-accent-ink, #0b0f19); font:600 11px/1 system-ui,sans-serif; padding:4px 8px; border-radius:6px; cursor:pointer; flex:0 0 auto }
-.wv-snippet-code { margin:0; padding:10px; overflow:auto; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace }
-.wv-snippet-note { margin:0; padding:10px 12px; font:13.5px/1.6 system-ui,-apple-system,sans-serif; white-space:pre-wrap; word-break:break-word }
+.wv-note-code { margin:0; padding:10px; overflow:auto; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace }
+.wv-note-text { margin:0; padding:10px 12px; font:13.5px/1.6 system-ui,-apple-system,sans-serif; white-space:pre-wrap; word-break:break-word }
 .wv-links { display:flex; flex-direction:column; gap:6px; margin-top:8px }
 .wv-link { display:flex; flex-direction:column; gap:2px; padding:7px 10px; border-radius:8px; text-decoration:none; background:#8596ad1a; color:inherit; border:1px solid transparent; transition:background .12s, border-color .12s }
 .wv-link:hover { background:#8596ad30; border-color:var(--wv-line, #8996aa42) }
@@ -695,10 +695,10 @@ export function mountCompanionPanel(
   let interactionPoints: readonly CompanionInteractionPoint[] = [];
   let interactiveChapterIds: ReadonlySet<string> = new Set();
   let revealRefsByChapter: ReadonlyMap<string, readonly PreparedRevealReference[]> = new Map();
-  let revealRefsBySnippet: ReadonlyMap<string, readonly PreparedRevealReference[]> = new Map();
+  let revealRefsByNote: ReadonlyMap<string, readonly PreparedRevealReference[]> = new Map();
   let revealRefsByLink: ReadonlyMap<string, readonly PreparedRevealReference[]> = new Map();
-  let activeReveal: { kind: 'chapter' | 'snippet' | 'link'; id: string; returnMs?: number } | undefined;
-  let activeTab: CompanionTab = 'all';
+  let activeReveal: { kind: 'chapter' | 'note' | 'link'; id: string; returnMs?: number } | undefined;
+  let activeTab: CompanionTab = 'transcript';
   let query = '';
   let currentMs = 0;
   let panelVisible = false;
@@ -739,7 +739,7 @@ export function mountCompanionPanel(
   host.innerHTML = `<aside class="wv-panel" aria-label="Companion panel">
     <div class="wv-head">
       <div class="wv-tabs" role="tablist">
-        <button class="wv-tab active" data-tab="all" role="tab" aria-selected="true">Transcript</button>
+        <button class="wv-tab active" data-tab="transcript" role="tab" aria-selected="true">Transcript</button>
         <button class="wv-tab" data-tab="chapters" role="tab" aria-selected="false">Chapters</button>
         <button class="wv-tab" data-tab="notes" role="tab" aria-selected="false">Notes</button>
         <button class="wv-tab" data-tab="links" role="tab" aria-selected="false">Links</button>
@@ -769,7 +769,7 @@ export function mountCompanionPanel(
 
   const pauseAutoFollow = () => {
     if (performance.now() < programmaticScrollUntil) return;
-    if (autoFollow && activeTab === 'all') {
+    if (autoFollow && activeTab === 'transcript') {
       autoFollow = false;
       followBtn.hidden = false;
     }
@@ -778,7 +778,7 @@ export function mountCompanionPanel(
   body.addEventListener('touchmove', pauseAutoFollow, { passive: true });
   body.addEventListener('scroll', () => {
     if (performance.now() < programmaticScrollUntil) return;
-    if (autoFollow && activeTab === 'all') {
+    if (autoFollow && activeTab === 'transcript') {
       autoFollow = false;
       followBtn.hidden = false;
     }
@@ -864,8 +864,8 @@ export function mountCompanionPanel(
 
   function updateTabCounts(): void {
     const chCount = chapters.length;
-    const noteCount = chapters.reduce((sum, c) => sum + c.snippets.length, 0);
-    const linkCount = chapters.reduce((sum, c) => sum + c.links.length, 0);
+    const noteCount = chapters.reduce((sum, c) => sum + (c.notes?.length ?? 0), 0);
+    const linkCount = chapters.reduce((sum, c) => sum + (c.links?.length ?? 0), 0);
     for (const btn of tabBtns) {
       const tab = btn.dataset.tab as CompanionTab;
       if (tab === 'chapters') btn.textContent = chCount > 0 ? `Chapters (${chCount})` : 'Chapters';
@@ -882,7 +882,7 @@ export function mountCompanionPanel(
       btn.classList.toggle('active', match);
       btn.setAttribute('aria-selected', match ? 'true' : 'false');
     }
-    if (tab !== 'all') followBtn.hidden = true;
+    if (tab !== 'transcript') followBtn.hidden = true;
     else followBtn.hidden = autoFollow;
     render();
   }
@@ -892,7 +892,7 @@ export function mountCompanionPanel(
   }
 
   function scrollActiveWordIntoView(force = false): void {
-    if (activeTab !== 'all' || (!autoFollow && !force)) return;
+    if (activeTab !== 'transcript' || (!autoFollow && !force)) return;
     if (query && !force) return;
     const activeWord = lastActiveWordEl;
     if (!activeWord || (!force && activeWord === lastScrolledWord)) return;
@@ -966,23 +966,24 @@ export function mountCompanionPanel(
       }
     }
 
-    const snippetBody = (s: WebVideoSnippet): string => (s.kind === 'note' ? s.text : s.code);
-
     for (let ci = 0; ci < chapters.length; ci++) {
       const ch = chapters[ci];
+      const chTranscript = ch.transcript ?? [];
+      const chNotes = ch.notes ?? [];
+      const chLinks = ch.links ?? [];
       const matchesTitle = !q || ch.title.toLowerCase().includes(q);
-      const matchingTranscript = ch.transcript.filter(b => !q || b.text.toLowerCase().includes(q));
-      const matchingSnippets = ch.snippets.filter(s => !q || snippetBody(s).toLowerCase().includes(q) || (s.label ?? '').toLowerCase().includes(q));
-      const matchingLinks = ch.links.filter(l => !q || l.label.toLowerCase().includes(q) || l.url.toLowerCase().includes(q));
+      const matchingTranscript = chTranscript.filter(b => !q || b.text.toLowerCase().includes(q));
+      const matchingNotes = chNotes.filter(n => !q || n.text.toLowerCase().includes(q) || (n.label ?? '').toLowerCase().includes(q));
+      const matchingLinks = chLinks.filter(l => !q || l.label.toLowerCase().includes(q) || l.url.toLowerCase().includes(q));
       const chapterInteractions = interactionsByChapter.get(ch.id) ?? [];
       const matchingInteractions = !q ? chapterInteractions : chapterInteractions.filter(pt => pt.label.toLowerCase().includes(q));
 
-      if (activeTab === 'notes' && matchingSnippets.length === 0) continue;
+      if (activeTab === 'notes' && matchingNotes.length === 0) continue;
       if (activeTab === 'links' && matchingLinks.length === 0) continue;
-      if (activeTab === 'all') {
+      if (activeTab === 'transcript') {
         if (q) {
-          if (!matchesTitle && matchingTranscript.length === 0 && matchingSnippets.length === 0 && matchingLinks.length === 0) continue;
-        } else if (ch.transcript.length === 0) {
+          if (!matchesTitle && matchingTranscript.length === 0 && matchingNotes.length === 0 && matchingLinks.length === 0) continue;
+        } else if (chTranscript.length === 0) {
           continue;
         }
       }
@@ -1069,7 +1070,7 @@ export function mountCompanionPanel(
       chapterNodes.push(chNode);
       chapterNodeById.set(ch.id, chNode);
 
-      if (activeTab === 'all') {
+      if (activeTab === 'transcript') {
         for (const block of matchingTranscript) {
           const p = document.createElement('p');
           p.className = 'wv-para';
@@ -1146,7 +1147,7 @@ export function mountCompanionPanel(
 
       const appendRevealBar = (
         container: HTMLElement,
-        targetKind: 'chapter' | 'snippet' | 'link',
+        targetKind: 'chapter' | 'note' | 'link',
         itemId: string | undefined,
         refs: readonly PreparedRevealReference[] | undefined,
       ): void => {
@@ -1237,59 +1238,59 @@ export function mountCompanionPanel(
         appendRevealBar(card, 'chapter', ch.id, chapterRefs);
       }
 
-      if (activeTab === 'notes' || (activeTab === 'all' && Boolean(q))) {
-        for (const sn of matchingSnippets) {
+      if (activeTab === 'notes' || (activeTab === 'transcript' && Boolean(q))) {
+        for (const note of matchingNotes) {
           const box = document.createElement('div');
-          const isRevealed = Boolean(sn.id && activeReveal?.kind === 'snippet' && activeReveal.id === sn.id);
-          box.className = isRevealed ? 'wv-snippet wv-reveal-highlight' : 'wv-snippet';
-          box.dataset.snippetKind = sn.kind;
-          if (sn.id) box.dataset.snippetId = sn.id;
+          const isRevealed = Boolean(note.id && activeReveal?.kind === 'note' && activeReveal.id === note.id);
+          box.className = isRevealed ? 'wv-note wv-reveal-highlight' : 'wv-note';
+          box.dataset.noteKind = note.kind;
+          if (note.id) box.dataset.noteId = note.id;
           const sh = document.createElement('div');
-          sh.className = sn.kind === 'note' ? 'wv-snippet-head wv-snippet-head-note' : 'wv-snippet-head';
+          sh.className = note.kind === 'note' ? 'wv-note-head wv-note-head-prose' : 'wv-note-head';
           const title = document.createElement('span');
-          title.className = 'wv-snippet-title';
-          if (sn.kind === 'terminal') {
+          title.className = 'wv-note-title';
+          if (note.kind === 'terminal') {
             const badge = document.createElement('span');
             badge.className = 'wv-term-badge';
             badge.textContent = '>_';
             title.appendChild(badge);
           }
           const label = document.createElement('span');
-          const fallbackLabel = sn.kind === 'note' ? 'Note' : (sn.language ?? sn.kind);
-          appendHighlightedText(label, sn.label ?? fallbackLabel, q, searchHitGroups);
+          const fallbackLabel = note.kind === 'note' ? 'Note' : (note.language ?? note.kind);
+          appendHighlightedText(label, note.label ?? fallbackLabel, q, searchHitGroups);
           title.appendChild(label);
-          const bodyText = snippetBody(sn);
+          const bodyText = note.text;
           const copyBtn = document.createElement('button');
           copyBtn.className = 'wv-copy-btn';
           copyBtn.type = 'button';
           copyBtn.textContent = 'Copy';
           copyBtn.addEventListener('click', () => {
-            void copyText(sn.copy_text ?? bodyText).then(ok => {
+            void copyText(note.copy_text ?? bodyText).then(ok => {
               copyBtn.textContent = ok ? 'Copied' : 'Copy';
               setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1400);
             });
-            callbacks.onCopy(sn, ch.id);
+            callbacks.onCopy(note, ch.id);
           });
           sh.append(title, copyBtn);
-          if (sn.kind === 'note') {
+          if (note.kind === 'note') {
             const noteEl = document.createElement('div');
-            noteEl.className = 'wv-snippet-note';
+            noteEl.className = 'wv-note-text';
             appendHighlightedText(noteEl, bodyText, q, searchHitGroups);
             box.append(sh, noteEl);
           } else {
             const pre = document.createElement('pre');
-            pre.className = 'wv-snippet-code';
+            pre.className = 'wv-note-code';
             const code = document.createElement('code');
             appendHighlightedText(code, bodyText, q, searchHitGroups);
             pre.appendChild(code);
             box.append(sh, pre);
           }
-          appendRevealBar(box, 'snippet', sn.id, sn.id ? revealRefsBySnippet.get(sn.id) : undefined);
+          appendRevealBar(box, 'note', note.id, note.id ? revealRefsByNote.get(note.id) : undefined);
           card.appendChild(box);
         }
       }
 
-      if (activeTab === 'links' || (activeTab === 'all' && Boolean(q))) {
+      if (activeTab === 'links' || (activeTab === 'transcript' && Boolean(q))) {
         const validLinks = matchingLinks.filter(ln => safeHref(ln.url));
         if (validLinks.length > 0) {
           const wrap = document.createElement('div');
@@ -1518,11 +1519,11 @@ export function mountCompanionPanel(
       render();
     },
     setRevealRefs(
-      refsBySnippet: ReadonlyMap<string, readonly PreparedRevealReference[]>,
+      refsByNote: ReadonlyMap<string, readonly PreparedRevealReference[]>,
       refsByLink: ReadonlyMap<string, readonly PreparedRevealReference[]>,
       refsByChapter?: ReadonlyMap<string, readonly PreparedRevealReference[]>,
     ) {
-      revealRefsBySnippet = refsBySnippet;
+      revealRefsByNote = refsByNote;
       revealRefsByLink = refsByLink;
       revealRefsByChapter = refsByChapter ?? new Map();
       render();
@@ -1532,15 +1533,15 @@ export function mountCompanionPanel(
         query = '';
         searchInput.value = '';
       }
-      const nextTab: CompanionTab = options.snippet
+      const nextTab: CompanionTab = options.note
         ? 'notes'
         : options.link
           ? 'links'
           : options.chapter
             ? 'chapters'
             : (options.tab ?? activeTab);
-      activeReveal = options.snippet
-        ? { kind: 'snippet', id: options.snippet, returnMs: options.returnMs }
+      activeReveal = options.note
+        ? { kind: 'note', id: options.note, returnMs: options.returnMs }
         : options.link
           ? { kind: 'link', id: options.link, returnMs: options.returnMs }
           : options.chapter
@@ -1552,13 +1553,13 @@ export function mountCompanionPanel(
         b.classList.toggle('active', isCurrent);
         b.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
       }
-      followBtn.hidden = nextTab !== 'all' ? true : autoFollow;
+      followBtn.hidden = nextTab !== 'transcript' ? true : autoFollow;
       render();
       const escapeAttr = (id: string) => (
         typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id.replaceAll('"', '\\"')
       );
-      const targetAttr = options.snippet
-        ? `[data-snippet-id="${escapeAttr(options.snippet)}"]`
+      const targetAttr = options.note
+        ? `[data-note-id="${escapeAttr(options.note)}"]`
         : options.link
           ? `[data-link-id="${escapeAttr(options.link)}"]`
           : options.chapter
@@ -1593,8 +1594,8 @@ export function mountCompanionPanel(
           const escapeAttr = (id: string) => (
             typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id.replaceAll('"', '\\"')
           );
-          const targetAttr = activeReveal.kind === 'snippet' && activeTab === 'notes'
-            ? `[data-snippet-id="${escapeAttr(activeReveal.id)}"]`
+          const targetAttr = activeReveal.kind === 'note' && activeTab === 'notes'
+            ? `[data-note-id="${escapeAttr(activeReveal.id)}"]`
             : activeReveal.kind === 'link' && activeTab === 'links'
               ? `[data-link-id="${escapeAttr(activeReveal.id)}"]`
               : activeReveal.kind === 'chapter' && activeTab === 'chapters'

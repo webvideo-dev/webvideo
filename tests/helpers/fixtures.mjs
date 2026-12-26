@@ -10,7 +10,7 @@ export function manifest(overrides = {}) {
 }
 
 export function chapter(id, start_ms, end_ms, extra = {}) {
-  return { id, title: id, start_ms, end_ms, transcript: [], snippets: [], links: [], ...extra };
+  return { id, title: id, start_ms, end_ms, transcript: [], notes: [], links: [], ...extra };
 }
 
 export function cut(...ranges) {
@@ -26,8 +26,8 @@ export function music(options = {}) {
   return { id: 'score', kind: 'music', src: 'bed.wav', duration_ms: 6000, continue_on_pause: true, ...options };
 }
 
-export function button(id, start_ms, end_ms, actions = [{ kind: 'resume' }], pause) {
-  return { id, kind: 'cta', start_ms, end_ms, actions: Array.isArray(actions) ? actions : [actions], ...(pause && { pause }) };
+export function button(id, start_ms, end_ms, action = { playback: 'resume' }, pause) {
+  return { id, kind: 'cta', start_ms, end_ms, action, ...(pause && { pause }) };
 }
 
 export function makeSilentWav(durationSec = 1, sampleRate = 8000) {

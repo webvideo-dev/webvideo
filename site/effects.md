@@ -44,7 +44,7 @@ Thirteen built-in vector and masking effects render cleanly at any display DPI w
 - **`laser`** — Set `points[]`, `radius`, `color` and `opacity`. Each point can set `dwell_ms` to hold at that point before moving across the remaining effect duration (both head and trail honor `dwell_ms`).
 - **`arrow`** — Curved or straight directional arrow between normalized points or measured target anchors. Set `draw_ms` (`>= 0`) for progressive draw-on from `from` to `to`, and `flow` (`{ style?: "dots" | "dash" | "pulse", speed?, count?, color? }`) for master-clock-locked directional traffic along the path.
 - **`stamp`** — Animated callout badge (`fade` or `pop`) with optional icon (`check`, `cross`, `warning`, `star`, `info`, `arrow-right`) and label.
-- **`cursor`** — Pointer path and click ripples driven by `samples[]` and optional `clicks[]`. Each sample or click accepts either `{ at_ms, x, y }` or `{ at_ms, target, anchor? }` so paths automatically track live measured elements across layouts and languages. Samples also accept inline `click: true` and `click_duration_ms` (default `450`).
+- **`cursor`** — Pointer path and click ripples driven by `samples[]`. Each sample accepts either `{ at_ms, x, y }` or `{ at_ms, target, anchor? }` (so paths automatically track live measured elements across layouts and languages) plus optional `click: true` and `click_duration_ms` (default `450`).
 - **`outline`** — Crisp undimmed border (`solid`, `dashed`, or HUD corner `brackets`) in `rounded-rect` or `ellipse` shape around `target`, with optional progressive `draw_ms` wipe. Leaves both the target interior and surrounding context untouched.
 - **`callout`** — Theme-aware coachmark card (`title` and/or `text`, optional step `badge`) connected by a vector leader line to `target`, automatically flipped and clamped inside stage bounds without blocking `interactive_on_pause` clicks.
 - **`redact`** — Live DOM and region privacy masking over `targets[]` using `mode: "blur"` (`backdrop-filter: blur(...)`), `"solid"` (opaque bar with optional `label`), or `"pixelate"` (deterministic mosaic). Defaults to zero-ms fades and applies fallback `box` immediately before measurement completes.
@@ -89,14 +89,9 @@ Bind `cursor` waypoints and `arrow` endpoints to live HTML selectors (with optio
         {
           "at_ms": 2200,
           "target": { "selector": "#status-pill" },
-          "anchor": "center"
-        }
-      ],
-      "clicks": [
-        {
-          "at_ms": 2250,
-          "target": { "selector": "#status-pill" },
-          "duration_ms": 380
+          "anchor": "center",
+          "click": true,
+          "click_duration_ms": 380
         }
       ]
     },
@@ -238,21 +233,20 @@ Set `visual` on an effect to bind it to a specific layer's local `0..1` coordina
 
 Schedule a clickable overlay with `start_ms` and `end_ms`. Set `pause` to `"start"` or `"end"` to wait for input. See the [quick start](/start) for a working button.
 
-Every `cta`, `hotspot`, and `choices[]` item takes a non-empty `actions[]` array composed from five mutually exclusive `kind`-discriminated action types:
+Every `cta`, `hotspot`, and `choices[]` item takes an orthogonal `action` object with at least one property (`minProperties: 1`, `additionalProperties: false`):
 
-- `{ "kind": "resume" }` — Resume playback (no target fields).
-- `{ "kind": "pause" }` — Pause playback (no target fields).
-- `{ "kind": "seek", "chapter": "<chapter-id>" }` **or** `{ "kind": "seek", "at_ms": 45100 }` — Jump to a chapter or source-clock millisecond (resumes playback unless paired with `pause`).
-- `{ "kind": "reveal", "snippet": "<snippet-id>" }` **or** `{ "kind": "reveal", "link": "<link-id>" }` **or** `{ "kind": "reveal", "chapter": "<chapter-id>" }` **or** `{ "kind": "reveal", "tab": "notes" }` — Open the Companion and surface the requested card or tab while preserving playback state.
-- `{ "kind": "link", "url": "https://example.com" }` — Pause playback and open an external URL.
+- `playback`: `"resume"` or `"pause"` — Resume or pause playback.
+- `seek`: `{ "chapter": "<chapter-id>" }` **or** `{ "at_ms": 45100 }` — Jump to a chapter or source-clock millisecond (resumes playback unless paired with `"playback": "pause"`).
+- `reveal`: `{ "note": "<note-id>" }` **or** `{ "link": "<link-id>" }` **or** `{ "chapter": "<chapter-id>" }` **or** `{ "tab": "transcript" | "chapters" | "notes" | "links" }` — Open the Companion and surface the requested card or tab while preserving playback state.
+- `url`: `"https://example.com"` — Pause playback and open an external URL (mutually exclusive with `seek` and with `"playback": "resume"`).
 
-- **`cta`** — Action button with `label`, optional `point: { x, y }`, optional `visual`, and `actions[]`.
-- **`hotspot`** — Clickable trigger with `actions[]` in two placement modes: set `point: { x, y }` (optionally anchored to `visual`) for a pulsing point marker with an unclipped floating label, or set `visual` without `point` (and optionally `selector` / `text` / `occurrence` for a measured element inside an HTML visual) to attach a transparent pointer-cursor hit surface directly to the rendered element across motion, scale, rotation, camera moves, resizing, and fullscreen.
-- **`choice`** — Multi-branch prompt card (`choices: [{ id?, label, actions }]`) with optional `point: { x, y }` and optional `visual`, letting viewers branch, inspect Companion snippets, or open URLs. Optional `id` is emitted as `choiceId` in `webvideo:interaction` host events.
+- **`cta`** — Action button with `label`, optional `point: { x, y }`, optional `visual`, and `action`.
+- **`hotspot`** — Clickable trigger with `action` in two placement modes: set `point: { x, y }` (optionally anchored to `visual`) for a pulsing point marker with an unclipped floating label, or set `target: EffectTarget` (mutually exclusive with `point`; requires `visual` when `target` uses `selector` or `text`) and/or `visual` without `point` to attach a transparent pointer-cursor hit surface directly to the rendered element or box across motion, scale, rotation, camera moves, resizing, and fullscreen.
+- **`choice`** — Multi-branch prompt card (`choices: [{ id?, label, action }]`) with optional `point: { x, y }` and optional `visual`, letting viewers branch, inspect Companion notes, or open URLs. Optional `id` is emitted as `choiceId` in `webvideo:interaction` host events.
 
-Each `actions[]` array may contain at most one `seek`, at most one playback control (`resume` or `pause`), at most one `reveal`, and at most one `link` (`link` may not be combined with `seek` or `resume`, and `resume` may not be combined with `pause`). A standalone `reveal` preserves playback so viewers can inspect snippets, links, or chapters while listening, and never auto-resumes when paused; compose `reveal` with `pause`, `resume`, or `seek` in `actions[]` when activation itself should also pause, resume, or jump to a guided walkthrough segment.
+A standalone `{ "reveal": ... }` action preserves playback so viewers can inspect notes, links, or chapters while listening, and never auto-resumes when paused; combine `reveal` with `playback` (`"pause"` or `"resume"`) or `seek` on the same `action` object when activation itself should also pause, resume, or jump to a guided walkthrough segment.
 
-For the [two-chapter example](/examples#explore-webvideo), add this property to the manifest. A hotspot or button uses the same `actions` array directly, for example `[{ "kind": "seek", "chapter": "link" }]`:
+For the [two-chapter example](/examples#explore-webvideo), add this property to the manifest. A hotspot or button uses the same `action` object directly, for example `{ "seek": { "chapter": "link" } }`:
 
 ```json
 "interactions": [
@@ -260,9 +254,9 @@ For the [two-chapter example](/examples#explore-webvideo), add this property to 
     "id": "next", "kind": "choice", "label": "Where next?",
     "start_ms": 3000, "end_ms": 4500, "pause": "start",
     "choices": [
-      { "id": "replay", "label": "Replay", "actions": [{ "kind": "seek", "chapter": "intro" }] },
-      { "id": "show-code", "label": "Inspect code", "actions": [{ "kind": "reveal", "snippet": "share-url" }] },
-      { "id": "continue", "label": "Continue", "actions": [{ "kind": "resume" }] }
+      { "id": "replay", "label": "Replay", "action": { "seek": { "chapter": "intro" } } },
+      { "id": "show-code", "label": "Inspect code", "action": { "reveal": { "note": "share-url" } } },
+      { "id": "continue", "label": "Continue", "action": { "playback": "resume" } }
     ]
   }
 ]
@@ -274,17 +268,17 @@ Built-in stage interactions (`cta`, `choice`, and `hotspot`) inherit the WebVide
 
 ## Companion panel cues (`companion`)
 
-Set initial Companion defaults (`open`, plus an optional initial `tab`, `chapter`, `snippet`, or `link` target) and synchronize or open the drawer at key moments on the master clock:
+Set initial Companion defaults (`open`, plus an optional initial `tab`, `chapter`, `note`, or `link` target) and synchronize or open the drawer at key moments on the master clock:
 
 ```json
 "companion": {
   "open": false,
-  "tab": "all",
+  "tab": "transcript",
   "cues": [
-    { "at_ms": 18500, "open": true, "snippet": "snip-setup" },
+    { "at_ms": 18500, "open": true, "note": "note-setup" },
     { "at_ms": 24550, "tab": "links" }
   ]
 }
 ```
 
-Each cue supplies `at_ms` plus `open` and/or at most one target (`tab`, `chapter`, `snippet`, or `link`) without stealing keyboard focus. Tabs are `all`, `chapters`, `notes`, and `links`; `chapter`, `snippet`, and `link` select `chapters`, `notes`, or `links` respectively and scroll/highlight the matching card ID. Viewers can disable automatic opening via **Auto-open companion** in player Settings, while background target sync and explicit stage `reveal` actions stay active. Cues fire in timeline order whenever continuous playback crosses `at_ms`, skip excluded cut intervals, reset on replay or automatic loops, and deterministically resolve the latest included target cue `<= t` on initial load and external timeline seeks.
+Each cue supplies `at_ms` plus `open` and/or at most one target (`tab`, `chapter`, `note`, or `link`) without stealing keyboard focus. Tabs are `transcript`, `chapters`, `notes`, and `links`; `chapter`, `note`, and `link` select `chapters`, `notes`, or `links` respectively and scroll/highlight the matching card ID. Viewers can disable automatic opening via **Auto-open companion** in player Settings, while background target sync and explicit stage `reveal` actions stay active. Cues fire in timeline order whenever continuous playback crosses `at_ms`, skip excluded cut intervals, reset on replay or automatic loops, and deterministically resolve the latest included target cue `<= t` on initial load and external timeline seeks.

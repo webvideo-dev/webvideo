@@ -156,7 +156,7 @@
       "end_ms": 4000,
       "transcript": [],
       "links": [],
-      "snippets": []
+      "notes": []
     },
     {
       "id": "flock",
@@ -166,7 +166,7 @@
       "end_ms": 8000,
       "transcript": [],
       "links": [],
-      "snippets": []
+      "notes": []
     },
     {
       "id": "poster-3",
@@ -176,7 +176,7 @@
       "end_ms": 12000,
       "transcript": [],
       "links": [],
-      "snippets": []
+      "notes": []
     }
   ],
   "files": [

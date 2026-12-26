@@ -9,7 +9,7 @@ WebVideo mixes speech, sound effects, and background music through one unified `
 
 ## Speech and sound effects (`kind: "speech" | "sfx"`)
 
-Each entry in `audio[]` defaults to `kind: "speech"` (or set `kind: "sfx"` for sound effects) and requires `start_ms` and `end_ms`:
+Each entry in `audio[]` defaults to `kind: "speech"` (or set `kind: "sfx"` for sound effects) and requires `start_ms` and `end_ms` (`duration_ms` is optional and falls back to `end_ms - start_ms` / decoded audio duration):
 
 ```json
 {
@@ -37,7 +37,7 @@ Each entry in `audio[]` defaults to `kind: "speech"` (or set `kind: "sfx"` for s
 
 ## Background music & automatic ducking (`kind: "music"`)
 
-Place one or more `kind: "music"` clips in `audio[]` for full-video scores, multi-act beds, or branch-specific tracks. On `kind: "music"`, `start_ms` defaults to `0`, `end_ms` defaults to `duration_ms`, and `loop` defaults to `true`:
+Place one or more `kind: "music"` clips in `audio[]` for full-video scores, multi-act beds, or branch-specific tracks. On `kind: "music"`, `start_ms` defaults to `0`, `end_ms` defaults to `manifest.duration_ms` (`duration_ms` is required only when `end_ms` is omitted), and `loop` defaults to `true`:
 
 ```json
 "audio": [
@@ -67,7 +67,7 @@ Set `continue_on_pause: true` on a `kind: "music"` clip so it keeps playing at p
 
 ## Multi-track captions (`captions[]`)
 
-Provide inline `cues[]`, an external WebVTT `vtt` path resolved relative to the active manifest, or both (non-empty inline `cues[]` take precedence). A [chapter transcript](/navigation) supplies searchable text in the Companion independently of captions.
+Provide inline `cues[]`, an external WebVTT `src` path resolved relative to the active manifest, or both (at least one of `src` or `cues` is required; non-empty inline `cues[]` take precedence, and cue `index` is optional). A [chapter transcript](/navigation) supplies searchable text in the Companion independently of captions.
 
 ```json
 "captions": [
@@ -75,7 +75,7 @@ Provide inline `cues[]`, an external WebVTT `vtt` path resolved relative to the 
     "lang": "en",
     "label": "English",
     "default": true,
-    "vtt": "assets/captions.en.vtt"
+    "src": "assets/captions.en.vtt"
   }
 ]
 ```

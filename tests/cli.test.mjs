@@ -121,7 +121,7 @@ test('--watch hot reloads paused/playing edits, same-path assets, shorter timeli
     viewport: { width: 1280, height: 720 },
     duration_ms: durationMs,
     chapters: [
-      { id: 'c1', index: 1, title, start_ms: 0, end_ms: durationMs, transcript: [], snippets: [], links: [] },
+      { id: 'c1', index: 1, title, start_ms: 0, end_ms: durationMs, transcript: [], notes: [], links: [] },
     ],
     visuals: [
       {
