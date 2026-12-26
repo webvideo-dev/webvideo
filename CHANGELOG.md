@@ -1,5 +1,14 @@
 # WebVideo changelog
 
+## 1.11.0
+
+- fix(docs,examples): align README prose and studio-genie effect pixel units with 1080p baseline (#205)
+- feat(player,bundle): align cuts clock & ducking, locale switching & bundling, and spec math (#199) (#204)
+- feat(bridge)!: harden HTML bridge target-origin scoping, opaque sandboxes, and unit/field parity (#199) (#203)
+- feat(stage)!: standardize 1080p units, stage geometry, UV crop, terminal hold, and redact z-order (#199) (#202)
+- feat(player): add 64px iOS Safari scroll runway and auto-fading fullscreen swipe hint (#200)
+- feat(schema)!: simplify v1 manifest schema, validators, and Companion naming (#199) (#201)
+
 ## 1.10.2
 
 - feat(player): overlaid transparent control bar and iOS Safari edge-to-edge fullscreen (#198)
