@@ -64,7 +64,7 @@ export interface CompanionController {
     refsByChapter?: ReadonlyMap<string, readonly PreparedRevealReference[]>,
   ): void;
   reveal(options: CompanionRevealOptions): void;
-  setActiveTime(elapsedMs: number, playing?: boolean): void;
+  setActiveTime(elapsedMs: number, playing?: boolean, holdEndMs?: number): void;
   setVisible?(visible: boolean): void;
   setTab(tab: CompanionTab): void;
   getTab(): CompanionTab;
@@ -701,6 +701,7 @@ export function mountCompanionPanel(
   let activeTab: CompanionTab = 'transcript';
   let query = '';
   let currentMs = 0;
+  let currentHoldEndMs: number | undefined;
   let panelVisible = false;
   let pendingHighlight = false;
   let autoFollow = true;
@@ -888,7 +889,7 @@ export function mountCompanionPanel(
   }
 
   function getActiveChapter(): WebVideoChapter | undefined {
-    return findContainingChapterAt(chapters, currentMs);
+    return findContainingChapterAt(chapters, currentMs, currentHoldEndMs);
   }
 
   function scrollActiveWordIntoView(force = false): void {
@@ -1576,8 +1577,9 @@ export function mountCompanionPanel(
         }
       }
     },
-    setActiveTime(elapsedMs: number, playing = false) {
+    setActiveTime(elapsedMs: number, playing = false, holdEndMs?: number) {
       currentMs = elapsedMs;
+      currentHoldEndMs = holdEndMs;
       if (!panelVisible) {
         pendingHighlight = true;
         return;

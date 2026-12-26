@@ -210,7 +210,7 @@
         "x": { "type": "number", "minimum": -1, "maximum": 2 },
         "y": { "type": "number", "minimum": -1, "maximum": 2 },
         "crop": { "$ref": "#/definitions/NormalizedBox" },
-        "radius": { "type": "number", "minimum": 0, "maximum": 0.5 },
+        "corner_radius": { "type": "number", "minimum": 0 },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
         "scale": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
         "rotation_deg": { "type": "number", "minimum": -3600, "maximum": 3600 },
@@ -269,7 +269,7 @@
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
         "fit": { "type": "string", "enum": ["contain", "cover"] },
         "crop": { "$ref": "#/definitions/NormalizedBox" },
-        "radius": { "type": "number", "minimum": 0, "maximum": 0.5 },
+        "corner_radius": { "type": "number", "minimum": 0 },
         "shadow": { "type": "boolean" },
         "background": { "$ref": "#/definitions/HexColor" },
         "blend": { "$ref": "#/definitions/BlendMode" },
@@ -339,7 +339,7 @@
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
         "fit": { "type": "string", "enum": ["contain", "cover"] },
         "crop": { "$ref": "#/definitions/NormalizedBox" },
-        "radius": { "type": "number", "minimum": 0, "maximum": 0.5 },
+        "corner_radius": { "type": "number", "minimum": 0 },
         "shadow": { "type": "boolean" },
         "background": { "$ref": "#/definitions/HexColor" },
         "blend": { "$ref": "#/definitions/BlendMode" },
@@ -387,7 +387,7 @@
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
         "fit": { "type": "string", "enum": ["contain", "cover"] },
         "crop": { "$ref": "#/definitions/NormalizedBox" },
-        "radius": { "type": "number", "minimum": 0, "maximum": 0.5 },
+        "corner_radius": { "type": "number", "minimum": 0 },
         "shadow": { "type": "boolean" },
         "background": { "$ref": "#/definitions/HexColor" },
         "blend": { "$ref": "#/definitions/BlendMode" },
@@ -424,7 +424,7 @@
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
         "fit": { "type": "string", "enum": ["contain", "cover"] },
         "crop": { "$ref": "#/definitions/NormalizedBox" },
-        "radius": { "type": "number", "minimum": 0, "maximum": 0.5 },
+        "corner_radius": { "type": "number", "minimum": 0 },
         "shadow": { "type": "boolean" },
         "background": { "$ref": "#/definitions/HexColor" },
         "blend": { "$ref": "#/definitions/BlendMode" },
@@ -469,7 +469,7 @@
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
         "fit": { "type": "string", "enum": ["contain", "cover"] },
         "crop": { "$ref": "#/definitions/NormalizedBox" },
-        "radius": { "type": "number", "minimum": 0, "maximum": 0.5 },
+        "corner_radius": { "type": "number", "minimum": 0 },
         "shadow": { "type": "boolean" },
         "background": { "$ref": "#/definitions/HexColor" },
         "blend": { "$ref": "#/definitions/BlendMode" },
@@ -627,6 +627,14 @@
         "y": { "type": "number", "minimum": 0, "maximum": 0.5 }
       }
     },
+    "CameraTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["box"],
+      "properties": {
+        "box": { "$ref": "#/definitions/NormalizedBox" }
+      }
+    },
     "CameraMove": {
       "type": "object",
       "additionalProperties": false,
@@ -636,7 +644,7 @@
         "start_ms": { "type": "number", "minimum": 0 },
         "end_ms": { "type": "number", "minimum": 0 },
         "visual": { "type": "string", "minLength": 1 },
-        "target": { "$ref": "#/definitions/EffectTarget" },
+        "target": { "$ref": "#/definitions/CameraTarget" },
         "padding": { "$ref": "#/definitions/Padding" },
         "transition_ms": { "type": "number", "minimum": 0 },
         "easing": { "$ref": "#/definitions/Easing" }
@@ -768,7 +776,7 @@
             "color": { "$ref": "#/definitions/HexColor" },
             "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
             "blend": { "type": "string", "enum": ["source-over", "darken"] },
-            "radius": { "type": "number", "minimum": 0 },
+            "corner_radius": { "type": "number", "minimum": 0 },
             "padding": { "$ref": "#/definitions/Padding" },
             "bottom_border": {
               "type": "object",
@@ -831,7 +839,7 @@
             "color": { "$ref": "#/definitions/HexColor" },
             "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
             "shape": { "type": "string", "enum": ["rounded-rect", "ellipse"] },
-            "radius": { "type": "number", "minimum": 0 },
+            "corner_radius": { "type": "number", "minimum": 0 },
             "softness": { "type": "number", "minimum": 0 },
             "padding": { "$ref": "#/definitions/Padding" }
           }
@@ -948,7 +956,7 @@
             "width": { "type": "number", "exclusiveMinimum": 0 },
             "style": { "type": "string", "enum": ["solid", "dashed", "brackets"] },
             "shape": { "type": "string", "enum": ["rounded-rect", "ellipse"] },
-            "radius": { "type": "number", "minimum": 0 },
+            "corner_radius": { "type": "number", "minimum": 0 },
             "padding": { "$ref": "#/definitions/Padding" },
             "draw_ms": { "type": "number", "minimum": 0 }
           }
@@ -999,12 +1007,12 @@
               "minItems": 1,
               "items": { "$ref": "#/definitions/EffectTarget" }
             },
-            "mode": { "type": "string", "enum": ["blur", "solid", "pixelate"] },
+            "mode": { "type": "string", "enum": ["blur", "solid", "pattern"] },
             "blur": { "type": "number", "exclusiveMinimum": 0 },
             "color": { "$ref": "#/definitions/HexColor" },
             "label": { "type": "string" },
             "padding": { "$ref": "#/definitions/Padding" },
-            "radius": { "type": "number", "minimum": 0 },
+            "corner_radius": { "type": "number", "minimum": 0 },
             "opacity": { "type": "number", "minimum": 0, "maximum": 1 }
           }
         },

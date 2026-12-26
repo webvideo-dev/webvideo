@@ -91,7 +91,7 @@ const PLAYER_CSP = [
   "base-uri 'self'",
 ].join('; ')
 
-async function playerPage(folder, title, script, manifest, viewport = { width: 1280, height: 720 }, noindex = false, meta = {}) {
+async function playerPage(folder, title, script, manifest, viewport = { width: 1920, height: 1080 }, noindex = false, meta = {}) {
   await mkdir(folder, { recursive: true })
   const aspect = `${viewport.width} / ${viewport.height}`
   const safeTitle = escapeAttr(title)

@@ -24,7 +24,7 @@ Place layers in a [normalized box](/format#normalized-coordinates-spaces) relati
 - **`space: "stage"`** *(default)*: Pans and zooms with scheduled `camera[]` moves.
 - **`space: "frame"`**: Stays pinned to the viewport frame (titles, corner logos, HUD overlays, picture-in-picture).
 
-Use `z` to control stacking order within each space, `fit: "contain" | "cover"` to frame media, `crop` for normalized source cropping, `radius` (`0..0.5`, where `0.5` rounds a square into a circle), and `shadow: true` for depth.
+Use `z` to control stacking order within each space, `fit: "contain" | "cover"` to frame media, `crop` for normalized intrinsic source UV cropping (applied prior to `fit` so a cropped sub-region fits cleanly inside `box` using its own cropped aspect ratio), `corner_radius` (`>= 0` in `1080p`-reference pixels), and `shadow: true` for depth.
 
 Numeric `z` values (including fractional values and values above `999`) preserve exact stacking order within each space, with document order breaking equal-`z` ties; bound effects sit directly above their visual, and stage-wide effects always composite above all stage visuals and below `space: "frame"` layers. HTML views reflow inside their iframe—handle fitting and cropping in the view’s CSS because the player does not apply `fit` or `crop` to HTML.
 
@@ -42,16 +42,16 @@ Layers map directly onto hardware-accelerated CSS compositing:
   "space": "frame",
   "z": 30,
   "box": { "x": 0.06, "y": 0.66, "width": 0.34, "height": 0.08 },
-  "radius": 0.48,
-  "backdrop_blur": 12,
+  "corner_radius": 40,
+  "backdrop_blur": 18,
   "blend": "normal",
   "filter": { "brightness": 1.05, "contrast": 1.05 }
 }
 ```
 
 - **`blend`**: `"normal"`, `"multiply"`, `"screen"`, `"overlay"`, `"darken"`, `"lighten"`, `"plus-lighter"`.
-- **`filter`**: `{ blur, brightness, contrast, saturate, grayscale }`.
-- **`backdrop_blur`**: Frosted-glass blur radius in pixels behind translucent layers.
+- **`filter`**: `{ blur, brightness, contrast, saturate, grayscale }` (`blur` in `1080p`-reference pixels).
+- **`backdrop_blur`**: Frosted-glass blur radius in `1080p`-reference pixels behind translucent layers.
 - **`mask`**: Alpha mask mapped to CSS `mask-image`:
   - `{ "kind": "radial", "cx": 0.5, "cy": 0.5, "inner": 0.35, "outer": 0.75, "invert": false }`
   - `{ "kind": "linear", "angle_deg": 180, "start": 0.2, "end": 0.9, "invert": false }`
@@ -61,7 +61,7 @@ Layers map directly onto hardware-accelerated CSS compositing:
 
 Every layer supports `enter` and `exit` transitions (`kind`: `"fade"`, `"scale"`, `"slide-up"`, `"slide-down"`, `"slide-left"`, `"slide-right"`, `"wipe-right"`, `"wipe-left"`, `"wipe-down"`, `"wipe-up"`, `"blur"`; `duration_ms`; optional `easing`).
 
-For continuous motion, add `motion.keyframes[]` with `"interpolation": "linear"` or Catmull-Rom `"smooth"`. Keyframes animate `box`, `x`, `y`, `crop`, `radius`, `opacity`, `scale`, `rotation_deg`, and `blur` (for deterministic rack-focus pulls).
+For continuous motion, add `motion.keyframes[]` with `"interpolation": "linear"` or Catmull-Rom `"smooth"`. Keyframes animate `box`, `x`, `y`, `crop`, `corner_radius`, `opacity`, `scale`, `rotation_deg`, and `blur` (for deterministic rack-focus pulls).
 
 `easing` across `motion.keyframes[]`, `camera[]`, and `enter`/`exit` accepts:
 - Named curves: `"linear"`, `"ease-in"`, `"ease-out"`, `"ease-in-out"`, `"spring"`
@@ -73,11 +73,11 @@ Set `parent` to the `id` of another visual in the same `space` to inherit its ev
 
 ## External HTTPS media URLs
 
-Passive media layers (`video`, `image`, `svg`, `mask.src`, `audio[]`, and `captions[].vtt`) accept direct `https://` URLs in addition to relative bundle paths:
+Passive media layers (`video`, `image`, `svg`, `mask.src`, `audio[]`, and `captions[].src`) accept direct `https://` URLs in addition to relative bundle paths:
 
 - **Direct media files over HTTPS**: Point `kind: "video"` `src` directly at a browser-playable `MP4` or `WebM` file hosted on S3, CloudFront, R2, or any CDN (not an HTML watch page).
 - **HTTP `Range` (`206 Partial Content`)**: Required on the media host so scrubbing, `cuts[]`, and `segments[]` seek accurately without downloading the entire file first.
-- **CORS for `fetch()`-loaded assets**: External `audio[].src` and `captions[].vtt` URLs require `Access-Control-Allow-Origin` headers on the media host. External `video`, `image`, and `svg` layers play without CORS unless the player runs in same-origin-only mode.
+- **CORS for `fetch()`-loaded assets**: External `audio[].src` and `captions[].src` URLs require `Access-Control-Allow-Origin` headers on the media host. External `video`, `image`, and `svg` layers play without CORS unless the player runs in same-origin-only mode.
 - **Buffering & error handling**: `@webvideo/player` pauses the master clock and Web Audio while a remote `<video>` buffers (`waiting` → `canplay`) so overlays, captions, and audio do not drift ahead, and displays a clear error notice if the remote video fails to load.
 - **Offline bundle tradeoff**: `files[]` tracks local bundle files only. Set `"meta": { "offline": false }` on manifests that depend on external URLs.
 

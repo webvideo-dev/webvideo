@@ -480,8 +480,8 @@
       ],
       "color": "#ff9c36",
       "opacity": 0.95,
-      "radius": 7,
-      "glow": 18,
+      "radius": 10.5,
+      "glow": 27,
       "trail_ms": 480,
       "interpolation": "smooth"
     },
@@ -545,7 +545,7 @@
       "color": "#040912",
       "opacity": 0.62,
       "shape": "rounded-rect",
-      "radius": 20,
+      "corner_radius": 30,
       "softness": 0.08
     },
     {
@@ -567,8 +567,8 @@
       },
       "color": "#ffd493",
       "opacity": 0.9,
-      "width": 4,
-      "offset": 3
+      "width": 6,
+      "offset": 4.5
     },
     {
       "id": "definition",

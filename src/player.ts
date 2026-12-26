@@ -15,6 +15,7 @@ import {
   getChapterIndex,
   getCutIntervalContaining,
   getCutTotalDuration,
+  isIntervalActive,
   isTimeInCutIntervals,
   resolveActiveCompanionCueAt,
   resolveCutIntervals,
@@ -102,7 +103,7 @@ html.wv-pseudo-fs:not(.wv-mobile-browser), html.wv-pseudo-fs:not(.wv-mobile-brow
 .wv-layer.wv-interactive { pointer-events:auto }
 .wv-layer > iframe, .wv-layer-crop > img, .wv-layer-crop > video { display:block; width:100%; height:100%; border:0 }
 .wv-layer > iframe { color-scheme:normal }
-.wv-layer-crop { position:absolute; inset:0; overflow:hidden }
+.wv-layer-crop { position:absolute; left:0; top:0; width:100%; height:100%; overflow:hidden }
 .wv-effect-canvas { position:absolute; pointer-events:none; top:0; left:0; width:100%; height:100%; transform-origin:center center }
 #wv-stage-effects, .wv-stage-effects { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 #wv-captions { position:absolute; left:50%; bottom:max(16px,calc(env(safe-area-inset-bottom,0px) + 10px)); transform:translateX(-50%); max-width:88%; padding:6px 14px; border-radius:8px; background:rgba(11,15,25,0.82); color:#f8fafc; font:500 clamp(13px,1.8vw,19px)/1.4 system-ui,sans-serif; text-align:center; pointer-events:none; z-index:50; backdrop-filter:blur(4px); transition:bottom .25s ease }
@@ -2024,7 +2025,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     return undefined;
   }
 
-  function renderCaptions(nowMs: number): void {
+  function renderCaptions(nowMs: number, holdEndMs?: number): void {
     const tracks = manifest.captions ?? [];
     if (!captionsEnabled || tracks.length === 0) {
       if (!lastCaptionHidden) {
@@ -2035,7 +2036,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
     const track: WebVideoCaptionTrack = tracks.find(t => t.lang === selectedCaptionLang) ?? tracks[0];
     const cues = resolveTrackCues(track);
-    const cue = (cues ?? []).find(c => nowMs >= c.start_ms && nowMs < c.end_ms);
+    const cue = (cues ?? []).find(c => isIntervalActive(c.start_ms, c.end_ms, nowMs, holdEndMs));
     if (!cue) {
       if (!lastCaptionHidden) {
         lastCaptionHidden = true;
@@ -2152,10 +2153,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function renderFrame(nowMs: number, isSeek: boolean): void {
-    // Hold the final frame when playback reaches the end instead of dropping to a blank stage
+    // Hold the final frame at exact endBoundary instead of dropping to a blank stage
     const lastCutEnd = activeCutIntervals.length > 0 ? activeCutIntervals[activeCutIntervals.length - 1].endMs : manifest.duration_ms;
     const endBoundary = Math.min(manifest.duration_ms, lastCutEnd);
-    const visualNowMs = nowMs >= endBoundary ? Math.max(0, endBoundary - 1) : nowMs;
+    const holdEndMs = endBoundary > 0 && nowMs >= endBoundary ? endBoundary : undefined;
+    const visualNowMs = holdEndMs ?? Math.max(0, nowMs);
 
     const mediaPlaying = playing && !waitingForAudio && !scrubDragging;
     const wasPlaying = mediaPlaying;
@@ -2164,9 +2166,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     // If an interaction pause rewound and paused playback synchronously, pause() already rendered the updated clock
     if (wasPlaying && !playing) return;
     if (wasWaitingForVideo && waitingForVideo) rootStage?.holdForBuffering();
-    renderCaptions(visualNowMs);
+    renderCaptions(visualNowMs, holdEndMs);
     scrubber.update(nowMs, manifest.duration_ms, manifest.chapters, activeCutIntervals, activePauseMarkers);
-    companion.setActiveTime(visualNowMs, mediaPlaying && !waitingForVideo);
+    companion.setActiveTime(visualNowMs, mediaPlaying && !waitingForVideo, holdEndMs);
     if (!waitingForAudio && !waitingForVideo && !scrubDragging) syncCompanionCues(nowMs, isSeek);
     const displayElapsedMs = activeCutIntervals.length > 0 ? sourceToCutTime(activeCutIntervals, nowMs) : nowMs;
     const displayTotalMs = activeCutIntervals.length > 0 ? getCutTotalDuration(activeCutIntervals) : manifest.duration_ms;

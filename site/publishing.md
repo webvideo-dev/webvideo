@@ -104,7 +104,7 @@ By default, a self-hosted player page accepts `?url=...` and external HTTPS reso
 <script type="module" src="./player.js"></script>
 ```
 
-- **`data-same-origin="true"`** restricts manifests, `?url=` parameters, localized manifests, nested `kind: "webvideo"` layers, HTML views, posters, thumbnails, media, audio, VTT captions, and fonts to `location.origin`, and rejects HTTP redirects (`redirect: 'manual'`) on fetched manifests, captions, and Web Audio buffers. Ordinary user-activated outbound links still work.
+- **`data-same-origin="true"`** restricts manifests, `?url=` parameters, localized manifests, nested `kind: "webvideo"` layers, HTML views, posters, thumbnails, media, audio, and VTT captions to `location.origin`, and rejects HTTP redirects (`redirect: 'manual'`) on fetched manifests, captions, and Web Audio buffers. Ordinary user-activated outbound links still work.
 - **`data-lock-bundle="true"`** keeps the page bound to `data-bundle` and rejects `?url=` overrides before loading.
 - **`data-share-url="false"`** omits `shareUrl` from outbound `webvideo:context` bridge messages delivered to `kind: "html"` views (see [HTML views & bridge](/html-views)).
 - Pair these attributes with a matching `Content-Security-Policy` (`default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'`) to enforce the same boundary on media elements and HTML view subresources. `style-src 'self' 'unsafe-inline'` is required for the player’s injected stylesheet and dynamic layer transforms, and `script-src 'self' 'unsafe-inline'` covers the packaged `index.html` theme bootstrap script and inline scripts in same-origin HTML views (use nonces or hashes in `script-src` if your custom host removes inline scripts).
@@ -164,8 +164,8 @@ For social crawlers that skip JavaScript, include static Open Graph and Twitter 
 <meta property="og:description" content="Interactive Three.js WebVideo synchronized on one master clock.">
 <meta property="og:url" content="https://example.com/my-video/">
 <meta property="og:image" content="https://example.com/my-video/poster.jpg">
-<meta property="og:image:width" content="1280">
-<meta property="og:image:height" content="720">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="2,400 Drone Show">
 <meta name="twitter:description" content="Interactive Three.js WebVideo synchronized on one master clock.">

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chapter, manifest } from './helpers/fixtures.mjs';
+import { defaultViewport } from '../dist/contracts.js';
 import {
   buildDashedRevealPattern,
   computeCalloutLayout,
@@ -16,12 +17,13 @@ import {
   sampleCursorPosition,
   sampleLaserPosition,
 } from '../dist/effects.js';
-import { prepareTimeline } from '../dist/timeline.js';
+import { findContainingChapterAt, prepareTimeline } from '../dist/timeline.js';
 import { parseWebVtt } from '../dist/vtt.js';
 import {
   resolveSubVideoNesting,
   collectCrossedCompanionCues,
   resolveActiveCompanionCueAt,
+  computeCroppedMediaLayout,
   computeLayerStackOrder,
   evaluateAudioClipGain,
   evaluateAudioClipPan,
@@ -32,11 +34,14 @@ import {
   evaluateVisualState,
   findTriggeredInteractionPause,
   isAudibleSpeechClip,
+  isIntervalActive,
   mapChildTimeToParent,
+  projectBoxThroughVisualState,
   projectChapterSlicesForCut,
   projectChildSpeechWindows,
   resolveCutIntervals,
   snapSourceTimeToCut,
+  stageReferenceScale,
   computeAudioClipBufferOffsetSec,
   cutToSourceTime,
   evaluateMusicClipPauseGain,
@@ -304,11 +309,11 @@ test('nested kind: "webvideo" clock/cut mapping, cycle leaf-cutoff, depth cap, a
   assert.equal(c1.active, true);
   assert.equal(c1.timeMs, 9000);
 
-  // Beyond total cut duration (7000ms): holds final frame of last interval (11999ms) and stops playing
+  // Beyond total cut duration (7000ms): holds final frame of last interval at exact 12000ms and stops playing
   const cEnd = evaluateSubVideoClock(layer, 8000, true, 1, 15000, cutIntervals);
   assert.equal(cEnd.active, false);
   assert.equal(cEnd.playing, false);
-  assert.equal(cEnd.timeMs, 11999);
+  assert.equal(cEnd.timeMs, 12000);
 
   // Reverse mapping child time -> parent time (for interactions & webvideo:navigate)
   assert.equal(mapChildTimeToParent(layer, 2000, cutIntervals), 2000);
@@ -381,7 +386,7 @@ test('cut projection, gap seeking and chapter jumps agree on included source tim
   assert.equal(sourceToCutTime(intervals, 62000), 12000);
   assert.equal(cutToSourceTime(intervals, 12000), 62000);
   assert.deepEqual(snapSourceTimeToCut(intervals, 25000), { timeMs: 60000, ended: false });
-  assert.deepEqual(snapSourceTimeToCut(intervals, 95000), { timeMs: 89999, ended: true });
+  assert.deepEqual(snapSourceTimeToCut(intervals, 95000), { timeMs: 90000, ended: true });
   assert.equal(firstIncludedTimeForChapter(intervals, { start_ms: 0, end_ms: 15250 }), 5250);
   assert.equal(firstIncludedTimeForChapter(intervals, { start_ms: 20000, end_ms: 40000 }), undefined);
   assert.equal(firstIncludedTimeForChapter(intervals, { start_ms: 15250, end_ms: 60000 }), undefined);
@@ -910,8 +915,9 @@ test('keys step resolution, dimension labels, and loupe/dimension target registr
   assert.equal(edgeClamped.sx, 0, 'Source crop must clamp to >= 0 at left edge');
   assert.ok(edgeClamped.dx > 0, 'Destination x must shift proportionally when source crop is clamped');
 
-  // Fit-then-crop order matches stage.ts: 2000x1000 image in 1000x1000 box with contain + crop {0,0,0.5,1} -> focal y=0.375 samples source y=250
-  const fitThenCrop = computeLoupeDrawRects(
+  // Intrinsic UV crop-then-fit order matches stage.ts: 2000x1000 image cropped to {0,0,0.5,1} is 1000x1000 (1:1),
+  // which fills 1000x1000 box under contain with zero letterboxing -> focal (0.25, 0.375) samples source (250, 375)
+  const cropThenFit = computeLoupeDrawRects(
     1000,
     1000,
     { x: 0.25, y: 0.375 },
@@ -925,9 +931,10 @@ test('keys step resolution, dimension labels, and loupe/dimension target registr
       crop: { x: 0, y: 0, width: 0.5, height: 1 },
     },
   );
-  assert.ok(fitThenCrop);
-  assert.ok(Math.abs(fitThenCrop.sy + fitThenCrop.sh / 2 - 250) < 1e-6, `Expected center sy=250, got ${fitThenCrop.sy + fitThenCrop.sh / 2}`);
-  assert.ok(Math.abs(fitThenCrop.sh - 200) < 1e-6, `Expected sh=200, got ${fitThenCrop.sh}`);
+  assert.ok(cropThenFit);
+  assert.ok(Math.abs(cropThenFit.sx + cropThenFit.sw / 2 - 250) < 1e-6, `Expected center sx=250, got ${cropThenFit.sx + cropThenFit.sw / 2}`);
+  assert.ok(Math.abs(cropThenFit.sy + cropThenFit.sh / 2 - 375) < 1e-6, `Expected center sy=375, got ${cropThenFit.sy + cropThenFit.sh / 2}`);
+  assert.ok(Math.abs(cropThenFit.sh - 100) < 1e-6, `Expected sh=100, got ${cropThenFit.sh}`);
 
   // Stage-level loupe with visual motion offset, scale=2, and rotationDeg=90
   const invRot = invertVisualPoint(
@@ -962,4 +969,164 @@ test('keys step resolution, dimension labels, and loupe/dimension target registr
   // 200px lens at zoom=2 over scale=2 visual samples 200/(2*2) = 50 source px centered at (500, 500)
   assert.ok(Math.abs(scaledLoupe.sw - 50) < 1e-6);
   assert.ok(Math.abs(scaledLoupe.sx + scaledLoupe.sw / 2 - 500) < 1e-6);
+});
+
+test('projectBoxThroughVisualState projects camera.visual targets through offset, scale, and rotationDeg', () => {
+  // Visual centered at (0.5, 0.5), size 0.4x0.4 on a 1:1 stage, scaled 2x and rotated 90deg CW
+  // Visual-local box x=[0.5, 1.0], y=[0.25, 0.75] -> local center (0.75, 0.5) is +0.1 right of visual center.
+  // After scale=2 -> +0.2 right; after 90deg CW -> +0.2 down => stage center (0.5, 0.7),
+  // local size 0.2x0.2 scaled 2x = 0.4x0.4 => x=[0.3, 0.7], y=[0.5, 0.9]
+  const vs = {
+    box: { x: 0.25, y: 0.25, width: 0.4, height: 0.4 },
+    offsetX: 0.05,
+    offsetY: 0.05,
+    scale: 2,
+    rotationDeg: 90,
+  };
+  const projSquare = projectBoxThroughVisualState({ x: 0.5, y: 0.25, width: 0.5, height: 0.5 }, vs, 1);
+  assert.ok(Math.abs(projSquare.x - 0.3) < 1e-6);
+  assert.ok(Math.abs(projSquare.y - 0.5) < 1e-6);
+  assert.ok(Math.abs(projSquare.width - 0.4) < 1e-6);
+  assert.ok(Math.abs(projSquare.height - 0.4) < 1e-6);
+
+  // Non-square 16:9 stage: 45deg rotation produces a tight axis-aligned bounding box around the 4 rotated corners
+  const aspect = 16 / 9;
+  const proj45 = projectBoxThroughVisualState(
+    { x: 0, y: 0, width: 1, height: 1 },
+    { box: { x: 0.4, y: 0.4, width: 0.2, height: 0.2 }, offsetX: 0, offsetY: 0, scale: 1.5, rotationDeg: 45 },
+    aspect,
+  );
+  const expectedHalfPxX = (0.1 * 1.5 * aspect * Math.SQRT1_2 + 0.1 * 1.5 * Math.SQRT1_2) / aspect;
+  const expectedHalfY = 0.1 * 1.5 * aspect * Math.SQRT1_2 + 0.1 * 1.5 * Math.SQRT1_2;
+  assert.ok(Math.abs(proj45.x + proj45.width / 2 - 0.5) < 1e-6);
+  assert.ok(Math.abs(proj45.y + proj45.height / 2 - 0.5) < 1e-6);
+  assert.ok(Math.abs(proj45.width - expectedHalfPxX * 2) < 1e-6);
+  assert.ok(Math.abs(proj45.height - expectedHalfY * 2) < 1e-6);
+});
+
+test('computeCroppedMediaLayout slices intrinsic source UV coordinates prior to fit', () => {
+  // 1000x1000 square source cropped to 1000x500 (2:1 landscape) inside a 1600x900 (16:9) box under contain:
+  // must fit to full 1600x800 centered vertically (y=50), never letterboxing horizontally!
+  const layout = computeCroppedMediaLayout(1600, 900, 1000, 1000, 'contain', { x: 0, y: 0.25, width: 1, height: 0.5 });
+  assert.ok(Math.abs(layout.cropBoxX - 0) < 1e-6);
+  assert.ok(Math.abs(layout.cropBoxY - 50) < 1e-6);
+  assert.ok(Math.abs(layout.cropBoxW - 1600) < 1e-6);
+  assert.ok(Math.abs(layout.cropBoxH - 800) < 1e-6);
+  assert.ok(Math.abs(layout.mediaW - 1600) < 1e-6);
+  assert.ok(Math.abs(layout.mediaH - 1600) < 1e-6);
+  assert.ok(Math.abs(layout.mediaX - 0) < 1e-6);
+  assert.ok(Math.abs(layout.mediaY - (-400)) < 1e-6);
+
+  // 1600x900 source cropped to 800x900 (8:9 portrait) inside 1600x900 box under contain:
+  // cropBox is 800x900 centered at x=400; full 1600x900 media shifted left by -400 inside cropBox
+  const narrow = computeCroppedMediaLayout(1600, 900, 1600, 900, 'contain', { x: 0.25, y: 0, width: 0.5, height: 1 });
+  assert.ok(Math.abs(narrow.cropBoxX - 400) < 1e-6);
+  assert.ok(Math.abs(narrow.cropBoxW - 800) < 1e-6);
+  assert.ok(Math.abs(narrow.cropBoxH - 900) < 1e-6);
+  assert.ok(Math.abs(narrow.mediaX - (-400)) < 1e-6);
+});
+
+test('1080p-reference baseline scales uniformly across 1080p, 4K, 360p, and 9:16 portrait viewports', () => {
+  assert.deepEqual(defaultViewport, { width: 1920, height: 1080 });
+  assert.equal(stageReferenceScale(1920, 1080), 1);
+  assert.equal(stageReferenceScale(1080, 1920), 1);
+  assert.equal(stageReferenceScale(3840, 2160), 2);
+  assert.ok(Math.abs(stageReferenceScale(640, 360) - 1 / 3) < 1e-6);
+
+  // Blur transition defaults to 24 in 1080p-reference px and corner_radius is unclamped >= 0
+  const layer = {
+    id: 'blur-card',
+    start_ms: 0,
+    end_ms: 2000,
+    corner_radius: 48,
+    enter: { kind: 'blur', duration_ms: 400 },
+    exit: { kind: 'blur', duration_ms: 400 },
+  };
+  const atStart = evaluateVisualState(layer, 0);
+  assert.equal(atStart.cornerRadius, 48);
+  assert.equal(atStart.blur, 24);
+  const atEnd = evaluateVisualState(layer, 2000);
+  assert.equal(atEnd.blur, 24);
+  assert.equal(atEnd.opacity, 0);
+});
+
+test('terminal hold keeps items ending at endBoundary active at exact t = endBoundary without -1ms freeze', () => {
+  // Exact endBoundary hold includes [0, 2000) and [1000, 2000) at t=2000, excludes [0, 1500) and [2000, 4000)
+  assert.equal(isIntervalActive(0, 2000, 2000, 2000), true);
+  assert.equal(isIntervalActive(1000, 2000, 2000, 2000), true);
+  assert.equal(isIntervalActive(0, 1500, 2000, 2000), false);
+  assert.equal(isIntervalActive(2000, 4000, 2000, 2000), false);
+  // Fractional sub-ms duration works cleanly
+  assert.equal(isIntervalActive(0, 0.5, 0.5, 0.5), true);
+
+  // Camera move ending at endBoundary remains active at exact endBoundary
+  const cam = evaluateCamera(
+    [{ id: 'c1', start_ms: 0, end_ms: 2000, target: { box: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 } }, padding: { x: 0, y: 0 } }],
+    2000,
+    m => m.target.box,
+    2000,
+  );
+  assert.equal(cam.scale, 2);
+
+  // Redact with out_ms=0 holds at exact endBoundary; chapter ending at cut endBoundary remains active
+  const rd = {
+    id: 'r1',
+    kind: 'redact',
+    start_ms: 0,
+    end_ms: 2000,
+    targets: [{ box: { x: 0.1, y: 0.1, width: 0.2, height: 0.1 } }],
+    mode: 'pattern',
+  };
+  assert.equal(resolveRedactRects([rd], 2000, () => undefined).length, 0);
+  assert.equal(resolveRedactRects([rd], 2000, () => undefined, 2000).length, 1);
+  assert.equal(resolveRedactRects([rd], 2000, () => undefined, 2000)[0].cornerRadius, 9);
+
+  const chs = [chapter('ch1', 0, 2000), chapter('ch2', 2000, 4000)];
+  assert.equal(findContainingChapterAt(chs, 2000, 2000)?.id, 'ch1');
+  assert.equal(findContainingChapterAt(chs, 2000)?.id, 'ch2');
+
+  // Contiguous video and sub-video playback segments meeting at cut endBoundary hold preceding segment's exact endpoint
+  const contiguousSegs = [
+    { start_ms: 0, end_ms: 1000, trim_start_ms: 0, rate: 1 },
+    { start_ms: 1000, end_ms: 2000, trim_start_ms: 10000, rate: 1 },
+  ];
+  const segWithoutHold = evaluateVideoSegmentTime(contiguousSegs, 0, 1000, false, 1, false, 1);
+  assert.equal(segWithoutHold.timeSec, 10);
+  const segAtCutEnd = evaluateVideoSegmentTime(contiguousSegs, 0, 1000, false, 1, false, 1, 1000);
+  assert.equal(segAtCutEnd.active, true);
+  assert.equal(segAtCutEnd.timeSec, 1);
+
+  const subAtCutEnd = evaluateSubVideoClock(
+    { start_ms: 0, end_ms: 2000, segments: contiguousSegs },
+    1000,
+    false,
+    1,
+    15000,
+    undefined,
+    1000,
+  );
+  assert.equal(subAtCutEnd.timeMs, 1000);
+
+  // Child with its own multi-segment cut also holds the preceding cut interval endpoint when parent holds at that boundary
+  const childCutIntervals = [{ startMs: 0, endMs: 1000 }, { startMs: 3000, endMs: 4000 }];
+  const subChildCutWithoutHold = evaluateSubVideoClock(
+    { start_ms: 0, end_ms: 2000 },
+    1000,
+    false,
+    1,
+    5000,
+    childCutIntervals,
+  );
+  assert.equal(subChildCutWithoutHold.timeMs, 3000);
+  const subChildCutAtParentHold = evaluateSubVideoClock(
+    { start_ms: 0, end_ms: 2000 },
+    1000,
+    false,
+    1,
+    5000,
+    childCutIntervals,
+    1000,
+  );
+  assert.equal(subChildCutAtParentHold.timeMs, 1000);
+  assert.equal(subChildCutAtParentHold.active, true);
 });

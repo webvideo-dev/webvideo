@@ -535,8 +535,8 @@
       "out_ms": 350,
       "color": "#fb923c",
       "opacity": 0.9,
-      "radius": 6,
-      "glow": 18,
+      "radius": 9,
+      "glow": 27,
       "trail_ms": 950,
       "interpolation": "smooth",
       "points": [
@@ -584,7 +584,7 @@
       },
       "color": "#fb923c",
       "opacity": 0.88,
-      "width": 6,
+      "width": 9,
       "curve": 0,
       "draw_ms": 450,
       "flow": {

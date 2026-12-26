@@ -5034,7 +5034,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
             start_ms: 0,
             end_ms: 2500,
             targets: [{ box: { x: 0.05, y: 0.85, width: 0.15, height: 0.06 } }],
-            mode: 'pixelate',
+            mode: 'pattern',
             color: '#000000',
           },
         ],
@@ -5722,5 +5722,342 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     assert.equal(result.wrapperInteractive, true);
     assert.equal(result.pillStillVisibleAfterStepNav, true);
     assert.equal(result.resumedPastPause, true);
+  });
+
+  test('intrinsic UV crop under fit:contain fits cropped aspect ratio without letterboxing', async t => {
+    const squareSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+      <rect width="1000" height="1000" fill="#ef4444"/>
+      <rect x="0" y="250" width="1000" height="500" fill="#22c55e"/>
+    </svg>`;
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        viewport: { width: 1920, height: 1080 },
+        duration_ms: 2000,
+        visuals: [
+          {
+            id: 'cropped',
+            kind: 'svg',
+            src: 'assets/square.svg',
+            start_ms: 0,
+            end_ms: 2000,
+            fit: 'contain',
+            crop: { x: 0, y: 0.25, width: 1, height: 0.5 },
+          },
+        ],
+      }),
+      files: { 'assets/square.svg': squareSvg },
+    });
+
+    const result = await run(async ({ win, get, until }) => {
+      await win.__webvideoReady;
+      await until(() => {
+        const img = get('.wv-layer-crop > img');
+        return img && img.complete && img.naturalWidth > 0 && img.style.position === 'absolute';
+      });
+      const layer = get('.wv-layer').getBoundingClientRect();
+      const cropEl = get('.wv-layer-crop').getBoundingClientRect();
+      const img = get('.wv-layer-crop > img');
+      return {
+        layerW: layer.width,
+        layerH: layer.height,
+        cropW: cropEl.width,
+        cropH: cropEl.height,
+        cropTopOffset: cropEl.top - layer.top,
+        imgTopPx: parseFloat(img.style.top),
+        imgHeightPx: parseFloat(img.style.height),
+      };
+    });
+
+    // 2:1 cropped sub-region of a 1:1 asset inside a 16:9 stage fills the full width (no horizontal letterbox!)
+    assert.ok(Math.abs(result.cropW - result.layerW) < 1.5, `Expected full width ${result.layerW}, got ${result.cropW}`);
+    assert.ok(Math.abs(result.cropW / result.cropH - 2) < 0.05, `Expected 2:1 cropped aspect, got ${result.cropW / result.cropH}`);
+    assert.ok(result.cropTopOffset > 0, 'Expected vertical centering margin above 2:1 crop in 16:9 box');
+    assert.ok(Math.abs(result.imgTopPx - (-result.imgHeightPx * 0.25)) < 1.5, 'Media offset must match -crop.y * mediaH');
+  });
+
+  test('1080p-reference scaling scales visual blurs, corner_radius, and PiP visual effects consistently across 1080p and 9:16 portrait', async t => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><rect width="100" height="100" fill="#1e293b"/></svg>';
+    const inspectViewport = async (vp) => {
+      const run = await openPlayer(t, browser, {
+        video: manifest({
+          viewport: vp,
+          duration_ms: 2000,
+          visuals: [
+            {
+              id: 'pip',
+              kind: 'svg',
+              src: 'assets/box.svg',
+              start_ms: 0,
+              end_ms: 2000,
+              box: { x: 0.5, y: 0.5, width: 0.25, height: 0.25 },
+              corner_radius: 24,
+              filter: { blur: 12 },
+              backdrop_blur: 18,
+              enter: { kind: 'blur', duration_ms: 400 },
+            },
+          ],
+          effects: [
+            {
+              id: 'pip-redact',
+              kind: 'redact',
+              visual: 'pip',
+              start_ms: 0,
+              end_ms: 2000,
+              targets: [{ box: { x: 0.1, y: 0.1, width: 0.8, height: 0.4 } }],
+              mode: 'blur',
+              blur: 18,
+              corner_radius: 12,
+            },
+          ],
+        }),
+        files: { 'assets/box.svg': svg },
+      });
+      return run(async ({ win, get, until }) => {
+        const ctrl = await win.__webvideoReady;
+        await until(() => Boolean(get('.wv-layer')) && Boolean(get('.wv-redact-box')));
+        const stage = get('#wv-stage').getBoundingClientRect();
+        const refScale = Math.min(stage.width, stage.height) / 1080;
+        // At t=0: enter blur adds 24 ref px on top of filter.blur 12 => 36 * refScale
+        const layerStart = get('.wv-layer');
+        const blurStart = parseFloat(/blur\(([\d.]+)px\)/.exec(layerStart.style.filter || '')?.[1] || '0');
+        const backdropBlur = parseFloat(/blur\(([\d.]+)px\)/.exec(layerStart.style.backdropFilter || '')?.[1] || '0');
+        const cornerRadius = parseFloat(layerStart.style.borderRadius || '0');
+        const rb = get('.wv-redact-box');
+        const redactBlur = parseFloat(/blur\(([\d.]+)px\)/.exec(rb.style.backdropFilter || '')?.[1] || '0');
+        const redactRadius = parseFloat(rb.style.borderRadius || '0');
+        ctrl.seek(500);
+        const blurSettled = parseFloat(/blur\(([\d.]+)px\)/.exec(layerStart.style.filter || '')?.[1] || '0');
+        return { refScale, blurStart, blurSettled, backdropBlur, cornerRadius, redactBlur, redactRadius };
+      });
+    };
+
+    for (const vp of [{ width: 1920, height: 1080 }, { width: 1080, height: 1920 }]) {
+      const m = await inspectViewport(vp);
+      assert.ok(Math.abs(m.blurStart - 36 * m.refScale) < 0.2, `${vp.width}x${vp.height} start blur mismatch: ${m.blurStart} vs ${36 * m.refScale}`);
+      assert.ok(Math.abs(m.blurSettled - 12 * m.refScale) < 0.2, `${vp.width}x${vp.height} settled blur mismatch`);
+      assert.ok(Math.abs(m.backdropBlur - 18 * m.refScale) < 0.2, `${vp.width}x${vp.height} backdrop_blur mismatch`);
+      assert.ok(Math.abs(m.cornerRadius - 24 * m.refScale) < 0.2, `${vp.width}x${vp.height} corner_radius mismatch`);
+      // PiP visual-bound redact uses full-stage refScale (NOT shrunk by PiP's 0.25x box height!)
+      assert.ok(Math.abs(m.redactBlur - 18 * m.refScale) < 0.2, `${vp.width}x${vp.height} PiP redact blur mismatch: ${m.redactBlur} vs ${18 * m.refScale}`);
+      assert.ok(Math.abs(m.redactRadius - 12 * m.refScale) < 0.2, `${vp.width}x${vp.height} PiP redact radius mismatch`);
+    }
+  });
+
+  test('terminal hold at exact t = duration_ms reaches 100% keyframe, exit transition, and webvideo:step.elapsedMs completion', async t => {
+    const viewHtml = `<!doctype html><html><body><script>
+      window.__lastElapsedMs = -1;
+      window.addEventListener('message', e => {
+        if (e.data && e.data.type === 'webvideo:step') {
+          window.__lastElapsedMs = e.data.elapsedMs;
+          parent.postMessage({ type: 'webvideo:applied', view: e.data.view, step: e.data.step }, '*');
+        }
+      });
+    </script></body></html>`;
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#38bdf8"/></svg>';
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        viewport: { width: 1920, height: 1080 },
+        duration_ms: 2000,
+        visuals: [
+          { id: 'v-html', kind: 'html', src: 'views/step.html', start_ms: 0, end_ms: 2000, z: 1 },
+          {
+            id: 'v-kf',
+            kind: 'svg',
+            src: 'assets/dot.svg',
+            start_ms: 0,
+            end_ms: 2000,
+            z: 2,
+            box: { x: 0, y: 0.4, width: 0.1, height: 0.1 },
+            motion: {
+              keyframes: [
+                { at_ms: 0, x: 0, opacity: 1 },
+                { at_ms: 2000, x: 0.5, opacity: 0.25 },
+              ],
+            },
+          },
+          {
+            id: 'v-exit',
+            kind: 'svg',
+            src: 'assets/dot.svg',
+            start_ms: 0,
+            end_ms: 2000,
+            z: 3,
+            exit: { kind: 'fade', duration_ms: 400 },
+          },
+        ],
+      }),
+      files: { 'views/step.html': viewHtml, 'assets/dot.svg': svg },
+    });
+
+    const result = await run(async ({ win, get, until }) => {
+      const ctrl = await win.__webvideoReady;
+      await until(() => Boolean(get('.wv-layer iframe')?.contentWindow?.__lastElapsedMs >= 0));
+      ctrl.seek(2000);
+      await until(() => get('.wv-layer iframe')?.contentWindow?.__lastElapsedMs === 2000);
+      const layers = [...win.document.querySelectorAll('#wv-stage-group > .wv-layer')];
+      const kfLayer = layers[1];
+      const exitLayer = layers[2];
+      return {
+        htmlElapsedMs: get('.wv-layer iframe').contentWindow.__lastElapsedMs,
+        kfDisplay: kfLayer.style.display,
+        kfOpacity: parseFloat(kfLayer.style.opacity),
+        exitOpacity: parseFloat(exitLayer.style.opacity),
+      };
+    });
+
+    assert.equal(result.htmlElapsedMs, 2000, 'webvideo:step must receive exact elapsedMs === duration_ms');
+    assert.equal(result.kfDisplay, 'block', 'Terminal visual ending at duration_ms must stay visible');
+    assert.ok(Math.abs(result.kfOpacity - 0.25) < 1e-4, `Keyframe at at_ms === duration_ms must reach 100%, got ${result.kfOpacity}`);
+    assert.equal(result.exitOpacity, 0, 'Exit transition ending at duration_ms must reach 0 opacity (100% complete)');
+  });
+
+  test('redact mode pattern and sibling effects[] z-order are respected while loupe still masks redactions', async t => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+      <rect width="1920" height="1080" fill="#0f172a"/>
+      <rect x="384" y="216" width="384" height="216" fill="#22c55e"/>
+    </svg>`;
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        viewport: { width: 1920, height: 1080 },
+        duration_ms: 2000,
+        visuals: [{ id: 'bg', kind: 'svg', src: 'assets/bg.svg', start_ms: 0, end_ms: 2000 }],
+        effects: [
+          {
+            id: 'hl-before',
+            kind: 'highlight',
+            visual: 'bg',
+            start_ms: 0,
+            end_ms: 2000,
+            in_ms: 0,
+            out_ms: 0,
+            target: { box: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 } },
+            color: '#ef4444',
+            opacity: 0.8,
+          },
+          {
+            id: 'rd-mid',
+            kind: 'redact',
+            visual: 'bg',
+            start_ms: 0,
+            end_ms: 2000,
+            targets: [{ box: { x: 0.2, y: 0.2, width: 0.2, height: 0.2 } }],
+            mode: 'pattern',
+            color: '#0f172a',
+          },
+          {
+            id: 'ol-after',
+            kind: 'outline',
+            visual: 'bg',
+            start_ms: 0,
+            end_ms: 2000,
+            in_ms: 0,
+            out_ms: 0,
+            target: { box: { x: 0.2, y: 0.2, width: 0.2, height: 0.2 } },
+            color: '#38bdf8',
+            opacity: 1,
+            width: 4.5,
+          },
+          {
+            id: 'loupe-after',
+            kind: 'loupe',
+            visual: 'bg',
+            start_ms: 0,
+            end_ms: 2000,
+            in_ms: 0,
+            out_ms: 0,
+            target: { box: { x: 0.25, y: 0.25, width: 0.1, height: 0.1 } },
+            zoom: 2,
+            radius: 120,
+            lens_offset: { x: 0.35, y: 0 },
+          },
+        ],
+      }),
+      files: { 'assets/bg.svg': svg },
+    });
+
+    const result = await run(async ({ win, get, until }) => {
+      await win.__webvideoReady;
+      await until(() => {
+        const nodes = [...win.document.querySelectorAll('#wv-stage-group > .wv-effect-canvas, #wv-stage-group > .wv-redact-layer')];
+        return nodes.length === 3 && nodes.every(n => n.style.display === 'block');
+      });
+      const children = [...win.document.querySelectorAll('#wv-stage-group > *')].filter(
+        el => el.classList.contains('wv-effect-canvas') || el.classList.contains('wv-redact-layer'),
+      );
+      const box = get('.wv-redact-box[data-effect-id="rd-mid"]');
+      const auxCanvas = children[2];
+      const ctx = auxCanvas.getContext('2d');
+      // Loupe lens sits at focal (0.3, 0.3) + offset (0.35, 0) = (0.65, 0.3); green target must be masked dark!
+      const lx = Math.round(0.65 * auxCanvas.width);
+      const ly = Math.round(0.3 * auxCanvas.height);
+      const px = ctx.getImageData(lx, ly, 1, 1).data;
+      return {
+        order: children.map(el => `${el.tagName}:${el.className}:${el.style.zIndex}`),
+        redactMode: box?.dataset.redactMode,
+        hasPatternSvg: decodeURIComponent(box?.style.backgroundImage || '').includes('<svg'),
+        loupeCenterGreen: px[1],
+      };
+    });
+
+    assert.equal(result.order.length, 3);
+    assert.ok(result.order[0].startsWith('CANVAS:wv-effect-canvas:'), `Expected primary canvas first, got ${result.order}`);
+    assert.ok(result.order[1].startsWith('DIV:wv-redact-layer:'), `Expected redact layer second, got ${result.order}`);
+    assert.ok(result.order[2].startsWith('CANVAS:wv-effect-canvas:'), `Expected aux canvas third, got ${result.order}`);
+    // All three share the exact same z-index so DOM order strictly determines paint z-order
+    const zs = result.order.map(s => s.split(':')[2]);
+    assert.equal(zs[0], zs[1]);
+    assert.equal(zs[1], zs[2]);
+    assert.equal(result.redactMode, 'pattern');
+    assert.equal(result.hasPatternSvg, true);
+    assert.ok(result.loupeCenterGreen < 80, `Loupe must mask active redact region even across split runs (green=${result.loupeCenterGreen})`);
+  });
+
+  test('parent terminal hold propagates mapped holdEndMs into nested kind:webvideo interior boundaries', async t => {
+    const svgA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#22c55e"/></svg>';
+    const svgB = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#ef4444"/></svg>';
+    const childManifest = manifest({
+      viewport: { width: 1920, height: 1080 },
+      duration_ms: 2000,
+      visuals: [
+        { id: 'child-a', kind: 'svg', src: 'a.svg', start_ms: 0, end_ms: 1000, z: 1 },
+        { id: 'child-b', kind: 'svg', src: 'b.svg', start_ms: 1000, end_ms: 2000, z: 2 },
+      ],
+    });
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        viewport: { width: 1920, height: 1080 },
+        duration_ms: 2000,
+        visuals: [
+          { id: 'nested', kind: 'webvideo', src: 'child/webvideo.json', start_ms: 0, end_ms: 2000 },
+        ],
+        cuts: [
+          { id: 'first-half', label: 'First half', segments: [{ start_ms: 0, end_ms: 1000 }] },
+        ],
+      }),
+      query: 'cut=first-half',
+      files: {
+        'child/webvideo.json': JSON.stringify(childManifest),
+        'child/a.svg': svgA,
+        'child/b.svg': svgB,
+      },
+    });
+
+    const result = await run(async ({ win, until }) => {
+      const ctrl = await win.__webvideoReady;
+      await until(() => win.document.querySelectorAll('.wv-substage .wv-layer').length === 2);
+      ctrl.seek(1000);
+      await until(() => {
+        const layers = [...win.document.querySelectorAll('.wv-substage .wv-layer')];
+        return layers.length === 2;
+      });
+      const layers = [...win.document.querySelectorAll('.wv-substage .wv-layer')];
+      return {
+        childADisplay: layers[0].style.display,
+        childBDisplay: layers[1].style.display,
+      };
+    });
+
+    assert.equal(result.childADisplay, 'block', 'Nested visual [0, 1000) must remain held at parent cut endBoundary 1000ms');
+    assert.equal(result.childBDisplay, 'none', 'Nested visual [1000, 2000) must stay excluded at parent cut endBoundary 1000ms');
   });
 });

@@ -10,7 +10,15 @@ import type {
   WebVideoEffect,
   WebVideoMeasuredGeometry,
 } from './contracts.js';
-import { applyEasing, catmullRom, clamp, lerp } from './motion.js';
+import {
+  applyEasing,
+  catmullRom,
+  clamp,
+  computeCroppedMediaLayout,
+  isIntervalActive,
+  lerp,
+  STAGE_REFERENCE_PX,
+} from './motion.js';
 
 export interface EffectTheme {
   surface: string;
@@ -45,6 +53,7 @@ export interface EffectPaintOptions {
   logicalSize?: { width: number; height: number };
   resolveLoupeSource?: LoupeSourceResolver;
   activeRedactions?: readonly ResolvedRedactRect[];
+  holdEndMs?: number;
 }
 
 export const DEFAULT_EFFECT_THEME: EffectTheme = {
@@ -72,8 +81,8 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${clamp(alpha, 0, 1)})`;
 }
 
-function envelopeAlpha(effect: WebVideoEffect, elapsedMs: number): number {
-  if (elapsedMs < effect.start_ms || elapsedMs >= effect.end_ms) return 0;
+function envelopeAlpha(effect: WebVideoEffect, elapsedMs: number, holdEndMs?: number): number {
+  if (!isIntervalActive(effect.start_ms, effect.end_ms, elapsedMs, holdEndMs)) return 0;
   const defaultFade = effect.kind === 'redact' ? 0 : 180;
   const inMs = effect.in_ms ?? defaultFade;
   const outMs = effect.out_ms ?? defaultFade;
@@ -356,8 +365,8 @@ export function computeCalloutLayout(
   canvasW: number,
   canvasH: number,
   placement: CalloutPlacement = 'auto',
-  offset = 28,
-  margin = 12,
+  offset = 42,
+  margin = 18,
 ): CalloutLayout {
   const w = Math.min(cardW, Math.max(40, canvasW - margin * 2));
   const h = Math.min(cardH, Math.max(24, canvasH - margin * 2));
@@ -418,7 +427,7 @@ export interface ResolvedRedactRect {
   blur: number;
   color: string;
   label?: string;
-  radius: number;
+  cornerRadius: number;
   opacity: number;
 }
 
@@ -426,18 +435,19 @@ export function resolveRedactRects(
   effects: readonly WebVideoEffect[],
   elapsedMs: number,
   resolveGeometry: GeometryResolver,
+  holdEndMs?: number,
 ): ResolvedRedactRect[] {
   const out: ResolvedRedactRect[] = [];
   for (const effect of effects) {
     if (effect.kind !== 'redact') continue;
-    const env = envelopeAlpha(effect, elapsedMs);
+    const env = envelopeAlpha(effect, elapsedMs, holdEndMs);
     if (env <= 0) continue;
     const opacity = clamp((effect.opacity ?? 1) * env, 0, 1);
     if (opacity <= 0) continue;
     const mode: RedactMode = effect.mode ?? 'blur';
-    const blur = effect.blur ?? 12;
+    const blur = effect.blur ?? 18;
     const color = effect.color ?? '#0f172a';
-    const radius = effect.radius ?? 6;
+    const cornerRadius = effect.corner_radius ?? 9;
     const padX = effect.padding?.x ?? 0.004;
     const padY = effect.padding?.y ?? 0.004;
 
@@ -462,7 +472,7 @@ export function resolveRedactRects(
           blur,
           color,
           label: effect.label,
-          radius,
+          cornerRadius,
           opacity,
         });
       });
@@ -594,31 +604,19 @@ export function computeLoupeDrawRects(
   const effFocalY = inv ? inv.boxNormY : focal.y;
   const effZoom = zoom * visualScale;
 
-  // Match stage.ts: apply object-fit to the full media first, then apply container crop transform
-  let fitW = vw;
-  let fitH = vh;
-  let fitLocalX = 0;
-  let fitLocalY = 0;
-  if (loupeSrc.fit !== 'fill') {
-    const s = loupeSrc.fit === 'cover'
-      ? Math.max(vw / loupeSrc.naturalWidth, vh / loupeSrc.naturalHeight)
-      : Math.min(vw / loupeSrc.naturalWidth, vh / loupeSrc.naturalHeight);
-    fitW = loupeSrc.naturalWidth * s;
-    fitH = loupeSrc.naturalHeight * s;
-    fitLocalX = (vw - fitW) / 2;
-    fitLocalY = (vh - fitH) / 2;
-  }
-
-  let dispX = vx + fitLocalX;
-  let dispY = vy + fitLocalY;
-  let dispW = fitW;
-  let dispH = fitH;
-  if (loupeSrc.crop && loupeSrc.crop.width > 0 && loupeSrc.crop.height > 0) {
-    dispW = fitW / loupeSrc.crop.width;
-    dispH = fitH / loupeSrc.crop.height;
-    dispX = vx + (fitLocalX - loupeSrc.crop.x * vw) / loupeSrc.crop.width;
-    dispY = vy + (fitLocalY - loupeSrc.crop.y * vh) / loupeSrc.crop.height;
-  }
+  // Match stage.ts: apply crop in intrinsic source UV coordinates prior to fit
+  const layout = computeCroppedMediaLayout(
+    vw,
+    vh,
+    loupeSrc.naturalWidth,
+    loupeSrc.naturalHeight,
+    loupeSrc.fit,
+    loupeSrc.crop,
+  );
+  const dispX = vx + layout.cropBoxX + layout.mediaX;
+  const dispY = vy + layout.cropBoxY + layout.mediaY;
+  const dispW = layout.mediaW;
+  const dispH = layout.mediaH;
   if (dispW <= 0 || dispH <= 0) return undefined;
 
   const sampleW = lensRect.width / effZoom;
@@ -626,11 +624,15 @@ export function computeLoupeDrawRects(
   const sampleX = effFocalX * canvasW - sampleW / 2;
   const sampleY = effFocalY * canvasH - sampleH / 2;
 
-  // Clip sampled canvas region to the visible visual wrapper bounds (overflow: hidden)
-  const visSampleX = clamp(sampleX, vx, vx + vw);
-  const visSampleY = clamp(sampleY, vy, vy + vh);
-  const visSampleX2 = clamp(sampleX + sampleW, vx, vx + vw);
-  const visSampleY2 = clamp(sampleY + sampleH, vy, vy + vh);
+  // Clip sampled canvas region to the visible cropped viewport inside the visual wrapper
+  const visMinX = Math.max(vx, vx + layout.cropBoxX);
+  const visMinY = Math.max(vy, vy + layout.cropBoxY);
+  const visMaxX = Math.min(vx + vw, vx + layout.cropBoxX + layout.cropBoxW);
+  const visMaxY = Math.min(vy + vh, vy + layout.cropBoxY + layout.cropBoxH);
+  const visSampleX = clamp(sampleX, visMinX, visMaxX);
+  const visSampleY = clamp(sampleY, visMinY, visMaxY);
+  const visSampleX2 = clamp(sampleX + sampleW, visMinX, visMaxX);
+  const visSampleY2 = clamp(sampleY + sampleH, visMinY, visMaxY);
   if (visSampleX2 <= visSampleX || visSampleY2 <= visSampleY) return undefined;
 
   const sx0 = ((sampleX - dispX) / dispW) * loupeSrc.naturalWidth;
@@ -817,14 +819,16 @@ export function computeStaticEffectsKey(
   height: number,
   geomVersion: number,
   themeKey = '',
+  holdEndMs?: number,
 ): string | null {
-  let key = `${width}x${height}|g${geomVersion}|t${themeKey}`;
+  const isHold = holdEndMs !== undefined && elapsedMs === holdEndMs;
+  let key = `${width}x${height}|g${geomVersion}|t${themeKey}${isHold ? '|H' : ''}`;
   let activeCount = 0;
   for (let i = 0; i < effects.length; i++) {
     const effect = effects[i];
     if (effect.kind === 'redact') continue;
-    if (elapsedMs < effect.start_ms || elapsedMs >= effect.end_ms) continue;
-    const env = envelopeAlpha(effect, elapsedMs);
+    if (!isIntervalActive(effect.start_ms, effect.end_ms, elapsedMs, holdEndMs)) continue;
+    const env = envelopeAlpha(effect, elapsedMs, holdEndMs);
     if (env <= 0) continue;
     // Any fade-in/fade-out transition is dynamic
     if (env < 1) return null;
@@ -957,6 +961,7 @@ class WebVideoEffectRenderer implements EffectRenderer {
     effect: Extract<WebVideoEffect, { kind: 'spotlight' }>,
     env: number,
     resolveGeometry: GeometryResolver,
+    refScale: number,
   ): void {
     const allBoxes: NormalizedBox[] = [];
     effect.targets.forEach((t, idx) => {
@@ -964,12 +969,12 @@ class WebVideoEffectRenderer implements EffectRenderer {
     });
     const padX = (effect.padding?.x ?? 0.012) * width;
     const padY = (effect.padding?.y ?? 0.012) * height;
-    const r = effect.radius ?? 14;
+    const r = (effect.corner_radius ?? 21) * refScale;
     const bg = effect.color ?? '#000000';
     const shape = effect.shape ?? 'rounded-rect';
     const rawSoft = effect.softness ?? 0;
     const softPx = rawSoft > 1
-      ? rawSoft * (Math.min(width, height) / 720)
+      ? rawSoft * refScale
       : rawSoft * Math.min(width, height) * 0.45;
 
     let boxesKey = '';
@@ -1084,18 +1089,20 @@ function paintWebVideoEffectsInternal(
 ): boolean {
   if (effects.length === 0 || width <= 0 || height <= 0) return false;
   const theme = options?.theme ?? DEFAULT_EFFECT_THEME;
-  const viewportW = options?.viewport?.width ?? 1280;
-  const viewportH = options?.viewport?.height ?? 720;
+  const viewportW = options?.viewport?.width ?? width;
+  const viewportH = options?.viewport?.height ?? height;
   const logicalW = options?.logicalSize?.width ?? viewportW;
   const logicalH = options?.logicalSize?.height ?? viewportH;
+  const refScale = (height / Math.max(1, logicalH)) * (Math.min(viewportW, viewportH) / STAGE_REFERENCE_PX);
   const resolveLoupeSource = options?.resolveLoupeSource;
   const activeRedactions = options?.activeRedactions;
+  const holdEndMs = options?.holdEndMs;
   ctx.clearRect(0, 0, width, height);
   let painted = false;
 
   for (const effect of effects) {
     if (effect.kind === 'redact') continue;
-    const env = envelopeAlpha(effect, elapsedMs);
+    const env = envelopeAlpha(effect, elapsedMs, holdEndMs);
     if (env <= 0) continue;
     painted = true;
 
@@ -1105,7 +1112,7 @@ function paintWebVideoEffectsInternal(
         const { boxes, words } = resolveBoxes(effect.id, effect.target, effect.visual, resolveGeometry);
         const padX = (effect.padding?.x ?? 0.004) * width;
         const padY = (effect.padding?.y ?? 0.004) * height;
-        const radius = effect.radius ?? 6;
+        const radius = (effect.corner_radius ?? 9) * refScale;
         ctx.globalCompositeOperation = effect.blend === 'darken' ? 'darken' : 'source-over';
         ctx.fillStyle = hexToRgba(effect.color, effect.opacity * env);
 
@@ -1123,7 +1130,7 @@ function paintWebVideoEffectsInternal(
 
         if (effect.words && effect.words.length > 0 && words && words.length > 0) {
           for (const w of effect.words) {
-            if (elapsedMs < w.start_ms || elapsedMs >= w.end_ms) continue;
+            if (!isIntervalActive(w.start_ms, w.end_ms, elapsedMs, holdEndMs)) continue;
             const wb = words[w.index];
             if (!wb) continue;
             const rh = wb.height * height + padY * 2;
@@ -1156,8 +1163,8 @@ function paintWebVideoEffectsInternal(
 
       case 'underline': {
         const { boxes, words } = resolveBoxes(effect.id, effect.target, effect.visual, resolveGeometry);
-        const offsetPx = (effect.offset ?? 3) * (height / 720);
-        const lineW = Math.max(1, effect.width * (height / 720));
+        const offsetPx = (effect.offset ?? 4.5) * refScale;
+        const lineW = Math.max(1, effect.width * refScale);
         ctx.globalCompositeOperation = effect.blend === 'darken' ? 'darken' : 'source-over';
         ctx.strokeStyle = hexToRgba(effect.color, effect.opacity * env);
         ctx.lineWidth = lineW;
@@ -1212,7 +1219,7 @@ function paintWebVideoEffectsInternal(
 
       case 'spotlight': {
         if (renderer) {
-          renderer.paintSpotlight(ctx, width, height, effect, env, resolveGeometry);
+          renderer.paintSpotlight(ctx, width, height, effect, env, resolveGeometry, refScale);
           break;
         }
         const allBoxes: NormalizedBox[] = [];
@@ -1221,13 +1228,13 @@ function paintWebVideoEffectsInternal(
         });
         const padX = (effect.padding?.x ?? 0.012) * width;
         const padY = (effect.padding?.y ?? 0.012) * height;
-        const r = effect.radius ?? 14;
+        const r = (effect.corner_radius ?? 21) * refScale;
         const bg = effect.color ?? '#000000';
 
         // Cross-browser smoothstep multi-ring destination-out feathered spotlight
         const rawSoft = effect.softness ?? 0;
         const softPx = rawSoft > 1
-          ? rawSoft * (Math.min(width, height) / 720)
+          ? rawSoft * refScale
           : rawSoft * Math.min(width, height) * 0.45;
         const off = document.createElement('canvas');
         off.width = width;
@@ -1285,7 +1292,7 @@ function paintWebVideoEffectsInternal(
         // Smooth continuous glowing comet trail
         const trailMs = effect.trail_ms ?? 260;
         const steps = 28;
-        const rPx = Math.max(2, effect.radius * (height / 720));
+        const rPx = Math.max(2, effect.radius * refScale);
         if (trailMs > 0) {
           const trailPts: Array<{ x: number; y: number; frac: number }> = [];
           for (let i = steps; i >= 0; i--) {
@@ -1311,7 +1318,7 @@ function paintWebVideoEffectsInternal(
         const head = samplePos(elapsedMs);
         const hx = head.x * width;
         const hy = head.y * height;
-        const glow = (effect.glow ?? 14) * (height / 720);
+        const glow = (effect.glow ?? 21) * refScale;
         if (glow > 0) {
           const grad = ctx.createRadialGradient(hx, hy, rPx * 0.3, hx, hy, rPx + glow);
           grad.addColorStop(0, hexToRgba(effect.color, effect.opacity * env * 0.7));
@@ -1355,7 +1362,7 @@ function paintWebVideoEffectsInternal(
         const qx = lerp(lerp(x1, cx, prog), lerp(cx, x2, prog), prog);
         const qy = lerp(lerp(y1, cy, prog), lerp(cy, y2, prog), prog);
 
-        const scale = height / 720;
+        const scale = refScale;
         const lw = Math.max(1.5, effect.width * scale);
         const baseAlpha = effect.opacity * env;
         const flow = effect.flow;
@@ -1368,7 +1375,7 @@ function paintWebVideoEffectsInternal(
         const headScale = effect.draw_ms !== undefined && effect.draw_ms > 0
           ? clamp(prog / 0.12, 0, 1)
           : 1;
-        const headLen = Math.max(10, lw * 3.6) * headScale;
+        const headLen = Math.max(15 * scale, lw * 3.6) * headScale;
         // Stop the shaft cleanly inside the arrowhead base so the stroke never protrudes past the sharp tip
         const shaftTrim = headScale > 0 && arcLen > 0 ? Math.min(prog, (headLen * 0.65) / arcLen) : 0;
         const shaftProg = Math.max(0, prog - shaftTrim);
@@ -1422,8 +1429,8 @@ function paintWebVideoEffectsInternal(
 
             if (flowStyle === 'dots') {
               const pt = evalQuadBezier(x1, y1, cx, cy, x2, y2, u);
-              const outerR = Math.max(lw * 1.45, 4.5 * scale);
-              const innerR = Math.max(lw * 0.72, 2.2 * scale);
+              const outerR = Math.max(lw * 1.45, 6.75 * scale);
+              const innerR = Math.max(lw * 0.72, 3.3 * scale);
               ctx.fillStyle = hexToRgba(flowColor, packetAlpha);
               ctx.beginPath();
               ctx.arc(pt.x, pt.y, outerR, 0, Math.PI * 2);
@@ -1451,7 +1458,7 @@ function paintWebVideoEffectsInternal(
                 ctx.stroke();
               }
               const head = evalQuadBezier(x1, y1, cx, cy, x2, y2, u);
-              const headR = Math.max(lw * 1.15, 3.6 * scale);
+              const headR = Math.max(lw * 1.15, 5.4 * scale);
               ctx.fillStyle = hexToRgba('#ffffff', packetAlpha * 0.95);
               ctx.beginPath();
               ctx.arc(head.x, head.y, headR, 0, Math.PI * 2);
@@ -1482,7 +1489,7 @@ function paintWebVideoEffectsInternal(
         const pt = anchorPoint(boxes[0], effect.anchor ?? 'top-right');
         const sx = pt.x * width;
         const sy = pt.y * height;
-        const baseScale = (effect.scale ?? 1) * (height / 720);
+        const baseScale = (effect.scale ?? 1) * refScale;
         let popScale = 1;
         if (effect.motion === 'pop') {
           const inMs = Math.max(1, effect.in_ms ?? 220);
@@ -1495,13 +1502,13 @@ function paintWebVideoEffectsInternal(
         ctx.scale(popScale, popScale);
         ctx.globalAlpha = (effect.opacity ?? 1) * env;
 
-        const fontSize = Math.round(15 * baseScale);
+        const fontSize = Math.round(22.5 * baseScale);
         ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
         const textW = effect.text ? ctx.measureText(effect.text).width : 0;
-        const iconSize = effect.icon ? 18 * baseScale : 0;
-        const gap = effect.icon && effect.text ? 7 * baseScale : 0;
-        const padX = 12 * baseScale;
-        const padY = 7 * baseScale;
+        const iconSize = effect.icon ? 27 * baseScale : 0;
+        const gap = effect.icon && effect.text ? 10.5 * baseScale : 0;
+        const padX = 18 * baseScale;
+        const padY = 10.5 * baseScale;
         const pillW = padX * 2 + iconSize + gap + textW;
         const pillH = padY * 2 + Math.max(iconSize, fontSize * 1.15);
 
@@ -1509,7 +1516,7 @@ function paintWebVideoEffectsInternal(
         ctx.fillStyle = effect.background ?? '#0f172a';
         ctx.fill();
         ctx.strokeStyle = effect.color;
-        ctx.lineWidth = Math.max(1.5, 2 * baseScale);
+        ctx.lineWidth = Math.max(1.5, 3 * baseScale);
         ctx.stroke();
 
         let cursorX = -pillW / 2 + padX;
@@ -1549,7 +1556,7 @@ function paintWebVideoEffectsInternal(
         }
 
         const color = effect.color ?? '#38bdf8';
-        const scale = height / 720;
+        const scale = refScale;
 
         // Collect click ripples from inline sample clicks
         const resolvedClicks: Array<{ at_ms: number; x: number; y: number; duration_ms: number }> = [];
@@ -1568,9 +1575,9 @@ function paintWebVideoEffectsInternal(
           const dt = elapsedMs - click.at_ms;
           if (dt < 0 || dt > click.duration_ms) continue;
           const p = dt / click.duration_ms;
-          const r = lerp(4 * scale, 28 * scale, applyEasing(p, 'ease-out'));
+          const r = lerp(6 * scale, 42 * scale, applyEasing(p, 'ease-out'));
           ctx.strokeStyle = hexToRgba(color, (1 - p) * env * 0.9);
-          ctx.lineWidth = Math.max(1.5, 2.5 * scale);
+          ctx.lineWidth = Math.max(1.5, 3.75 * scale);
           ctx.beginPath();
           ctx.arc(click.x * width, click.y * height, r, 0, Math.PI * 2);
           ctx.stroke();
@@ -1579,24 +1586,24 @@ function paintWebVideoEffectsInternal(
         const pos = sampleCursorPosition(resolvedSamples, elapsedMs);
         if (!pos) break;
 
-        // Pointer arrow
+        // Pointer arrow (1080p-reference coordinates)
         ctx.save();
         ctx.translate(pos.x * width, pos.y * height);
         ctx.scale(scale, scale);
         ctx.globalAlpha = env;
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(0, 22);
-        ctx.lineTo(5.5, 17);
-        ctx.lineTo(10, 25);
-        ctx.lineTo(13, 23.5);
-        ctx.lineTo(8.5, 15.5);
-        ctx.lineTo(16, 15.5);
+        ctx.lineTo(0, 33);
+        ctx.lineTo(8.25, 25.5);
+        ctx.lineTo(15, 37.5);
+        ctx.lineTo(19.5, 35.25);
+        ctx.lineTo(12.75, 23.25);
+        ctx.lineTo(24, 23.25);
         ctx.closePath();
         ctx.fillStyle = color;
         ctx.fill();
         ctx.strokeStyle = '#0b0f19';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 2.4;
         ctx.stroke();
         ctx.restore();
         break;
@@ -1608,11 +1615,11 @@ function paintWebVideoEffectsInternal(
         const prog = evaluateOutlineDrawProgress(effect, elapsedMs);
         if (prog <= 0) break;
 
-        const scale = height / 720;
+        const scale = refScale;
         const lw = Math.max(1.5, effect.width * scale);
         const padX = (effect.padding?.x ?? 0.008) * width;
         const padY = (effect.padding?.y ?? 0.008) * height;
-        const radius = (effect.radius ?? 8) * scale;
+        const radius = (effect.corner_radius ?? 12) * scale;
         const style = effect.style ?? 'solid';
         const shape = effect.shape ?? 'rounded-rect';
 
@@ -1641,7 +1648,7 @@ function paintWebVideoEffectsInternal(
                 ctx.stroke();
               }
             } else {
-              const arm = clamp(Math.min(w, h) * 0.24, 10 * scale, 28 * scale) * prog;
+              const arm = clamp(Math.min(w, h) * 0.24, 15 * scale, 42 * scale) * prog;
               const r = Math.min(radius, arm * 0.5, w / 2, h / 2);
               // Top-left
               ctx.beginPath();
@@ -1712,18 +1719,18 @@ function paintWebVideoEffectsInternal(
         const ax = pt.x * width;
         const ay = pt.y * height;
 
-        const scale = height / 720;
-        const padX = 14 * scale;
-        const padY = 11 * scale;
-        const cardRadius = 10 * scale;
-        const margin = 12 * scale;
-        const offsetPx = (effect.offset ?? 28) * scale;
-        const maxCardW = Math.min((effect.max_width ?? 280) * scale, Math.max(80, width - margin * 2));
+        const scale = refScale;
+        const padX = 21 * scale;
+        const padY = 16.5 * scale;
+        const cardRadius = 15 * scale;
+        const margin = 18 * scale;
+        const offsetPx = (effect.offset ?? 42) * scale;
+        const maxCardW = Math.min((effect.max_width ?? 420) * scale, Math.max(80, width - margin * 2));
         const innerMaxW = Math.max(40, maxCardW - padX * 2);
 
-        const titleSize = Math.max(11, Math.round(14 * scale));
-        const bodySize = Math.max(10, Math.round(12.5 * scale));
-        const badgeSize = Math.max(9, Math.round(11 * scale));
+        const titleSize = Math.max(11, Math.round(21 * scale));
+        const bodySize = Math.max(10, Math.round(18.75 * scale));
+        const badgeSize = Math.max(9, Math.round(16.5 * scale));
         const titleLineH = titleSize * 1.3;
         const bodyLineH = bodySize * 1.4;
         const fontFamily = theme.font || DEFAULT_EFFECT_THEME.font;
@@ -1731,10 +1738,10 @@ function paintWebVideoEffectsInternal(
         const badgeText = effect.badge;
         let badgeW = 0;
         const badgeH = badgeText ? badgeSize * 1.6 : 0;
-        const badgeGap = badgeText ? 8 * scale : 0;
+        const badgeGap = badgeText ? 12 * scale : 0;
         if (badgeText) {
           ctx.font = `700 ${badgeSize}px ${fontFamily}`;
-          badgeW = Math.max(badgeH, ctx.measureText(badgeText).width + 12 * scale);
+          badgeW = Math.max(badgeH, ctx.measureText(badgeText).width + 18 * scale);
         }
 
         const titleLines: string[] = [];
@@ -1764,7 +1771,7 @@ function paintWebVideoEffectsInternal(
         const bodyBlockH = bodyLines.length > 0
           ? (!effect.title && badgeText ? Math.max(badgeH, bodyLines.length * bodyLineH) : bodyLines.length * bodyLineH)
           : 0;
-        const sectionGap = titleBlockH > 0 && bodyBlockH > 0 ? 5 * scale : 0;
+        const sectionGap = titleBlockH > 0 && bodyBlockH > 0 ? 7.5 * scale : 0;
         const cardW = Math.min(maxCardW, contentW + padX * 2);
         const cardH = padY * 2 + titleBlockH + sectionGap + bodyBlockH;
 
@@ -1790,7 +1797,7 @@ function paintWebVideoEffectsInternal(
 
         // Leader line from target anchor to nearest point on clamped card edge
         ctx.strokeStyle = accentColor;
-        ctx.lineWidth = Math.max(1.5, 2 * scale);
+        ctx.lineWidth = Math.max(1.5, 3 * scale);
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(ax, ay);
@@ -1798,20 +1805,20 @@ function paintWebVideoEffectsInternal(
         ctx.stroke();
 
         // Anchor dot
-        const dotR = Math.max(3, 4 * scale);
+        const dotR = Math.max(3, 6 * scale);
         ctx.fillStyle = accentColor;
         ctx.beginPath();
         ctx.arc(ax, ay, dotR, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = bgFill;
-        ctx.lineWidth = Math.max(1.2, 1.8 * scale);
+        ctx.lineWidth = Math.max(1.2, 2.7 * scale);
         ctx.stroke();
 
         // Card container with subtle shadow
         ctx.save();
         ctx.shadowColor = theme.isLight ? 'rgba(15, 23, 42, 0.18)' : 'rgba(0, 0, 0, 0.42)';
-        ctx.shadowBlur = 16 * scale;
-        ctx.shadowOffsetY = 5 * scale;
+        ctx.shadowBlur = 24 * scale;
+        ctx.shadowOffsetY = 7.5 * scale;
         roundedRectPath(ctx, layout.x, layout.y, layout.width, layout.height, cardRadius);
         ctx.fillStyle = bgFill;
         ctx.fill();
@@ -1819,7 +1826,7 @@ function paintWebVideoEffectsInternal(
 
         roundedRectPath(ctx, layout.x, layout.y, layout.width, layout.height, cardRadius);
         ctx.strokeStyle = effect.color ? hexToRgba(effect.color, 0.45) : theme.border;
-        ctx.lineWidth = Math.max(1, 1.2 * scale);
+        ctx.lineWidth = Math.max(1, 1.8 * scale);
         ctx.stroke();
 
         // Badge + Title + Text (clipped to clamped card bounds and truncated if height-constrained)
@@ -1848,7 +1855,7 @@ function paintWebVideoEffectsInternal(
           ctx.fillStyle = theme.accentInk;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(badgeText, leftX + badgeW / 2, badgeY + badgeH / 2 + 0.5 * scale);
+          ctx.fillText(badgeText, leftX + badgeW / 2, badgeY + badgeH / 2 + 0.75 * scale);
         }
 
         ctx.textAlign = 'left';
@@ -1888,17 +1895,17 @@ function paintWebVideoEffectsInternal(
         const active = resolveActiveKeysStep(effect, elapsedMs);
         if (!active || active.keys.length === 0) break;
 
-        const baseScale = (effect.scale ?? 1) * (height / 720);
+        const baseScale = (effect.scale ?? 1) * refScale;
         const fontFamily = theme.font || DEFAULT_EFFECT_THEME.font;
-        const keyFontSize = Math.max(11, Math.round(14 * baseScale));
-        const labelFontSize = Math.max(10, Math.round(13 * baseScale));
-        const keyPadX = 11 * baseScale;
-        const keyH = 30 * baseScale;
-        const keyMinW = 30 * baseScale;
-        const plusW = 14 * baseScale;
-        const padX = 12 * baseScale;
-        const padY = 9 * baseScale;
-        const labelGap = active.label ? 12 * baseScale : 0;
+        const keyFontSize = Math.max(11, Math.round(21 * baseScale));
+        const labelFontSize = Math.max(10, Math.round(19.5 * baseScale));
+        const keyPadX = 16.5 * baseScale;
+        const keyH = 45 * baseScale;
+        const keyMinW = 45 * baseScale;
+        const plusW = 21 * baseScale;
+        const padX = 18 * baseScale;
+        const padY = 13.5 * baseScale;
+        const labelGap = active.label ? 18 * baseScale : 0;
 
         ctx.font = `700 ${keyFontSize}px ${fontFamily}`;
         const keyWidths = active.keys.map(k => Math.max(keyMinW, ctx.measureText(k).width + keyPadX * 2));
@@ -1914,23 +1921,23 @@ function paintWebVideoEffectsInternal(
           labelW = ctx.measureText(active.label).width;
         }
 
-        const pillW = Math.min(width - 24 * baseScale, padX * 2 + keysTotalW + labelGap + labelW);
+        const pillW = Math.min(width - 36 * baseScale, padX * 2 + keysTotalW + labelGap + labelW);
         const pillH = padY * 2 + keyH;
-        const margin = 16 * baseScale;
+        const margin = 24 * baseScale;
 
         let cx = width / 2;
-        let cy = height - 68 * baseScale;
+        let cy = height - 102 * baseScale;
         if (effect.target) {
           const { boxes } = resolveBoxes(effect.id, effect.target, effect.visual, resolveGeometry);
           if (boxes.length > 0) {
             const pt = anchorPoint(boxes[0], effect.anchor ?? 'bottom');
             cx = pt.x * width;
-            cy = pt.y * height + pillH / 2 + 14 * baseScale;
+            cy = pt.y * height + pillH / 2 + 21 * baseScale;
           }
         } else {
           const pos: KeysPosition = effect.position ?? 'bottom-center';
-          if (pos === 'bottom-left') { cx = margin + pillW / 2; cy = height - 68 * baseScale; }
-          else if (pos === 'bottom-right') { cx = width - margin - pillW / 2; cy = height - 68 * baseScale; }
+          if (pos === 'bottom-left') { cx = margin + pillW / 2; cy = height - 102 * baseScale; }
+          else if (pos === 'bottom-right') { cx = width - margin - pillW / 2; cy = height - 102 * baseScale; }
           else if (pos === 'top-left') { cx = margin + pillW / 2; cy = margin + pillH / 2; }
           else if (pos === 'top-right') { cx = width - margin - pillW / 2; cy = margin + pillH / 2; }
           else if (pos === 'top-center') { cx = width / 2; cy = margin + pillH / 2; }
@@ -1941,33 +1948,33 @@ function paintWebVideoEffectsInternal(
         const alpha = clamp((effect.opacity ?? 1) * env, 0, 1);
         const bgFill = effect.background ?? theme.surface;
         const inkColor = effect.color ?? theme.ink;
-        const pressOffset = (1 - applyEasing(active.pressProgress, 'ease-out')) * 2.5 * baseScale;
+        const pressOffset = (1 - applyEasing(active.pressProgress, 'ease-out')) * 3.75 * baseScale;
 
         ctx.globalAlpha = alpha;
         ctx.save();
         ctx.shadowColor = theme.isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(0, 0, 0, 0.42)';
-        ctx.shadowBlur = 16 * baseScale;
-        ctx.shadowOffsetY = 5 * baseScale;
-        roundedRectPath(ctx, x, y, pillW, pillH, 12 * baseScale);
+        ctx.shadowBlur = 24 * baseScale;
+        ctx.shadowOffsetY = 7.5 * baseScale;
+        roundedRectPath(ctx, x, y, pillW, pillH, 18 * baseScale);
         ctx.fillStyle = bgFill;
         ctx.fill();
         ctx.restore();
 
-        roundedRectPath(ctx, x, y, pillW, pillH, 12 * baseScale);
+        roundedRectPath(ctx, x, y, pillW, pillH, 18 * baseScale);
         ctx.strokeStyle = theme.border;
-        ctx.lineWidth = Math.max(1, 1.2 * baseScale);
+        ctx.lineWidth = Math.max(1, 1.8 * baseScale);
         ctx.stroke();
 
         // Draw keycaps and optional label clipped inside pill bounds
         ctx.save();
-        roundedRectPath(ctx, x, y, pillW, pillH, 12 * baseScale);
+        roundedRectPath(ctx, x, y, pillW, pillH, 18 * baseScale);
         ctx.clip();
         let curX = x + padX;
         const keyBaseY = y + padY;
-        const capR = 6 * baseScale;
+        const capR = 9 * baseScale;
         for (let i = 0; i < active.keys.length; i++) {
           if (i > 0) {
-            ctx.font = `600 ${Math.max(10, Math.round(12 * baseScale))}px ${fontFamily}`;
+            ctx.font = `600 ${Math.max(10, Math.round(18 * baseScale))}px ${fontFamily}`;
             ctx.fillStyle = theme.inkMuted;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -1977,22 +1984,22 @@ function paintWebVideoEffectsInternal(
           const kw = keyWidths[i];
           const ky = keyBaseY + pressOffset;
           // 3D bottom lip
-          roundedRectPath(ctx, curX, keyBaseY + 2 * baseScale, kw, keyH, capR);
+          roundedRectPath(ctx, curX, keyBaseY + 3 * baseScale, kw, keyH, capR);
           ctx.fillStyle = theme.isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(0, 0, 0, 0.55)';
           ctx.fill();
           // Keycap face
-          roundedRectPath(ctx, curX, ky, kw, keyH - 2 * baseScale, capR);
+          roundedRectPath(ctx, curX, ky, kw, keyH - 3 * baseScale, capR);
           ctx.fillStyle = theme.isLight ? 'rgba(241, 245, 249, 0.96)' : 'rgba(30, 41, 59, 0.96)';
           ctx.fill();
           ctx.strokeStyle = effect.color ? hexToRgba(effect.color, 0.55) : theme.border;
-          ctx.lineWidth = Math.max(1, 1.1 * baseScale);
+          ctx.lineWidth = Math.max(1, 1.65 * baseScale);
           ctx.stroke();
 
           ctx.font = `700 ${keyFontSize}px ${fontFamily}`;
           ctx.fillStyle = inkColor;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(active.keys[i], curX + kw / 2, ky + (keyH - 2 * baseScale) / 2 + 0.5 * baseScale);
+          ctx.fillText(active.keys[i], curX + kw / 2, ky + (keyH - 3 * baseScale) / 2 + 0.75 * baseScale);
           curX += kw;
         }
 
@@ -2009,11 +2016,11 @@ function paintWebVideoEffectsInternal(
       }
 
       case 'dimension': {
-        const scale = (height / Math.max(1, logicalH)) * (viewportH / 720);
-        const lw = Math.max(1.2, (effect.width ?? 2) * scale);
+        const scale = refScale;
+        const lw = Math.max(1.2, (effect.width ?? 3) * scale);
         const alpha = clamp((effect.opacity ?? 0.95) * env, 0, 1);
         const guideLines = effect.guide_lines ?? true;
-        const offsetPx = (effect.offset ?? 18) * scale;
+        const offsetPx = (effect.offset ?? 27) * scale;
 
         let x1 = 0;
         let y1 = 0;
@@ -2036,7 +2043,7 @@ function paintWebVideoEffectsInternal(
             const bx1 = b.x * width;
             const bx2 = (b.x + b.width) * width;
             const edgeY = side === 'bottom' ? (b.y + b.height) * height : b.y * height;
-            const barY = clamp(side === 'bottom' ? edgeY + offsetPx : edgeY - offsetPx, 14 * scale, height - 14 * scale);
+            const barY = clamp(side === 'bottom' ? edgeY + offsetPx : edgeY - offsetPx, 21 * scale, height - 21 * scale);
             x1 = bx1; y1 = barY;
             x2 = bx2; y2 = barY;
             g1x = bx1; g1y = edgeY;
@@ -2048,7 +2055,7 @@ function paintWebVideoEffectsInternal(
             const by1 = b.y * height;
             const by2 = (b.y + b.height) * height;
             const edgeX = side === 'left' ? b.x * width : (b.x + b.width) * width;
-            const barX = clamp(side === 'left' ? edgeX - offsetPx : edgeX + offsetPx, 14 * scale, width - 14 * scale);
+            const barX = clamp(side === 'left' ? edgeX - offsetPx : edgeX + offsetPx, 21 * scale, width - 21 * scale);
             x1 = barX; y1 = by1;
             x2 = barX; y2 = by2;
             g1x = edgeX; g1y = by1;
@@ -2096,13 +2103,13 @@ function paintWebVideoEffectsInternal(
         if (len < 1) break;
         const nx = -dy / len;
         const ny = dx / len;
-        const tickHalf = Math.max(5 * scale, lw * 3);
+        const tickHalf = Math.max(7.5 * scale, lw * 3);
 
         // Optional dashed extension guide lines
         if (guideLines) {
           ctx.strokeStyle = hexToRgba(effect.color, alpha * 0.55);
           ctx.lineWidth = Math.max(1, lw * 0.75);
-          ctx.setLineDash([4 * scale, 4 * scale]);
+          ctx.setLineDash([6 * scale, 6 * scale]);
           if (Math.hypot(x1 - g1x, y1 - g1y) > 1) {
             ctx.beginPath();
             ctx.moveTo(g1x, g1y);
@@ -2133,10 +2140,10 @@ function paintWebVideoEffectsInternal(
 
         // Centered measurement pill
         const text = formatDimensionLabel(spanPx, spanNorm, effect.label, effect.unit ?? 'px');
-        const fontSize = Math.max(10, Math.round(12 * scale));
+        const fontSize = Math.max(10, Math.round(18 * scale));
         ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
         const textW = ctx.measureText(text).width;
-        const pillPadX = 7 * scale;
+        const pillPadX = 10.5 * scale;
         const pillW = textW + pillPadX * 2;
         const pillH = fontSize * 1.55;
         const mx = clamp((x1 + x2) / 2, pillW / 2 + 4, width - pillW / 2 - 4);
@@ -2148,7 +2155,7 @@ function paintWebVideoEffectsInternal(
         ctx.fillStyle = '#0b0f19';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(text, mx, my + 0.5 * scale);
+        ctx.fillText(text, mx, my + 0.75 * scale);
         break;
       }
 
@@ -2169,10 +2176,10 @@ function paintWebVideoEffectsInternal(
         }
         if (!focal) break;
 
-        const scale = height / 720;
+        const scale = refScale;
         const shape = effect.shape ?? 'circle';
         const zoom = clamp(effect.zoom, 1.1, 10);
-        const defaultR = (effect.radius ?? 84) * scale;
+        const defaultR = (effect.radius ?? 126) * scale;
         const lensW = shape === 'rounded-rect' && effect.size ? effect.size.width * width : defaultR * 2;
         const lensH = shape === 'rounded-rect' && effect.size ? effect.size.height * height : defaultR * 2;
         const halfW = lensW / 2;
@@ -2182,21 +2189,21 @@ function paintWebVideoEffectsInternal(
         const fy = focal.y * height;
         const offX = (effect.lens_offset?.x ?? 0) * width;
         const offY = (effect.lens_offset?.y ?? 0) * height;
-        const margin = 10 * scale;
+        const margin = 15 * scale;
         const lcx = clamp(fx + offX, margin + halfW, Math.max(margin + halfW, width - margin - halfW));
         const lcy = clamp(fy + offY, margin + halfH, Math.max(margin + halfH, height - margin - halfH));
         const borderColor = effect.border_color ?? '#38bdf8';
-        const borderW = Math.max(1.5, (effect.border_width ?? 3) * scale);
+        const borderW = Math.max(1.5, (effect.border_width ?? 4.5) * scale);
         const alpha = clamp((effect.opacity ?? 1) * env, 0, 1);
 
         ctx.globalAlpha = alpha;
 
         // When lens is offset from focal point, draw focal reticle + leader cone
         const dist = Math.hypot(lcx - fx, lcy - fy);
-        if (dist > 4 * scale) {
-          const reticleR = Math.max(8 * scale, Math.min(halfW, halfH) / zoom);
+        if (dist > 6 * scale) {
+          const reticleR = Math.max(12 * scale, Math.min(halfW, halfH) / zoom);
           ctx.strokeStyle = hexToRgba(borderColor, 0.85);
-          ctx.lineWidth = Math.max(1.2, 1.8 * scale);
+          ctx.lineWidth = Math.max(1.2, 2.7 * scale);
           ctx.beginPath();
           ctx.arc(fx, fy, reticleR, 0, Math.PI * 2);
           ctx.stroke();
@@ -2217,7 +2224,7 @@ function paintWebVideoEffectsInternal(
 
         const traceLensPath = () => {
           if (shape === 'rounded-rect') {
-            roundedRectPath(ctx, lcx - halfW, lcy - halfH, lensW, lensH, Math.min(16 * scale, halfW, halfH));
+            roundedRectPath(ctx, lcx - halfW, lcy - halfH, lensW, lensH, Math.min(24 * scale, halfW, halfH));
           } else {
             ctx.beginPath();
             ctx.arc(lcx, lcy, Math.min(halfW, halfH), 0, Math.PI * 2);
@@ -2227,8 +2234,8 @@ function paintWebVideoEffectsInternal(
         // Drop shadow + backdrop
         ctx.save();
         ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-        ctx.shadowBlur = 20 * scale;
-        ctx.shadowOffsetY = 6 * scale;
+        ctx.shadowBlur = 30 * scale;
+        ctx.shadowOffsetY = 9 * scale;
         traceLensPath();
         ctx.fillStyle = '#0b0f19';
         ctx.fill();
@@ -2284,19 +2291,19 @@ function paintWebVideoEffectsInternal(
         }
         if (drewSource) {
           // Composite active redactions into the magnified lens so masked pixels are never exposed
-          const redactions = activeRedactions ?? resolveRedactRects(effects, elapsedMs, resolveGeometry);
+          const redactions = activeRedactions ?? resolveRedactRects(effects, elapsedMs, resolveGeometry, holdEndMs);
           for (const r of redactions) {
             const rx = lcx + (r.x * width - fx) * zoom;
             const ry = lcy + (r.y * height - fy) * zoom;
             const rw = r.width * width * zoom;
             const rh = r.height * height * zoom;
             if (rx + rw < lcx - halfW || rx > lcx + halfW || ry + rh < lcy - halfH || ry > lcy + halfH) continue;
-            const rr = Math.max(0, r.radius * scale * zoom);
+            const rr = Math.max(0, r.cornerRadius * scale * zoom);
             roundedRectPath(ctx, rx, ry, rw, rh, rr);
             ctx.fillStyle = r.mode === 'blur' ? 'rgba(15, 23, 42, 0.96)' : r.color;
             ctx.fill();
             if (r.label) {
-              ctx.font = `700 ${Math.max(10, Math.round(11 * scale * zoom))}px system-ui, -apple-system, sans-serif`;
+              ctx.font = `700 ${Math.max(10, Math.round(16.5 * scale * zoom))}px system-ui, -apple-system, sans-serif`;
               ctx.fillStyle = '#f8fafc';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
@@ -2309,7 +2316,7 @@ function paintWebVideoEffectsInternal(
           ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
           ctx.fillRect(lcx - halfW, lcy - halfH, lensW, lensH);
           ctx.strokeStyle = hexToRgba(borderColor, 0.45);
-          ctx.lineWidth = Math.max(1, 1.5 * scale);
+          ctx.lineWidth = Math.max(1, 2.25 * scale);
           const cross = Math.min(halfW, halfH) * 0.35;
           ctx.beginPath();
           ctx.moveTo(lcx - cross, lcy);
@@ -2327,9 +2334,9 @@ function paintWebVideoEffectsInternal(
         ctx.stroke();
 
         const zoomLabel = `${Number(zoom.toFixed(1))}×`;
-        const badgeFont = Math.max(9, Math.round(11 * scale));
+        const badgeFont = Math.max(9, Math.round(16.5 * scale));
         ctx.font = `700 ${badgeFont}px system-ui, -apple-system, sans-serif`;
-        const bw = ctx.measureText(zoomLabel).width + 10 * scale;
+        const bw = ctx.measureText(zoomLabel).width + 15 * scale;
         const bh = badgeFont * 1.55;
         const bx = lcx - bw / 2;
         const by = lcy + halfH - bh / 2;
@@ -2339,7 +2346,7 @@ function paintWebVideoEffectsInternal(
         ctx.fillStyle = '#0b0f19';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(zoomLabel, lcx, by + bh / 2 + 0.5 * scale);
+        ctx.fillText(zoomLabel, lcx, by + bh / 2 + 0.75 * scale);
         break;
       }
     }
