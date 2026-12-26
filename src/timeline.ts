@@ -562,6 +562,7 @@ export function evaluatePreparedMusicClipGain(
   prepared: PreparedAudioClip,
   elapsedMs: number,
   extraSpeechWindows?: readonly SpeechWindow[],
+  cutIntervals?: readonly CutInterval[],
 ): number {
   if (prepared.clip.kind !== 'music') return 0;
   return evaluateMusicClipGainWithWindows(
@@ -571,6 +572,7 @@ export function evaluatePreparedMusicClipGain(
     elapsedMs,
     timeline.manifest.duration_ms,
     extraSpeechWindows,
+    cutIntervals,
   );
 }
 

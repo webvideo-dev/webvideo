@@ -1291,6 +1291,26 @@ export function projectParentSpeechToChild(
   return mapSpeechWindows(localWindows, childDurationMs, cutIntervals, 'toSource');
 }
 
+export function clipSpeechWindowsToCut(
+  windows: readonly SpeechWindow[],
+  cutIntervals?: readonly CutInterval[],
+): SpeechWindow[] {
+  if (!cutIntervals || cutIntervals.length === 0) return windows.length > 0 ? [...windows] : [];
+  if (windows.length === 0) return [];
+  const clipped: SpeechWindow[] = [];
+  for (const win of windows) {
+    if (win.end_ms <= win.start_ms) continue;
+    const first = firstIntervalEndingAfter(cutIntervals, win.start_ms);
+    for (let i = first; i < cutIntervals.length && cutIntervals[i].startMs < win.end_ms; i++) {
+      const seg = cutIntervals[i];
+      const lo = Math.max(win.start_ms, seg.startMs);
+      const hi = Math.min(win.end_ms, seg.endMs);
+      if (hi > lo) clipped.push({ start_ms: lo, end_ms: hi });
+    }
+  }
+  return clipped;
+}
+
 export function evaluateMusicClipGainWithWindows(
   clip: WebVideoMusicClip,
   sortedGain: readonly { at_ms: number; value: number }[] | undefined,
@@ -1298,13 +1318,21 @@ export function evaluateMusicClipGainWithWindows(
   elapsedMs: number,
   totalDurationMs: number,
   extraSpeechWindows?: readonly SpeechWindow[],
+  cutIntervals?: readonly CutInterval[],
 ): number {
   const { startMs, endMs } = resolveAudioClipBounds(clip, totalDurationMs);
   if (elapsedMs < startMs || elapsedMs >= endMs) return 0;
 
   let gain = evaluateAudioClipGainSorted(clip, sortedGain, elapsedMs, totalDurationMs);
 
-  const hasSpeech = speechWindows.length > 0 || (extraSpeechWindows && extraSpeechWindows.length > 0);
+  const activeSpeech = cutIntervals && cutIntervals.length > 0
+    ? clipSpeechWindowsToCut(speechWindows, cutIntervals)
+    : speechWindows;
+  const activeExtra = cutIntervals && cutIntervals.length > 0 && extraSpeechWindows && extraSpeechWindows.length > 0
+    ? clipSpeechWindowsToCut(extraSpeechWindows, cutIntervals)
+    : extraSpeechWindows;
+
+  const hasSpeech = activeSpeech.length > 0 || (activeExtra && activeExtra.length > 0);
   if (clip.ducking && hasSpeech) {
     const duckGain = clamp(clip.ducking.gain, 0, 1);
     const attack = Math.max(1, clip.ducking.attack_ms ?? 180);
@@ -1321,8 +1349,8 @@ export function evaluateMusicClipGainWithWindows(
         duckFactor = Math.min(duckFactor, lerp(duckGain, 1, clamp(p, 0, 1)));
       }
     };
-    for (const win of speechWindows) applyWindow(win.start_ms, win.end_ms);
-    for (const win of extraSpeechWindows ?? []) applyWindow(win.start_ms, win.end_ms);
+    for (const win of activeSpeech) applyWindow(win.start_ms, win.end_ms);
+    for (const win of activeExtra ?? []) applyWindow(win.start_ms, win.end_ms);
     gain *= duckFactor;
   }
 
@@ -1348,6 +1376,7 @@ export function evaluateMusicClipGain(
   elapsedMs: number,
   totalDurationMs: number,
   extraSpeechWindows?: readonly SpeechWindow[],
+  cutIntervals?: readonly CutInterval[],
 ): number {
   const sorted = clip.gain && clip.gain.length > 0
     ? [...clip.gain].sort((a, b) => a.at_ms - b.at_ms)
@@ -1358,7 +1387,7 @@ export function evaluateMusicClipGain(
       speechWindows.push({ start_ms: item.start_ms, end_ms: item.end_ms });
     }
   }
-  return evaluateMusicClipGainWithWindows(clip, sorted, speechWindows, elapsedMs, totalDurationMs, extraSpeechWindows);
+  return evaluateMusicClipGainWithWindows(clip, sorted, speechWindows, elapsedMs, totalDurationMs, extraSpeechWindows, cutIntervals);
 }
 
 export function getChapterIndex(chapter: Pick<WebVideoChapter, 'index'>, arrayIndex: number): number {

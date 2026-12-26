@@ -461,6 +461,7 @@ export function buildSanitizedShareUrl(
 export interface ViewContextInput {
   lang?: string;
   durationMs: number;
+  cutDurationMs?: number;
   chapterId?: string;
   cutId?: string;
   theme: 'dark' | 'light';
@@ -491,7 +492,12 @@ export function buildViewContextMessage(input: ViewContextInput): WebVideoContex
   };
   if (lang) msg.lang = lang;
   if (chapterId) msg.chapterId = chapterId;
-  if (cutId) msg.cutId = cutId;
+  if (cutId) {
+    msg.cutId = cutId;
+    if (input.cutDurationMs !== undefined && Number.isFinite(input.cutDurationMs) && input.cutDurationMs >= 0) {
+      msg.cutDurationMs = input.cutDurationMs;
+    }
+  }
   if (accent) msg.accent = accent;
   if (input.manifestUrl) msg.manifestUrl = input.manifestUrl;
   if (input.shareUrl) msg.shareUrl = input.shareUrl;
@@ -506,6 +512,7 @@ export function areViewContextMessagesEqual(
   if (!a || !b) return false;
   return a.lang === b.lang
     && a.durationMs === b.durationMs
+    && a.cutDurationMs === b.cutDurationMs
     && a.chapterId === b.chapterId
     && a.cutId === b.cutId
     && a.theme === b.theme

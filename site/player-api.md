@@ -93,7 +93,7 @@ player.addEventListener('webvideo:interaction', event => {
 | `setMuted(boolean)`, `setVolume(0..1)` | Mute/unmute or adjust master volume. |
 | `setChapter(id)` | Jump to a chapter by `chapters[].id`. |
 | `setCut(id)` | Switch to a named cut (`cuts[].id`, or `""` for full timeline). |
-| `setLang(lang)` | Switch to a localized manifest (`locales[].lang`) while preserving the active chapter. |
+| `setLang(lang)` | Switch to a localized manifest (`locales[].lang`) while preserving relative intra-chapter progress (and active interaction pauses) and retaining discovered locales across switches. |
 | `setPanel(open)` | Open (`true`) or close (`false`) the Companion panel when available on the surface (`panel !== "none"`). |
 | `reveal(target)` | Open the Companion panel and jump directly to `{ note }`, `{ link }`, `{ chapter }`, or `{ tab }` (`"transcript" \| "chapters" \| "notes" \| "links"`). |
 | `player.state` | Latest state snapshot: `{ status, pauseReason?, elapsedMs, durationMs, chapterId, cutId, lang, rate, muted, panelOpen?, autoOpenCompanion? }`. |

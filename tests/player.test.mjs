@@ -2137,7 +2137,8 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     assert.deepEqual(initial.child, {
       type: 'webvideo:context',
       lang: 'fr',
-      durationMs: 2000,
+      durationMs: 4000,
+      cutDurationMs: 2000,
       chapterId: 'child-a',
       cutId: 'cut',
       theme: 'dark',
@@ -2232,7 +2233,8 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       };
     });
     assert.equal(afterCut.ctx.cutId, 'cut');
-    assert.equal(afterCut.ctx.durationMs, 3000);
+    assert.equal(afterCut.ctx.durationMs, 6000);
+    assert.equal(afterCut.ctx.cutDurationMs, 3000);
     assert.equal(afterCut.ctx.shareUrl, `${afterCut.origin}${afterCut.pathname}?cut=cut&lang=en`);
 
     // 6. Locale switch delivers updated lang, manifestUrl, and shareUrl on the reloaded stage
@@ -6352,5 +6354,284 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       return { elapsedMs: host.state.elapsedMs };
     });
     assert.equal(embeddedStartMs.elapsedMs, 3250, 'start-ms="3250" must start at 3250ms');
+  });
+
+  test('active cut keeps webvideo:context.durationMs on source clock with cutDurationMs and skips excluded speech ducking in offline bounce', async t => {
+    const viewHtml = `<!doctype html><meta charset="utf-8"><body><script>
+      window.__contexts = [];
+      window.__steps = [];
+      window.addEventListener('message', e => {
+        const msg = e.data;
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'webvideo:context') window.__contexts.push(msg);
+        if (msg.type === 'webvideo:step') window.__steps.push(msg);
+      });
+      window.parent.postMessage({ type: 'webvideo:applied', view: 'main', step: 0 }, '*');
+    </script></body>`;
+
+    // Constant-amplitude 440Hz WAV for music so ducking vs full-gain is unambiguous in PCM samples
+    const sampleRate = 8000;
+    const numSamples = sampleRate * 2;
+    const wavBuf = Buffer.alloc(44 + numSamples * 2);
+    wavBuf.write('RIFF', 0);
+    wavBuf.writeUInt32LE(36 + numSamples * 2, 4);
+    wavBuf.write('WAVEfmt ', 8);
+    wavBuf.writeUInt32LE(16, 16);
+    wavBuf.writeUInt16LE(1, 20);
+    wavBuf.writeUInt16LE(1, 22);
+    wavBuf.writeUInt32LE(sampleRate, 24);
+    wavBuf.writeUInt32LE(sampleRate * 2, 28);
+    wavBuf.writeUInt16LE(2, 32);
+    wavBuf.writeUInt16LE(16, 34);
+    wavBuf.write('data', 36);
+    wavBuf.writeUInt32LE(numSamples * 2, 40);
+    for (let i = 0; i < numSamples; i++) {
+      const s = Math.round(Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 0x5000);
+      wavBuf.writeInt16LE(s, 44 + i * 2);
+    }
+
+    const run = await openPlayer(t, browser, {
+      query: 'cut=late',
+      video: manifest({
+        duration_ms: 6000,
+        chapters: [
+          chapter('early', 0, 4000),
+          chapter('late', 4000, 6000),
+        ],
+        cuts: [{ id: 'late', label: 'Late segment', segments: [{ start_ms: 4000, end_ms: 6000 }] }],
+        visuals: [
+          { id: 'v1', kind: 'html', src: 'views/cut/index.html', view: 'main', start_ms: 0, end_ms: 6000 },
+        ],
+        audio: [
+          {
+            id: 'bed',
+            kind: 'music',
+            src: 'tone.wav',
+            duration_ms: 2000,
+            volume: 1,
+            loop: true,
+            ducking: { gain: 0.15, attack_ms: 300, release_ms: 600 },
+          },
+          // Speech clip sits strictly inside the excluded [0, 4000) interval right up to the cut boundary
+          {
+            id: 'excluded-sp',
+            kind: 'speech',
+            src: 'tone.wav',
+            start_ms: 2000,
+            end_ms: 4000,
+            duration_ms: 2000,
+          },
+        ],
+      }),
+      files: {
+        'views/cut/index.html': viewHtml,
+        'tone.wav': wavBuf,
+      },
+    });
+
+    const result = await run(async ({ win, get, until }) => {
+      const ctrl = await win.__webvideoReady;
+      const findWin = () => [...get('#wv-stage').querySelectorAll('iframe')]
+        .find(f => f.src.includes('/views/cut/'))?.contentWindow;
+      await until(() => (findWin()?.__contexts?.length ?? 0) > 0 && (findWin()?.__steps?.length ?? 0) > 0);
+      const iframeWin = findWin();
+      const ctx = iframeWin.__contexts[iframeWin.__contexts.length - 1];
+      const step = iframeWin.__steps[iframeWin.__steps.length - 1];
+
+      // Render offline audio mix for the active cut [4000, 6000) and inspect peak PCM in first 200ms
+      const wavBytes = await ctrl.renderOfflineAudio(
+        [{ startMs: 4000, endMs: 6000 }],
+        { sampleRate: 8000 },
+      );
+      const view = new DataView(wavBytes.buffer, wavBytes.byteOffset, wavBytes.byteLength);
+      const ch = view.getUint16(22, true);
+      const sr = view.getUint32(24, true);
+      const startSample = Math.floor(sr * 0.05);
+      const endSample = Math.floor(sr * 0.25);
+      let peak = 0;
+      for (let i = startSample; i < endSample; i++) {
+        const val = Math.abs(view.getInt16(44 + i * ch * 2, true)) / 0x8000;
+        if (val > peak) peak = val;
+      }
+      return { ctx, step, peak };
+    });
+
+    assert.equal(result.ctx.cutId, 'late');
+    assert.equal(result.ctx.durationMs, 6000, 'durationMs must remain manifest.duration_ms on source clock');
+    assert.equal(result.ctx.cutDurationMs, 2000, 'cutDurationMs must report projected cut duration');
+    assert.ok(result.step.elapsedMs >= 4000 && result.step.elapsedMs <= result.ctx.durationMs,
+      `expected 4000 <= elapsedMs (${result.step.elapsedMs}) <= durationMs (${result.ctx.durationMs})`);
+    // Unducked peak is ~0.625 (0x5000/0x8000); ghost-ducked peak near 4000ms would be <= 0.25
+    assert.ok(result.peak > 0.5, `expected unducked offline audio peak > 0.5, got ${result.peak}`);
+  });
+
+  test('asymmetric locales[] switch retains all languages and preserves relative intra-chapter offset and interaction pause', async t => {
+    const nestedQuizManifest = manifest({
+      duration_ms: 2000,
+      interactions: [
+        button('nested-check', 500, 1200, undefined, 'start'),
+      ],
+    });
+    const enManifest = manifest({
+      lang: 'en',
+      duration_ms: 8000,
+      chapters: [
+        chapter('intro', 0, 2000),
+        chapter('main', 2000, 6000),
+        chapter('outro', 6000, 8000),
+      ],
+      visuals: [
+        { id: 'bg', kind: 'svg', src: 'slide.svg', start_ms: 0, end_ms: 8000 },
+        {
+          id: 'sub-quiz',
+          kind: 'webvideo',
+          src: 'nested.json',
+          start_ms: 3000,
+          end_ms: 5500,
+          segments: [
+            { start_ms: 3000, end_ms: 4000, trim_start_ms: 0 },
+            { start_ms: 4200, end_ms: 5200, trim_start_ms: 0 },
+          ],
+        },
+      ],
+      interactions: [
+        button('mid-check', 2500, 3200, undefined, 'start'),
+      ],
+      locales: [
+        { lang: 'en', label: 'English', src: 'webvideo.json' },
+        { lang: 'de', label: 'Deutsch', src: 'webvideo.de.json' },
+      ],
+    });
+    // Asymmetric DE manifest: omits locales[] completely and shifts chapters & repeated nested pauses to different fractions
+    const deManifest = manifest({
+      lang: 'de',
+      duration_ms: 14000,
+      chapters: [
+        chapter('intro', 0, 3000),
+        chapter('main', 3000, 11000),
+        chapter('outro', 11000, 14000),
+      ],
+      visuals: [
+        { id: 'bg', kind: 'svg', src: 'slide.svg', start_ms: 0, end_ms: 14000 },
+        {
+          id: 'sub-quiz',
+          kind: 'webvideo',
+          src: 'nested.json',
+          start_ms: 7000,
+          end_ms: 10500,
+          segments: [
+            { start_ms: 7000, end_ms: 8000, trim_start_ms: 0 },
+            { start_ms: 9000, end_ms: 10000, trim_start_ms: 0 },
+          ],
+        },
+      ],
+      interactions: [
+        button('mid-check', 5500, 6200, undefined, 'start'),
+      ],
+    });
+
+    const run = await openPlayer(t, browser, {
+      query: 't=4', // 50% through EN 'main' [2000, 6000)
+      video: enManifest,
+      files: {
+        'webvideo.de.json': JSON.stringify(deManifest),
+        'nested.json': JSON.stringify(nestedQuizManifest),
+      },
+    });
+
+    const result = await run(async ({ win, get, play, advance, until }) => {
+      const ctrl = await win.__webvideoReady;
+      const langSel = get('#wv-lang-select');
+
+      // 1. Switch EN -> DE from 4000ms (50% of EN main [2000, 6000)) -> expect 7000ms (50% of DE main [3000, 11000))
+      await ctrl.setLang('de');
+      await until(() => ctrl.getState().lang === 'de' && langSel.value === 'de');
+      const deHidden = langSel.hidden;
+      const deOptions = [...langSel.options].map(o => o.value);
+      const deSelected = langSel.value;
+      const deElapsedMs = ctrl.getElapsedMs();
+
+      // 2. Switch back DE -> EN (only possible because merged locale catalog retained 'en') -> expect 4000ms
+      await ctrl.setLang('en');
+      await until(() => ctrl.getState().lang === 'en' && langSel.value === 'en');
+      const enElapsedMs = ctrl.getElapsedMs();
+      const enOptions = [...langSel.options].map(o => o.value);
+
+      // 3. Pause at root interaction pause 'mid-check' (2500ms in EN) and switch to DE -> lands on DE 'mid-check' (5500ms) paused
+      ctrl.seek(2400);
+      await play();
+      advance(3);
+      await until(() => ctrl.getPauseReason() === 'interaction' && Math.abs(ctrl.getElapsedMs() - 2500) < 50);
+      await ctrl.setLang('de');
+      await until(() => ctrl.getState().lang === 'de' && langSel.value === 'de');
+      const pauseLandingMs = ctrl.getElapsedMs();
+      const pauseReasonAfterSwitch = ctrl.getPauseReason();
+
+      // 4. Pause at 2nd repeated occurrence of nested interaction 'sub-quiz/nested-check' (4700ms in EN) and switch to DE -> restores 2nd occurrence (9500ms, not 1st at 7500ms)
+      await ctrl.setLang('en');
+      await until(() => ctrl.getState().lang === 'en' && langSel.value === 'en');
+      await until(() => Boolean(get('.wv-scrub-marker[data-ms="4700"]')));
+      ctrl.seek(4600);
+      await play();
+      advance(3);
+      await until(() => ctrl.getPauseReason() === 'interaction' && Math.abs(ctrl.getElapsedMs() - 4700) < 50);
+      await ctrl.setLang('de');
+      await until(() => ctrl.getState().lang === 'de' && ctrl.getPauseReason() === 'interaction' && Math.abs(ctrl.getElapsedMs() - 9500) < 50);
+      const nestedPauseLandingMs = ctrl.getElapsedMs();
+      const nestedPauseReasonAfterSwitch = ctrl.getPauseReason();
+
+      // 5. Independent reload() resets knownLocales so removed locales are dropped (unlike switchLocale())
+      await ctrl.setLang('en');
+      await until(() => ctrl.getState().lang === 'en' && langSel.value === 'en');
+      const origFetch = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (href.includes('_wv_rev=')) {
+          const res = await origFetch(input, init);
+          const data = await res.json();
+          delete data.locales;
+          return new Response(JSON.stringify(data), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return origFetch(input, init);
+      };
+      try {
+        await ctrl.reload();
+      } finally {
+        window.fetch = origFetch;
+      }
+      const afterReloadHidden = langSel.hidden;
+      const afterReloadOptions = [...langSel.options].map(o => o.value);
+
+      return {
+        deHidden,
+        deOptions,
+        deSelected,
+        deElapsedMs,
+        enElapsedMs,
+        enOptions,
+        pauseLandingMs,
+        pauseReasonAfterSwitch,
+        nestedPauseLandingMs,
+        nestedPauseReasonAfterSwitch,
+        afterReloadHidden,
+        afterReloadOptions,
+      };
+    });
+
+    assert.equal(result.deHidden, false, 'language selector must remain visible after switching to asymmetric locale');
+    assert.deepEqual(result.deOptions, ['en', 'de']);
+    assert.equal(result.deSelected, 'de');
+    assert.ok(Math.abs(result.deElapsedMs - 7000) < 20, `expected 50% of DE main (7000ms), got ${result.deElapsedMs}`);
+    assert.ok(Math.abs(result.enElapsedMs - 4000) < 20, `expected 50% back in EN main (4000ms), got ${result.enElapsedMs}`);
+    assert.deepEqual(result.enOptions, ['en', 'de']);
+    assert.ok(Math.abs(result.pauseLandingMs - 5500) < 20, `expected DE interaction pause landing at 5500ms, got ${result.pauseLandingMs}`);
+    assert.equal(result.pauseReasonAfterSwitch, 'interaction');
+    assert.ok(Math.abs(result.nestedPauseLandingMs - 9500) < 20, `expected DE 2nd nested interaction pause landing at 9500ms, got ${result.nestedPauseLandingMs}`);
+    assert.equal(result.nestedPauseReasonAfterSwitch, 'interaction');
+    assert.equal(result.afterReloadHidden, true, 'reload() dropping locales[] must hide #wv-lang-select');
+    assert.deepEqual(result.afterReloadOptions, [], 'reload() dropping locales[] must clear removed locales');
   });
 });

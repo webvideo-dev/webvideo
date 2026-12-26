@@ -418,6 +418,12 @@ test('nested audio segment overrides and WSOLA pitch preservation at non-unit vi
   const speech = collectSpeechWindows(rootNode);
   assert.deepEqual(speech, [{ start_ms: 600, end_ms: 1400 }]);
 
+  // Active cut intervals clip both own and projected nested child speech windows for offline bounce
+  const clippedSpeech = collectSpeechWindows(rootNode, [{ startMs: 0, endMs: 500 }, { startMs: 1200, endMs: 2000 }]);
+  assert.deepEqual(clippedSpeech, [{ start_ms: 1200, end_ms: 1400 }]);
+  const fullyExcludedSpeech = collectSpeechWindows(rootNode, [{ startMs: 0, endMs: 500 }, { startMs: 1500, endMs: 2000 }]);
+  assert.deepEqual(fullyExcludedSpeech, []);
+
   const runs = splitChildIntoContiguousRuns(childVisual, 2000, undefined, 0, 2000, 0, 1, 1, []);
   assert.equal(runs.length, 1);
   assert.equal(runs[0].sourceStartMs, 0);

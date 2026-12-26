@@ -246,6 +246,113 @@ test('bundle scanner handles document-relative fetch, URL-encoded names, escapin
   assert.ok(badFilesRes.issues.some(i => i.code === 'invalid-manifest'));
 });
 
+test('bundle inventory excludes transitive sibling-locale-only assets, keeps shared transitive assets, and flags asymmetric locales[]', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'wv-bundle-locale-sym-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  await mkdir(join(dir, 'views/en'), { recursive: true });
+  await mkdir(join(dir, 'views/de'), { recursive: true });
+  await mkdir(join(dir, 'views/shared'), { recursive: true });
+
+  await writeFile(
+    join(dir, 'views/en/index.html'),
+    '<!doctype html><link rel="stylesheet" href="../shared/common.css"><script type="module" src="./en-only.js"></script>',
+  );
+  await writeFile(join(dir, 'views/en/en-only.js'), "fetch('./en-data.json');");
+  await writeFile(join(dir, 'views/en/en-data.json'), '{"locale":"en"}');
+
+  await writeFile(
+    join(dir, 'views/de/index.html'),
+    '<!doctype html><link rel="stylesheet" href="../shared/common.css"><script type="module" src="./de-only.js"></script>',
+  );
+  await writeFile(join(dir, 'views/de/de-only.js'), "fetch('./de-data.json');");
+  await writeFile(join(dir, 'views/de/de-data.json'), '{"locale":"de"}');
+  await writeFile(join(dir, 'views/shared/common.css'), 'body { color: #fff; }');
+
+  const locales = [
+    { lang: 'en', label: 'English', src: 'webvideo.json' },
+    { lang: 'de', label: 'Deutsch', src: 'webvideo.de.json' },
+  ];
+  const enPath = join(dir, 'webvideo.json');
+  const dePath = join(dir, 'webvideo.de.json');
+
+  await writeFile(
+    enPath,
+    JSON.stringify(manifest({
+      lang: 'en',
+      locales,
+      visuals: [{ id: 'v1', kind: 'html', src: 'views/en/index.html', start_ms: 0, end_ms: 4000 }],
+    }), null, 2),
+  );
+  await writeFile(
+    dePath,
+    JSON.stringify(manifest({
+      lang: 'de',
+      locales,
+      visuals: [{ id: 'v1', kind: 'html', src: 'views/de/index.html', start_ms: 0, end_ms: 4000 }],
+    }), null, 2),
+  );
+
+  const enSynced = await syncBundleManifest(enPath);
+  const deSynced = await syncBundleManifest(dePath);
+
+  const enPaths = enSynced.files.map(f => f.path);
+  const dePaths = deSynced.files.map(f => f.path);
+
+  assert.deepEqual(enPaths, [
+    'views/en/en-data.json',
+    'views/en/en-only.js',
+    'views/en/index.html',
+    'views/shared/common.css',
+  ]);
+  assert.deepEqual(dePaths, [
+    'views/de/de-data.json',
+    'views/de/de-only.js',
+    'views/de/index.html',
+    'views/shared/common.css',
+  ]);
+
+  assert.equal((await verifyBundle(enPath)).ok, true);
+  assert.equal((await verifyBundle(dePath)).ok, true);
+
+  // Explicitly declared dynamically-loaded shared asset in EN files[] is preserved even when statically referenced by sibling DE
+  await writeFile(join(dir, 'views/shared/dynamic.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  await writeFile(
+    join(dir, 'views/de/index.html'),
+    '<!doctype html><link rel="stylesheet" href="../shared/common.css"><img src="../shared/dynamic.svg"><script type="module" src="./de-only.js"></script>',
+  );
+  const enWithDynamic = JSON.parse(await readFile(enPath, 'utf8'));
+  enWithDynamic.files.push({ path: 'views/shared/dynamic.svg' });
+  await writeFile(enPath, JSON.stringify(enWithDynamic, null, 2));
+  const enResynced = await syncBundleManifest(enPath);
+  await syncBundleManifest(dePath);
+  assert.ok(
+    enResynced.files.some(f => f.path === 'views/shared/dynamic.svg'),
+    'Explicitly declared dynamic shared asset must not be stripped by sibling static ref',
+  );
+  assert.equal((await verifyBundle(enPath)).ok, true);
+  assert.equal((await verifyBundle(dePath)).ok, true);
+
+  // Removing back-link in webvideo.de.json must fail symmetry verification from both manifests
+  const asymDe = JSON.parse(await readFile(dePath, 'utf8'));
+  asymDe.locales = [{ lang: 'de', label: 'Deutsch', src: 'webvideo.de.json' }];
+  await writeFile(dePath, JSON.stringify(asymDe, null, 2));
+
+  const enVerifyAsym = await verifyBundle(enPath);
+  assert.equal(enVerifyAsym.ok, false);
+  assert.ok(
+    enVerifyAsym.issues.some(i => i.code === 'asymmetric-locales' && i.path === 'webvideo.de.json'),
+    JSON.stringify(enVerifyAsym.issues),
+  );
+
+  const deVerifyAsym = await verifyBundle(dePath);
+  assert.equal(deVerifyAsym.ok, false);
+  assert.ok(
+    deVerifyAsym.issues.some(i => i.code === 'asymmetric-locales' && i.path === 'webvideo.json'),
+    JSON.stringify(deVerifyAsym.issues),
+  );
+});
+
 test('offline E2E acceptance suite (clean inventory-only bundles, external network blocked)', { skip: !browserPath && 'No Chromium binary found' }, async t => {
   const browser = await launchCdp(browserPath, { webgl: true });
   t.after(() => browser.close());

@@ -1360,6 +1360,7 @@ test('webvideo:context URL sanitization, origin scoping, and equality checks', a
   const base = buildViewContextMessage({
     lang: 'en',
     durationMs: 5000,
+    cutDurationMs: 2500,
     chapterId: 'ch1',
     cutId: 'short',
     theme: 'dark',
@@ -1375,6 +1376,7 @@ test('webvideo:context URL sanitization, origin scoping, and equality checks', a
     type: 'webvideo:context',
     lang: 'en',
     durationMs: 5000,
+    cutDurationMs: 2500,
     chapterId: 'ch1',
     cutId: 'short',
     theme: 'dark',
@@ -1388,6 +1390,7 @@ test('webvideo:context URL sanitization, origin scoping, and equality checks', a
   });
   const minimal = buildViewContextMessage({
     durationMs: 1000,
+    cutDurationMs: 500, // omitted when cutId is unset
     theme: 'light',
     captionsEnabled: false,
     reducedMotion: true,
@@ -1397,10 +1400,12 @@ test('webvideo:context URL sanitization, origin scoping, and equality checks', a
   assert.equal('lang' in minimal, false);
   assert.equal('chapterId' in minimal, false);
   assert.equal('cutId' in minimal, false);
+  assert.equal('cutDurationMs' in minimal, false);
   assert.equal('accent' in minimal, false);
   assert.equal('manifestUrl' in minimal, false);
   assert.equal('shareUrl' in minimal, false);
   assert.equal(areViewContextMessagesEqual(base, { ...base }), true);
+  assert.equal(areViewContextMessagesEqual(base, { ...base, cutDurationMs: 3000 }), false);
   assert.equal(areViewContextMessagesEqual(base, { ...base, theme: 'light' }), false);
   assert.equal(areViewContextMessagesEqual(base, { ...base, shareUrl: undefined }), false);
   assert.equal(areViewContextMessagesEqual(base, minimal), false);
@@ -1555,7 +1560,8 @@ test('webvideo:context delivers sanitized same-origin URLs, omits shareUrl cross
       assert.equal(ctx.manifestUrl, `${pubOrigin}/webvideo.json`);
       assert.equal('shareUrl' in ctx, false, 'cross-origin player must omit shareUrl');
       assert.equal(ctx.cutId, 'short');
-      assert.equal(ctx.durationMs, 2000);
+      assert.equal(ctx.durationMs, 4000);
+      assert.equal(ctx.cutDurationMs, 2000);
       assert.equal(ctx.lang, 'en');
       const serialized = JSON.stringify(ctx);
       assert.equal(serialized.includes(hostOrigin), false, 'must not leak host origin');

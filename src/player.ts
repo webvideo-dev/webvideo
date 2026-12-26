@@ -303,7 +303,7 @@ export interface WebVideoPlayerController {
   replaceManifest(
     nextManifest: unknown,
     nextUrl?: URL | string,
-    options?: { cacheBust?: string; preserveTime?: boolean },
+    options?: { cacheBust?: string; preserveTime?: boolean; preserveLocales?: boolean },
   ): void;
   reload(options?: { cacheBust?: string; preserveTime?: boolean }): Promise<void>;
   getRevisionId(): number;
@@ -419,6 +419,42 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     return { manifest: data, finalUrl };
   }
 
+  interface KnownLocaleEntry {
+    lang: string;
+    label: string;
+    src: string;
+    baseUrl: URL;
+  }
+  const knownLocales = new Map<string, KnownLocaleEntry>();
+
+  function recordManifestLocales(m: WebVideoManifest, mUrl: URL): void {
+    const declared = m.locales ?? [];
+    const hasAny = declared.length > 0 || knownLocales.size > 0;
+    const selfLang = m.lang?.trim();
+    if (hasAny && selfLang) {
+      const selfKey = selfLang.toLowerCase();
+      const selfDeclared = declared.some(l => l.lang.toLowerCase() === selfKey);
+      if (!selfDeclared && !knownLocales.has(selfKey)) {
+        knownLocales.set(selfKey, {
+          lang: selfLang,
+          label: selfLang,
+          src: mUrl.href,
+          baseUrl: mUrl,
+        });
+      }
+    }
+    for (const loc of declared) {
+      const key = loc.lang.toLowerCase();
+      const resolved = resolveHttpUrl(loc.src, mUrl, allowedOrigin);
+      knownLocales.set(key, {
+        lang: loc.lang,
+        label: loc.label,
+        src: resolved ? resolved.href : loc.src,
+        baseUrl: mUrl,
+      });
+    }
+  }
+
   try {
     const pageUrl = new URL(location.href);
     if (lockBundle && root.dataset.bundle) {
@@ -446,6 +482,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     const loaded = await fetchManifest(manifestUrl);
     manifest = loaded.manifest;
     manifestUrl = loaded.finalUrl;
+    recordManifestLocales(manifest, manifestUrl);
     // If ?lang= was requested and matches a sibling locale, load that locale immediately
     if (activeLang && manifest.locales && activeLang.toLowerCase() !== (manifest.lang ?? '').toLowerCase()) {
       const targetLocale = manifest.locales.find(l => l.lang.toLowerCase() === activeLang!.toLowerCase());
@@ -455,6 +492,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         const nextLoaded = await fetchManifest(nextUrl);
         manifestUrl = nextLoaded.finalUrl;
         manifest = nextLoaded.manifest;
+        recordManifestLocales(manifest, manifestUrl);
       }
     }
   } catch (err) {
@@ -792,6 +830,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let playing = false;
   let pauseReason: StagePauseReason = 'user';
   let pendingInitialDeepLinkPause = !query.autoplay && (query.startSec !== undefined || Boolean(query.chapter));
+  let pendingLocalePauseRestore: {
+    revisionId: number;
+    keyOccurrences: ReadonlyMap<string, number>;
+    chapterId?: string;
+  } | undefined;
   let waitingForAudio = false;
   let waitingForVideo = false;
   let scrubDragging = false;
@@ -1527,6 +1570,66 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     lastCaptionText = captionsEl.textContent ?? '';
   }
 
+  function collectScopedPauseKeys(
+    snapshot: TriggeredPausesSnapshot,
+    prefix = '',
+    out: string[] = [],
+  ): string[] {
+    for (const key of snapshot.own) {
+      out.push(prefix ? `${prefix}/${key}` : key);
+    }
+    for (const [childId, childSnap] of Object.entries(snapshot.children)) {
+      const childPrefix = prefix ? `${prefix}/${childId}` : childId;
+      collectScopedPauseKeys(childSnap, childPrefix, out);
+    }
+    return out;
+  }
+
+  function collectMarkerScopedKeyOccurrences(
+    markers: readonly PlayerPauseMarker[],
+    targetMarker: PlayerPauseMarker,
+    chapter?: WebVideoChapter,
+  ): Map<string, number> {
+    const counts = new Map<string, number>();
+    const targetKeys = new Set(collectScopedPauseKeys(targetMarker.triggered));
+    const result = new Map<string, number>();
+    for (const m of markers) {
+      if (chapter && (m.sourceMs < chapter.start_ms || m.sourceMs >= chapter.end_ms)) continue;
+      const keys = new Set(collectScopedPauseKeys(m.triggered));
+      if (m === targetMarker) {
+        for (const k of targetKeys) {
+          result.set(k, counts.get(k) ?? 0);
+        }
+        break;
+      }
+      for (const k of keys) {
+        if (targetKeys.has(k)) counts.set(k, (counts.get(k) ?? 0) + 1);
+      }
+    }
+    return result;
+  }
+
+  function findMatchingLocalePauseMarker(
+    keyOccurrences: ReadonlyMap<string, number>,
+    targetChapter?: WebVideoChapter,
+  ): PlayerPauseMarker | undefined {
+    const seen = new Map<string, number>();
+    let fallback: PlayerPauseMarker | undefined;
+    for (const m of activePauseMarkers) {
+      if (targetChapter && (m.sourceMs < targetChapter.start_ms || m.sourceMs >= targetChapter.end_ms)) continue;
+      const keys = new Set(collectScopedPauseKeys(m.triggered));
+      for (const k of keys) {
+        const wantOcc = keyOccurrences.get(k);
+        if (wantOcc === undefined) continue;
+        const curOcc = seen.get(k) ?? 0;
+        seen.set(k, curOcc + 1);
+        if (curOcc === wantOcc) return m;
+        fallback = m;
+      }
+    }
+    return fallback;
+  }
+
   function mergeTriggeredPausesSnapshots(
     target: TriggeredPausesSnapshot,
     incoming: TriggeredPausesSnapshot,
@@ -1857,6 +1960,20 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           if (buildRev !== revisionId) return;
           musicBtn.hidden = !(rootStage?.hasAudibleMusic() ?? false);
           refreshPauseMarkers();
+          if (pendingLocalePauseRestore && pendingLocalePauseRestore.revisionId === revisionId && !playing) {
+            const restoreTargetChapter = pendingLocalePauseRestore.chapterId
+              ? preparedTimeline.chaptersById.get(pendingLocalePauseRestore.chapterId)?.chapter
+              : undefined;
+            const marker = findMatchingLocalePauseMarker(
+              pendingLocalePauseRestore.keyOccurrences,
+              restoreTargetChapter,
+            );
+            if (marker) {
+              pendingLocalePauseRestore = undefined;
+              jumpToInteractionPause(marker);
+              return;
+            }
+          }
           if (pendingInitialDeepLinkPause && !playing) {
             const marker = activePauseMarkers.find(m => Math.abs(m.sourceMs - elapsedMs) < 1);
             if (marker) {
@@ -1963,8 +2080,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
     populateShareChapters(activeCut);
 
-    // Locales selector
-    const locales = manifest.locales ?? [];
+    // Locales selector (uses merged catalog retained across switches)
+    const locales = [...knownLocales.values()];
+    const currentLangKey = (manifest.lang ?? activeLang ?? '').toLowerCase();
     langSelect.hidden = locales.length === 0;
     langSelect.innerHTML = '';
     if (locales.length > 0) {
@@ -1972,7 +2090,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         const opt = document.createElement('option');
         opt.value = loc.lang;
         opt.textContent = loc.label;
-        opt.selected = loc.lang.toLowerCase() === (manifest.lang ?? '').toLowerCase();
+        opt.selected = loc.lang.toLowerCase() === currentLangKey;
         langSelect.appendChild(opt);
       }
     }
@@ -2383,6 +2501,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     }
     const session = ++playSessionId;
     pendingInitialDeepLinkPause = false;
+    pendingLocalePauseRestore = undefined;
     lastCompanionPlayMs = undefined;
     pauseReason = 'user';
     scrubDragging = false;
@@ -2437,6 +2556,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   function pause(reason: StagePauseReason = 'user'): void {
     playSessionId++;
     pendingInitialDeepLinkPause = false;
+    pendingLocalePauseRestore = undefined;
     waitingForAudio = false;
     waitingForVideo = false;
     scrubDragging = false;
@@ -2477,6 +2597,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     },
   ): void {
     pendingInitialDeepLinkPause = false;
+    pendingLocalePauseRestore = undefined;
     posterImg.hidden = true;
     let targetMs = clamp(ms, 0, manifest.duration_ms);
     if (activeCutIntervals.length > 0) {
@@ -2594,6 +2715,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function setCut(cutId: string): void {
+    pendingLocalePauseRestore = undefined;
     applyCut(cutId);
     if (activeCutIntervals.length > 0) {
       const snapped = snapSourceTimeToCut(activeCutIntervals, elapsedMs);
@@ -2611,7 +2733,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   function replaceManifest(
     nextManifestData: unknown,
     nextUrl?: URL | string,
-    options?: { cacheBust?: string; preserveTime?: boolean },
+    options?: { cacheBust?: string; preserveTime?: boolean; preserveLocales?: boolean },
   ): void {
     if (destroyed) return;
     // 1. Validate and prepare the replacement revision before touching active playback
@@ -2644,6 +2766,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     stopAllAudio();
 
     revisionId++;
+    pendingLocalePauseRestore = undefined;
     loadedVttCues.clear();
     pendingVttLoads.clear();
     lastChapterId = undefined;
@@ -2652,7 +2775,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     manifest = nextManifestData;
     manifestUrl = resolvedUrl;
     currentCacheBust = options?.cacheBust ?? String(revisionId);
-    activeLang = manifest.lang ?? activeLang;
+    activeLang = manifest.lang ?? (options?.preserveLocales ? activeLang : undefined);
+    if (!options?.preserveLocales) knownLocales.clear();
+    recordManifestLocales(manifest, manifestUrl);
     preparedTimeline = nextPrepared;
 
     // Preserve the live cut selection, including Full.
@@ -2692,25 +2817,97 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
 
   async function switchLocale(lang: string): Promise<void> {
     if (destroyed) return;
-    const target = (manifest.locales ?? []).find(l => l.lang.toLowerCase() === lang.toLowerCase());
+    const key = lang.toLowerCase();
+    const target = knownLocales.get(key);
     if (!target) return;
-    const nextUrl = resolveHttpUrl(target.src, manifestUrl, allowedOrigin);
+    const nextUrl = resolveHttpUrl(target.src, target.baseUrl, allowedOrigin);
     if (!nextUrl) {
       emitParent('webvideo:error', { message: `Unsupported locale manifest URL: ${target.src}` });
       return;
     }
     const expectedRev = revisionId;
     const reqSeq = ++reloadSeq;
+    const prevElapsedMs = elapsedMs;
+    const wasInteractionPaused = !playing && pauseReason === 'interaction';
     const prevChapterId = lastChapterId;
+    const prevChapter = prevChapterId ? preparedTimeline.chaptersById.get(prevChapterId)?.chapter : undefined;
+    const prevPausedMarker = wasInteractionPaused
+      ? activePauseMarkers.find(m => Math.abs(m.sourceMs - prevElapsedMs) < 1)
+      : undefined;
+    const prevPauseKeyOccurrences = prevPausedMarker
+      ? collectMarkerScopedKeyOccurrences(activePauseMarkers, prevPausedMarker, prevChapter)
+      : undefined;
+    const prevChapterSpan = prevChapter ? Math.max(1, prevChapter.end_ms - prevChapter.start_ms) : 0;
+    const prevChapterFrac = prevChapter
+      ? clamp((prevElapsedMs - prevChapter.start_ms) / prevChapterSpan, 0, 1)
+      : 0;
+    const wasBeforeChapterEnd = prevChapter ? prevElapsedMs < prevChapter.end_ms : false;
     try {
       const nextLoaded = await fetchManifest(nextUrl);
       if (destroyed || expectedRev !== revisionId || reqSeq !== reloadSeq) return;
       const shouldResume = playing;
       if (playing) pause();
-      replaceManifest(nextLoaded.manifest, nextLoaded.finalUrl, { preserveTime: false });
+      replaceManifest(nextLoaded.manifest, nextLoaded.finalUrl, {
+        preserveTime: false,
+        preserveLocales: true,
+      });
       activeLang = manifest.lang ?? target.lang;
-      if (prevChapterId) jumpToChapter(prevChapterId, { enterInteractionPause: !shouldResume });
-      else seek(0);
+      if (langSelect.value.toLowerCase() !== activeLang.toLowerCase()) {
+        const matchOpt = [...langSelect.options].find(o => o.value.toLowerCase() === activeLang!.toLowerCase());
+        if (matchOpt) langSelect.value = matchOpt.value;
+      }
+      if (prevChapterId) {
+        const targetChapter = preparedTimeline.chaptersById.get(prevChapterId)?.chapter;
+        const matchingPauseMarker = wasInteractionPaused && prevPauseKeyOccurrences && prevPauseKeyOccurrences.size > 0
+          ? findMatchingLocalePauseMarker(prevPauseKeyOccurrences, targetChapter)
+          : undefined;
+        if (matchingPauseMarker) {
+          jumpToInteractionPause(matchingPauseMarker);
+        } else if (targetChapter) {
+          const targetSpan = Math.max(0, targetChapter.end_ms - targetChapter.start_ms);
+          let targetMs = targetChapter.start_ms + prevChapterFrac * targetSpan;
+          if (wasBeforeChapterEnd && targetSpan > 0 && targetMs >= targetChapter.end_ms) {
+            targetMs = Math.max(targetChapter.start_ms, targetChapter.end_ms - 1);
+          } else {
+            targetMs = clamp(targetMs, targetChapter.start_ms, targetChapter.end_ms);
+          }
+          if (activeCutIntervals.length > 0) {
+            const snapped = snapSourceTimeToCut(activeCutIntervals, targetMs);
+            if (snapped.ended || snapped.timeMs < targetChapter.start_ms || snapped.timeMs >= targetChapter.end_ms) {
+              const firstInChapter = firstIncludedTimeForChapter(activeCutIntervals, targetChapter);
+              targetMs = firstInChapter !== undefined
+                ? firstInChapter
+                : (snapped.ended ? activeCutIntervals[0].startMs : snapped.timeMs);
+            } else {
+              targetMs = snapped.timeMs;
+            }
+          }
+          const marker = !shouldResume
+            ? activePauseMarkers.find(m => Math.abs(m.sourceMs - targetMs) < 1)
+            : undefined;
+          if (marker) {
+            jumpToInteractionPause(marker);
+          } else {
+            seek(targetMs);
+          }
+          if (
+            wasInteractionPaused
+            && !shouldResume
+            && prevPauseKeyOccurrences
+            && [...prevPauseKeyOccurrences.keys()].some(k => k.includes('/'))
+          ) {
+            pendingLocalePauseRestore = {
+              revisionId,
+              keyOccurrences: prevPauseKeyOccurrences,
+              chapterId: prevChapterId,
+            };
+          }
+        } else {
+          jumpToChapter(prevChapterId, { enterInteractionPause: !shouldResume });
+        }
+      } else {
+        seek(0);
+      }
       if (shouldResume) play();
     } catch (err) {
       if (destroyed || expectedRev !== revisionId || reqSeq !== reloadSeq) return;

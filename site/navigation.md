@@ -45,7 +45,7 @@ Start from [Explore WebVideo](/examples/basic/webvideo.json). Its two visuals ch
 
 `transcript`, `notes`, and `links` are all optional on each chapter (defaulting to `[]` when omitted). Optional `id` fields on `notes[]` and `links[]` make them targetable from stage `reveal` actions, `companion` defaults and `cues[]`, and `?note=` / `?link=` deep-links. Add a relative `thumbnail` image for the scrubber. Open `?chapter=link&panel=1&tab=notes` to see the note, or `?cut=short` to skip the introduction.
 
-Each item in `cuts[].segments[]` is mutually exclusive: either `{ "chapter": "<chapter-id>" }` or `{ "start_ms": <ms>, "end_ms": <ms> }`, in strictly chronological, non-overlapping order (time-only cuts are valid even without `chapters[]`). During cut playback, the scrubber and time readout show the cut's projected duration while actions, host timestamps, and shared `?t=` links stay on the source clock (preserving millisecond precision such as `?t=5.3`). Seeks inside excluded gaps snap forward to the next included instant, and pauses and Companion cues flush through the last included millisecond before jumping across a gap.
+Each item in `cuts[].segments[]` is mutually exclusive: either `{ "chapter": "<chapter-id>" }` or `{ "start_ms": <ms>, "end_ms": <ms> }`, in strictly chronological, non-overlapping order (time-only cuts are valid even without `chapters[]`). During cut playback, the scrubber and time readout show the cut's projected duration while actions, host timestamps, `webvideo:step.elapsedMs`, `webvideo:context.durationMs`, and shared `?t=` links stay on the source clock (preserving millisecond precision such as `?t=5.3`; `webvideo:context.cutDurationMs` exposes the projected cut duration separately). Seeks inside excluded gaps snap forward to the next included instant, speech clips inside excluded intervals are excluded from music ducking, and pauses and Companion cues flush through the last included millisecond before jumping across a gap.
 
 ## Synchronize the Companion
 
@@ -65,13 +65,14 @@ Items in `notes[]` render inside the **Notes** tab and support three `kind` valu
 
 ## Offer another language
 
-Copy `webvideo.json` to `webvideo.de.json` beside it. Translate the content, update the audio paths and retime the affected layers, chapters, interactions and transcripts. Keep matching chapter IDs so the player can preserve the active chapter.
+Copy `webvideo.json` to `webvideo.de.json` beside it. Translate the content, update the audio paths and retime the affected layers, chapters, interactions and transcripts. Keep matching chapter IDs so switching languages inside an active chapter preserves the viewer’s relative progress through that chapter (respecting active cuts and scheduled interaction pauses).
 
-Add these fields to the English manifest. In the German manifest set `lang` to `de` and link back to `webvideo.json` with `lang` set to `en` and `label` set to `English` in the locale entry.
+Keep `locales[]` symmetric across sibling localized manifests in the same bundle directory so viewers can switch freely in both directions and bundle verification passes cleanly (the player also retains discovered locales across switches if a localized manifest omits a back-link).
 
 ```json
 "lang": "en",
 "locales": [
+  { "lang": "en", "label": "English", "src": "webvideo.json" },
   { "lang": "de", "label": "Deutsch", "src": "webvideo.de.json" }
 ]
 ```

@@ -37,7 +37,7 @@ When paused and `interactive_on_pause` is not `false`, the player enables pointe
 | Direction | `data.type` | Payload | Purpose |
 | --- | --- | --- | --- |
 | Player → HTML | `webvideo:step` | `{ view, step, seek, elapsedMs, playing, rate, muted, media }` | Sent on view/step changes and every rendered frame while active (`media[]` items carry `{ target, active, timeMs, playing, rate, muted, volume }` with `timeMs` in milliseconds). |
-| Player → HTML | `webvideo:context` | `{ lang?, durationMs, chapterId?, cutId?, theme, accent?, captionsEnabled, reducedMotion, interactive, nested, manifestUrl?, shareUrl? }` | Low-frequency read-only runtime context sent on view mount/reuse and whenever any context field changes. |
+| Player → HTML | `webvideo:context` | `{ lang?, durationMs, cutDurationMs?, chapterId?, cutId?, theme, accent?, captionsEnabled, reducedMotion, interactive, nested, manifestUrl?, shareUrl? }` | Low-frequency read-only runtime context sent on view mount/reuse and whenever any context field changes. |
 | HTML → Player | `webvideo:applied` | `{ view, step }` | Confirms async mount completed so the player reveals the iframe without flash. |
 | Player → HTML | `webvideo:measure` | `{ requestId, view, step, targets }` | Requests normalized `0..1` boxes for semantic CSS selectors. |
 | HTML → Player | `webvideo:geometry` | `{ requestId, geometry }` | Replies with `{ box, boxes, words }` after `document.fonts.ready`. |
@@ -54,7 +54,7 @@ Following [MDN’s `postMessage` security guidance](https://developer.mozilla.or
 
 ## Runtime context (`webvideo:context`)
 
-Reusable HTML views can opt into read-only runtime context instead of hardcoding locales, themes, durations, or deployment domains. The player delivers `webvideo:context` once when a view mounts or a pooled iframe is reused for another visual, and again only when a field changes (`theme`, `accent`, `lang`, `cutId`, `chapterId`, `captionsEnabled`, `interactive`, `reducedMotion`, `durationMs`, or URLs):
+Reusable HTML views can opt into read-only runtime context instead of hardcoding locales, themes, durations, or deployment domains. The player delivers `webvideo:context` once when a view mounts or a pooled iframe is reused for another visual, and again only when a field changes (`theme`, `accent`, `lang`, `cutId`, `cutDurationMs`, `chapterId`, `captionsEnabled`, `interactive`, `reducedMotion`, `durationMs`, or URLs):
 
 ```js
 const ctx = { theme: 'dark', accent: '#60a5fa', lang: 'en', reducedMotion: false }
@@ -75,7 +75,7 @@ window.addEventListener('message', event => {
 
 ### Fields, optionality, and privacy boundaries
 
-- **Playback & UI state**: `durationMs` (active declaring manifest or cut duration), `theme` (`"dark"` or `"light"`), `captionsEnabled` (`true` when captions are enabled and caption tracks are available), `reducedMotion` (`prefers-reduced-motion: reduce`), `interactive` (whether pointer/keyboard interaction is currently enabled on this layer), and `nested` (`true` inside a nested `kind: "webvideo"` stage). Optional fields `lang`, `chapterId` (present only while a chapter’s half-open `[start_ms, end_ms)` interval is active), `cutId`, and `accent` (`#rrggbb`) are omitted when unset.
+- **Playback & UI state**: `durationMs` (always the declaring manifest’s source duration `manifest.duration_ms`, matching the source clock of `webvideo:step.elapsedMs`), optional `cutDurationMs` (included whenever an active cut is selected via `cutId`, reporting the active cut’s projected duration in milliseconds), `theme` (`"dark"` or `"light"`), `captionsEnabled` (`true` when captions are enabled and caption tracks are available), `reducedMotion` (`prefers-reduced-motion: reduce`), `interactive` (whether pointer/keyboard interaction is currently enabled on this layer), and `nested` (`true` inside a nested `kind: "webvideo"` stage). Optional fields `lang`, `chapterId` (present only while a chapter’s half-open `[start_ms, end_ms)` interval is active), `cutId`, `cutDurationMs`, and `accent` (`#rrggbb`) are omitted when unset.
 - **Same-origin URL hygiene**: `manifestUrl` is the declaring manifest’s sanitized HTTP(S) URL (`origin + pathname`, without query strings, fragments, or credentials) and is sent only when its origin matches the HTML view. `shareUrl` is built strictly from the player page’s `origin + pathname` plus safe `cut` and `lang` parameters—stripping `embed`, `controls`, and all unrecognized query parameters—and is omitted when the player runs on an opaque origin (including sandboxed HTTP(S) frames without `allow-same-origin`), when the player origin differs from the HTML view’s origin, when playback depends on a `?url=` manifest selector differing from the page’s default bundle, or when the deployment sets `data-share-url="false"` on `#webvideo-root`.
 - **Zero host leakage**: Outer embedding host page URLs, arbitrary `location.search` parameters, cookies, and user-specific state are never exposed to HTML views.
 - **Deterministic fallbacks**: Treat `webvideo:context` and optional fields like `shareUrl` as progressive enhancement so views remain deterministic in minimal players or offline video export.
