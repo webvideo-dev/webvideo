@@ -799,7 +799,7 @@ export function evaluateCamera(
 
 export interface EvaluatedVideoSegment {
   active: boolean;
-  timeSec: number;
+  timeMs: number;
   playing: boolean;
   rate: number;
   muted: boolean;
@@ -819,7 +819,7 @@ export function evaluateVideoSegmentTimeSorted(
   if (!sorted || sorted.length === 0) {
     return {
       active: true,
-      timeSec: Math.max(0, (elapsedMs - layerStartMs) / 1000),
+      timeMs: Math.max(0, elapsedMs - layerStartMs),
       playing: isPlaying,
       rate: masterRate,
       muted: defaultMuted,
@@ -835,10 +835,10 @@ export function evaluateVideoSegmentTimeSorted(
     if (isIntervalActive(seg.start_ms, seg.end_ms, elapsedMs, holdEndMs)) {
       const rate = seg.rate ?? 1;
       const trim = seg.trim_start_ms ?? 0;
-      const timeSec = Math.max(0, (trim + (elapsedMs - seg.start_ms) * rate) / 1000);
+      const timeMs = Math.max(0, trim + (elapsedMs - seg.start_ms) * rate);
       return {
         active: true,
-        timeSec,
+        timeMs,
         playing: isPlaying,
         rate: rate * masterRate,
         muted: seg.muted ?? defaultMuted,
@@ -880,7 +880,7 @@ export function evaluateVideoSegmentTimeSorted(
   const holdTimeMs = atEnd ? holdTrim + (hold.end_ms - hold.start_ms) * holdRate : holdTrim;
   return {
     active: false,
-    timeSec: Math.max(0, holdTimeMs / 1000),
+    timeMs: Math.max(0, holdTimeMs),
     playing: false,
     rate: holdRate * masterRate,
     muted: true,
@@ -1089,7 +1089,7 @@ export function evaluateSubVideoClock(
     holdEndMs,
   );
   const holdEnd = holdEndMs !== undefined && elapsedMs === holdEndMs && seg.active;
-  const mapped = mapCutLocalTime(seg.timeSec * 1000, cutIntervals, childDurationMs, holdEnd);
+  const mapped = mapCutLocalTime(seg.timeMs, cutIntervals, childDurationMs, holdEnd);
   return {
     active: seg.active && !mapped.ended,
     ended: mapped.ended,

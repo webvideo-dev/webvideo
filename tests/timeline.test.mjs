@@ -647,17 +647,18 @@ test('evaluateVideoSegmentTime holds the nearest source boundary in segment gaps
     { start_ms: 0, end_ms: 1000, trim_start_ms: 0, rate: 1 },
     { start_ms: 2000, end_ms: 3000, trim_start_ms: 7000, rate: 1 },
   ];
-  // Closer to previous end (1000ms) -> holds 1.0s
+  // Closer to previous end (1000ms) -> holds 1000ms
   const nearPrev = evaluateVideoSegmentTime(segments, 0, 1200, true, 1, false, 1);
   assert.equal(nearPrev.active, false);
-  assert.equal(nearPrev.timeSec, 1);
-  // Exact midpoint tie (1500ms) -> holds preceding end (1.0s)
+  assert.equal(nearPrev.timeMs, 1000);
+  assert.equal('timeSec' in nearPrev, false);
+  // Exact midpoint tie (1500ms) -> holds preceding end (1000ms)
   const midTie = evaluateVideoSegmentTime(segments, 0, 1500, true, 1, false, 1);
-  assert.equal(midTie.timeSec, 1);
-  // Closer to next start (2000ms) -> holds 7.0s
+  assert.equal(midTie.timeMs, 1000);
+  // Closer to next start (2000ms) -> holds 7000ms
   const nearNext = evaluateVideoSegmentTime(segments, 0, 1999, true, 1, false, 1);
   assert.equal(nearNext.active, false);
-  assert.equal(nearNext.timeSec, 7);
+  assert.equal(nearNext.timeMs, 7000);
   // Nested sub-video clock inherits the same nearest-boundary hold
   const subHold = evaluateSubVideoClock({ start_ms: 0, end_ms: 4000, segments }, 1999, true, 1, 10000);
   assert.equal(subHold.active, false);
@@ -1091,10 +1092,10 @@ test('terminal hold keeps items ending at endBoundary active at exact t = endBou
     { start_ms: 1000, end_ms: 2000, trim_start_ms: 10000, rate: 1 },
   ];
   const segWithoutHold = evaluateVideoSegmentTime(contiguousSegs, 0, 1000, false, 1, false, 1);
-  assert.equal(segWithoutHold.timeSec, 10);
+  assert.equal(segWithoutHold.timeMs, 10000);
   const segAtCutEnd = evaluateVideoSegmentTime(contiguousSegs, 0, 1000, false, 1, false, 1, 1000);
   assert.equal(segAtCutEnd.active, true);
-  assert.equal(segAtCutEnd.timeSec, 1);
+  assert.equal(segAtCutEnd.timeMs, 1000);
 
   const subAtCutEnd = evaluateSubVideoClock(
     { start_ms: 0, end_ms: 2000, segments: contiguousSegs },

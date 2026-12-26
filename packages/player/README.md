@@ -48,7 +48,7 @@ For a static page, load `embed.js` directly as an ES module.
 | `src` | Video directory, `index.html`, `webvideo.json`, or localized `webvideo.<lang>.json` (default `./webvideo.json`). |
 | `player-src` | Player HTML page to host manifests that do not have a sibling `index.html` (passes manifest as `?url=`). |
 | `title`, `aspect-ratio` | Accessible iframe title and CSS aspect ratio (default `16 / 9`). |
-| `chapter`, `start` | Initial chapter ID and start timestamp in **seconds**. |
+| `chapter`, `start`, `start-ms` | Initial chapter ID and start timestamp (`start` accepts unitless seconds or explicit `"s"` / `"ms"` suffixes such as `"7"`, `"7s"`, or `"7000ms"`; `start-ms` takes milliseconds directly for parity with `seek(ms)`). |
 | `lang`, `cut` | Initial locale tag (`locales[].lang`) and named cut ID (`cuts[].id`). |
 | `autoplay`, `muted`, `loop` | Boolean playback flags (`autoplay` typically requires `muted` under browser policies). |
 | `rate`, `volume` | Initial playback speed multiplier (`0.25..4`) and master volume (`0..1`). |
@@ -76,7 +76,7 @@ player.addEventListener('webvideo:chapter', event => {
 });
 ```
 
-Available methods: `play()`, `pause()`, `restart()`, `seek(ms)`, `setRate(rate)`, `setMuted(boolean)`, `setVolume(0..1)`, `setChapter(id)`, `setCut(id)`, `setLang(lang)`, `setPanel(open)`, and `reveal({ note } | { link } | { chapter } | { tab })`. Read `player.state` for the latest snapshot (`status`, optional `pauseReason` when paused, `elapsedMs`, `durationMs`, `chapterId`, `cutId`, `lang`, `playbackRate`, `muted`, `panelOpen`, `autoOpenCompanion`).
+Available methods: `play()`, `pause()`, `restart()`, `seek(ms)`, `setRate(rate)`, `setMuted(boolean)`, `setVolume(0..1)`, `setChapter(id)`, `setCut(id)`, `setLang(lang)`, `setPanel(open)`, and `reveal({ note } | { link } | { chapter } | { tab })`. Read `player.state` for the latest snapshot (`status`, optional `pauseReason` when paused, `elapsedMs`, `durationMs`, `chapterId`, `cutId`, `lang`, `rate`, `muted`, `panelOpen`, `autoOpenCompanion`).
 
 ### Events
 
@@ -148,7 +148,7 @@ Append query parameters to any reference player page (for example `index.html?ch
 | --- | --- |
 | `url` | Manifest URL to load when using a standalone launcher page (`/play/?url=...`). |
 | `chapter` | Jump to a chapter by ID (or a visual layer ID when chapters are absent). |
-| `t` | Start timestamp in **seconds**. Takes precedence over `chapter`; if `t` falls in the same whole second as the selected chapter start, playback begins at `Math.max(chapter.start_ms, t * 1000)`. |
+| `t` | Start timestamp: unitless seconds (e.g. `?t=14.5`) or explicit `"s"` / `"ms"` suffix (e.g. `?t=14.5s`, `?t=14500ms`). Takes precedence over `chapter`; if `t` falls in the same whole second as the selected chapter start, playback begins at `Math.max(chapter.start_ms, tMs)`. |
 | `lang`, `cut` | Select a localized manifest (`locales[].lang`) or named cut (`cuts[].id`). |
 | `panel`, `tab`, `note`, `link` | Open (`1`), close (`0`), or disable (`none`) the Companion panel, pick `transcript`, `chapters`, `notes`, or `links`, or open directly to a specific `note` or `link` card ID (`?chapter=<id>&panel=1&tab=chapters` also scrolls/highlights that chapter card). |
 | `captions` | Show (`1`) or hide (`0`) captions. |

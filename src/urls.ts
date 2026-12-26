@@ -68,6 +68,22 @@ export interface PlaybackQueryOptions {
   url?: string;
 }
 
+const TIME_PARAM_RE = /^(\d+(?:\.\d+)?|\.\d+)(ms|s)?$/i;
+
+/**
+ * Parses a playback start-time string supporting unitless seconds (`"7"`, `"4.5"`),
+ * explicit seconds (`"7s"`, `"4.5s"`), or explicit milliseconds (`"7000ms"`),
+ * returning seconds (`>= 0`) or `undefined` if invalid.
+ */
+export function parsePlaybackTimeSec(raw: string): number | undefined {
+  const match = TIME_PARAM_RE.exec(raw.trim());
+  if (!match) return undefined;
+  const value = Number(match[1]);
+  if (!Number.isFinite(value) || value < 0) return undefined;
+  const unit = match[2]?.toLowerCase();
+  return unit === 'ms' ? value / 1000 : value;
+}
+
 export function parsePlaybackQuery(search: string): PlaybackQueryOptions {
   const params = new URLSearchParams(search);
   const out: PlaybackQueryOptions = {};
@@ -77,8 +93,8 @@ export function parsePlaybackQuery(search: string): PlaybackQueryOptions {
 
   const tRaw = params.get('t')?.trim();
   if (tRaw !== null && tRaw !== undefined && tRaw !== '') {
-    const tNum = Number(tRaw);
-    if (Number.isFinite(tNum) && tNum >= 0) out.startSec = tNum;
+    const startSec = parsePlaybackTimeSec(tRaw);
+    if (startSec !== undefined) out.startSec = startSec;
   }
 
   const lang = params.get('lang')?.trim();

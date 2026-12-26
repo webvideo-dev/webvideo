@@ -221,7 +221,7 @@ export function splitChildIntoContiguousRuns(
 
     // Walk child cut intervals in local time
     const segStartClock = evaluateVideoSegmentTime(visual.segments, visual.start_ms, lo, true, 1, false, 1);
-    const localStart = segStartClock.timeSec * 1000;
+    const localStart = segStartClock.timeMs;
     const localEnd = localStart + (hi - lo) * seg.rate;
     let cutCursor = 0;
     for (const cSeg of childCutIntervals) {
@@ -532,7 +532,7 @@ export async function renderOfflineAudioMix(
 
       for (const { run, seg, lo, hi } of overlapping) {
         const evalVid = evaluateVideoSegmentTime(vid.segments, vid.start_ms, lo, true, 1, false, seg.volume);
-        const offsetSec = evalVid.timeSec;
+        const offsetSec = evalVid.timeMs / 1000;
         if (offsetSec >= buffer.duration) continue;
         const effRate = run.rate * seg.rate;
         const outStartSec = (run.outputStartMs + (lo - run.sourceStartMs) / run.rate) / 1000;

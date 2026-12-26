@@ -673,11 +673,25 @@ export interface WebVideoManifest {
 export interface WebVideoStepMediaSync {
   target: string;
   active: boolean;
-  timeSec: number;
+  timeMs: number;
   playing: boolean;
   rate: number;
   muted: boolean;
   volume: number;
+}
+
+export interface WebVideoPlayerState {
+  status: string;
+  pauseReason?: 'user' | 'interaction' | 'ended';
+  elapsedMs: number;
+  durationMs: number;
+  chapterId?: string;
+  cutId?: string;
+  lang?: string;
+  rate: number;
+  muted: boolean;
+  panelOpen?: boolean;
+  autoOpenCompanion?: boolean;
 }
 
 export interface WebVideoStepMessage {

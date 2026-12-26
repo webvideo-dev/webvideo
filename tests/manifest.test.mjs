@@ -351,6 +351,17 @@ test('localized links preserve the manifest path and playback options', () => {
   assert.equal(parsePlaybackQuery('?tab=code').tab, undefined);
   assert.equal(parsePlaybackQuery('?snippet=s1').note, undefined);
   assert.equal(parsePlaybackQuery('?panel=none').panel, 'none');
+
+  // Explicit time unit suffixes on ?t= (defaulting unitless to seconds)
+  assert.equal(parsePlaybackQuery('?t=7').startSec, 7);
+  assert.equal(parsePlaybackQuery('?t=7s').startSec, 7);
+  assert.equal(parsePlaybackQuery('?t=7.5S').startSec, 7.5);
+  assert.equal(parsePlaybackQuery('?t=7000ms').startSec, 7);
+  assert.equal(parsePlaybackQuery('?t=750MS').startSec, 0.75);
+  assert.equal(parsePlaybackQuery('?t=0ms').startSec, 0);
+  assert.equal(parsePlaybackQuery('?t=-5').startSec, undefined);
+  assert.equal(parsePlaybackQuery('?t=-500ms').startSec, undefined);
+  assert.equal(parsePlaybackQuery('?t=7min').startSec, undefined);
 });
 
 test('active content and locale sources reject unsupported URL schemes', () => {

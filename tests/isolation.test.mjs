@@ -30,7 +30,21 @@ test('bridge origin, command, state patch, and HTML view payload validation', as
     parseViewNavigate,
     parseViewKey,
     parseViewGeometry,
+    resolveHtmlPostMessageTarget,
   } = await import('../dist/bridge.js');
+
+  assert.deepEqual(
+    resolveHtmlPostMessageTarget({ expectedOrigin: 'https://publisher.example', opaque: false }),
+    { targetOrigin: 'https://publisher.example', isWildcard: false, isOpaque: false },
+  );
+  assert.deepEqual(
+    resolveHtmlPostMessageTarget({ expectedOrigin: 'https://publisher.example', opaque: true }),
+    { targetOrigin: '*', isWildcard: true, isOpaque: true },
+  );
+  assert.deepEqual(
+    resolveHtmlPostMessageTarget({ expectedOrigin: undefined, opaque: false }),
+    { targetOrigin: '*', isWildcard: true, isOpaque: false },
+  );
 
   assert.equal(parseExpectedOrigin('https://publisher.example/views/app/index.html'), 'https://publisher.example');
   assert.equal(parseExpectedOrigin('javascript:alert(1)'), undefined);
@@ -56,11 +70,12 @@ test('bridge origin, command, state patch, and HTML view payload validation', as
     status: 'playing',
     elapsedMs: 1200,
     durationMs: 4000,
-    playbackRate: 1.25,
+    rate: 1.25,
+    playbackRate: 3,
     muted: true,
     unexpected: 'ignored',
   });
-  assert.deepEqual(patch, { status: 'playing', elapsedMs: 1200, durationMs: 4000, playbackRate: 1.25, muted: true });
+  assert.deepEqual(patch, { status: 'playing', elapsedMs: 1200, durationMs: 4000, rate: 1.25, muted: true });
 
   assert.deepEqual(parseViewApplied({ type: 'webvideo:applied', view: 'v1', step: 0 }), { view: 'v1', step: 0 });
   assert.equal(parseViewApplied({ type: 'webvideo:applied', view: {} }), undefined);
@@ -581,17 +596,17 @@ test('host/player/view bridges allow controls, choices, and active geometry whil
 
     // 2. Normal host playback controls work
     await evalIn(hostSession, `document.getElementById('wv').setRate(1.5); document.getElementById('wv').setMuted(true);`);
-    await waitFor(() => evalIn(hostSession, `document.getElementById('wv').state.playbackRate === 1.5 && document.getElementById('wv').state.muted === true`));
+    await waitFor(() => evalIn(hostSession, `document.getElementById('wv').state.rate === 1.5 && document.getElementById('wv').state.muted === true`));
 
     // 3. Unrelated / forged messages leave playback state unchanged
-    await evalIn(hostSession, `window.postMessage({ type: 'webvideo:state', detail: { status: 'spoofed', elapsedMs: 9999, playbackRate: 4 } }, '*')`);
+    await evalIn(hostSession, `window.postMessage({ type: 'webvideo:state', detail: { status: 'spoofed', elapsedMs: 9999, rate: 4 } }, '*')`);
     await evalIn(pubSession, `window.parent.postMessage({ type: 'webvideo:cmd', command: 'seek', ms: 3500 }, '*')`);
     // A legitimate state change sent after the forged messages acts as a barrier.
     await evalIn(hostSession, "document.getElementById('wv').setMuted(false)");
     await waitFor(() => evalIn(hostSession, "document.getElementById('wv').state.muted === false"));
     const stateAfterSpoof = await evalIn(hostSession, `document.getElementById('wv').state`);
     assert.notEqual(stateAfterSpoof.status, 'spoofed');
-    assert.equal(stateAfterSpoof.playbackRate, 1.5);
+    assert.equal(stateAfterSpoof.rate, 1.5);
     assert.ok(stateAfterSpoof.elapsedMs < 2000, `HTML view webvideo:cmd must not seek player (got ${stateAfterSpoof.elapsedMs})`);
 
     // 4. Stage choice interaction works and advances to v2 (retiring v1's pending/old measurement request)
@@ -606,7 +621,7 @@ test('host/player/view bridges allow controls, choices, and active geometry whil
     await waitFor(() => evalIn(hostSession, "document.getElementById('wv').state.muted === true"));
     const finalState = await evalIn(hostSession, `document.getElementById('wv').state`);
     assert.ok(finalState.elapsedMs >= 2000, 'player stays on v2 after stale geometry replay');
-    assert.equal(finalState.playbackRate, 1.5);
+    assert.equal(finalState.rate, 1.5);
 
     await cdp.send('Target.disposeBrowserContext', { browserContextId });
   } finally {
@@ -841,7 +856,13 @@ test('nested, localized, and mixed-origin fixtures preserve origin boundaries, e
       const extImg = document.querySelector('img[src="${mediaOrigin}/badge.svg"]');
       return {
         srcs: frames.map(f => f.src),
-        allCrossOriginSandboxed: frames.every(f => f.sandbox.contains('allow-scripts') && f.sandbox.contains('allow-same-origin') && f.sandbox.contains('allow-forms') && !f.getAttribute('allow')),
+        allCrossOriginSandboxed: frames.every(f =>
+          f.sandbox.contains('allow-scripts')
+          && f.sandbox.contains('allow-same-origin')
+          && f.sandbox.contains('allow-forms')
+          && !f.sandbox.contains('allow-popups-to-escape-sandbox')
+          && !f.getAttribute('allow'),
+        ),
         extMediaLoaded: Boolean(extImg && extImg.complete && extImg.naturalWidth > 0),
         captionText: document.getElementById('wv-captions')?.textContent?.trim() ?? '',
       };
@@ -1607,6 +1628,266 @@ test('webvideo:context delivers sanitized same-origin URLs, omits shareUrl cross
     }
   } finally {
     for (const s of [pubServer, playerServer, hostServer, foreignServer]) {
+      s.closeAllConnections?.();
+      s.close();
+    }
+  }
+});
+
+test('HTML bridge enforces strict expectedOrigin scoping and withholds redact targets on opaque sandboxes', { timeout: 60000 }, async t => {
+  const browserPath = findBrowser();
+  if (!browserPath) {
+    t.skip('No local Chromium/Chrome binary available');
+    return;
+  }
+
+  const pubView = `<!doctype html><meta charset="utf-8"><style>
+    html, body { margin: 0; width: 100%; height: 100%; }
+    .public-badge { position: absolute; left: 10%; top: 10%; width: 20%; height: 10%; }
+    .secret-token { position: absolute; left: 10%; top: 40%; width: 30%; height: 10%; }
+  </style>
+  <div class="public-badge">Public</div>
+  <div class="secret-token">TOP_SECRET_42</div>
+  <script>
+    window.__received = { contexts: [], steps: [], measures: [] };
+    window.addEventListener('message', ev => {
+      const msg = ev.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'webvideo:context') {
+        window.__received.contexts.push(msg);
+        if (window.top && window.top !== window) {
+          window.top.postMessage({ type: 'test:opaque-echo', origin: window.origin, msg }, '*');
+        }
+      } else if (msg.type === 'webvideo:step') {
+        window.__received.steps.push(msg);
+        if (window.top && window.top !== window) {
+          window.top.postMessage({ type: 'test:opaque-echo', origin: window.origin, msg }, '*');
+        }
+      } else if (msg.type === 'webvideo:measure') {
+        window.__received.measures.push(msg);
+        if (window.top && window.top !== window) {
+          window.top.postMessage({ type: 'test:opaque-echo', origin: window.origin, msg }, '*');
+        }
+        const geometry = {};
+        for (const item of msg.targets || []) {
+          const el = item.target && item.target.selector && document.querySelector(item.target.selector);
+          if (!el) continue;
+          const r = el.getBoundingClientRect();
+          const w = window.innerWidth || 1;
+          const h = window.innerHeight || 1;
+          const box = { x: r.left / w, y: r.top / h, width: r.width / w, height: r.height / h };
+          geometry[item.id] = { box, boxes: [box] };
+        }
+        window.parent.postMessage({ type: 'webvideo:geometry', requestId: msg.requestId, geometry }, '*');
+      }
+    });
+    window.parent.postMessage({ type: 'webvideo:applied', view: 'sec', step: 0 }, '*');
+  </script>`;
+
+  const foreignHijack = `<!doctype html><meta charset="utf-8"><script>
+    window.__foreignMessages = [];
+    window.addEventListener('message', ev => {
+      window.__foreignMessages.push(ev.data);
+    });
+  </script>Foreign`;
+
+  const secManifest = {
+    version: 1,
+    title: 'Bridge Security',
+    viewport: { width: 1280, height: 720 },
+    duration_ms: 4000,
+    visuals: [
+      { id: 'v1', kind: 'html', src: 'views/sec/index.html', view: 'sec', start_ms: 0, end_ms: 4000 },
+    ],
+    effects: [
+      {
+        id: 'hl-public',
+        kind: 'highlight',
+        visual: 'v1',
+        start_ms: 0,
+        end_ms: 4000,
+        target: { selector: '.public-badge', box: { x: 0.1, y: 0.1, width: 0.2, height: 0.1 } },
+        color: '#38bdf8',
+        opacity: 0.35,
+      },
+      {
+        id: 'rd-secret',
+        kind: 'redact',
+        visual: 'v1',
+        start_ms: 0,
+        end_ms: 4000,
+        targets: [
+          {
+            selector: '.secret-token',
+            text: 'TOP_SECRET_42',
+            box: { x: 0.15, y: 0.5, width: 0.35, height: 0.12 },
+          },
+        ],
+      },
+    ],
+  };
+
+  const playerJs = readFileSync(resolve('packages/player/player.js'), 'utf8');
+
+  let pubPort, foreignPort, opaqueHostPort;
+
+  const pubServer = createServer((req, res) => {
+    const url = new URL(req.url, 'http://publisher.localhost');
+    const cors = { 'Access-Control-Allow-Origin': '*' };
+    if (url.pathname === '/webvideo.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json', ...cors });
+      res.end(JSON.stringify(secManifest));
+      return;
+    }
+    if (url.pathname === '/player.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', ...cors });
+      res.end(playerJs);
+      return;
+    }
+    if (url.pathname === '/index.html' || url.pathname === '/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...cors });
+      res.end(`<!doctype html><meta charset="utf-8">
+        <div id="webvideo-root" data-aspect="16 / 9"></div>
+        <script type="module" src="./player.js"></script>`);
+      return;
+    }
+    if (url.pathname === '/views/sec/index.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...cors });
+      res.end(pubView);
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  const foreignServer = createServer((req, res) => {
+    const url = new URL(req.url, 'http://foreign.localhost');
+    if (url.pathname === '/hijacked.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(foreignHijack);
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  const opaqueHostServer = createServer((req, res) => {
+    const url = new URL(req.url, 'http://host.localhost');
+    if (url.pathname === '/opaque-host.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html><meta charset="utf-8">
+        <script>
+          window.__opaqueLog = { origin: null, contexts: [], steps: [], measures: [] };
+          window.addEventListener('message', ev => {
+            const data = ev.data;
+            if (!data || data.type !== 'test:opaque-echo') return;
+            window.__opaqueLog.origin = data.origin;
+            const m = data.msg;
+            if (m.type === 'webvideo:context') window.__opaqueLog.contexts.push(m);
+            else if (m.type === 'webvideo:step') window.__opaqueLog.steps.push(m);
+            else if (m.type === 'webvideo:measure') window.__opaqueLog.measures.push(m);
+          });
+        </script>
+        <iframe id="opaque-player" sandbox="allow-scripts" src="http://publisher.localhost:${pubPort}/index.html" style="width:960px;height:540px;border:0"></iframe>`);
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  try {
+    pubPort = await listen(pubServer);
+    foreignPort = await listen(foreignServer);
+    opaqueHostPort = await listen(opaqueHostServer);
+
+    const pubOrigin = `http://publisher.localhost:${pubPort}`;
+    const foreignOrigin = `http://foreign.localhost:${foreignPort}`;
+    const opaqueHostOrigin = `http://host.localhost:${opaqueHostPort}`;
+
+    const cdp = await getSharedCdp(browserPath);
+    const { openTab, evaluate, attachFrame } = cdp;
+
+    // 1. Strict expectedOrigin scoping across context, step, measure, and settle sync
+    {
+      const tab = await openTab(`${pubOrigin}/index.html`);
+      await waitFor(() => evaluate(tab.sessionId, `Boolean(document.querySelector('.wv-layer iframe')?.contentWindow?.__received?.measures?.length > 0)`));
+
+      // Verify non-opaque view DOES receive both public and redact targets strictly on its own origin
+      const initialMeasure = await evaluate(tab.sessionId, `document.querySelector('.wv-layer iframe').contentWindow.__received.measures[0]`);
+      const initialIds = initialMeasure.targets.map(item => item.id);
+      assert.ok(initialIds.includes('hl-public'), 'non-opaque view receives public highlight target');
+      assert.ok(initialIds.includes('rd-secret:0'), 'non-opaque view receives redact target over strict targetOrigin');
+
+      // Navigate the HTML view iframe to foreignOrigin, then exercise step, context, measure (resize), and settleFrame
+      await evaluate(tab.sessionId, `
+        document.querySelector('.wv-layer iframe').contentWindow.location.href = ${JSON.stringify(`${foreignOrigin}/hijacked.html`)};
+      `);
+      const foreignSession = await attachFrame(`${foreignOrigin}/hijacked.html`);
+      await waitFor(() => evaluate(foreignSession, `Array.isArray(window.__foreignMessages)`));
+
+      await evaluate(tab.sessionId, `(async () => {
+        const ctrl = await window.__webvideoReady;
+        ctrl.seek(1200);
+        const sel = document.querySelector('#wv-theme-select');
+        if (sel) { sel.value = 'light'; sel.dispatchEvent(new Event('change')); }
+        const root = document.querySelector('#webvideo-root');
+        root.style.width = '800px';
+        await ctrl.settleFrame(1200, 300);
+      })()`);
+      await new Promise(r => setTimeout(r, 150));
+
+      const leaked = await evaluate(foreignSession, `window.__foreignMessages`);
+      assert.deepEqual(leaked, [], 'navigated foreign origin must receive zero context, step, measure, or settle messages');
+      await cdp.send('Target.disposeBrowserContext', { browserContextId: tab.browserContextId });
+    }
+
+    // 2. Opaque sandbox (no allow-same-origin): delivers context (without URLs) + step via '*',
+    //    withholds redact measurement targets from wildcard webvideo:measure, and falls back to static redact box
+    {
+      const tab = await openTab(`${opaqueHostOrigin}/opaque-host.html`);
+      const playerSession = await attachFrame(`${pubOrigin}/index.html`);
+
+      await waitFor(() => evaluate(tab.sessionId, `
+        window.__opaqueLog
+        && window.__opaqueLog.contexts.length > 0
+        && window.__opaqueLog.steps.length > 0
+        && window.__opaqueLog.measures.length > 0
+      `));
+
+      const received = await evaluate(tab.sessionId, `({
+        origin: window.__opaqueLog.origin,
+        context: window.__opaqueLog.contexts[window.__opaqueLog.contexts.length - 1],
+        step: window.__opaqueLog.steps[window.__opaqueLog.steps.length - 1],
+        measures: window.__opaqueLog.measures,
+      })`);
+
+      assert.equal(received.origin, 'null', 'sandboxed iframe without allow-same-origin runs on opaque origin');
+      assert.equal(received.context.type, 'webvideo:context');
+      assert.equal(received.context.durationMs, 4000);
+      assert.equal('manifestUrl' in received.context, false, 'opaque webvideo:context must omit manifestUrl');
+      assert.equal('shareUrl' in received.context, false, 'opaque webvideo:context must omit shareUrl');
+      assert.equal(received.step.type, 'webvideo:step');
+      assert.equal(received.step.view, 'sec');
+
+      const allMeasureTargets = received.measures.flatMap(m => m.targets || []);
+      assert.ok(allMeasureTargets.some(item => item.id === 'hl-public'), 'opaque view still receives non-redact highlight target');
+      assert.equal(allMeasureTargets.some(item => item.id.startsWith('rd-secret')), false, 'opaque view must exclude redact target IDs');
+      const serializedMeasures = JSON.stringify(received.measures);
+      assert.equal(serializedMeasures.includes('.secret-token'), false, 'redact selector must never leak over wildcard postMessage');
+      assert.equal(serializedMeasures.includes('TOP_SECRET_42'), false, 'redact text must never leak over wildcard postMessage');
+
+      // Verify redact overlay still renders in the player DOM using its fallback static box
+      const fallbackRedact = await evaluate(playerSession, `(() => {
+        const box = document.querySelector('.wv-redact-box');
+        if (!box) return null;
+        return { left: parseFloat(box.style.left), top: parseFloat(box.style.top), width: parseFloat(box.style.width) };
+      })()`);
+      assert.ok(fallbackRedact, 'redact overlay must render via static fallback box on opaque view');
+      assert.ok(Math.abs(fallbackRedact.left - 15) < 1, `expected fallback left ~15%, got ${fallbackRedact.left}`);
+      assert.ok(Math.abs(fallbackRedact.top - 50) < 1, `expected fallback top ~50%, got ${fallbackRedact.top}`);
+      assert.ok(Math.abs(fallbackRedact.width - 35) < 1, `expected fallback width ~35%, got ${fallbackRedact.width}`);
+
+      await cdp.send('Target.disposeBrowserContext', { browserContextId: tab.browserContextId });
+    }
+  } finally {
+    for (const s of [pubServer, foreignServer, opaqueHostServer]) {
       s.closeAllConnections?.();
       s.close();
     }

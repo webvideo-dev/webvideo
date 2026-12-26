@@ -57,7 +57,7 @@ import '@webvideo/player'
 | `src` | Video directory, `index.html`, `webvideo.json`, or localized `webvideo.<lang>.json` (default `./webvideo.json`). |
 | `player-src` | Trusted player HTML page for manifests hosted without a sibling `index.html` (passes the manifest URL via `?url=`). |
 | `title`, `aspect-ratio` | Accessible frame title and initial width-to-height CSS ratio (default `16 / 9`). |
-| `chapter`, `start` | Initial chapter ID and start time in **seconds**. See [Playback URL parameters](/player#playback-url-parameters). |
+| `chapter`, `start`, `start-ms` | Initial chapter ID and start time (`start` accepts unitless seconds or explicit `"s"` / `"ms"` suffixes such as `"7"`, `"7s"`, or `"7000ms"`; `start-ms` takes milliseconds directly for parity with `seek(ms)`). See [Playback URL parameters](/player#playback-url-parameters). |
 | `lang`, `cut` | Initial locale BCP-47 tag (`locales[].lang`) and named cut ID (`cuts[].id`). |
 | `autoplay`, `muted`, `loop` | Boolean attributes (pair `autoplay` with `muted` where browsers restrict unmuted autoplay). |
 | `rate`, `volume` | Playback speed multiplier (`0.25..4`) and volume (`0..1`). |
@@ -70,7 +70,7 @@ Customize the outer frame's corner radius from host CSS with `--wv-radius` (defa
 
 ## Methods & live state
 
-Commands called before `webvideo:ready` are automatically queued and flushed once the player reaches `ready` (unless changing a frame-reloading attribute resets the iframe); listen for `webvideo:ready` when reading initial `player.state`. Note that unlike the `start` attribute (seconds), `seek(ms)` takes **milliseconds** on the master clock:
+Commands called before `webvideo:ready` are automatically queued and flushed once the player reaches `ready` (unless changing a frame-reloading attribute resets the iframe); listen for `webvideo:ready` when reading initial `player.state`. Note that `seek(ms)` and `start-ms` take **milliseconds** on the master clock, while `start` accepts unitless seconds or explicit `"s"` / `"ms"` suffixes:
 
 ```js
 const player = document.querySelector('webvideo-player')
@@ -96,7 +96,7 @@ player.addEventListener('webvideo:interaction', event => {
 | `setLang(lang)` | Switch to a localized manifest (`locales[].lang`) while preserving the active chapter. |
 | `setPanel(open)` | Open (`true`) or close (`false`) the Companion panel when available on the surface (`panel !== "none"`). |
 | `reveal(target)` | Open the Companion panel and jump directly to `{ note }`, `{ link }`, `{ chapter }`, or `{ tab }` (`"transcript" \| "chapters" \| "notes" \| "links"`). |
-| `player.state` | Latest state snapshot: `{ status, pauseReason?, elapsedMs, durationMs, chapterId, cutId, lang, playbackRate, muted, panelOpen?, autoOpenCompanion? }`. |
+| `player.state` | Latest state snapshot: `{ status, pauseReason?, elapsedMs, durationMs, chapterId, cutId, lang, rate, muted, panelOpen?, autoOpenCompanion? }`. |
 
 When mounting `player.js` directly on `#webvideo-root` (for example in standalone pages or native `WebView` wrappers), `window.__webvideoReady` resolves to `WebVideoPlayerController` (`getState()`, `getPauseReason()`, `getShareUrl(options?)`, `setPanel(open)`, `setAutoOpenCompanion(enabled)`, `reveal(target, { open?, userInitiated? })`, and transport controls), and `#webvideo-root` dispatches the same `webvideo:*` `CustomEvent`s directly (with `webvideo:link` cancelable via `event.preventDefault()`).
 
@@ -118,7 +118,7 @@ When mounting `player.js` directly on `#webvideo-root` (for example in standalon
 
 ## Host ↔ player bridge guarantees
 
-`<webvideo-player>` and `player.js` communicate over a narrow `postMessage` bridge following [MDN’s messaging security guidance](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns):
+`<webvideo-player>` and `player.js` communicate over a narrow `postMessage` bridge specified in [SPEC.md](/spec#host-player-embed-bridge-protocol-postmessage) and following [MDN’s messaging security guidance](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns):
 
 - **Host → Player (`webvideo:cmd`)**: Only accepted when the player is embedded (`window.parent !== window`), `event.source === window.parent`, and `event.origin` matches the embedding parent origin when available (accounting for opaque `'null'` sandbox origins). Commands are limited to `play`, `pause`, `restart`, `seek` (`ms >= 0`), `setRate` (`0.25..4`), `setMuted` (boolean), `setVolume` (`0..1`), `setChapter`, `setCut`, `setLang`, `setPanel` (boolean), `reveal` (exactly one of `tab`, `chapter`, `note`, or `link`), and `setAppearance` (`theme` / `accent`). Unknown commands and out-of-range payloads are ignored.
 - **Player → Host (forwarded events)**: `<webvideo-player>` accepts only the nine documented `webvideo:*` event types from `event.source === iframe.contentWindow` matching the expected player origin (allowing opaque `'null'` sandbox origins). Non-`ready`/`error` events arriving before the current frame reaches `webvideo:ready` are ignored, and `player.state` merges only validated state fields.
