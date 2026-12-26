@@ -61,10 +61,17 @@ const playerCss = `
 html, body { margin:0; width:100%; height:100%; overflow:hidden; background:var(--wv-canvas); color:var(--wv-ink); font-family:var(--wv-font) }
 html.wv-transparent, .wv-transparent body, .wv-transparent #wv-workspace, .wv-transparent #wv-stage-col, .wv-transparent #wv-stage-wrap { background:transparent }
 #webvideo-root { position:relative; width:100%; height:100%; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) }
-html.wv-mobile-browser, html.wv-mobile-browser body { height:auto; min-height:calc(100vh + 1px); min-height:calc(100lvh + 1px); overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:none }
+html.wv-mobile-browser, html.wv-mobile-browser body { height:auto; min-height:calc(100vh + 64px); min-height:calc(100lvh + 64px); overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:none }
 html.wv-mobile-browser #webvideo-root { position:fixed; inset:0; width:100%; height:100vh; height:100dvh }
 html.wv-pseudo-fs:not(.wv-mobile-browser), html.wv-pseudo-fs:not(.wv-mobile-browser) body { overflow:hidden; overscroll-behavior:none }
 #webvideo-root.wv-pseudo-fullscreen { position:fixed; inset:0; width:100%; height:100%; height:100dvh; z-index:2147483647; background:var(--wv-canvas) }
+#wv-lvh-probe { position:fixed; top:0; left:0; width:0; height:100vh; height:100lvh; pointer-events:none; visibility:hidden }
+#wv-fs-swipe-hint { position:absolute; top:max(14px,calc(env(safe-area-inset-top,0px) + 10px)); left:50%; transform:translateX(-50%); z-index:69; display:inline-flex; align-items:center; gap:7px; max-width:calc(100% - 136px); padding:8px 14px; border:var(--wv-interaction-border-width) solid var(--wv-interaction-border); border-radius:var(--wv-interaction-pill-radius); color:var(--wv-interaction-ink); background:var(--wv-interaction-surface); box-shadow:var(--wv-interaction-shadow-sm); backdrop-filter:blur(8px); font:600 12px/1.25 var(--wv-interaction-font); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; opacity:0; transition:opacity .22s ease }
+#wv-fs-swipe-hint.wv-visible { opacity:1 }
+#wv-fs-swipe-hint[hidden] { display:none }
+#wv-fs-swipe-hint svg { width:15px; height:15px; flex:none; color:var(--wv-interaction-accent); animation:wv-swipe-nudge 1.1s ease-in-out infinite }
+@keyframes wv-swipe-nudge { 0%,100% { transform:translateY(2px) } 50% { transform:translateY(-2px) } }
+@media (prefers-reduced-motion:reduce) { #wv-fs-swipe-hint svg { animation:none } }
 #wv-fs-exit { display:none }
 #webvideo-root.wv-pseudo-fullscreen #wv-fs-exit { display:grid; place-items:center; position:absolute; top:max(12px,calc(env(safe-area-inset-top,0px) + 8px)); right:max(12px,calc(env(safe-area-inset-right,0px) + 8px)); z-index:70; width:44px; height:44px; padding:0; border:var(--wv-interaction-border-width) solid var(--wv-interaction-border); border-radius:var(--wv-interaction-pill-radius); color:var(--wv-interaction-ink); background:var(--wv-interaction-surface); box-shadow:var(--wv-interaction-shadow-sm); backdrop-filter:blur(8px); cursor:pointer; transition:opacity .25s ease }
 #webvideo-root.wv-pseudo-fullscreen.wv-idle #wv-fs-exit { opacity:0; pointer-events:none }
@@ -530,6 +537,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
             <span id="wv-hero-meta"></span>
           </button>
         </div>
+        <div id="wv-lvh-probe" aria-hidden="true"></div>
+        <div id="wv-fs-swipe-hint" role="status" aria-live="polite" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>Swipe up to hide address bar</span></div>
         <button id="wv-fs-exit" type="button" title="Exit fullscreen" aria-label="Exit fullscreen">${iconSvg('exitFull')}</button>
       </div>
       <div id="wv-chrome-wake" aria-hidden="true"></div>
@@ -658,6 +667,8 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const fsStageBtn = root.querySelector('#wv-fs-stage-btn') as HTMLButtonElement;
   const fsBtn = root.querySelector('#wv-fs-btn') as HTMLButtonElement;
   const fsExitBtn = root.querySelector('#wv-fs-exit') as HTMLButtonElement;
+  const lvhProbeEl = root.querySelector('#wv-lvh-probe') as HTMLElement;
+  const fsSwipeHintEl = root.querySelector('#wv-fs-swipe-hint') as HTMLElement;
   const chromeWakeEl = root.querySelector('#wv-chrome-wake') as HTMLElement;
   const fsExitWakeEl = root.querySelector('#wv-fs-exit-wake') as HTMLElement;
   const shareMenu = root.querySelector('#wv-share-menu') as HTMLElement;
@@ -2893,6 +2904,61 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   if (isMobileBrowserWithoutNativeFs) {
     document.documentElement.classList.add('wv-mobile-browser');
   }
+  const isMobileToolbarExpanded = (): boolean => {
+    if (!isMobileBrowserWithoutNativeFs || typeof window === 'undefined') return false;
+    const lvh = lvhProbeEl.getBoundingClientRect().height;
+    const visibleH = window.visualViewport?.height ?? window.innerHeight;
+    return lvh > 0 && visibleH > 0 && (lvh - visibleH) >= 24;
+  };
+  let swipeHintHideTimer: number | undefined;
+  let swipeHintRemoveTimer: number | undefined;
+  const clearSwipeHintTimers = (): void => {
+    if (swipeHintHideTimer !== undefined) {
+      clearTimeout(swipeHintHideTimer);
+      swipeHintHideTimer = undefined;
+    }
+    if (swipeHintRemoveTimer !== undefined) {
+      clearTimeout(swipeHintRemoveTimer);
+      swipeHintRemoveTimer = undefined;
+    }
+  };
+  const hideMobileSwipeHint = (immediate = false): void => {
+    clearSwipeHintTimers();
+    if (fsSwipeHintEl.hidden) return;
+    fsSwipeHintEl.classList.remove('wv-visible');
+    if (immediate) {
+      fsSwipeHintEl.hidden = true;
+      return;
+    }
+    swipeHintRemoveTimer = window.setTimeout(() => {
+      swipeHintRemoveTimer = undefined;
+      fsSwipeHintEl.hidden = true;
+    }, 240);
+  };
+  const showMobileSwipeHintIfNeeded = (): void => {
+    if (!pseudoFullscreen || !isMobileToolbarExpanded()) {
+      hideMobileSwipeHint(true);
+      return;
+    }
+    clearSwipeHintTimers();
+    fsSwipeHintEl.hidden = false;
+    void fsSwipeHintEl.offsetWidth;
+    fsSwipeHintEl.classList.add('wv-visible');
+    swipeHintHideTimer = window.setTimeout(() => {
+      swipeHintHideTimer = undefined;
+      hideMobileSwipeHint(false);
+    }, 2400);
+  };
+  if (isMobileBrowserWithoutNativeFs) {
+    const onMobileViewportChange = (): void => {
+      if (!fsSwipeHintEl.hidden && (!pseudoFullscreen || !isMobileToolbarExpanded())) {
+        hideMobileSwipeHint(false);
+      }
+    };
+    window.addEventListener('scroll', onMobileViewportChange, { passive: true, signal: listenerSignal });
+    window.addEventListener('resize', onMobileViewportChange, { passive: true, signal: listenerSignal });
+    window.visualViewport?.addEventListener('resize', onMobileViewportChange, { passive: true, signal: listenerSignal });
+  }
   const nudgeMobileToolbarCollapse = (): void => {
     if (isMobileBrowserWithoutNativeFs && typeof window !== 'undefined' && window.scrollY < 1) {
       try { window.scrollTo(0, 1); } catch { /* ignore */ }
@@ -2911,7 +2977,12 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     pseudoFullscreen = on;
     root.classList.toggle('wv-pseudo-fullscreen', on);
     document.documentElement.classList.toggle('wv-pseudo-fs', on);
-    if (on) nudgeMobileToolbarCollapse();
+    if (on) {
+      nudgeMobileToolbarCollapse();
+      showMobileSwipeHintIfNeeded();
+    } else {
+      hideMobileSwipeHint(true);
+    }
     // Lets an embedding <webvideo-player> grow its iframe to the viewport as well.
     emitParent('webvideo:fullscreen', { active: on });
     syncFullscreenButtons();
@@ -2962,6 +3033,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       stageOnlyFullscreen = stageOnly;
       if (stageOnly) closeMenus();
       syncFullscreenButtons();
+      if (pseudoFullscreen) showMobileSwipeHintIfNeeded();
       return;
     }
     if (pseudoFullscreen) {
@@ -3454,6 +3526,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     fullscreenEnterSeq++;
     clearPendingFullscreenEnter();
     clearFullscreenBusy();
+    hideMobileSwipeHint(true);
     if (pseudoFullscreen) {
       pseudoFullscreen = false;
       emitParent('webvideo:fullscreen', { active: false });

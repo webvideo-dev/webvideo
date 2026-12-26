@@ -1159,6 +1159,103 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     });
   });
 
+  test('mobile Safari without native fullscreen keeps 64px scroll runway and shows auto-dismissing swipe hint when toolbar is expanded', async t => {
+    const cli = await startPlayCli('examples/basic');
+    const errors = [];
+    const tab = await browser.openTab('about:blank', errors);
+    t.after(async () => {
+      try {
+        await browser.send('Target.disposeBrowserContext', { browserContextId: tab.browserContextId });
+      } finally {
+        await cli.stop();
+        assert.deepEqual(errors, [], 'Browser or HTTP failures');
+      }
+    });
+
+    await browser.send('Page.enable', {}, tab.sessionId);
+    await browser.send('Emulation.setUserAgentOverride', {
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1',
+    }, tab.sessionId);
+    await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true }, tab.sessionId);
+    await browser.send('Emulation.setDeviceMetricsOverride', {
+      width: 844,
+      height: 340,
+      deviceScaleFactor: 2,
+      mobile: true,
+    }, tab.sessionId);
+    await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => {
+        delete Element.prototype.requestFullscreen;
+        delete Element.prototype.webkitRequestFullscreen;
+        delete Element.prototype.webkitRequestFullScreen;
+        window.__simVisibleH = 290;
+        if (window.visualViewport) {
+          Object.defineProperty(window.visualViewport, 'height', {
+            configurable: true,
+            get: () => window.__simVisibleH,
+          });
+        }
+      })();`,
+    }, tab.sessionId);
+
+    await browser.send('Page.navigate', { url: cli.url }, tab.sessionId);
+    await waitFor(() => browser.evaluate(tab.sessionId, "!!document.querySelector('#wv-fs-btn')"));
+
+    const result = await browser.evaluate(tab.sessionId, `((async () => {
+      const root = document.getElementById('webvideo-root');
+      const fsBtn = document.getElementById('wv-fs-btn');
+      const fsExitBtn = document.getElementById('wv-fs-exit');
+      const hint = document.getElementById('wv-fs-swipe-hint');
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+
+      const hasMobileClass = document.documentElement.classList.contains('wv-mobile-browser');
+      const scrollRunwayPx = Math.round(document.body.getBoundingClientRect().height - 340);
+      const hiddenInitially = hint.hidden;
+
+      // Enter fullscreen while Safari toolbar is expanded (lvh 340 - visible 290 = 50px >= 24px)
+      fsBtn.click();
+      await wait(30);
+      const shownOnExpandedToolbar = root.classList.contains('wv-pseudo-fullscreen')
+        && !hint.hidden
+        && hint.classList.contains('wv-visible')
+        && hint.textContent.includes('Swipe up to hide address bar');
+
+      // Simulate user swipe collapsing Safari toolbar (visible height reaches lvh = 340px)
+      window.__simVisibleH = 340;
+      window.visualViewport?.dispatchEvent(new Event('resize'));
+      const fadesOnCollapse = !hint.classList.contains('wv-visible');
+      await wait(280);
+      const hiddenAfterCollapse = hint.hidden;
+
+      // Exit and re-enter fullscreen when toolbar is already collapsed -> must not nag
+      fsExitBtn.click();
+      await wait(20);
+      fsBtn.click();
+      await wait(30);
+      const staysHiddenWhenAlreadyCollapsed = root.classList.contains('wv-pseudo-fullscreen') && hint.hidden;
+
+      return {
+        hasMobileClass,
+        has64pxRunway: scrollRunwayPx >= 64,
+        hiddenInitially,
+        shownOnExpandedToolbar,
+        fadesOnCollapse,
+        hiddenAfterCollapse,
+        staysHiddenWhenAlreadyCollapsed,
+      };
+    })())`, true);
+
+    assert.deepEqual(result, {
+      hasMobileClass: true,
+      has64pxRunway: true,
+      hiddenInitially: true,
+      shownOnExpandedToolbar: true,
+      fadesOnCollapse: true,
+      hiddenAfterCollapse: true,
+      staysHiddenWhenAlreadyCollapsed: true,
+    });
+  });
+
   test('performance HUD is off by default, shows live and final-frame metrics, and resets on locale switch', async t => {
     const locales = [
       { lang: 'en', label: 'English', src: 'webvideo.json' },
