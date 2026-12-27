@@ -1155,7 +1155,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       viewportFitCover: true,
       webAppCapable: 'yes',
       darkThemeColor: '#0b0f19',
-      lightThemeColor: '#e6ecf2',
+      lightThemeColor: '#0b0f19',
     });
   });
 
@@ -1645,6 +1645,12 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
       const readColors = () => {
         const cs = el => getComputedStyle(el);
         return {
+          bodyBg: cs(document.body).backgroundColor,
+          stageWrapBg: cs(get('#wv-stage-wrap')).backgroundColor,
+          footerInk: cs(get('#wv-footer')).color,
+          footerScrim: cs(get('#wv-footer')).backgroundImage,
+          menuBg: cs(get('#wv-settings-menu')).backgroundColor,
+          menuInk: cs(get('#wv-settings-menu')).color,
           panelBg: cs(get('.wv-panel')).backgroundColor,
           panelInk: cs(get('.wv-panel')).color,
           choiceBg: cs(get('.wv-inter-choice')).backgroundColor,
@@ -1721,6 +1727,13 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     assert.equal(result.dark.ctaBg, 'rgb(255, 201, 120)');
     assert.equal(result.dark.ctaInk, 'rgb(11, 15, 25)');
 
+    assert.equal(result.dark.stageWrapBg, 'rgb(11, 15, 25)');
+    assert.equal(result.light.bodyBg, 'rgb(11, 15, 25)', 'light theme keeps outer shell matte dark');
+    assert.equal(result.light.stageWrapBg, 'rgb(11, 15, 25)', 'light theme keeps letterbox/pillarbox stage matte dark');
+    assert.equal(result.light.footerInk, 'rgb(241, 245, 249)', 'light theme keeps overlaid transport bar ink light');
+    assert.equal(result.light.footerScrim, result.dark.footerScrim, 'light theme keeps dark overlaid transport scrim');
+    assert.equal(result.light.menuBg, 'rgb(255, 255, 255)', 'light theme switches popover menus to light surface');
+    assert.equal(result.light.menuInk, result.light.panelInk, 'light theme switches popover menus to dark ink');
     assert.notEqual(result.light.panelBg, result.dark.panelBg);
     assert.notEqual(result.light.choiceBg, result.dark.choiceBg);
     assert.notEqual(result.light.btnBg, result.dark.btnBg);
@@ -6327,7 +6340,7 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     // 2. <webvideo-player> start="7000ms" and start-ms="3250" attributes + player.state.rate
     const runStartSuffix = await openPlayer(t, browser, {
       video: baseManifest,
-      embed: 'start="7000ms"',
+      embed: 'start="7000ms" theme="light"',
       files: { 'views/media/index.html': viewHtml },
     });
     const embeddedSuffix = await runStartSuffix(async ({ host, until }) => {
@@ -6338,11 +6351,13 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
         elapsedMs: host.state.elapsedMs,
         rate: host.state.rate,
         hasPlaybackRate: 'playbackRate' in host.state,
+        hostBg: getComputedStyle(host).backgroundColor,
       };
     });
     assert.equal(embeddedSuffix.elapsedMs, 7000, 'start="7000ms" must start at 7000ms');
     assert.equal(embeddedSuffix.rate, 1.25, 'player.state.rate must reflect setRate(1.25)');
     assert.equal(embeddedSuffix.hasPlaybackRate, false, '<webvideo-player>.state must not expose legacy playbackRate');
+    assert.equal(embeddedSuffix.hostBg, 'rgb(11, 15, 25)', '<webvideo-player theme="light"> must keep dark #0b0f19 stage matte');
 
     const runStartMs = await openPlayer(t, browser, {
       video: baseManifest,
