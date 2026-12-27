@@ -1,5 +1,9 @@
 # WebVideo changelog
 
+## 1.11.1
+
+- fix(player): keep video stage matte and overlaid transport scrim dark in light theme (#206)
+
 ## 1.11.0
 
 - fix(docs,examples): align README prose and studio-genie effect pixel units with 1080p baseline (#205)
