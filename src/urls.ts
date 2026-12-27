@@ -64,6 +64,7 @@ export interface PlaybackQueryOptions {
   accent?: string;
   background?: string;
   controls?: 'visible' | 'hidden';
+  branding?: boolean;
   embed?: boolean;
   url?: string;
 }
@@ -150,6 +151,13 @@ export function parsePlaybackQuery(search: string): PlaybackQueryOptions {
 
   const controls = params.get('controls')?.trim().toLowerCase();
   if (controls === 'hidden' || controls === '0') out.controls = 'hidden';
+
+  const branding = params.get('branding')?.trim().toLowerCase();
+  if (branding === '0' || branding === 'off' || branding === 'false' || branding === 'none' || branding === 'hidden') {
+    out.branding = false;
+  } else if (branding === '1' || branding === 'on' || branding === 'true') {
+    out.branding = true;
+  }
 
   if (params.get('embed') === '1' || params.get('embed') === 'true') out.embed = true;
 

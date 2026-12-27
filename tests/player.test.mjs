@@ -6649,4 +6649,227 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     assert.equal(result.afterReloadHidden, true, 'reload() dropping locales[] must hide #wv-lang-select');
     assert.deepEqual(result.afterReloadOptions, [], 'reload() dropping locales[] must clear removed locales');
   });
+
+  test('info button displays video poster, description, composition specs, and Create your WebVideo teaser while respecting branding="off"', async t => {
+    const baseManifest = manifest({
+      title: 'Acme Cloud Walkthrough',
+      description: 'Interactive product tour with vector zooms and copyable commands.',
+      viewport: { width: 1920, height: 1080 },
+      poster: 'slide.svg',
+      duration_ms: 4000,
+      generated_at: '2026-12-27T12:00:00Z',
+      chapters: [
+        chapter('c1', 0, 2000, { notes: [{ id: 'n1', kind: 'code', text: 'npm i @webvideo/player' }] }),
+        chapter('c2', 2000, 4000),
+      ],
+      cuts: [cut([0, 2000])],
+      interactions: [button('cta1', 500, 1500, { playback: 'resume' }, 'start')],
+      files: [{ path: 'slide.svg', bytes: 28672, sha256: 'a'.repeat(64) }],
+    });
+
+    const runDefault = await openPlayer(t, browser, { video: baseManifest, embed: '' });
+    const defaultState = await runDefault(async ({ get, host, win, play, playing, until }) => {
+      const infoBtn = get('#wv-info-btn');
+      const infoMenu = get('#wv-info-menu');
+      const infoMedia = get('#wv-info-media');
+      const infoPoster = get('#wv-info-poster');
+      const infoDuration = get('#wv-info-duration');
+      const infoTitle = get('#wv-info-title');
+      const infoDesc = get('#wv-info-desc');
+      const infoSpecs = get('#wv-info-specs');
+      const infoCta = get('#wv-info-cta');
+
+      // Lazy load: poster img src is unset until user opens Info
+      const initialHidden = infoMenu.hidden;
+      const initialPosterAttr = infoPoster.getAttribute('src');
+
+      infoBtn.click();
+      await until(() => !infoMenu.hidden);
+      const readSpecs = () => {
+        const out = {};
+        const dts = [...infoSpecs.querySelectorAll('dt')];
+        const dds = [...infoSpecs.querySelectorAll('dd')];
+        dts.forEach((dt, i) => { out[dt.textContent] = dds[i]?.textContent; });
+        return out;
+      };
+      const opened = {
+        expanded: infoBtn.getAttribute('aria-expanded'),
+        mediaHidden: infoMedia.hidden,
+        posterEndsWithSvg: (infoPoster.getAttribute('src') ?? '').endsWith('/slide.svg'),
+        durationBadge: infoDuration.textContent,
+        title: infoTitle.textContent,
+        desc: infoDesc.textContent,
+        specs: readSpecs(),
+        ctaHidden: infoCta.hidden,
+        ctaHref: infoCta.getAttribute('href'),
+        ctaText: infoCta.querySelector('.wv-info-cta-title')?.textContent,
+      };
+
+      // Switching to a cut updates the live Info card automatically
+      host.setCut('cut');
+      await until(() => readSpecs().Cut === 'Highlights');
+      const cutBadge = infoDuration.textContent;
+
+      // Clicking the teaser while playing pauses playback
+      await play();
+      infoCta.addEventListener('click', e => e.preventDefault(), { once: true });
+      infoCta.click();
+      await until(() => !playing() && host.state.pauseReason === 'user');
+      const pausedOnCtaClick = !playing() && host.state.pauseReason === 'user';
+
+      // Opening Settings closes Info
+      get('#wv-settings-btn').click();
+      await until(() => infoMenu.hidden && infoBtn.getAttribute('aria-expanded') === 'false');
+      const closedBySiblingMenu = infoMenu.hidden;
+
+      // Failed poster stays hidden across cut changes and menu reopens while restoring Duration fallback row
+      infoBtn.click();
+      await until(() => !infoMenu.hidden);
+      infoPoster.dispatchEvent(new win.Event('error'));
+      await until(() => infoMedia.hidden && readSpecs().Duration === '0:02 (Highlights)');
+      infoBtn.click();
+      await until(() => infoMenu.hidden);
+      host.setCut('');
+      infoBtn.click();
+      await until(() => !infoMenu.hidden && readSpecs().Duration === '0:04');
+      const staysHiddenAfterReopen = infoMedia.hidden;
+
+      return { initialHidden, initialPosterAttr, opened, cutBadge, pausedOnCtaClick, closedBySiblingMenu, staysHiddenAfterReopen };
+    });
+
+    assert.equal(defaultState.initialHidden, true);
+    assert.equal(defaultState.initialPosterAttr, null);
+    assert.equal(defaultState.opened.expanded, 'true');
+    assert.equal(defaultState.opened.mediaHidden, false);
+    assert.equal(defaultState.opened.posterEndsWithSvg, true);
+    assert.equal(defaultState.opened.durationBadge, '0:04');
+    assert.equal(defaultState.opened.title, 'Acme Cloud Walkthrough');
+    assert.equal(defaultState.opened.desc, 'Interactive product tour with vector zooms and copyable commands.');
+    assert.equal(defaultState.opened.specs.Format, 'WebVideo 1.0 · Vector & DOM');
+    assert.equal(defaultState.opened.specs.Bundle, '28 KB · 1920×1080');
+    assert.equal(defaultState.opened.specs.Layers, '1 SVG');
+    assert.equal(defaultState.opened.specs.Interactive, '2 chapters · 1 interaction · 1 note');
+    assert.equal(defaultState.opened.specs.Updated, '2026-12-27');
+    assert.equal(defaultState.opened.ctaHidden, false);
+    assert.equal(defaultState.opened.ctaHref, 'https://webvideo.dev/');
+    assert.equal(defaultState.opened.ctaText, 'Create your WebVideo');
+    assert.equal(defaultState.cutBadge, '0:02 / 0:04');
+    assert.equal(defaultState.pausedOnCtaClick, true);
+    assert.equal(defaultState.closedBySiblingMenu, true);
+    assert.equal(defaultState.staysHiddenAfterReopen, true);
+
+    const runUnbranded = await openPlayer(t, browser, {
+      video: baseManifest,
+      embed: 'branding="off"',
+    });
+    const unbranded = await runUnbranded(async ({ get, win, until }) => {
+      const infoBtn = get('#wv-info-btn');
+      const infoMenu = get('#wv-info-menu');
+      const infoCta = get('#wv-info-cta');
+      const menuBrand = get('.wv-menu-brand');
+      infoBtn.click();
+      await until(() => !infoMenu.hidden);
+      return {
+        infoVisible: !infoMenu.hidden,
+        title: get('#wv-info-title').textContent,
+        ctaHidden: infoCta.hidden,
+        ctaDisplay: win.getComputedStyle(infoCta).display,
+        menuHidden: menuBrand.hidden,
+        menuDisplay: win.getComputedStyle(menuBrand).display,
+      };
+    });
+
+    assert.deepEqual(unbranded, {
+      infoVisible: true,
+      title: 'Acme Cloud Walkthrough',
+      ctaHidden: true,
+      ctaDisplay: 'none',
+      menuHidden: true,
+      menuDisplay: 'none',
+    });
+  });
+
+  test('seeking back to an interaction pause via scrubber marker delivers single paused seek step and reopens HTML prompt', async t => {
+    const viewHtml = `<!doctype html><meta charset="utf-8"><body>
+      <div id="prompt" hidden>Prompt</div>
+      <button id="submit" type="button">Submit</button>
+      <script>
+        let submitted = false;
+        let playing = false;
+        let elapsedMs = 0;
+        window.__steps = [];
+        const prompt = document.getElementById('prompt');
+        function render() {
+          if (playing || elapsedMs < 900 || elapsedMs > 1250) submitted = false;
+          prompt.hidden = !(!playing && elapsedMs >= 900 && elapsedMs <= 1250 && !submitted);
+        }
+        document.getElementById('submit').addEventListener('click', () => {
+          submitted = true;
+          render();
+          parent.postMessage({ type: 'webvideo:key', key: ' ', code: 'Space' }, '*');
+        });
+        window.addEventListener('message', e => {
+          const msg = e.data;
+          if (msg && msg.type === 'webvideo:step') {
+            window.__steps.push({ elapsedMs: msg.elapsedMs, playing: msg.playing, seek: Boolean(msg.seek) });
+            elapsedMs = msg.elapsedMs;
+            playing = Boolean(msg.playing);
+            if (msg.seek) submitted = false;
+            render();
+            parent.postMessage({ type: 'webvideo:applied', view: msg.view, step: msg.step }, '*');
+          }
+        });
+        parent.postMessage({ type: 'webvideo:applied', view: 'v', step: 0 }, '*');
+      </script></body>`;
+
+    const run = await openPlayer(t, browser, {
+      video: manifest({
+        duration_ms: 4000,
+        visuals: [{ id: 'v', kind: 'html', src: 'views/v/index.html', start_ms: 0, end_ms: 4000, interactive_on_pause: true }],
+        interactions: [button('p1', 1000, 1200, { playback: 'resume' }, 'start')],
+      }),
+      files: { 'views/v/index.html': viewHtml },
+      embed: '',
+    });
+
+    const result = await run(async ({ get, host, play, playing, advance, until }) => {
+      const htmlWin = () => get('.wv-layer iframe')?.contentWindow;
+      const scrubPct = () => parseFloat(get('.wv-scrub-thumb').style.left || '0');
+      await until(() => Boolean(htmlWin()?.__steps));
+
+      // 1. Play across 1000ms -> pauses at 1000ms and shows prompt
+      await play();
+      advance(12);
+      await until(() => !playing() && host.state.pauseReason === 'interaction' && !htmlWin().document.getElementById('prompt').hidden);
+
+      // 2. Submit answer -> hides prompt and resumes playback past 1000ms to ~2500ms
+      htmlWin().document.getElementById('submit').click();
+      await until(() => playing() && host.state.status === 'playing');
+      advance(15);
+      await until(() => scrubPct() >= 55);
+
+      // 3. While playing past the prompt (~2500ms), click the 1000ms scrubber marker -> single paused seek step + prompt reopens
+      htmlWin().__steps.length = 0;
+      get('#wv-scrub-host .wv-scrub-marker').click();
+      await until(() => !playing() && host.state.pauseReason === 'interaction' && host.state.elapsedMs === 1000);
+      const markerJumpSteps = [...htmlWin().__steps];
+      const reopenedFromPlaying = !htmlWin().document.getElementById('prompt').hidden;
+
+      // 4. Submit again, play to end (paused at 4000ms), then click the 1000ms scrubber marker from paused state -> reopens prompt
+      htmlWin().document.getElementById('submit').click();
+      await until(() => playing() && host.state.status === 'playing');
+      advance(35);
+      await until(() => !playing() && host.state.pauseReason === 'ended');
+      get('#wv-scrub-host .wv-scrub-marker').click();
+      await until(() => !playing() && host.state.pauseReason === 'interaction' && host.state.elapsedMs === 1000);
+      const reopenedFromEnded = !htmlWin().document.getElementById('prompt').hidden;
+
+      return { markerJumpSteps, reopenedFromPlaying, reopenedFromEnded };
+    });
+
+    assert.equal(result.reopenedFromPlaying, true, 'clicking scrubber marker while playing past interaction must reopen prompt');
+    assert.equal(result.markerJumpSteps.some(s => s.playing === true && s.seek === true), false, 'marker jump must not emit transient playing:true seek step');
+    assert.equal(result.markerJumpSteps.some(s => s.playing === false && s.seek === true && s.elapsedMs === 1000), true, 'marker jump must emit playing:false, seek:true');
+    assert.equal(result.reopenedFromEnded, true, 'clicking scrubber marker from ended state must reopen prompt');
+  });
 });

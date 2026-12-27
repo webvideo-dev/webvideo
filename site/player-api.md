@@ -64,7 +64,7 @@ import '@webvideo/player'
 | `captions` | `on` or `off`. |
 | `panel`, `tab`, `note`, `link`, `transcript` | Companion surface mode (`open`, `closed`, or `none` to disable Companion and stage `reveal` actions), initial Companion tab (`transcript`, `chapters`, `notes`, `links`), or initial revealed `note` / `link` card ID. `transcript="open"` is a shorthand that opens the Companion panel. |
 | `theme`, `accent` | `dark` or `light` UI theme and hex accent color (updates live via `postMessage` without reloading). |
-| `background`, `controls` | `transparent` frame background or `controls="hidden"` to hide the transport bar (which also defaults `panel` to `none` unless `panel="open"` or `panel="closed"` is explicitly set). |
+| `background`, `controls`, `branding` | `transparent` frame background, `controls="hidden"` to hide the transport bar (which also defaults `panel` to `none` unless `panel="open"` or `panel="closed"` is explicitly set), or `branding="off"` (`0`) to hide the *Create your WebVideo* teaser in Info (`ⓘ`) and Settings attribution. |
 
 Customize the outer frame's corner radius from host CSS with `--wv-radius` (default `12px`).
 
