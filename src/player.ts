@@ -49,12 +49,15 @@ const ICONS = {
   stageFull: 'M3 7V4h3m12 0h3v3m0 10v3h-3M6 20H3v-3M7 8h10v8H7z',
   exitFull: 'M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5',
   share: 'M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6M16 6l-4-4-4 4M12 2v13',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16v-4M12 8h.01',
   settings: 'M4 7h6m4 0h6M4 17h10m4 0h2M10 5h4v4h-4zM14 15h4v4h-4z',
 };
 
 function iconSvg(name: keyof typeof ICONS): string {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${ICONS[name]}"/></svg>`;
 }
+
+const BRAND_LOGO_SVG = '<svg class="wv-brand-mark" viewBox="0 0 160 100" width="16" height="10" aria-hidden="true"><path class="wv-brand-brackets" d="M2 50 43 9 56 22 28 50 56 78 43 91Z M158 50 117 9 104 22 132 50 104 78 117 91Z"/><path fill="#00A572" d="M64 19 115 50 64 81Z"/></svg>';
 
 const playerCss = `
 :root { --wv-surface:#151d28; --wv-ink:#f1f5f9; --wv-ink-muted:color-mix(in srgb,var(--wv-ink) 74%,transparent); --wv-canvas:#0b0f19; --wv-line:#8996aa42; --wv-accent:#60a5fa; --wv-accent-ink:#0b0f19; --wv-footer-scrim:linear-gradient(to top,rgba(6,10,18,0.72) 0%,rgba(6,10,18,0.34) 62%,transparent 100%); --wv-font:system-ui,-apple-system,sans-serif; --wv-radius-sm:8px; --wv-radius-md:12px; --wv-radius-pill:999px; --wv-border-width:1px; --wv-shadow-sm:0 8px 20px rgba(0,0,0,0.35); --wv-shadow-md:0 12px 36px rgba(0,0,0,0.45); --wv-panel-width:clamp(300px,34vw,380px); --wv-interaction-surface:color-mix(in srgb,var(--wv-surface) 94%,transparent); --wv-interaction-surface-subtle:color-mix(in srgb,var(--wv-ink) 8%,var(--wv-surface)); --wv-interaction-surface-hover:color-mix(in srgb,var(--wv-ink) 14%,var(--wv-surface)); --wv-interaction-ink:var(--wv-ink); --wv-interaction-ink-muted:var(--wv-ink-muted); --wv-interaction-accent:var(--wv-accent); --wv-interaction-accent-ink:var(--wv-accent-ink); --wv-interaction-border:color-mix(in srgb,var(--wv-line) 100%,var(--wv-ink) 12%); --wv-interaction-border-width:var(--wv-border-width); --wv-interaction-font:var(--wv-font); --wv-interaction-radius:var(--wv-radius-md); --wv-interaction-control-radius:var(--wv-radius-sm); --wv-interaction-pill-radius:var(--wv-radius-pill); --wv-interaction-shadow:var(--wv-shadow-md), 0 0 0 1px rgba(0,0,0,0.24); --wv-interaction-shadow-sm:var(--wv-shadow-sm), 0 0 0 1px rgba(0,0,0,0.18); --wv-interaction-focus-ring:var(--wv-interaction-accent); --wv-interaction-padding:12px 14px; --wv-interaction-gap:8px }
@@ -195,6 +198,27 @@ html.wv-pseudo-fs:not(.wv-mobile-browser), html.wv-pseudo-fs:not(.wv-mobile-brow
 @keyframes wv-interaction-pulse { 0%,100% { box-shadow:0 0 0 0 color-mix(in srgb,var(--wv-accent) 55%,transparent); opacity:1 } 50% { box-shadow:0 0 0 4px color-mix(in srgb,var(--wv-accent) 0%,transparent); opacity:.68 } }
 #wv-volume { width:72px; accent-color:var(--wv-accent); vertical-align:middle }
 .wv-select-pill { background:#8596ad1f!important; font-size:12px!important; padding:0 6px!important; max-width:130px }
+.wv-brand-mark { display:block; flex:none }
+.wv-brand-brackets { fill:#60a5fa }
+:root[data-theme=light] .wv-menu-brand .wv-brand-brackets { fill:#2563eb }
+#wv-info-menu { width:min(304px,calc(100vw - 24px)); gap:8px }
+.wv-info-media { position:relative; width:100%; aspect-ratio:16/9; max-height:156px; border-radius:8px; overflow:hidden; background:#0b0f19; border:1px solid var(--wv-line) }
+.wv-info-media img { display:block; width:100%; height:100%; object-fit:cover }
+.wv-info-badge { position:absolute; right:7px; bottom:7px; padding:2px 7px; border-radius:6px; background:rgba(11,15,25,0.84); color:#f8fafc; font:600 11px/1.3 ui-monospace,monospace; font-variant-numeric:tabular-nums; backdrop-filter:blur(4px) }
+.wv-info-head { display:flex; flex-direction:column; gap:3px; padding:0 2px }
+.wv-info-title { font:700 13.5px/1.3 var(--wv-font); overflow-wrap:break-word }
+.wv-info-desc { font:400 12px/1.42 var(--wv-font); color:var(--wv-ink-muted); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:break-word }
+.wv-info-specs { margin:0; padding:7px 2px 2px; border-top:1px solid var(--wv-line); display:grid; grid-template-columns:auto minmax(0,1fr); gap:5px 12px; font:12px/1.35 var(--wv-font); align-items:baseline }
+.wv-info-specs dt { color:var(--wv-ink-muted); font-weight:500; white-space:nowrap }
+.wv-info-specs dd { margin:0; font-weight:600; text-align:right; overflow-wrap:break-word; font-variant-numeric:tabular-nums }
+.wv-info-cta { display:flex; align-items:center; gap:9px; margin-top:2px; padding:8px 10px; border-radius:9px; border:1px solid color-mix(in srgb,var(--wv-accent) 34%,var(--wv-line)); background:color-mix(in srgb,var(--wv-accent) 10%,var(--wv-canvas)); color:inherit; text-decoration:none; transition:background .14s ease, border-color .14s ease }
+.wv-info-cta:hover { background:color-mix(in srgb,var(--wv-accent) 18%,var(--wv-canvas)); border-color:color-mix(in srgb,var(--wv-accent) 60%,var(--wv-line)) }
+.wv-info-cta:focus-visible { outline:2px solid var(--wv-accent); outline-offset:2px }
+.wv-info-cta-logo { width:28px; height:28px; border-radius:7px; background:#0b0f19; border:1px solid #8996aa33; display:grid; place-items:center; flex:none }
+.wv-info-cta-copy { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1 }
+.wv-info-cta-title { font:700 12.5px/1.25 var(--wv-font); color:var(--wv-ink) }
+.wv-info-cta-sub { font:500 11px/1.25 var(--wv-font); color:var(--wv-ink-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.wv-info-cta-arrow { font:700 13px/1 system-ui,sans-serif; color:var(--wv-accent); flex:none }
 .wv-menu { position:absolute; right:max(12px,env(safe-area-inset-right,0px)); bottom:calc(52px + env(safe-area-inset-bottom,0px)); width:min(280px,calc(100vw - 24px)); max-height:calc(100vh - 64px); overflow-y:auto; background:var(--wv-surface); color:var(--wv-ink); border:1px solid var(--wv-line); border-radius:12px; padding:10px; box-shadow:0 12px 36px rgba(0,0,0,0.45); z-index:70; display:flex; flex-direction:column; gap:6px }
 .wv-menu > * { flex-shrink:0 }
 .wv-menu[hidden] { display:none }
@@ -213,6 +237,7 @@ html.wv-pseudo-fs:not(.wv-mobile-browser), html.wv-pseudo-fs:not(.wv-mobile-brow
 .wv-share-qr-hint[hidden] { display:none }
 .wv-menu-brand { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:4px; padding:8px 6px 2px; border-top:1px solid var(--wv-line); color:inherit; text-decoration:none; font:600 12px/1 system-ui,sans-serif; opacity:.72; transition:opacity .12s }
 .wv-menu-brand:hover { opacity:1 }
+.wv-info-media[hidden], .wv-info-desc[hidden], .wv-info-specs[hidden], .wv-info-cta[hidden], .wv-menu-brand[hidden] { display:none }
 #wv-guide { background:var(--wv-surface); color:var(--wv-ink); border:1px solid var(--wv-line); border-radius:14px; padding:18px 20px; width:min(420px,calc(100vw - 32px)); box-shadow:0 20px 50px rgba(0,0,0,0.55) }
 #wv-guide::backdrop { background:rgba(5,9,18,0.65); backdrop-filter:blur(3px) }
 #wv-guide h2 { margin:0 0 12px; font:700 16px/1.3 system-ui,sans-serif; display:flex; align-items:center; justify-content:space-between }
@@ -598,6 +623,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           <button id="wv-cc-btn" type="button" title="Captions (C)" aria-label="Captions" aria-pressed="false">${iconSvg('cc')}</button>
           <button id="wv-panel-btn" type="button" title="Companion (T)" aria-label="Companion" aria-pressed="false">${iconSvg('panel')}<span class="wv-btn-label">Companion</span></button>
           <button id="wv-share-btn" type="button" title="Share" aria-label="Share" aria-expanded="false">${iconSvg('share')}</button>
+          <button id="wv-info-btn" type="button" title="About this video" aria-label="About this video" aria-expanded="false">${iconSvg('info')}</button>
           <button id="wv-settings-btn" type="button" title="Settings" aria-label="Settings" aria-expanded="false">${iconSvg('settings')}</button>
           <button id="wv-fs-stage-btn" type="button" title="Stage fullscreen (S)" aria-label="Stage fullscreen">${iconSvg('stageFull')}${iconSvg('exitFull')}</button>
           <button id="wv-fs-btn" type="button" title="Fullscreen (F)" aria-label="Fullscreen">${iconSvg('full')}${iconSvg('exitFull')}</button>
@@ -605,6 +631,25 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         <div id="wv-music-menu" class="wv-menu" hidden>
           <label><span>Music volume</span><input id="wv-music-vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Music volume"></label>
           <label><input id="wv-music-mute" type="checkbox"> <span>Mute music</span></label>
+        </div>
+        <div id="wv-info-menu" class="wv-menu" hidden>
+          <div id="wv-info-media" class="wv-info-media" hidden>
+            <img id="wv-info-poster" alt="">
+            <span id="wv-info-duration" class="wv-info-badge"></span>
+          </div>
+          <div class="wv-info-head">
+            <div id="wv-info-title" class="wv-info-title"></div>
+            <div id="wv-info-desc" class="wv-info-desc" hidden></div>
+          </div>
+          <dl id="wv-info-specs" class="wv-info-specs"></dl>
+          <a id="wv-info-cta" class="wv-info-cta" href="https://webvideo.dev/" target="_blank" rel="noopener noreferrer">
+            <span class="wv-info-cta-logo">${BRAND_LOGO_SVG}</span>
+            <span class="wv-info-cta-copy">
+              <span class="wv-info-cta-title">Create your WebVideo</span>
+              <span class="wv-info-cta-sub">Open HTML, vector &amp; audio video</span>
+            </span>
+            <span class="wv-info-cta-arrow" aria-hidden="true">↗</span>
+          </a>
         </div>
         <div id="wv-share-menu" class="wv-menu" hidden>
           <label>Chapter <select id="wv-share-chapter" aria-label="Share chapter" hidden></select></label>
@@ -631,7 +676,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           <label>Accent <input id="wv-accent-input" type="color" value="#60a5fa" aria-label="Accent color"></label>
           <button id="wv-guide-btn" type="button">Keyboard shortcuts (?)</button>
           <a class="wv-menu-brand" href="https://webvideo.dev/" target="_blank" rel="noopener noreferrer" aria-label="WebVideo">
-            <svg viewBox="0 0 160 100" width="18" height="11" aria-hidden="true"><path fill="#2563EB" d="M2 50 43 9 56 22 28 50 56 78 43 91Z M158 50 117 9 104 22 132 50 104 78 117 91Z"/><path fill="#00A572" d="M64 19 115 50 64 81Z"/></svg>
+            ${BRAND_LOGO_SVG}
             <span>WebVideo</span>
           </a>
         </div>
@@ -696,6 +741,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const ccBtn = root.querySelector('#wv-cc-btn') as HTMLButtonElement;
   const panelBtn = root.querySelector('#wv-panel-btn') as HTMLButtonElement;
   const shareBtn = root.querySelector('#wv-share-btn') as HTMLButtonElement;
+  const infoBtn = root.querySelector('#wv-info-btn') as HTMLButtonElement;
   const settingsBtn = root.querySelector('#wv-settings-btn') as HTMLButtonElement;
   const fsStageBtn = root.querySelector('#wv-fs-stage-btn') as HTMLButtonElement;
   const fsBtn = root.querySelector('#wv-fs-btn') as HTMLButtonElement;
@@ -719,6 +765,14 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const shareQrHint = root.querySelector('#wv-share-qr-hint') as HTMLElement;
   const shareUrlInput = root.querySelector('#wv-share-url') as HTMLInputElement;
   const shareCopyBtn = root.querySelector('#wv-share-copy') as HTMLButtonElement;
+  const infoMenu = root.querySelector('#wv-info-menu') as HTMLElement;
+  const infoMedia = root.querySelector('#wv-info-media') as HTMLElement;
+  const infoPosterImg = root.querySelector('#wv-info-poster') as HTMLImageElement;
+  const infoDurationBadge = root.querySelector('#wv-info-duration') as HTMLElement;
+  const infoTitleEl = root.querySelector('#wv-info-title') as HTMLElement;
+  const infoDescEl = root.querySelector('#wv-info-desc') as HTMLElement;
+  const infoSpecsEl = root.querySelector('#wv-info-specs') as HTMLElement;
+  const infoCtaLink = root.querySelector('#wv-info-cta') as HTMLAnchorElement;
   const settingsMenu = root.querySelector('#wv-settings-menu') as HTMLElement;
   const restartBtn = root.querySelector('#wv-restart-btn') as HTMLButtonElement;
   const cinemaCheck = root.querySelector('#wv-cinema-check') as HTMLInputElement;
@@ -728,11 +782,17 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const themeSelect = root.querySelector('#wv-theme-select') as HTMLSelectElement;
   const accentInput = root.querySelector('#wv-accent-input') as HTMLInputElement;
   const guideBtn = root.querySelector('#wv-guide-btn') as HTMLButtonElement;
+  const menuBrandLink = root.querySelector('.wv-menu-brand') as HTMLAnchorElement;
   const guideDialog = root.querySelector('#wv-guide') as HTMLDialogElement;
   const guideCloseBtn = root.querySelector('#wv-guide-close') as HTMLButtonElement;
 
   const lifecycleAbort = new AbortController();
   const listenerSignal = lifecycleAbort.signal;
+
+  if (query.branding === false) {
+    infoCtaLink.hidden = true;
+    menuBrandLink.hidden = true;
+  }
 
   const hasCompanion = query.panel !== 'none' && !(query.controls === 'hidden' && query.panel === undefined);
   if (query.controls === 'hidden') {
@@ -1364,14 +1424,16 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let htmlFrameDismissedMenu = false;
 
   function hasOpenMenu(): boolean {
-    return !shareMenu.hidden || !settingsMenu.hidden || !musicMenu.hidden;
+    return !shareMenu.hidden || !infoMenu.hidden || !settingsMenu.hidden || !musicMenu.hidden;
   }
 
   function closeMenus(): void {
     shareMenu.hidden = true;
+    infoMenu.hidden = true;
     settingsMenu.hidden = true;
     musicMenu.hidden = true;
     shareBtn.setAttribute('aria-expanded', 'false');
+    infoBtn.setAttribute('aria-expanded', 'false');
     settingsBtn.setAttribute('aria-expanded', 'false');
     musicBtn.setAttribute('aria-expanded', 'false');
   }
@@ -2094,6 +2156,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
         langSelect.appendChild(opt);
       }
     }
+    if (!infoMenu.hidden) updateInfoMenu();
   }
 
   function resolveTrackCues(track: WebVideoCaptionTrack): WebVideoCaptionCue[] | undefined {
@@ -2592,6 +2655,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     options?: {
       preserveInteractionPauses?: boolean;
       restoreInteractionPauses?: TriggeredPausesSnapshot;
+      enterInteractionPause?: boolean;
       keepInteractionPause?: boolean;
       fromCompanion?: boolean;
     },
@@ -2604,6 +2668,17 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       targetMs = snapSourceTimeToCut(activeCutIntervals, targetMs).timeMs;
     }
     elapsedMs = targetMs;
+    if (options?.enterInteractionPause) {
+      playSessionId++;
+      waitingForAudio = false;
+      waitingForVideo = false;
+      scrubDragging = false;
+      playing = false;
+      pauseReason = 'interaction';
+      playBtn.classList.remove('alt');
+      playBtn.setAttribute('aria-label', 'Play');
+      stopPlaybackLoop();
+    }
     if (options?.restoreInteractionPauses) {
       rootStage?.restoreTriggeredPauses(options.restoreInteractionPauses);
     } else if (options?.preserveInteractionPauses) {
@@ -2626,7 +2701,15 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
       && Boolean(options?.keepInteractionPause)
       && pauseReason === 'interaction'
       && Boolean(stageEl.querySelector('.wv-layer.wv-interactive'));
-    if (isActivelyPlaying()) {
+    if (options?.enterInteractionPause) {
+      syncAudio(elapsedMs, false);
+      rootStage?.maintainAudioWindow(elapsedMs, false, playbackRate, true);
+      if (root.classList.contains('wv-idle')) {
+        hideChromeImmediatelyIfEligible();
+      } else {
+        resetIdleTimer();
+      }
+    } else if (isActivelyPlaying()) {
       syncAudio(elapsedMs, true);
       anchorPlaybackClock(elapsedMs);
     } else if (keepPause) {
@@ -2688,9 +2771,9 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     heroBtn.hidden = true;
     seek(marker.sourceMs, {
       restoreInteractionPauses: marker.triggered,
+      enterInteractionPause: true,
       fromCompanion,
     });
-    pause('interaction');
   }
 
   function jumpToChapter(chapterId: string, options?: { enterInteractionPause?: boolean }): void {
@@ -2727,6 +2810,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     } else {
       renderFrame(elapsedMs, false);
     }
+    if (!infoMenu.hidden) updateInfoMenu();
     emitState(currentPlaybackStatus());
   }
 
@@ -2769,6 +2853,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     pendingLocalePauseRestore = undefined;
     loadedVttCues.clear();
     pendingVttLoads.clear();
+    failedInfoPosterUrls.clear();
     lastChapterId = undefined;
 
     // 3. Commit validated revision as a unit and release superseded stage resources
@@ -3428,6 +3513,165 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     });
   });
 
+  function formatByteSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) {
+      const kb = bytes / 1024;
+      return `${kb < 10 ? kb.toFixed(1).replace(/\.0$/, '') : Math.round(kb)} KB`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
+  }
+
+  const failedInfoPosterUrls = new Set<string>();
+
+  function resolveInfoPosterUrl(): string | undefined {
+    const accept = (u: string | undefined): string | undefined => (u && !failedInfoPosterUrls.has(u) ? u : undefined);
+    if (manifest.poster) {
+      const u = accept(assetUrl(manifest.poster));
+      if (u) return u;
+    }
+    const firstChapter = manifest.chapters?.[0];
+    if (firstChapter) {
+      const thumb = accept(resolveChapterThumbnail(firstChapter));
+      if (thumb) return thumb;
+    }
+    for (const v of manifest.visuals) {
+      if (v.kind === 'svg') {
+        const u = accept(assetUrl(v.src));
+        if (u) return u;
+      } else if (v.kind === 'image') {
+        const src = v.src ?? v.frames?.[0]?.src;
+        if (src) {
+          const u = accept(assetUrl(src));
+          if (u) return u;
+        }
+      }
+    }
+    return undefined;
+  }
+
+  infoPosterImg.addEventListener('error', () => {
+    const failedSrc = infoPosterImg.getAttribute('src') || infoPosterImg.currentSrc;
+    if (failedSrc) failedInfoPosterUrls.add(failedSrc);
+    infoMedia.hidden = true;
+    if (!infoMenu.hidden) updateInfoMenu();
+  });
+
+  function updateInfoMenu(): void {
+    const posterUrl = resolveInfoPosterUrl();
+    const cutDurationMs = activeCutIntervals.length > 0 ? getCutTotalDuration(activeCutIntervals) : undefined;
+    const durationText = cutDurationMs !== undefined
+      ? `${formatTimeMs(cutDurationMs)} / ${formatTimeMs(manifest.duration_ms)}`
+      : formatTimeMs(manifest.duration_ms);
+    if (posterUrl) {
+      infoMedia.style.aspectRatio = `${manifest.viewport.width} / ${manifest.viewport.height}`;
+      if (infoPosterImg.getAttribute('src') !== posterUrl) {
+        infoPosterImg.src = posterUrl;
+      }
+      infoDurationBadge.textContent = durationText;
+      infoMedia.hidden = false;
+    } else {
+      infoMedia.hidden = true;
+    }
+
+    const fallbackDocTitle = typeof document !== 'undefined' ? document.title.trim() : '';
+    infoTitleEl.textContent = manifest.title?.trim() || fallbackDocTitle || 'WebVideo';
+    const desc = manifest.description?.trim() ?? '';
+    infoDescEl.textContent = desc;
+    infoDescEl.hidden = desc.length === 0;
+
+    const counts = { html: 0, svg: 0, image: 0, video: 0, webvideo: 0 };
+    for (const v of manifest.visuals) {
+      counts[v.kind] = (counts[v.kind] ?? 0) + 1;
+    }
+    const hasDomOrVector = counts.html > 0 || counts.svg > 0 || counts.webvideo > 0;
+    const formatValue = counts.video > 0 && hasDomOrVector
+      ? 'WebVideo 1.0 · Video & DOM'
+      : hasDomOrVector
+        ? 'WebVideo 1.0 · Vector & DOM'
+        : 'WebVideo 1.0';
+
+    let totalBytes = 0;
+    let sizedFiles = 0;
+    for (const f of manifest.files ?? []) {
+      if (typeof f.bytes === 'number' && Number.isFinite(f.bytes) && f.bytes > 0) {
+        totalBytes += f.bytes;
+        sizedFiles++;
+      }
+    }
+
+    const rows: Array<[string, string]> = [];
+    if (!posterUrl) {
+      rows.push(['Duration', activeCut ? `${formatTimeMs(cutDurationMs ?? manifest.duration_ms)} (${activeCut.label})` : durationText]);
+    } else if (activeCut) {
+      rows.push(['Cut', activeCut.label]);
+    }
+    rows.push(['Format', formatValue]);
+    const dims = `${manifest.viewport.width}×${manifest.viewport.height}`;
+    if (sizedFiles > 0) {
+      rows.push(['Bundle', `${formatByteSize(totalBytes)} · ${dims}`]);
+    } else {
+      rows.push(['Canvas', `${manifest.viewport.width} × ${manifest.viewport.height}`]);
+    }
+
+    const layerParts: string[] = [];
+    if (counts.html > 0) layerParts.push(`${counts.html} HTML`);
+    if (counts.svg > 0) layerParts.push(`${counts.svg} SVG`);
+    if (counts.image > 0) layerParts.push(`${counts.image} ${counts.image === 1 ? 'image' : 'images'}`);
+    if (counts.video > 0) layerParts.push(`${counts.video} ${counts.video === 1 ? 'video' : 'videos'}`);
+    if (counts.webvideo > 0) layerParts.push(`${counts.webvideo} nested`);
+    if (layerParts.length > 0) rows.push(['Layers', layerParts.join(' · ')]);
+
+    const audio = manifest.audio ?? [];
+    const audioParts: string[] = [];
+    if (audio.some(a => a.kind === 'speech')) audioParts.push('Speech');
+    if (audio.some(a => a.kind === 'music' && Boolean(a.ducking))) audioParts.push('Ducked music');
+    else if (audio.some(a => a.kind === 'music') || (rootStage?.hasAudibleMusic() ?? false)) audioParts.push('Music');
+    if (audio.some(a => a.kind === 'sfx')) audioParts.push('SFX');
+    if ((manifest.captions?.length ?? 0) > 0) audioParts.push('CC');
+    if (knownLocales.size > 1) audioParts.push(`${knownLocales.size} languages`);
+    if (audioParts.length > 0) rows.push(['Audio', audioParts.join(' · ')]);
+
+    const chapters = preparedTimeline.chapters;
+    const featureParts: string[] = [];
+    if (chapters.length > 0) featureParts.push(`${chapters.length} ${chapters.length === 1 ? 'chapter' : 'chapters'}`);
+    const interactiveCount = (manifest.interactions?.length ?? 0)
+      + manifest.visuals.filter(v => v.kind === 'html' && Boolean(v.interactive_on_pause)).length;
+    if (interactiveCount > 0) featureParts.push(`${interactiveCount} ${interactiveCount === 1 ? 'interaction' : 'interactions'}`);
+    const noteCount = chapters.reduce((sum, ch) => sum + (ch.notes?.length ?? 0), 0);
+    if (noteCount > 0) featureParts.push(`${noteCount} ${noteCount === 1 ? 'note' : 'notes'}`);
+    const motionCount = (manifest.effects?.length ?? 0) + (manifest.camera?.length ?? 0);
+    if (featureParts.length < 3 && motionCount > 0) {
+      featureParts.push(`${motionCount} ${motionCount === 1 ? 'effect' : 'effects'}`);
+    }
+    if (featureParts.length > 0) rows.push(['Interactive', featureParts.slice(0, 3).join(' · ')]);
+
+    if (manifest.generated_at) {
+      const ts = Date.parse(manifest.generated_at);
+      if (Number.isFinite(ts)) {
+        rows.push(['Updated', new Date(ts).toISOString().slice(0, 10)]);
+      }
+    }
+
+    infoSpecsEl.replaceChildren();
+    for (const [label, val] of rows) {
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = val;
+      infoSpecsEl.append(dt, dd);
+    }
+  }
+
+  infoBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    const nextHidden = !infoMenu.hidden;
+    closeMenus();
+    infoMenu.hidden = nextHidden;
+    infoBtn.setAttribute('aria-expanded', nextHidden ? 'false' : 'true');
+    if (!infoMenu.hidden) updateInfoMenu();
+  });
+
   settingsBtn.addEventListener('click', e => {
     e.stopPropagation();
     const nextHidden = !settingsMenu.hidden;
@@ -3499,6 +3743,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     closeMenus();
     if (!guideDialog.open) guideDialog.showModal();
   });
+  for (const link of [infoCtaLink, menuBrandLink]) {
+    link.addEventListener('click', () => {
+      if (playing || pauseReason === 'interaction') pause('user');
+    });
+  }
   guideCloseBtn.addEventListener('click', () => guideDialog.close());
   guideDialog.addEventListener('click', e => {
     if (e.target === guideDialog) guideDialog.close();
@@ -3510,6 +3759,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     if (!shareMenu.hidden && !shareMenu.contains(target) && !shareBtn.contains(target)) {
       shareMenu.hidden = true;
       shareBtn.setAttribute('aria-expanded', 'false');
+    }
+    if (!infoMenu.hidden && !infoMenu.contains(target) && !infoBtn.contains(target)) {
+      infoMenu.hidden = true;
+      infoBtn.setAttribute('aria-expanded', 'false');
     }
     if (!settingsMenu.hidden && !settingsMenu.contains(target) && !settingsBtn.contains(target)) {
       settingsMenu.hidden = true;

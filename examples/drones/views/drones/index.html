@@ -741,7 +741,7 @@ function renderAt(elapsedMs) {
 
   // Show interactive custom-word / webvideo.dev choice card when paused at 0:07 (6.90s..7.25s)
   const inCustomWindow = !isPlaying && t >= 6.90 && t <= 7.25;
-  if (t < 6.5) customSubmitted = false;
+  if (isPlaying || t < 6.90 || t > 7.25) customSubmitted = false;
   if (inCustomWindow && !customSubmitted) {
     if (!customOverlay.classList.contains('active')) {
       customOverlay.classList.add('active');
@@ -1182,6 +1182,7 @@ window.addEventListener('message', (event) => {
   if (msg.type === 'webvideo:step') {
     lastElapsedMs = Number(msg.elapsedMs || 0);
     isPlaying = Boolean(msg.playing);
+    if (msg.seek) customSubmitted = false;
     if (ready) {
       renderAt(lastElapsedMs);
       window.parent.postMessage({ type: 'webvideo:applied', view: msg.view, step: msg.step }, '*');

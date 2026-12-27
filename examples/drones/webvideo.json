@@ -322,8 +322,8 @@
     },
     {
       "path": "views/drones/index.html",
-      "bytes": 45966,
-      "sha256": "93494dcd464a9d367f1147fc140fabbd44a426e24e0ad6602378290aeac719eb"
+      "bytes": 46035,
+      "sha256": "1fefc5fb4b38680d33524031a79bbd688a8e2db66f187f67fead8ec076094b9f"
     },
     {
       "path": "views/drones/three.core.min.js",

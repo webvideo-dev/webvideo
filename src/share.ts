@@ -11,7 +11,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 */
 import { encode } from 'uqr';
 
-const EMBED_ONLY_QUERY_PARAMS = ['embed', 'controls', 'background', '_wv_rev'] as const;
+const EMBED_ONLY_QUERY_PARAMS = ['embed', 'controls', 'background', 'branding', '_wv_rev'] as const;
 
 export interface ShareUrlOptions {
   chapter?: string;

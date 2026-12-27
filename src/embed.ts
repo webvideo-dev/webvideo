@@ -9,7 +9,7 @@ const OBSERVED_ATTRIBUTES = [
   'chapter', 'start', 'start-ms', 'lang', 'cut',
   'autoplay', 'muted', 'loop', 'rate', 'volume',
   'captions', 'panel', 'tab', 'note', 'link', 'transcript',
-  'theme', 'accent', 'background', 'controls',
+  'theme', 'accent', 'background', 'controls', 'branding',
 ] as const;
 
 const FORWARDED_EVENTS = new Set([
@@ -264,6 +264,11 @@ class WebVideoPlayerElement extends HTMLElement {
 
     const controls = this.getAttribute('controls')?.trim().toLowerCase();
     if (controls === 'hidden' || controls === '0') target.searchParams.set('controls', 'hidden');
+
+    const branding = this.getAttribute('branding')?.trim().toLowerCase();
+    if (branding === '0' || branding === 'off' || branding === 'false' || branding === 'none' || branding === 'hidden') {
+      target.searchParams.set('branding', '0');
+    }
 
     return target.href;
   }

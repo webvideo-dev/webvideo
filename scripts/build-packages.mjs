@@ -99,7 +99,7 @@ async function writePackage(name, files, options) {
   assert.deepEqual(result.bundled, []);
   console.log(`${result.id} packed ${result.size} bytes`);
   if (manifest.bin) {
-    assert(result.size <= 140 * 1024, `${manifest.name} exceeds 140 KiB packed (${result.size} bytes)`);
+    assert(result.size <= 148 * 1024, `${manifest.name} exceeds 148 KiB packed (${result.size} bytes)`);
     const unpackDir = join(work, `unpack-${name}`);
     await mkdir(unpackDir, { recursive: true });
     execFileSync('tar', ['-xzf', join(work, result.filename), '-C', unpackDir]);

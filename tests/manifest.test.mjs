@@ -417,12 +417,13 @@ test('malformed geometry, invalid intervals and dangling visual references are r
 
 test('share URLs strip embed-only params, detect loopback hosts, and render deterministic vector QR SVGs', () => {
   const clean = buildShareUrl(
-    'https://example.org/demo/index.html?embed=1&controls=hidden&background=transparent&_wv_rev=42&theme=light',
+    'https://example.org/demo/index.html?embed=1&controls=hidden&background=transparent&branding=0&_wv_rev=42&theme=light',
     { chapter: 'intro', startSec: '12.5', panel: true, tab: 'notes', captions: true, cut: 'short', lang: 'en' },
   );
   assert.equal(clean.searchParams.has('embed'), false);
   assert.equal(clean.searchParams.has('controls'), false);
   assert.equal(clean.searchParams.has('background'), false);
+  assert.equal(clean.searchParams.has('branding'), false);
   assert.equal(clean.searchParams.has('_wv_rev'), false);
   assert.equal(clean.searchParams.get('theme'), 'light');
   assert.equal(clean.searchParams.get('chapter'), 'intro');
