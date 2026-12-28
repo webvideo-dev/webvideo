@@ -2184,32 +2184,32 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     assert.equal(playback.countAfterSteady, playback.countAfterPlay, 'steady playback emits zero duplicate webvideo:context messages');
     assert.equal(playback.afterPauseInteractive, true);
 
-    // 3. Live UI state changes: theme, accent, captions, and prefers-reduced-motion
+    // 3. Live UI state changes: theme, captions, and prefers-reduced-motion (viewer Settings has no accent override)
     const afterUi = await run(async ({ get, until }) => {
       const mainWin = [...get('#wv-stage').querySelectorAll('iframe')].find(f => f.src.includes('/views/main/')).contentWindow;
       const childWin = [...get('#wv-stage').querySelectorAll('iframe')].find(f => f.src.includes('/views/child/')).contentWindow;
+      const hasAccentInput = Boolean(get('#wv-accent-input'));
       const themeSel = get('#wv-theme-select');
       themeSel.value = 'light';
       themeSel.dispatchEvent(new Event('change'));
-      const accentIn = get('#wv-accent-input');
-      accentIn.value = '#10b981';
-      accentIn.dispatchEvent(new Event('input'));
       get('#wv-cc-btn').click();
       await until(() => {
         const m = mainWin.__contexts[mainWin.__contexts.length - 1];
         const c = childWin.__contexts[childWin.__contexts.length - 1];
-        return m.theme === 'light' && m.accent === '#10b981' && m.captionsEnabled === true && c.theme === 'light' && c.captionsEnabled === true;
+        return m.theme === 'light' && m.captionsEnabled === true && c.theme === 'light' && c.captionsEnabled === true;
       });
       return {
+        hasAccentInput,
         main: mainWin.__contexts[mainWin.__contexts.length - 1],
         child: childWin.__contexts[childWin.__contexts.length - 1],
       };
     });
+    assert.equal(afterUi.hasAccentInput, false, 'viewer Settings menu must not expose a localStorage accent picker');
     assert.equal(afterUi.main.theme, 'light');
-    assert.equal(afterUi.main.accent, '#10b981');
+    assert.equal(afterUi.main.accent, '#f97316');
     assert.equal(afterUi.main.captionsEnabled, true);
     assert.equal(afterUi.child.theme, 'light');
-    assert.equal(afterUi.child.accent, '#10b981');
+    assert.equal(afterUi.child.accent, '#f97316');
     assert.equal(afterUi.child.captionsEnabled, true);
 
     await run.emulateReducedMotion(true);
@@ -6871,5 +6871,69 @@ describe('player', { skip: chromium ? false : 'Chromium unavailable', timeout: 1
     assert.equal(result.markerJumpSteps.some(s => s.playing === true && s.seek === true), false, 'marker jump must not emit transient playing:true seek step');
     assert.equal(result.markerJumpSteps.some(s => s.playing === false && s.seek === true && s.elapsedMs === 1000), true, 'marker jump must emit playing:false, seek:true');
     assert.equal(result.reopenedFromEnded, true, 'clicking scrubber marker from ended state must reopen prompt');
+  });
+
+  test('ignores legacy localStorage accent prefs while keeping host accent overrides reactive', async t => {
+    const viewHtml = `<!doctype html><meta charset="utf-8"><script>
+      window.__contexts = [];
+      window.addEventListener('message', e => {
+        if (e.data && e.data.type === 'webvideo:context') window.__contexts.push(e.data);
+      });
+    </script>`;
+
+    // 1. Standalone player ignores any legacy webvideo:prefs.accent in localStorage and strips it on next save
+    const standalone = await openPlayer(t, browser, {
+      video: manifest({ accent: '#ffb457' }),
+    });
+    await standalone(async () => {
+      localStorage.setItem('webvideo:prefs', JSON.stringify({ theme: 'light', accent: '#ff0000' }));
+      location.reload();
+      return null;
+    }).catch(() => null);
+    const afterReload = await standalone(async () => {
+      const deadline = Date.now() + 5000;
+      while (!document.querySelector('#wv-theme-select') && Date.now() < deadline) {
+        await new Promise(r => setTimeout(r, 25));
+      }
+      const inlineAccent = document.documentElement.style.getPropertyValue('--wv-accent');
+      const theme = document.documentElement.dataset.theme;
+      const themeSel = document.querySelector('#wv-theme-select');
+      themeSel.value = 'dark';
+      themeSel.dispatchEvent(new Event('change'));
+      const savedPrefs = JSON.parse(localStorage.getItem('webvideo:prefs') || '{}');
+      return { inlineAccent, theme, savedPrefs };
+    });
+    assert.equal(afterReload.theme, 'light', 'valid theme preference still loads from localStorage');
+    assert.equal(afterReload.inlineAccent, '#ffb457', 'legacy localStorage accent must never override manifest.accent');
+    assert.equal('accent' in afterReload.savedPrefs, false, 'saving prefs strips obsolete accent key');
+
+    // 2. Embedded <webvideo-player accent="..."> setAppearance still updates and clears accent reactively
+    const embedded = await openPlayer(t, browser, {
+      video: manifest({
+        accent: '#ffb457',
+        visuals: [{ id: 'v', kind: 'html', src: 'views/v/index.html', start_ms: 0, end_ms: 4000 }],
+      }),
+      files: { 'views/v/index.html': viewHtml },
+      embed: '',
+    });
+    const embedRes = await embedded(async ({ get, host, until }) => {
+      const playerRoot = get('#wv-play-btn').ownerDocument.documentElement;
+      const htmlWin = () => get('#wv-stage iframe')?.contentWindow;
+      await until(() => htmlWin()?.__contexts?.length > 0);
+      const initialAccent = htmlWin().__contexts[htmlWin().__contexts.length - 1].accent;
+
+      host.setAttribute('accent', '#10b981');
+      await until(() => htmlWin().__contexts[htmlWin().__contexts.length - 1].accent === '#10b981');
+      const overriddenInline = playerRoot.style.getPropertyValue('--wv-accent');
+
+      host.removeAttribute('accent');
+      await until(() => htmlWin().__contexts[htmlWin().__contexts.length - 1].accent === '#ffb457');
+      const restoredInline = playerRoot.style.getPropertyValue('--wv-accent');
+
+      return { initialAccent, overriddenInline, restoredInline };
+    });
+    assert.equal(embedRes.initialAccent, '#ffb457');
+    assert.equal(embedRes.overriddenInline, '#10b981');
+    assert.equal(embedRes.restoredInline, '#ffb457');
   });
 });
