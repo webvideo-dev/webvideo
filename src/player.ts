@@ -226,7 +226,6 @@ html.wv-pseudo-fs:not(.wv-mobile-browser), html.wv-pseudo-fs:not(.wv-mobile-brow
 .wv-menu label[hidden], .wv-menu label:has(select[hidden]) { display:none }
 .wv-menu input[type=text] { width:100%; padding:6px 8px; border-radius:7px; border:1px solid var(--wv-line); background:var(--wv-canvas); color:inherit; font:12px/1.4 ui-monospace,monospace }
 .wv-menu input[type=range] { width:120px; accent-color:var(--wv-accent) }
-.wv-menu input[type=color] { width:32px; height:26px; border:1px solid var(--wv-line); border-radius:6px; background:transparent; padding:1px; cursor:pointer }
 .wv-menu-primary { width:100%; background:var(--wv-accent)!important; color:var(--wv-accent-ink)!important; font-weight:700!important }
 .wv-share-qr { display:flex; flex-direction:column; align-items:center; gap:6px; margin-top:2px; padding:10px 8px; border-radius:10px; background:var(--wv-canvas); border:1px solid var(--wv-line) }
 .wv-share-qr[hidden] { display:none }
@@ -673,7 +672,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
           <label data-companion-setting><input id="wv-auto-open-companion-check" type="checkbox" checked> <span>Auto-open companion</span></label>
           <label><input id="wv-perf-check" type="checkbox"> <span>Performance HUD</span></label>
           <label>Theme <select id="wv-theme-select"><option value="dark">Dark</option><option value="light">Light</option></select></label>
-          <label>Accent <input id="wv-accent-input" type="color" value="#60a5fa" aria-label="Accent color"></label>
           <button id="wv-guide-btn" type="button">Keyboard shortcuts (?)</button>
           <a class="wv-menu-brand" href="https://webvideo.dev/" target="_blank" rel="noopener noreferrer" aria-label="WebVideo">
             ${BRAND_LOGO_SVG}
@@ -780,7 +778,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const perfCheck = root.querySelector('#wv-perf-check') as HTMLInputElement;
   const perfHud = createPerfHud(stageWrap, getPerfContext);
   const themeSelect = root.querySelector('#wv-theme-select') as HTMLSelectElement;
-  const accentInput = root.querySelector('#wv-accent-input') as HTMLInputElement;
   const guideBtn = root.querySelector('#wv-guide-btn') as HTMLButtonElement;
   const menuBrandLink = root.querySelector('.wv-menu-brand') as HTMLAnchorElement;
   const guideDialog = root.querySelector('#wv-guide') as HTMLDialogElement;
@@ -857,7 +854,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const PREFS_KEY = 'webvideo:prefs';
   interface SavedPrefs {
     theme?: 'dark' | 'light';
-    accent?: string;
     volume?: number;
     musicVolume?: number;
     musicMuted?: boolean;
@@ -869,7 +865,10 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   const loadPrefs = (): SavedPrefs => {
     try {
       const raw = localStorage.getItem(PREFS_KEY);
-      return raw ? JSON.parse(raw) as SavedPrefs : {};
+      if (!raw) return {};
+      const parsed = JSON.parse(raw) as SavedPrefs & { accent?: unknown };
+      delete parsed.accent;
+      return parsed;
     } catch { return {}; }
   };
   const savePrefs = (patch: Partial<SavedPrefs>): void => {
@@ -950,7 +949,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   let volume = query.volume ?? prefs.volume ?? 1;
   let musicVolume = prefs.musicVolume ?? 1;
   let musicMuted = prefs.musicMuted ?? false;
-  let customAccent: string | undefined = query.accent ?? prefs.accent;
   let activeAccent = '#60a5fa';
   const getActiveTheme = (): 'dark' | 'light' => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
   const syncThemeMeta = (): void => {
@@ -1407,12 +1405,11 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
   }
 
   function applyAccent(): void {
-    const accent = normalizeHexColor(customAccent) ?? normalizeHexColor(query.accent) ?? normalizeHexColor(manifest.accent);
+    const accent = normalizeHexColor(query.accent) ?? normalizeHexColor(manifest.accent);
     const resolved = accent ?? '#60a5fa';
     activeAccent = resolved.toLowerCase();
     const style = document.documentElement.style;
     style.setProperty('--wv-accent', accent ?? '');
-    accentInput.value = resolved;
     const [r, g, b] = [1, 3, 5].map(i => {
       const value = parseInt(resolved.slice(i, i + 2), 16) / 255;
       return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
@@ -1590,8 +1587,7 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
             syncThemeMeta();
           }
           if ('accent' in cmd) {
-            customAccent = typeof cmd.accent === 'string' ? normalizeHexColor(cmd.accent) : undefined;
-            query.accent = customAccent;
+            query.accent = typeof cmd.accent === 'string' ? normalizeHexColor(cmd.accent) : undefined;
             applyAccent();
           }
           rootStage?.syncHtmlContext();
@@ -3730,14 +3726,6 @@ export async function mountWebVideoPlayer(root: HTMLElement): Promise<WebVideoPl
     syncThemeMeta();
     savePrefs({ theme: val });
     rootStage?.syncHtmlContext();
-  });
-  accentInput.addEventListener('input', () => {
-    customAccent = normalizeHexColor(accentInput.value);
-    if (customAccent) {
-      applyAccent();
-      savePrefs({ accent: customAccent });
-      rootStage?.syncHtmlContext();
-    }
   });
   guideBtn.addEventListener('click', () => {
     closeMenus();
